@@ -422,6 +422,33 @@ def test_canvas_layout_and_links_persist_without_crossing_workspace_boundaries(t
         assert post(instance, unlink) == unlinked
 
 
+def test_canvas_foundations_is_private_and_reports_missing_schema(server, monkeypatch):
+    endpoint = "/api/project-canvas/foundations"
+
+    def query(role, statement):
+        assert role == "human" and "rm.proof_graph_frozen_basis" in statement
+        return []
+
+    store = SimpleNamespace(query=query)
+    monkeypatch.setattr(server, "read", lambda workflow: workflow(store))
+    assert request(server, "GET", endpoint, session=False)[0].status == 403
+    assert request(server, "GET", endpoint + "?project=other")[0].status == 400
+    assert request(server, "POST", endpoint, body={})[0].status == 404
+    response, payload = request(server, "GET", endpoint)
+    assert response.status == 200
+    assert json.loads(payload) == {"nodes": [], "edges": []}
+
+    def missing(*args):
+        raise DatabaseOperationError("human", "42883", "Internal database detail.")
+
+    store.query = missing
+    response, payload = request(server, "GET", endpoint)
+    assert response.status == 409
+    assert json.loads(payload) == {
+        "error": "This project database needs the workbench schema. See the workbench guide.",
+    }
+
+
 def test_page_is_served_with_strict_security_headers(server):
     response, content = request(server, "GET", "/", session=False)
     assert response.status == 200
