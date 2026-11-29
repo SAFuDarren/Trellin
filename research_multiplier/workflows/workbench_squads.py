@@ -165,12 +165,12 @@ class TeamSquads:
             """, {**saved, "workspace_id": self.workspace_id})
             return saved
 
-    def preview(self, store, squad_id, offer_id, profiles, registry):
+    def preview(self, store, squad_id, offer_id, profiles, registry, current_observations):
         if str(store.workspace_id) != self.workspace_id:
             raise SquadError("team_squads.not_found")
         with self._database() as database:
             squad = self._get(database, str(squad_id))
         if squad is None:
             raise SquadError("team_squads.not_found")
-        offer = workbench_research_issues.read_offer(store, offer_id)
+        offer = workbench_research_issues.read_offer(store, offer_id, current_observations)
         return _resolve(self.workspace_id, squad, offer, profiles.list(), registry.list())

@@ -44,6 +44,10 @@ class AuthorStore:
                     "inputs": [{"source_id": str(self.workspace_id), "reference_id": str(uuid4()), "sha256": "c" * 64}]}
         self.queries = []
 
+    def observations(self):
+        return {"source_id": str(self.workspace_id), "status": "available", "revision": "test-revision",
+                "files": [{**pin, "status": "unchanged"} for pin in self.row["inputs"]]}
+
     def local_user(self):
         return self.author
 
@@ -103,7 +107,7 @@ def test_resolved_plan_pins_work_agents_connections_and_bounded_rework(team):
 
     def preview():
         return workbench_squads.TeamSquads(team.workspace).preview(
-            store, UUID(saved["id"]), store.row["id"], team.profiles, team.registry,
+            store, UUID(saved["id"]), store.row["id"], team.profiles, team.registry, store.observations,
         )
 
     initial = preview()
@@ -141,7 +145,10 @@ def test_preview_requires_same_workspace_author_visible_work_and_both_roles(team
     squad = UUID(team.document["id"])
     store = AuthorStore(team.workspace)
     offer = store.row["id"]
-    preview = team.squads.preview
+
+    def preview(store, squad_id, offer_id, profiles, registry):
+        return team.squads.preview(store, squad_id, offer_id, profiles, registry, store.observations)
+
     with pytest.raises(workbench_squads.SquadError, match="not_found"):
         preview(store, squad, offer, team.profiles, team.registry)
     team.squads.save(team.document, team.profiles)
@@ -162,3 +169,28 @@ def test_preview_requires_same_workspace_author_visible_work_and_both_roles(team
     with pytest.raises(workbench_squads.SquadError, match="not_found"):
         preview(store, squad, offer, team.profiles, team.registry)
     assert len(store.queries) == before
+
+def test_preview_refuses_changed_missing_and_unobservable_pins_until_restored(team):
+    store = AuthorStore(team.workspace)
+    squad = team.squads.save(team.document, team.profiles)
+    observation = store.observations()
+    pin, = store.row["inputs"]
+    original_pin = dict(pin)
+
+    def preview():
+        return team.squads.preview(store, UUID(squad["id"]), store.row["id"], team.profiles, team.registry,
+                                   lambda: observation)
+
+    original = preview()
+    for observation, code in [
+        ({**store.observations(), "files": [{**pin, "status": "changed", "sha256": "d" * 64}]}, "input_changed"),
+        ({**store.observations(), "files": [{**pin, "status": "missing"}]}, "input_changed"),
+        ({**store.observations(), "source_id": str(uuid4())}, "input_unavailable"),
+        ({**store.observations(), "files": []}, "input_unavailable"),
+        (None, "input_unavailable"),
+    ]:
+        with pytest.raises(workbench_research_issues.ResearchIssuePreviewError, match=code):
+            preview()
+    observation = store.observations()
+    assert preview() == original
+    assert original["plan"]["offer"]["inputs"] == store.row["inputs"] == [original_pin]

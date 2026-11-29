@@ -336,9 +336,11 @@ class WorkbenchServer(ThreadingHTTPServer):
         except LibraryError:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
 
+    def current_source_observations(self):
+        return self.source_observer.current_snapshot() if self.source_observer is not None else None
+
     def _research_work_snapshot(self, store):
-        observations = self.source_observer.current_snapshot() if self.source_observer is not None else None
-        records = workbench_research_issues.list_offers(store, observations)
+        records = workbench_research_issues.list_offers(store, self.current_source_observations())
         return {"items": records["issues"], "next_cursor": None}
 
     def verify_lemma_plan(self, document):
@@ -635,7 +637,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return self.server.team_squads.snapshot()
             squad, offer = _uuid_parameters(route.query, "squad", "offer")
             return self.server.read(self.server.team_squads.preview, squad, offer,
-                                    self.server.team_agents, self.server.connections)
+                                    self.server.team_agents, self.server.connections,
+                                    self.server.current_source_observations)
         if route.path == _TEAM_AGENTS_ROUTE:
             if route.query:
                 raise _BadRequest("team_agents.invalid")

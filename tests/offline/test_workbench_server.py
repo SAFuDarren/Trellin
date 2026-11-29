@@ -294,12 +294,14 @@ def test_squad_routes_bind_session_origin_workspace_and_read_only_offer(tmp_path
         assert role == "human" and read_only
         return action()
 
+    pins = []
+
     def read_offer(role, sql, *values):
         assert role == "human"
         if "to_regprocedure" in sql:
             return [{"installed": True}]
         assert sql == "SELECT * FROM rm.read_research_offers(%s,%s)" and values[0] == workspace_id
-        return ([{"id": offer, "direction": {"title": "Test"}, "inputs": [],
+        return ([{"id": offer, "direction": {"title": "Test"}, "inputs": pins,
                   "created_at": datetime.now(timezone.utc)}] if values[1] == offer else [])
 
     store = SimpleNamespace(workspace_id=workspace_id, local_user=lambda: {"id": uuid4()},
@@ -319,6 +321,18 @@ def test_squad_routes_bind_session_origin_workspace_and_read_only_offer(tmp_path
         response, content = request(instance, "GET", query)
         assert response.status == 200 and json.loads(content)["execution_authorized"] is False
         assert json.loads(content)["plan"]["offer"]["id"] == str(offer)
+        pin = {"source_id": str(workspace_id), "reference_id": str(uuid4()), "sha256": "a" * 64}
+        pins.append(pin)
+        response, content = request(instance, "GET", query)
+        assert response.status == 409 and json.loads(content) == {"error": "research_issue.input_unavailable"}
+        observed = {"source_id": str(workspace_id), "revision": "r1", "status": "available",
+                    "files": [{**pin, "status": "changed", "sha256": "b" * 64}]}
+        instance.source_observer = SimpleNamespace(current_snapshot=lambda: observed)
+        response, content = request(instance, "GET", query)
+        assert response.status == 409 and json.loads(content) == {"error": "research_issue.input_changed"}
+        observed["files"] = [{**pin, "status": "available"}]
+        response, content = request(instance, "GET", query)
+        assert response.status == 200 and json.loads(content)["plan"]["offer"]["inputs"] == [pin]
         response, content = request(instance, "GET", query.replace(str(offer), str(uuid4())))
         assert response.status == 404 and json.loads(content) == {"error": "research_issue.not_found"}
         store.local_user = lambda: None
