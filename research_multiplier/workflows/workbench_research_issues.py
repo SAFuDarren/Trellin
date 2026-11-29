@@ -178,6 +178,17 @@ def _read_offers(store, offer_id=None):
     return store.query("human", "SELECT * FROM rm.read_research_offers(%s,%s)", store.workspace_id, offer_id)
 
 
+def read_offer(store, offer_id):
+    """Read one immutable offer through its workspace and author visibility boundary."""
+    _require_storage(store)
+    if not isinstance(offer_id, UUID):
+        raise ResearchIssuePreviewError("research_issue.invalid")
+    rows = _read_offers(store, offer_id)
+    if not rows:
+        raise ResearchIssuePreviewError("research_issue.not_found")
+    return _receipt(rows[0])
+
+
 def offer(store, document, resolve_inputs):
     """Record an explicit offer in the caller's human transaction, without starting work."""
     _require_storage(store)

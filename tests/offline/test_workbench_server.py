@@ -275,6 +275,64 @@ def test_team_agent_settings_are_scoped_to_the_local_project(tmp_path, monkeypat
         assert inspect(instance, "POST", save, body=relink) == {"agent": {**relink, "revision": 3}}
 
 
+def test_squad_routes_bind_session_origin_workspace_and_read_only_offer(tmp_path, monkeypatch):
+    monkeypatch.setenv("RM_TRELLIN_HOME", str(tmp_path / "app"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    workspace = paths.initialize_workspace(tmp_path / "project")
+    offer = uuid4()
+    workspace_id = paths.workspace_id(workspace)
+    registry = [{"id": str(uuid4()), "status": "connected", "fingerprint": "a" * 64}]
+    route = "/api/team-squads"
+    save = route + "/save"
+    agents = [{"id": str(uuid4()), "name": name, "revision": 1, "connection_id": registry[0]["id"]}
+              for name in ("Executor", "Reviewer")]
+    squad = {"id": str(uuid4()), "revision": 0, "template_id": "execute-and-review", "template_version": 1,
+             "name": "Test team", "executor_id": agents[0]["id"], "reviewer_id": agents[1]["id"]}
+    query = f"{route}?squad={squad['id']}&offer={offer}"
+
+    def read_only(role, action, *, read_only):
+        assert role == "human" and read_only
+        return action()
+
+    def read_offer(role, sql, *values):
+        assert role == "human"
+        if "to_regprocedure" in sql:
+            return [{"installed": True}]
+        assert sql == "SELECT * FROM rm.read_research_offers(%s,%s)" and values[0] == workspace_id
+        return ([{"id": offer, "direction": {"title": "Test"}, "inputs": [],
+                  "created_at": datetime.now(timezone.utc)}] if values[1] == offer else [])
+
+    store = SimpleNamespace(workspace_id=workspace_id, local_user=lambda: {"id": uuid4()},
+                            transaction=read_only, query=read_offer)
+    monkeypatch.setattr(workbench_server, "Store", lambda: nullcontext(store))
+    with _profile_server(workspace, registry) as instance:
+        instance.team_agents = SimpleNamespace(list=lambda: agents)
+        assert request(instance, "GET", route, session=False)[0].status == 403
+        assert request(instance, "GET", query, headers={"Origin": "https://foreign.test"})[0].status == 403
+        assert request(instance, "POST", save, body=squad, origin=False)[0].status == 403
+        assert request(instance, "POST", save, body=squad, session=False)[0].status == 403
+        assert request(instance, "POST", save, body=b"x" * 4097)[0].status == 400
+        assert request(instance, "GET", query + "&squad=more")[0].status == 400
+        assert json.loads(request(instance, "GET", route)[1])["squads"] == []
+        assert json.loads(request(instance, "POST", save, body=squad)[1]) == {"squad": {**squad, "revision": 1}}
+
+        response, content = request(instance, "GET", query)
+        assert response.status == 200 and json.loads(content)["execution_authorized"] is False
+        assert json.loads(content)["plan"]["offer"]["id"] == str(offer)
+        response, content = request(instance, "GET", query.replace(str(offer), str(uuid4())))
+        assert response.status == 404 and json.loads(content) == {"error": "research_issue.not_found"}
+        store.local_user = lambda: None
+        response, content = request(instance, "GET", query)
+        assert response.status == 403 and json.loads(content) == {"error": "research_issue.identity_required"}
+
+        def database_unavailable(*args, **kwargs):
+            raise ValueError("Synthetic private database setting")
+
+        store.transaction = database_unavailable
+        response, content = request(instance, "GET", query)
+        assert response.status == 503 and json.loads(content) == {"error": "team_squads.unavailable"}
+
+
 def test_canvas_layout_and_links_persist_without_crossing_workspace_boundaries(tmp_path, monkeypatch):
     first_workspace = paths.initialize_workspace(tmp_path / "first")
     second_workspace = paths.initialize_workspace(tmp_path / "second")
