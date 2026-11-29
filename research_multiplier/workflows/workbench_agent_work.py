@@ -197,10 +197,17 @@ def _get(store, task_id):
     return _query(store, "human", "SELECT rm.read_agent_work(%s) AS result", UUID(task_id))
 
 
-def list_tasks(store):
+def read_task_rows(store):
+    """Read the local researcher's current tasks in database order, or None before installation."""
     if not installed(store):
+        return None
+    return _query(store, "human", "SELECT rm.list_agent_work() AS result")
+
+
+def list_tasks(store):
+    tasks = read_task_rows(store)
+    if tasks is None:
         return {"available": False, "tasks": []}
-    tasks = _query(store, "human", "SELECT rm.list_agent_work() AS result")
     return {"available": True, "tasks": [_present(task) for task in tasks]}
 
 

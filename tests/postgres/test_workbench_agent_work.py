@@ -3,6 +3,7 @@
 from contextlib import nullcontext
 from importlib.resources import files
 import json
+import os
 from subprocess import check_output
 from threading import Thread
 from time import monotonic, sleep
@@ -219,6 +220,26 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
     })["task"]
     assert returned["status"] == "returned"
 
+    results = _request(server, "GET", "/api/work-results")
+    items = {item["task_id"]: item for item in results["items"]}
+    assert set(items) == {task["id"] for task in (first, accepted, written, returned)}
+    assert results["counts"] == {"unplaced": 2, "supporting": 2}
+    for work, parent in ((accepted, first), (returned, written)):
+        item = items[work["id"]]
+        assert item["status"] == work["status"]
+        assert item["review"] == {
+            key: work["review"][key] for key in ("id", "delivery_sha256", "decision", "reviewed_at")
+        }
+        assert item["predecessor"] == {
+            "task_id": parent["id"], "generation": items[parent["id"]]["generation"],
+            "delivery_sha256": parent["delivery_sha256"],
+        }
+    assert items[written["id"]]["generation"] == 2
+    with monkeypatch.context() as mismatch:
+        mismatch.setenv("RM_HUMAN_DSN", os.environ["RM_AGENT_DSN"])
+        denied = _request(server, "GET", "/api/work-results", status=404)
+        assert set(denied) == {"error"}
+
     with WorkbenchServer(server.workspace, claim_id=None, port=0) as restarted:
         browser = Thread(target=restarted.serve_forever, daemon=True)
         browser.start()
@@ -234,6 +255,22 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
                 detail = _request(restarted, "GET", f"/api/v1/workspaces/{workspace_id}/agent-work/{task_id}")
                 assert detail == {"task": saved}
                 validator.validate(detail["task"])
+
+            assert _request(restarted, "GET", "/api/work-results") == results
+            with paths.use_workspace(server.workspace, strict=True):
+                (paths.object_store() / first["delivery_sha256"]).unlink()
+            assert _request(restarted, "GET", f"/api/agent-work?task={first['id']}", status=409) == {
+                "error": "agentWork.deliveryUnavailable",
+            }
+            assert _request(restarted, "GET", "/api/work-results") == results
         finally:
             restarted.shutdown()
             browser.join()
+
+
+@pytest.mark.parametrize("workbench", ["0082"], indirect=True)
+def test_work_results_before_agent_work_storage(workbench):
+    server, *_ = workbench
+    assert _request(server, "GET", "/api/work-results") == {
+        "available": False, "items": [], "counts": {"unplaced": 0, "supporting": 0},
+    }

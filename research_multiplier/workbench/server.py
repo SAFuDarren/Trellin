@@ -25,8 +25,8 @@ from research_multiplier.workflows import (claim_references, doctor, proof_graph
     research_progress, workbench_activity, workbench_agent_work, workbench_agents, workbench_automation,
     workbench_clarification, workbench_conversations, workbench_goal_review, workbench_guidance, workbench_intake,
     workbench_lemma_plans, workbench_library, workbench_premises, workbench_project_canvas, workbench_proof_drafts,
-    workbench_proof_tasks, workbench_research_issues, workbench_review, workbench_sections, workbench_theorems,
-    workspace_events)
+    workbench_proof_tasks, workbench_research_issues, workbench_results, workbench_review, workbench_sections,
+    workbench_theorems, workspace_events)
 
 
 # The interface is built from web/ into the package (docs/engineering.md); only its exact files are served.
@@ -47,6 +47,7 @@ _SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 # Each workspace-wide page takes no parameters.
 _SECTIONS = {
     "/api/inbox": workbench_sections.inbox,
+    "/api/work-results": workbench_results.list_results,
     "/api/decision-records": workbench_sections.decision_records,
     "/api/library": workbench_sections.library,
     "/api/team": workbench_sections.team,
