@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.162
+
+- Add a read-only Workbench index for recorded Agent deliveries and exact reviewer handoffs.
+
 ## 1.0.161
 
 - Confirm a source-checked proposal into a managed project, retain the accepted draft for reopening, and resume the same project on confirmation retry.
