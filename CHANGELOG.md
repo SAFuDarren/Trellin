@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.164
+
+- Add a named Squad preset and validate recorded Work inputs in its private preview.
+
 ## 1.0.163
 
 - Index recorded research evidence and its exact claim references in the private Workbench.
