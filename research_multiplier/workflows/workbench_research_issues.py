@@ -170,12 +170,39 @@ def _input_status(pin, workspace_id, files):
     return "ready" if digest == pin["sha256"] else "needs_recheck"
 
 
+def _inputs_status(pins, workspace_id, files):
+    states = {_input_status(pin, workspace_id, files) for pin in pins}
+    return next((state for state in ("needs_recheck", "source_unavailable") if state in states), "ready")
+
+
+def _require_ready(status):
+    if status == "needs_recheck":
+        raise ResearchIssuePreviewError("research_issue.input_changed")
+    if status == "source_unavailable":
+        raise ResearchIssuePreviewError("research_issue.input_unavailable")
+
+
 def _receipt(row):
     return {**row, "id": str(row["id"]), "created_at": row["created_at"].isoformat()}
 
 
 def _read_offers(store, offer_id=None):
     return store.query("human", "SELECT * FROM rm.read_research_offers(%s,%s)", store.workspace_id, offer_id)
+
+
+def read_offer(store, offer_id, current_observations):
+    """Read the author's exact offer when its pinned digests match the current observation."""
+    _require_storage(store)
+    if not isinstance(offer_id, UUID):
+        raise ResearchIssuePreviewError("research_issue.invalid")
+    rows = _read_offers(store, offer_id)
+    if not rows:
+        raise ResearchIssuePreviewError("research_issue.not_found")
+    row, = rows
+    if row["inputs"]:
+        files = _observed_files(store.workspace_id, current_observations())
+        _require_ready(_inputs_status(row["inputs"], store.workspace_id, files))
+    return _receipt(row)
 
 
 def offer(store, document, resolve_inputs):
@@ -207,11 +234,7 @@ def offer(store, document, resolve_inputs):
         report = resolve_inputs([pin["reference_id"] for pin in pins])
         files = _observed_files(store.workspace_id, report)
         for pin in pins:
-            status = _input_status(pin, store.workspace_id, files)
-            if status == "needs_recheck":
-                raise ResearchIssuePreviewError("research_issue.input_changed")
-            if status == "source_unavailable":
-                raise ResearchIssuePreviewError("research_issue.input_unavailable")
+            _require_ready(_input_status(pin, store.workspace_id, files))
     try:
         store.query("human", "SELECT rm.offer_research_issue(%s,%s,%s,%s)",
                     store.workspace_id, offer_id, store.json(draft), store.json(pins))
@@ -230,7 +253,6 @@ def list_offers(store, observations):
     files = _observed_files(store.workspace_id, observations)
     issues = []
     for row in _read_offers(store):
-        states = {_input_status(pin, store.workspace_id, files) for pin in row["inputs"]}
-        status = next((state for state in ("needs_recheck", "source_unavailable") if state in states), "ready")
+        status = _inputs_status(row["inputs"], store.workspace_id, files)
         issues.append({**_receipt(row), "input_status": status})
     return {"issues": issues}

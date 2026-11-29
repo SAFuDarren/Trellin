@@ -26,7 +26,7 @@ from research_multiplier.workflows import (claim_references, doctor, proof_graph
     workbench_clarification, workbench_conversations, workbench_goal_review, workbench_guidance, workbench_intake,
     workbench_lemma_plans, workbench_library, workbench_premises, workbench_project_canvas, workbench_proof_drafts,
     workbench_proof_tasks, workbench_research_issues, workbench_results, workbench_review, workbench_sections,
-    workbench_theorems, workspace_events)
+    workbench_squads, workbench_theorems, workspace_events)
 
 
 # The interface is built from web/ into the package (docs/engineering.md); only its exact files are served.
@@ -68,6 +68,13 @@ _CONNECTION_WRITES = {
     "/api/model-connections/add-native": "add_native",
     "/api/model-connections/remove": "remove",
     "/api/model-connections/test": "test",
+}
+_TEAM_SQUADS_ROUTE = "/api/team-squads"
+_TEAM_SQUADS_ERRORS = {
+    "team_squads.invalid": HTTPStatus.BAD_REQUEST,
+    "team_squads.distinct_roles_required": HTTPStatus.BAD_REQUEST,
+    "team_squads.not_found": HTTPStatus.NOT_FOUND,
+    "team_squads.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 _TEAM_AGENTS_ROUTE = "/api/team-agents"
 _TEAM_AGENTS_SAVE = "/api/team-agents/save"
@@ -282,6 +289,7 @@ class WorkbenchServer(ThreadingHTTPServer):
         self._doctor_lock = threading.Lock()
         self._intake_lock = threading.Lock()
         self.connections = connections.Registry()
+        self.team_squads = workbench_squads.TeamSquads(workspace)
         self.team_agents = workbench_agents.AgentProfiles(workspace)
         self.project_canvas = workbench_project_canvas.ProjectCanvas(workspace)
         self.public_intake = workbench_intake.PublicIntake(self.connections)
@@ -328,9 +336,11 @@ class WorkbenchServer(ThreadingHTTPServer):
         except LibraryError:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
 
+    def current_source_observations(self):
+        return self.source_observer.current_snapshot() if self.source_observer is not None else None
+
     def _research_work_snapshot(self, store):
-        observations = self.source_observer.current_snapshot() if self.source_observer is not None else None
-        records = workbench_research_issues.list_offers(store, observations)
+        records = workbench_research_issues.list_offers(store, self.current_source_observations())
         return {"items": records["issues"], "next_cursor": None}
 
     def verify_lemma_plan(self, document):
@@ -622,6 +632,13 @@ class _Handler(BaseHTTPRequestHandler):
             if route.query:
                 raise _BadRequest("connection.invalid")
             return {"providers": self.server.connections.native()}
+        if route.path == _TEAM_SQUADS_ROUTE:
+            if not route.query:
+                return self.server.team_squads.snapshot()
+            squad, offer = _uuid_parameters(route.query, "squad", "offer")
+            return self.server.read(self.server.team_squads.preview, squad, offer,
+                                    self.server.team_agents, self.server.connections,
+                                    self.server.current_source_observations)
         if route.path == _TEAM_AGENTS_ROUTE:
             if route.query:
                 raise _BadRequest("team_agents.invalid")
@@ -730,12 +747,16 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.OK, result)
         except _BadRequest as error:
             self._error(HTTPStatus.BAD_REQUEST, str(error))
+        except workbench_research_issues.ResearchIssuePreviewError as error:
+            self._error(_V1_ERRORS[str(error)][0], str(error))
         except workbench_proof_drafts.ProofDraftError as error:
             self._error(_PROOF_DRAFT_ERRORS[str(error)], str(error))
         except workbench_proof_tasks.ProofTaskError as error:
             self._error(HTTPStatus.NOT_FOUND, error.code)
         except connections.ConnectionError as error:
             self._error(HTTPStatus.SERVICE_UNAVAILABLE, error.code)
+        except workbench_squads.SquadError as error:
+            self._error(_TEAM_SQUADS_ERRORS.get(str(error), HTTPStatus.CONFLICT), str(error))
         except workbench_agents.AgentProfileError as error:
             self._error(_TEAM_AGENTS_ERRORS[str(error)], str(error))
         except workbench_agent_work.AgentWorkError as error:
@@ -753,7 +774,9 @@ class _Handler(BaseHTTPRequestHandler):
         except claim_references.ClaimCodeError as error:
             self._error(*_claim_code_error(error))
         except DatabaseOperationError as error:
-            if self.path.startswith(_PROOF_DRAFT_ROUTE + "?"):
+            if self.path.startswith(_TEAM_SQUADS_ROUTE + "?"):
+                self._error(HTTPStatus.SERVICE_UNAVAILABLE, "team_squads.unavailable")
+            elif self.path.startswith(_PROOF_DRAFT_ROUTE + "?"):
                 self._error(HTTPStatus.SERVICE_UNAVAILABLE, "proof_draft_unavailable")
             elif self.path.startswith(_GOAL_REVIEW_ROUTE):
                 self._error(HTTPStatus.SERVICE_UNAVAILABLE, "goalReview.unavailable")
@@ -766,7 +789,10 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 self._error(HTTPStatus.SERVICE_UNAVAILABLE, "Could not read the selected research database.")
         except ValueError:
-            self._error(HTTPStatus.NOT_FOUND, "Research record unavailable in this project.")
+            if self.path.startswith(_TEAM_SQUADS_ROUTE + "?"):
+                self._error(HTTPStatus.SERVICE_UNAVAILABLE, "team_squads.unavailable")
+            else:
+                self._error(HTTPStatus.NOT_FOUND, "Research record unavailable in this project.")
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
         except Exception as error:
@@ -1209,6 +1235,9 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(HTTPStatus.OK, result)
             elif self.path in _CONNECTION_WRITES:
                 self._json(HTTPStatus.OK, self._change_connection(_CONNECTION_WRITES[self.path]))
+            elif self.path == _TEAM_SQUADS_ROUTE + "/save":
+                document = self._body(workbench_squads.MAX_REQUEST_BYTES)
+                self._json(HTTPStatus.OK, {"squad": self.server.team_squads.save(document, self.server.team_agents)})
             elif self.path == _TEAM_AGENTS_SAVE:
                 document = self._body(workbench_agents.MAX_REQUEST_BYTES)
                 self._json(HTTPStatus.OK, {"agent": self.server.team_agents.save(document, self.server.connections)})
@@ -1256,6 +1285,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._error(*_claim_code_error(error))
         except connections.ConnectionError as error:
             self._error(HTTPStatus.CONFLICT, error.code)
+        except workbench_squads.SquadError as error:
+            self._error(_TEAM_SQUADS_ERRORS.get(str(error), HTTPStatus.CONFLICT), str(error))
         except workbench_agents.AgentProfileError as error:
             self._error(_TEAM_AGENTS_ERRORS[str(error)], str(error))
         except workbench_project_canvas.ProjectCanvasError as error:
