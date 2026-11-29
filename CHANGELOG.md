@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.163
+
+- Index recorded research evidence and its exact claim references in the private Workbench.
+
 ## 1.0.162
 
 - Add a read-only Workbench index for recorded Agent deliveries and exact reviewer handoffs.

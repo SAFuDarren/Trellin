@@ -95,3 +95,51 @@ def test_results_read_requires_session_and_never_wakes_agent_work(agent_work_pol
     assert response.status == 200
     assert json.loads(body) == {"available": installed, "items": [], "counts": {"unplaced": 0, "supporting": 0}}
     assert reads == [("human", True)] and not wakeups
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_evidence_route_reads_only_metadata_and_requires_session(agent_work_polling, installed):
+    server, store = agent_work_polling
+    route = "/api/work-results/evidence"
+    reads, queries = [], []
+    claim, check = str(uuid4()), str(uuid4())
+    rows = [
+        {"claim_id": claim, "matched_claim_id": matched, "recorded_claim_status": status, "graph_check_id": node,
+         "evidence_id": str(uuid4()), "artifact_sha256": _DIGEST, "needs_recheck": True}
+        for matched, status, node in ((claim, "open", check), (claim, "open", None), (claim, "superseded", check),
+                                      (claim, "archived", None), (None, None, None))
+    ]
+
+    def query(role, statement):
+        assert role == "human"
+        queries.append(statement)
+        if "to_regclass" in statement:
+            return [{"installed": installed}]
+        assert installed and "rm.evidence_foundation_status" in statement
+        return rows
+
+    def transaction(role, action, *, read_only):
+        reads.append((role, read_only))
+        return action()
+
+    store.query, store.transaction = query, transaction
+    assert request(server, "GET", route, session=False)[0].status == 403
+    assert request(server, "GET", route + "?claim=" + claim)[0].status == 400
+    assert reads == queries == []
+    response, body = request(server, "GET", route)
+    assert response.status == 200 and reads == [("human", True)] and len(queries) == 1 + installed
+    result = json.loads(body)
+    assert result["available"] is installed
+    if not installed:
+        assert result["items"] == [] and result["counts"] == {"attached": 0, "historical": 0, "unplaced": 0}
+        return
+    assert result["counts"] == {"attached": 2, "historical": 2, "unplaced": 1}
+    assert [item["evidence_id"] for item in result["items"]] == [row["evidence_id"] for row in rows]
+    assert all(item["needs_recheck"] for item in result["items"])
+    assert [item["placement"] for item in result["items"]] == [
+        {"status": "attached", "reason": "recorded_check", "node_id": "lean:" + check},
+        {"status": "attached", "reason": "frozen_claim", "node_id": "goal:" + claim},
+        {"status": "historical", "reason": "superseded", "node_id": None},
+        {"status": "historical", "reason": "archived", "node_id": None},
+        {"status": "unplaced", "reason": "frozen_claim_unavailable", "node_id": None},
+    ]
