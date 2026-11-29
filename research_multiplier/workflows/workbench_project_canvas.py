@@ -7,6 +7,7 @@ import sqlite3
 from research_multiplier.storage import paths
 from research_multiplier.storage.local_settings import has_table, private_database, settings_directory
 from research_multiplier.storage.managed_workspaces import LibraryError, uuid_text
+from research_multiplier.storage.postgres import DatabaseOperationError
 
 from . import proof_graph
 
@@ -117,6 +118,18 @@ class ProjectCanvas:
             else:
                 database.execute("DELETE FROM canvas_links WHERE workspace_id = ? AND source = ? AND target = ?", values)
             return _read(database, self._workspace)
+
+
+def show(store, canvas):
+    """Read the local layout and the current recorded dependencies."""
+    try:
+        index = store.transaction("human", lambda: proof_graph.canvas_claim_index(store), read_only=True)
+    except DatabaseOperationError as error:
+        if error.state not in {"42883", "42P01", "42703"}:
+            raise
+        # An older project can still have saved layout even without the claim index.
+        index = {"claims": None}
+    return {**canvas.snapshot(), **index}
 
 
 def apply(store, canvas, document):

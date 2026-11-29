@@ -97,6 +97,21 @@ research-multiplier research handoff --claim CLAIM_UUID --language zh-CN \
 
 可以离线打开并打印 `handoff.html`，也可以直接编辑 `handoff.md`。两份文件使用相同快照，列出命题、已冻结的假设、实际和计划依赖、核验与审批状态、来源、笔记与下一步。应用凭据和模型对话记录不在导出中。恢复完整项目仍用机器备份。 [英文操作说明](research-foundation.md#take-a-research-handoff-with-you)
 
+## 将相关结果导入已绑定的项目
+
+把 Lean 定义放进独立的 Lake 项目，固定为工作区使用的 Lean 和 Mathlib 版本。用实际参数和导入模块检查每条命题能否通过 Lean elaboration，再运行 `intake preview-target` 检查支持的陈述语法。逐项核对目标和拟用依据，由研究者决定是否冻结和确认。记录暂未导入的结果和待决事项。[本机 Lean 项目设置](lean-core.md#check-a-goal-with-your-native-lean-project)
+
+在已绑定的项目目录运行以下命令。从 `research map show` 取得课题 UUID，按原文的章节摆放卡片，把先用到的课题放在上方。从其他目录操作时，把 `--workspace "PATH"` 放在 `research` 前。
+
+```sh
+research-multiplier research map show
+research-multiplier research map link CLAIM_A CLAIM_B
+research-multiplier research map move CLAIM_ID 120 80
+research-multiplier research map unlink CLAIM_A CLAIM_B
+```
+
+位置和无向展示连线与工作台共用本机项目设置。数据库支持依赖索引时，`show` 返回的每条课题的 `uses` 列出已记录的前置课题 UUID。正式依赖和审批以研究记录为准。
+
 ## 打开本机证明工作台
 
 选好已经绑定 PostgreSQL 的项目目录，运行下面的命令。浏览器会打开该项目的证明图谱，以及和模型的对话。
