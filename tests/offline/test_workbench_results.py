@@ -143,3 +143,43 @@ def test_evidence_route_reads_only_metadata_and_requires_session(agent_work_poll
         {"status": "historical", "reason": "archived", "node_id": None},
         {"status": "unplaced", "reason": "frozen_claim_unavailable", "node_id": None},
     ]
+
+
+def test_detail_requires_one_evidence_id_and_a_read_only_human_session(agent_work_polling):
+    server, store = agent_work_polling
+    path = "/api/work-results/evidence/detail"
+    evidence, claim, check = uuid4(), uuid4(), uuid4()
+    reads = []
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        reads.append(1)
+        return action()
+
+    def query(role, sql, *args):
+        assert role == "human"
+        if "to_regclass" in sql:
+            return [{"installed": "rm.evidence_foundation_status" in sql}]
+        if "WHERE e.id = %s" in sql:
+            assert args == (evidence,)
+            return [{"evidence_id": evidence, "lean_check_id": check, "claim_id": claim,
+                     "contract_sha256": _DIGEST, "matched_claim_id": claim, "graph_check_id": check,
+                     "recorded_claim_status": "open", "needs_recheck": True}]
+        assert args == (check, evidence, claim, _DIGEST)
+        return [{"statement": "Fixture proposition", "checked": {"id": str(check), "actual_type": "True"}}]
+
+    store.query, store.transaction = query, transaction
+    url = path + "?evidence=" + str(evidence)
+    assert request(server, "GET", url, session=False)[0].status == 403
+    for invalid in (path, path + "?evidence=bad", url + "&evidence=" + str(evidence)):
+        assert request(server, "GET", invalid)[0].status == 400
+    assert not reads
+    response, body = request(server, "GET", url)
+    assert response.status == 200 and reads == [1]
+    detail = json.loads(body)
+    assert detail["receipt"]["needs_recheck"] and detail["check"] == {"id": str(check), "actual_type": "True"}
+    assert detail["frozen_scope"] == {"statement": "Fixture proposition"}
+    assert detail["literature"] == {"available": False, "claim_sources": [], "reviews": []}
+    store.query = lambda role, sql: [{"installed": False}]
+    response, body = request(server, "GET", url)
+    assert response.status == 200 and json.loads(body) == {"available": False, "receipt": None}

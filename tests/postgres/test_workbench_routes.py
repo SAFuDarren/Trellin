@@ -22,7 +22,7 @@ from research_multiplier.storage.lean_progress import hold_lean_pass, pending_le
 from research_multiplier.storage.postgres import DatabaseOperationError, Store, bind_workspace
 from research_multiplier.workbench.server import WorkbenchServer
 from research_multiplier.workflows import (
-    formalization, intake, research_plans, runtime, workbench_project_canvas, workbench_proof_drafts,
+    formalization, intake, literature, research_plans, research_review, runtime, workbench_project_canvas, workbench_proof_drafts,
     workbench_proof_tasks,
 )
 from tests._native_db import disposable_project_logins
@@ -841,6 +841,8 @@ def test_legacy_review_keeps_the_original_contract_before_identity(workbench):
     assert "review_identity" not in inbox
     evidence = _request(server, "GET", "/api/work-results/evidence")
     assert evidence["available"] and any(row["evidence_id"] == evidence_id for row in evidence["items"])
+    detail = _request(server, "GET", "/api/work-results/evidence/detail?evidence=" + evidence_id)
+    assert detail["receipt"]["evidence_id"] == evidence_id and detail["frozen_scope"]["statement"]
     assert any(item["item_id"] == evidence_id for item in inbox["items"])
     body = {"evidence_id": evidence_id, "action": "approve", "reason": REASON}
     _request(server, "POST", "/api/review", body=body, status=400)
@@ -934,6 +936,8 @@ def test_evidence_results_keep_exact_scope_review_and_recheck_history(workbench,
     assert item["needs_recheck"] and item["review_status"] == "returned"
     assert item["review_id"] == str(decision) and item["reviewed_by"] == ACTOR and item["reviewed_at"]
     assert {key: item[key] for key in record} == record
+    detail = _request(server, "GET", endpoint + "/detail?evidence=" + evidence_id)
+    assert detail["receipt"] == item and detail["frozen_scope"]["effective_status"] == "superseded"
     with WorkbenchServer(server.workspace, port=0) as reopened:
         thread = Thread(target=reopened.serve_forever, daemon=True)
         thread.start()
@@ -944,3 +948,65 @@ def test_evidence_results_keep_exact_scope_review_and_recheck_history(workbench,
             thread.join()
     monkeypatch.setenv("RM_HUMAN_DSN", os.environ["RM_AGENT_DSN"])
     assert _request(server, "GET", endpoint, status=404) == {"error": "Research record unavailable in this project."}
+
+
+def test_evidence_detail_scopes_literature_to_its_recorded_result(workbench, tmp_path):
+    server, _, _, evidence_id = workbench
+    endpoint = "/api/work-results/evidence/detail?evidence="
+    assert _request(server, "GET", endpoint + str(uuid4()), status=404)
+    baseline = _request(server, "GET", endpoint + evidence_id)
+    receipt = baseline["receipt"]
+    claim = receipt["claim_id"]
+    assert baseline["check"] is None and baseline["source_fidelity"] == {"status": "not_recorded"}
+    assert baseline["literature"] == {"available": True, "claim_sources": [], "reviews": []}
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        assert baseline["frozen_scope"]["statement"] == json.loads(store.frozen(claim)["contract_bytes"])["statement"]
+        other = store.issue_exact({
+            "subject": {"claim_id": claim, "contract_sha256": receipt["contract_sha256"]},
+            "attempt_id": receipt["attempt_id"], "kind": "numeric", "verdict": "inconclusive",
+            "diff_status": "undetermined", "audit_mode": "none",
+            "artifact": {"uri": "urn:sha256:" + receipt["artifact_sha256"], "sha256": receipt["artifact_sha256"]},
+            "verifier": {"name": "fixture", "version": "1"},
+            "provenance": {"code_revision": "b" * 64, "environment_sha256": "a" * 64}, "result": {},
+        })
+        pdf = tmp_path / "source.pdf"
+        pdf.write_bytes(b"%PDF-1.4\nSynthetic original")
+        identifier = "doi:10.1234/fixture"
+        source = research_review.archive_source(store, claim, identifier, {
+            "title": "Fixture original", "locator": "Lemma 2", "excerpt": "A narrower fixture statement.",
+            "convention_map": {},
+        }, pdf)
+        research_review.confirm_source(store, source["id"], source["source_sha256"], ACTOR, REASON)
+        log = tmp_path / "search.json"
+        log.write_text(json.dumps({"query": "Fixture term", "searched_in": "Fixture index", "identifiers": [identifier]}))
+        search_id = literature.import_search(store, claim, log)["search"]["id"]
+        literature.link_source(store, search_id, 1, source["id"])
+        store.review(evidence_id, "approve", ACTOR, REASON)
+
+        def review(assessment, evidence, originals):
+            return str(store.query("human", "SELECT rm.record_novelty_review(%s,%s,%s,%s,%s,%s,%s) AS id",
+                                   claim, evidence, assessment, originals,
+                                   store.json({"search_scope": "Fixture index", "comparison": "Fixture comparison",
+                                               "search_ids": [str(search_id)]}), ACTOR, REASON)[0]["id"])
+
+        earlier = review("not_found", None, [])
+        claim_review, = _request(server, "GET", endpoint + str(other))["literature"]["reviews"]
+        assert (claim_review["scope"], claim_review["status"]) == ("claim", "possibly_known")
+        specific = review("distinct", evidence_id, [source["id"]])
+
+    selected = _request(server, "GET", endpoint + evidence_id)
+    first, second = selected["literature"]["reviews"]
+    assert (first["id"], first["scope"], first["status"]) == (specific, "evidence", "human_cleared")
+    assert first["source_ids"] == [str(source["id"])] and first["search_ids"] == [str(search_id)]
+    assert (second["id"], second["scope"], second["status"]) == (earlier, "claim", "superseded")
+    assert selected["source_fidelity"] == {"status": "not_recorded"}
+    original, = selected["literature"]["claim_sources"]
+    assert original["confirmed_by"] == ACTOR and original["locator"] == "Lemma 2" and not original["retired"]
+    unrelated = _request(server, "GET", endpoint + str(other))
+    assert unrelated["receipt"]["verdict"] == "inconclusive" and unrelated["literature"]["reviews"] == [second]
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        store.query("human", "SELECT rm.retire_verification_input('source',%s,%s)", source["source_sha256"], REASON)
+    withdrawn = _request(server, "GET", endpoint + evidence_id)
+    assert withdrawn["literature"]["reviews"][0]["status"] == "needs_review"
+    assert withdrawn["literature"]["claim_sources"][0]["retired"]
+    assert withdrawn["receipt"] == selected["receipt"]

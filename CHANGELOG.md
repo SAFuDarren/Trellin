@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.166
+
+- Add private result detail for an exact evidence receipt.
+
 ## 1.0.165
 
 - Expose exact frozen definition and hypothesis dependencies for the project canvas.
