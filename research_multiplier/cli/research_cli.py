@@ -9,8 +9,10 @@ from uuid import UUID
 
 from research_multiplier.policy import basis, project_budget
 from research_multiplier.storage import paths, project_archive, workspace_archive
-from research_multiplier.workflows import claim_withdrawal, research_followup, research_handoff, research_resume
 from research_multiplier.storage.postgres import Store, bind_workspace
+from research_multiplier.workflows import (
+    claim_withdrawal, research_followup, research_handoff, research_resume, workbench_project_canvas,
+)
 
 
 from ._command import register, Output
@@ -36,6 +38,20 @@ def _add_model_budget(actions):
     for command in (limit, tariff):
         command.add_argument("--actor", required=True)
         command.add_argument("--reason", required=True)
+
+
+def _add_map(actions):
+    project_map = register(actions, "map", help="Inspect or arrange the local project map.")
+    modes = project_map.add_subparsers(dest="map_action", required=True)
+    register(modes, "show", help="Read saved positions, display links and recorded claim dependencies.")
+    for mode, help_text in (("link", "Add a display link."), ("unlink", "Remove a display link.")):
+        link = register(modes, mode, help=help_text)
+        link.add_argument("source", metavar="CLAIM_A")
+        link.add_argument("target", metavar="CLAIM_B")
+    move = register(modes, "move", help="Save a claim card position.")
+    move.add_argument("claim_id", metavar="CLAIM_ID")
+    move.add_argument("x", type=float, metavar="X")
+    move.add_argument("y", type=float, metavar="Y")
 
 
 def add_commands(commands):
@@ -71,6 +87,7 @@ def add_commands(commands):
     next_scope.add_argument("--prepare", metavar="CANDIDATE_HASH")
     next_scope.add_argument("--propose", action="store_true")
     _add_model_budget(actions)
+    _add_map(actions)
     register(actions, "components", help="List versioned research infrastructure components.")
     active = register(actions, "basis", help="List the currently usable versions for a confirmed packet.")
     active.add_argument("packet_id")
@@ -154,6 +171,18 @@ def add_commands(commands):
         action.add_argument("directory", type=Path)
 
 
+def _map(store, args):
+    canvas = workbench_project_canvas.ProjectCanvas(paths.require_workspace())
+    action = args.map_action
+    if action == "show":
+        return workbench_project_canvas.show(store, canvas)
+    if action == "move":
+        document = {"action": action, "id": args.claim_id, "x": args.x, "y": args.y}
+    else:
+        document = {"action": action, "source": args.source, "target": args.target}
+    return store.transaction("human", lambda: workbench_project_canvas.apply(store, canvas, document), read_only=True)
+
+
 def _query(args):
     with Store() as store:
         action = args.research_action
@@ -167,6 +196,8 @@ def _query(args):
             return research_followup.prepare(store, args.identifier, args.prepare)
         if action == "model-budget":
             return project_budget.command(args, store)
+        if action == "map":
+            return _map(store, args)
         if action == "components":
             return store.query("human", "SELECT * FROM rm.harness_components ORDER BY name, version")
         if action == "basis":

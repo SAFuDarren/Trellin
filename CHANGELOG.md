@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.167
+
+- Use the CLI to read and arrange the local project map.
+
 ## 1.0.166
 
 - Add private result detail for an exact evidence receipt.

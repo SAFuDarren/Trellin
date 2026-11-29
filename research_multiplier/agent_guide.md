@@ -80,6 +80,7 @@ These commands only read. Run them freely.
 | Find the latest verified project archive | `research-multiplier research latest-backup` |
 | Preview a portable research handoff | `research-multiplier research handoff --claim CLAIM_UUID` or `--project`. Export with the confirmed snapshot SHA-256 after the researcher approves its contents and destination. |
 | What is going on in this project? | `research-multiplier research resume --format text` |
+| Read the project map | `research-multiplier research map show` |
 | What waits for the researcher? | `research-multiplier review inbox` |
 | Evidence for one claim | `research-multiplier research evidence CLAIM_ID` |
 | One proof result with its scope | `research-multiplier review packet EVIDENCE_ID` |
@@ -174,6 +175,26 @@ there. Its default is a program-only pass. A restricted scope can use an exact
 configured on-machine model only within the allowance the researcher approves.
 For public intake or a released proof scope, the researcher can select a
 specific Codex or Claude Code model added under **Team → Runtimes**.
+
+## Import results from a paper or notes
+
+1. List the candidate results and their prerequisites in the source. Put Lean
+   definitions in a separate Lake project pinned to the workspace's Lean and
+   Mathlib revisions. Build the imports the propositions need.
+2. Check that each exact proposition elaborates there with its intended
+   parameters and imports. Run `intake preview-target` to check the supported
+   statement syntax before asking to freeze it.
+3. Present each target and proposed basis for the researcher's decisions.
+   Use the target and assumption steps above to freeze and confirm them.
+4. In the same bound workspace, use `research map show` to find the claim UUIDs.
+   Each claim's `uses` lists its recorded prerequisite claim IDs. Use
+   `research map link CLAIM_A CLAIM_B` to add an undirected display link,
+   `research map move CLAIM_ID X Y` to group claims by section with prerequisites
+   above consequences, and `research map unlink CLAIM_A CLAIM_B` to remove a
+   display link. The commands share Workbench's local project settings.
+   Formal dependencies and approvals come from the research records.
+5. Report which results were left out and why, including any pending modelling
+   or interpretation decisions.
 
 ## Offline questions
 

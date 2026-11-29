@@ -89,6 +89,31 @@ research-multiplier doctor
 
 To work with an AI coding agent such as Claude Code or Codex, start it in the project folder. `research init-workspace` and `setup` write an `AGENTS.md` guide there, plus a `CLAUDE.md` that points to it. The guide tells the agent which commands only read, which ones send material to a model, and that every decision you sign stays yours. An edited copy is never overwritten. `research-multiplier agent-guide` prints the current guide, and `agent-guide --install` refreshes an unedited copy after an upgrade.
 
+## Import related results into a bound project
+
+Put Lean definitions in a separate Lake project pinned to the workspace's Lean
+and Mathlib revisions. Check each exact proposition elaborates with the
+intended parameters and imports, then run `intake preview-target` for the
+statement syntax check. Review the exact targets and proposed bases before
+freezing and confirming them. Record any omitted results and choices that need
+further review. [Native Lean setup](lean-core.md#check-a-goal-with-your-native-lean-project)
+
+From the bound project folder, use the claim UUIDs from `research map show` to
+group imported results by section and place prerequisites above consequences.
+From another folder, put `--workspace "PATH"` before `research`.
+
+```sh
+research-multiplier research map show
+research-multiplier research map link CLAIM_A CLAIM_B
+research-multiplier research map move CLAIM_ID 120 80
+research-multiplier research map unlink CLAIM_A CLAIM_B
+```
+
+Positions and undirected display links are stored in the same device settings
+as the Workbench. Each claim's `uses` in `show` lists its recorded prerequisite
+claim IDs when the database supports the dependency index. Formal dependencies
+and approvals come from the research records.
+
 ## Choose your next workflow
 
 - [Set up an existing or new research database](research-foundation.md#set-up-the-workspace) for persistent research scope, evidence and model budgeting.
