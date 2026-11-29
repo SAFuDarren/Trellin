@@ -444,6 +444,39 @@ def canvas_claim_index(store):
     return {"claims": store.query("human", _CANVAS_CLAIMS)}
 
 
+_CANVAS_FOUNDATIONS = """
+    SELECT item.id::text AS version_id, claim.id::text AS claim_id, item.body ->> 'kind' AS kind,
+           coalesce(nullif(item.body ->> 'title', ''), nullif(item.body ->> 'natural', ''), item.logical_key) AS title,
+           item.version, item.version_sha256::text AS sha256,
+           CASE
+               WHEN EXISTS (SELECT FROM rm.formal_item_retirements r WHERE r.version_id = item.id) THEN 'retired'
+               WHEN item.needs_recheck THEN 'stale'
+               ELSE 'current'
+           END AS status
+""" + _CLAIMS_FROM + """
+    CROSS JOIN LATERAL (""" + _CURRENT_PACKET + """) packet
+    CROSS JOIN LATERAL rm.proof_graph_frozen_basis(packet.id) basis
+    JOIN rm.formal_item_status item ON item.id = basis.version_id
+""" + _CLAIMS_VISIBLE + """
+      AND item.body ->> 'kind' IN ('definition', 'hypothesis')
+    ORDER BY item.id, claim.id
+"""
+
+
+def canvas_foundations(store):
+    """Read exact frozen definition and hypothesis versions for the visible claims."""
+    nodes, edges = {}, []
+    for row in store.query("human", _CANVAS_FOUNDATIONS):
+        version_id = row["version_id"]
+        identifier = _id("item", version_id)
+        nodes[identifier] = {
+            "id": identifier, "kind": row["kind"], "title": row["title"], "status": row["status"],
+            "reference": {"basis_version_id": version_id, "version": row["version"], "sha256": row["sha256"]},
+        }
+        edges.append({"source": identifier, "target": row["claim_id"]})
+    return {"nodes": list(nodes.values()), "edges": edges}
+
+
 def visible_claim_ids(store, identifiers):
     """Check only the requested claim IDs against the project graph scope."""
     rows = store.query("human", _VISIBLE_CLAIMS + " AND claim.id = ANY(%s::uuid[])", list(identifiers))

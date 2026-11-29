@@ -95,6 +95,7 @@ _AGENT_WORK_ERRORS = {
 }
 _PROJECT_CANVAS_ROUTE = "/api/project-canvas"
 _PROJECT_CANVAS_CLAIMS = _PROJECT_CANVAS_ROUTE + "/claims"
+_PROJECT_CANVAS_FOUNDATIONS = _PROJECT_CANVAS_ROUTE + "/foundations"
 _PROJECT_CANVAS_ERRORS = {
     "project_canvas.invalid": HTTPStatus.BAD_REQUEST,
     "project_canvas.missing": HTTPStatus.CONFLICT,
@@ -655,6 +656,10 @@ class _Handler(BaseHTTPRequestHandler):
             if route.query:
                 raise _BadRequest("project_canvas.invalid")
             return self.server.read(proof_graph.canvas_claim_index)
+        if route.path == _PROJECT_CANVAS_FOUNDATIONS:
+            if route.query:
+                raise _BadRequest("project_canvas.invalid")
+            return self.server.read(proof_graph.canvas_foundations)
         if route.path == "/api/project-intake/models":
             if route.query:
                 raise _BadRequest("This endpoint does not take parameters.")

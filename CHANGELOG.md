@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.165
+
+- Expose exact frozen definition and hypothesis dependencies for the project canvas.
+
 ## 1.0.164
 
 - Add a named Squad preset and validate recorded Work inputs in its private preview.

@@ -191,6 +191,71 @@ def test_workbench_canvas_links_leave_recorded_proof_dependencies_intact(workben
     assert after["edges"] == before["edges"]
 
 
+def test_canvas_foundations_read_exact_frozen_basis_versions(workbench):
+    server, *_ = workbench
+    canvas = "/api/project-canvas"
+    endpoint = canvas + "/foundations"
+    before = _request(server, "GET", endpoint)
+    proposition = {"lean": {"proposition": "True"}}
+    source_sha = sha256(b"synthetic foundation source").hexdigest()
+
+    def admit(store, key, kind, title, **fields):
+        body = {"kind": kind, "natural": title, "formal": proposition, **fields}
+        item, = store.query("human", "SELECT * FROM rm.propose_formal_item(%s,%s)", key, store.json(body))
+        store.query("human", "SELECT rm.approve_formal_item(%s,%s,%s,%s)",
+                    item["id"], item["version_sha256"], ACTOR, REASON)
+        return item
+
+    def freeze(store, title, *items):
+        versions = [str(item["id"]) for item in items]
+        frame, = store.query("human", "SELECT * FROM rm.create_research_goal(%s)", store.json({
+            "title": title, "domain": "lean-core", "objective": "Check a synthetic basis.",
+            "sensitivity": "restricted", "basis_version_ids": versions,
+        }))
+        store.query("human", "SELECT rm.confirm_research_goal(%s,%s,%s,%s)",
+                    frame["id"], frame["frame_sha256"], ACTOR, REASON)
+        candidate, = store.query("human", "SELECT * FROM rm.propose_research_conjecture(%s,%s)",
+                                 frame["id"], store.json({
+            "statement": "The fixture proposition holds.", "formal": proposition,
+            "provenance": {"kind": "human", "basis_version_ids": versions},
+        }))
+        selected, = store.query("human", "SELECT * FROM rm.select_research_conjecture(%s,%s,%s,%s)",
+                                candidate["id"], candidate["conjecture_sha256"], ACTOR, REASON)
+        return str(selected["claim_id"])
+
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        old = admit(store, "fixture:definition", "definition", "First definition wording.")
+        shared = admit(store, "fixture:hypothesis", "hypothesis", "A shared hypothesis.",
+                       source={"sha256": source_sha})
+        theorem = admit(store, "fixture:theorem", "theorem", "An established theorem.")
+        admit(store, "fixture:unused", "definition", "An unused definition.")
+        first = freeze(store, "First foundation claim", old, shared, theorem)
+        current = admit(store, "fixture:definition", "definition", "Second definition wording.")
+        second = freeze(store, "Second foundation claim", current, shared)
+        store.query("human", "SELECT rm.retire_verification_input(%s,%s,%s)", "source", source_sha, REASON)
+
+    _request(server, "POST", canvas, body={"action": "move", "id": first, "x": 10, "y": 20})
+    saved_canvas = _request(server, "POST", canvas, body={"action": "link", "source": first, "target": second})
+    result = _request(server, "GET", endpoint)
+    node_ids = {node["id"]: node for node in result["nodes"]}
+    assert len(result["nodes"]) == len(node_ids) == len(before["nodes"]) + 3
+    for item, status in ((old, "retired"), (current, "current"), (shared, "stale")):
+        version_id = str(item["id"])
+        assert node_ids[f"item:{version_id}"] == {
+            "id": f"item:{version_id}", "title": item["body"]["natural"], "kind": item["body"]["kind"], "status": status,
+            "reference": {"basis_version_id": version_id, "version": item["version"], "sha256": item["version_sha256"]},
+        }
+    links = {(edge["source"], edge["target"]) for edge in result["edges"]}
+    assert len(result["edges"]) == len(links) == len(before["edges"]) + 4
+    assert links == {(edge["source"], edge["target"]) for edge in before["edges"]} | {
+        (f"item:{old['id']}", first), (f"item:{current['id']}", second),
+        (f"item:{shared['id']}", first), (f"item:{shared['id']}", second),
+    }
+    library = _request(server, "GET", f"/api/library/item?version={old['id']}")
+    assert library["id"] == str(old["id"]) and library["sha256"] == old["version_sha256"]
+    assert _request(server, "GET", canvas) == saved_canvas
+
+
 @pytest.mark.parametrize(("provider", "family"), [("codex-cli", "openai"), ("claude-code", "anthropic")])
 def test_connected_proof_policy_checks_model_scope_and_budget(workbench, monkeypatch, provider, family):
     server, restricted_claim, *_ = workbench
