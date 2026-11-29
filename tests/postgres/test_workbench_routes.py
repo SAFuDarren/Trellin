@@ -774,6 +774,8 @@ def test_legacy_review_keeps_the_original_contract_before_identity(workbench):
     server, _, _, evidence_id = workbench
     inbox = _request(server, "GET", "/api/inbox")
     assert "review_identity" not in inbox
+    evidence = _request(server, "GET", "/api/work-results/evidence")
+    assert evidence["available"] and any(row["evidence_id"] == evidence_id for row in evidence["items"])
     assert any(item["item_id"] == evidence_id for item in inbox["items"])
     body = {"evidence_id": evidence_id, "action": "approve", "reason": REASON}
     _request(server, "POST", "/api/review", body=body, status=400)
@@ -835,3 +837,45 @@ def test_opted_in_stream_notifies_lease_expiry_without_advancing_the_cursor(work
         assert _request(server, "GET", "/api/inbox")["workspace_events"]["cursor"] == head
     finally:
         clock.close()
+
+
+def test_evidence_results_keep_exact_scope_review_and_recheck_history(workbench, monkeypatch):
+    server, replacement, _, evidence_id = workbench
+    endpoint = "/api/work-results/evidence"
+    snapshot = _request(server, "GET", endpoint)
+    assert snapshot["available"] and snapshot["counts"] == {"attached": 1, "historical": 0, "unplaced": 0}
+    original, = snapshot["items"]
+    claim_id = original["claim_id"]
+    assert original["evidence_id"] == evidence_id and not original["needs_recheck"]
+    assert original["review_status"] == "pending" and original["review_id"] is None
+    assert original["placement"] == {"status": "attached", "reason": "frozen_claim", "node_id": "goal:" + claim_id}
+    graph = _request(server, "GET", "/api/graph?claim=" + claim_id)
+    assert original["placement"]["node_id"] in {node["id"] for node in graph["nodes"]}
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        record, = store.query("human", """
+            SELECT e.artifact_sha256, e.issuance_sha256, e.attempt_id::text, e.verdict, e.diff_status,
+                   e.verifier_name, e.verifier_version, c.contract_sha256
+            FROM rm.evidence e JOIN rm.claims c ON (c.id, c.contract_sha256) = (e.claim_id, e.contract_sha256)
+            WHERE e.id = %s
+        """, evidence_id)
+        assert record == {key: original[key] for key in record}
+        decision = store.review(evidence_id, "return", ACTOR, REASON)
+        store.query("human", "SELECT rm.retire_verification_input('source',%s,%s)", original["artifact_sha256"], REASON)
+        store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s,%s)", claim_id, ACTOR, REASON, replacement)
+    result = _request(server, "GET", endpoint)
+    item, = result["items"]
+    assert result["counts"] == {"attached": 0, "historical": 1, "unplaced": 0}
+    assert item["placement"] == {"status": "historical", "reason": "superseded", "node_id": None}
+    assert item["needs_recheck"] and item["review_status"] == "returned"
+    assert item["review_id"] == str(decision) and item["reviewed_by"] == ACTOR and item["reviewed_at"]
+    assert {key: item[key] for key in record} == record
+    with WorkbenchServer(server.workspace, port=0) as reopened:
+        thread = Thread(target=reopened.serve_forever, daemon=True)
+        thread.start()
+        try:
+            assert _request(reopened, "GET", endpoint) == result
+        finally:
+            reopened.shutdown()
+            thread.join()
+    monkeypatch.setenv("RM_HUMAN_DSN", os.environ["RM_AGENT_DSN"])
+    assert _request(server, "GET", endpoint, status=404) == {"error": "Research record unavailable in this project."}

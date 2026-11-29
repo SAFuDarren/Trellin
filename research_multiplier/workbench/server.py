@@ -48,6 +48,7 @@ _SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 _SECTIONS = {
     "/api/inbox": workbench_sections.inbox,
     "/api/work-results": workbench_results.list_results,
+    "/api/work-results/evidence": workbench_results.list_evidence,
     "/api/decision-records": workbench_sections.decision_records,
     "/api/library": workbench_sections.library,
     "/api/team": workbench_sections.team,
