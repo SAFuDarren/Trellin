@@ -305,9 +305,14 @@ def restore(source, workspace, *, pg_bin=None):
             if str(restored) != manifest["database_id"]:
                 raise ValueError("Restored database identity differs from the checked archive.")
         upgrade(dsn)
-        with _connect(dsn) as connection:
-            identity, = connection.execute("SELECT rm.reidentify_restored_database(%s,%s)",
-                                           (restored, paths.ensure_workspace_id(staging))).fetchone()
+        with _connect(dsn) as connection, connection.transaction():
+            expected_workspace = UUID(manifest["workspace_id"]) if "workspace_id" in manifest else None
+            identity, = connection.execute(
+                "SELECT rm.reidentify_verified_archive(%s,%s,%s)",
+                (restored, expected_workspace, paths.ensure_workspace_id(staging)),
+            ).fetchone()
+            if identity is None:
+                raise ValueError("Restored workspace identity differs from the checked archive.")
             local_user = connection.execute("SELECT id FROM rm.current_local_user()").fetchone()
         paths.bind_database(staging, identity)
         if local_user:

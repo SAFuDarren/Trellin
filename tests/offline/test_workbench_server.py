@@ -639,11 +639,11 @@ def test_versioned_claims_errors_redact_diagnostics(server, monkeypatch, capsys,
     assert "private DSN fixture" not in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("installed", [True, False])
-def test_versioned_agent_work_matches_legacy_without_waking_worker(agent_work_polling, capsys, installed):
+@pytest.mark.parametrize(("installed", "archived"), [(True, False), (True, True), (False, False)])
+def test_versioned_agent_work_matches_legacy_without_waking_worker(agent_work_polling, capsys, installed, archived):
     server, store = agent_work_polling
     store.workspace_id = uuid4()
-    task_id, agent_id = str(uuid4()), str(uuid4())
+    task_id, agent_id, origin = str(uuid4()), str(uuid4()), str(uuid4())
     date = "2026-01-01T00:00:00Z"
     sql_reads = []
     wakeups = []
@@ -664,6 +664,7 @@ def test_versioned_agent_work_matches_legacy_without_waking_worker(agent_work_po
                 "instructions": "Fixture instructions",
             },
             "state": "queued", "created_at": date, "updated_at": date, "attempt": None,
+            **({"archived_workspace_id": origin} if archived else {}),
         }]}]
 
     store.transaction = transaction
@@ -684,7 +685,7 @@ def test_versioned_agent_work_matches_legacy_without_waking_worker(agent_work_po
 
     previous, legacy = request(server, "GET", "/api/agent-work")
     assert previous.status == 200
-    assert len(wakeups) == int(installed)
+    assert len(wakeups) == int(installed and not archived)
     snapshot = json.loads(payload)
     assert snapshot == {"items": json.loads(legacy)["tasks"], "next_cursor": None, "available": installed}
     assert [task["id"] for task in snapshot["items"]] == ([task_id] if installed else [])

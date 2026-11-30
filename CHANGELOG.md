@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.172
+
+- Recover prior Work, Squad runs, exact deliveries and reviews in a restored project. Keep archived assignments read-only and require a new approval for new work.
+
 ## 1.0.171
 
 - Run approved Squad Work through execution, exact review and one bounded rework, with durable progress and explicit recovery for uncertain model calls.
