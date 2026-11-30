@@ -25,6 +25,8 @@ READ_RUN = "SELECT rm.read_squad_run(%s)"
 DUE = "SELECT rm.due_squad_runs(10)"
 WAKE = "SELECT rm.next_squad_wakeup()"
 CONTEXT = "a" * 64
+BILLING_ROUTE = {"provider": "fixture", "model": "fixture", "family": "fixture",
+                 "endpoint": "https://primary.invalid", "adapter": None, "binary": None}
 
 
 def authorization(human, workspace):
@@ -50,6 +52,7 @@ def authorization(human, workspace):
             "execution_version": 1, "receipt_version": 1,
             "tools": ["read_work", "read_input_pins", "read_delivery"],
             "request_sha256": fingerprint([str(run_id), role]),
+            "billing_route_sha256": fingerprint(BILLING_ROUTE),
             "instructions": direction["deliverable"], "criteria": direction["acceptance_criteria"],
             "title": direction["title"], "external": False,
             "limits": {"wall_seconds": 30, "max_output_tokens": 250, "output_token_limit_enforced": True},
@@ -90,6 +93,9 @@ def test_automatic_exact_handoffs_and_one_report(project):
     workspace, logins, _, human, scheduler = project
     run_id, plan, scopes = authorization(human, workspace)
     request = (run_id, Jsonb(plan), Jsonb(scopes))
+    bad_scope = {**scopes, "executor": {**scopes["executor"], "billing_route_sha256": "invalid"}}
+    with pytest.raises(psycopg.errors.InvalidParameterValue):
+        value(human, APPROVE, run_id, Jsonb(plan), Jsonb(bad_scope))
     approved = value(human, APPROVE, *request)
     assert value(human, APPROVE, *request) == approved
     with pytest.raises(psycopg.errors.UniqueViolation):
@@ -104,10 +110,11 @@ def test_automatic_exact_handoffs_and_one_report(project):
         value(scheduler, SUBMIT, uuid4(), spec())
 
     previous = previous_id = None
-    rate = Jsonb({"provider": "fixture", "model": "fixture"})
+    alternate_route = {**BILLING_ROUTE, "endpoint": "https://alternate.invalid"}
     value(human, "SELECT rm.set_project_model_limit(%s,%s,%s)", 50, "researcher", "Test run allowance")
-    value(human, "SELECT rm.set_project_model_tariff(%s,%s,%s,%s,%s,%s,%s)",
-          CONTEXT, rate, 10, 1000, 250, "researcher", "Test rate")
+    for route in (BILLING_ROUTE, alternate_route):
+        value(human, "SELECT rm.set_project_model_tariff(%s,%s,%s,%s,%s,%s,%s)",
+              fingerprint(route), Jsonb(route), 10, 1000, 250, "researcher", "Test rate")
     for index, (stage, verdict) in enumerate([("execute", None), ("review", "return"),
                                               ("rework", None), ("review-rework", "accept")], 1):
         # Two independently authenticated scheduler sessions race on one logical transition.
@@ -130,10 +137,18 @@ def test_automatic_exact_handoffs_and_one_report(project):
         assert value(scheduler, CLAIM, uuid4(), 60) is None
         with pytest.raises(psycopg.errors.CheckViolation):
             value(scheduler, SEND, run_id, stage, worker, None)
+        dispatch_count = "SELECT count(*) FROM rm.project_model_dispatches"
+        reservations_before = value(human, dispatch_count)
+        with pytest.raises(psycopg.errors.CheckViolation), scheduler.transaction():
+            other = value(scheduler, "SELECT rm.reserve_project_model(%s,%s,%s,%s,%s)",
+                          fingerprint(alternate_route), "agent_work", 700, 250, True)
+            value(scheduler, SEND, run_id, stage, worker, other)
+        assert value(human, dispatch_count) == reservations_before
         with scheduler.transaction():
             reservation = value(scheduler, "SELECT rm.reserve_project_model(%s,%s,%s,%s,%s)",
-                                CONTEXT, "agent_work", 700, 250, True)
+                                fingerprint(BILLING_ROUTE), "agent_work", 700, 250, True)
             assert value(scheduler, SEND, run_id, stage, worker, reservation) is True
+        assert value(human, dispatch_count) == reservations_before + 1
         assert value(scheduler, SEND, run_id, stage, worker, reservation) is False
         delivery = str(index) * 64
         with pytest.raises(psycopg.errors.CheckViolation):

@@ -175,7 +175,7 @@ BEGIN
         profile := plan->'roles'->role_name;
         scope := scopes->role_name;
         IF jsonb_typeof(profile) IS DISTINCT FROM 'object' OR jsonb_typeof(scope) IS DISTINCT FROM 'object'
-            OR NOT (scope ?& ARRAY['execution_version','receipt_version','tools','request_sha256','instructions','criteria',
+            OR NOT (scope ?& ARRAY['execution_version','receipt_version','tools','request_sha256','billing_route_sha256','instructions','criteria',
                                   'connection','title','mode','agent_name','agent_id','agent_revision','external','limits'])
             OR scope ?| ARRAY['predecessor_id','predecessor_sha256','context_sha256']
             OR scope->>'mode' IS DISTINCT FROM (CASE role_name WHEN 'executor' THEN 'draft' ELSE 'review' END)
@@ -188,6 +188,8 @@ BEGIN
             OR coalesce(scope#>>'{connection,fingerprint}','') !~ '^[0-9a-f]{64}$'
             OR scope#>>'{connection,fingerprint}' IS DISTINCT FROM profile->>'connection_fingerprint'
             OR coalesce(scope->>'request_sha256','') !~ '^[0-9a-f]{64}$'
+            OR jsonb_typeof(scope->'billing_route_sha256') IS DISTINCT FROM 'string'
+            OR coalesce(scope->>'billing_route_sha256','') !~ '^[0-9a-f]{64}$'
             OR scope->>'title' IS DISTINCT FROM offer.direction->>'title'
             OR scope->>'instructions' IS DISTINCT FROM offer.direction->>'deliverable'
             OR scope->>'criteria' IS DISTINCT FROM offer.direction->>'acceptance_criteria'
@@ -329,6 +331,7 @@ BEGIN
         WHERE d.id = reservation AND d.service = 'agent_work' AND d.authenticated_role = session_user
           AND d.xmin = pg_current_xact_id()::xid
           AND d.output_token_cap = (i.spec#>>'{limits,max_output_tokens}')::integer
+          AND t.route_sha256 = i.spec->>'billing_route_sha256'
           AND t.route->>'provider' = i.spec#>>'{connection,provider}' AND t.route->>'model' = i.spec#>>'{connection,model}'
     ) THEN
         RAISE EXCEPTION 'Squad reservation scope differs' USING ERRCODE = '23514';

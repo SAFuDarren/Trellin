@@ -210,6 +210,7 @@ class SquadRuns:
                 "mode": "review" if role == "reviewer" else "draft", "title": direction["title"],
                 "instructions": direction["deliverable"], "criteria": direction["acceptance_criteria"],
                 "connection": identity, "external": not config.private, "limits": _limits(config),
+                "billing_route_sha256": fingerprint(project_budget.route(config)),
             }
         return plan, scopes, direction, instructions
 
