@@ -1,5 +1,7 @@
 """Project-level monetary reservations shared by structured model adapters."""
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal
 import os
 
@@ -9,6 +11,19 @@ from research_multiplier.storage.postgres import DatabaseOperationError, Store
 from research_multiplier.protocol.serialization import fingerprint
 
 _ROLES = ("agent", "scheduler", "verifier", "human")
+
+
+_submission = ContextVar("model_submission", default=None)
+
+
+@contextmanager
+def before_submission(commit):
+    """Commit an authorized logical call in the reservation transaction before transport."""
+    token = _submission.set(commit)
+    try:
+        yield
+    finally:
+        _submission.reset(token)
 
 
 def route(config):
@@ -27,7 +42,10 @@ def micros(amount):
 
 
 def reserve(config, service, request):
+    commit = _submission.get()
     if paths.database_id(paths.active_workspace()) is None:
+        if commit is not None:
+            raise ModelFailure("configuration", "Bind a workspace before submitting authorized Work.")
         return None
     role = next((name for name in _ROLES if os.environ.get(f"RM_{name.upper()}_DSN")), None)
     if role is None:
@@ -35,9 +53,18 @@ def reserve(config, service, request):
     input_bytes = sum(len(message["content"].encode("utf-8")) for message in request["messages"])
     try:
         with Store() as store:
-            return store.query(role, "SELECT rm.reserve_project_model(%s,%s,%s,%s,%s) AS id",
-                               fingerprint(route(config)), service, input_bytes, request["budget"]["max_tokens"],
-                               request["parameters"]["output_token_limit_enforced"])[0]["id"]
+            def allocate():
+                reservation = store.query(role, "SELECT rm.reserve_project_model(%s,%s,%s,%s,%s) AS id",
+                                          fingerprint(route(config)), service, input_bytes, request["budget"]["max_tokens"],
+                                          request["parameters"]["output_token_limit_enforced"])[0]["id"]
+                if commit is not None:
+                    commit(store, reservation)
+                return reservation
+
+            if commit is None:
+                return allocate()
+            role = "scheduler"
+            return store.transaction(role, allocate)
     except DatabaseOperationError as error:
         if error.state == "RMB02":
             raise ModelFailure("project_budget_exhausted", "The monthly project model allowance is exhausted.") from None

@@ -6,7 +6,8 @@ import shutil
 
 from research_multiplier.policy import project_budget
 from research_multiplier.workflows import (proof_graph, research_review, workbench_activity, workbench_clarification,
-                                          workbench_goal_review, workbench_guidance, workbench_review, workspace_events)
+                                          workbench_goal_review, workbench_guidance, workbench_review,
+                                          workbench_squad_runs, workspace_events)
 
 _MAX_THREAD_CLAIMS = 30
 _MAX_THREAD_EVENTS = 40
@@ -26,6 +27,12 @@ WHERE evidence.id = ANY(%s::uuid[])
 def inbox(store):
     """Review items with their claim and, when recorded, the checked declaration."""
     items = research_review.inbox(store, None, 200)
+    identity = workbench_review.capability(store)
+    if identity.get("review_identity", {}).get("display_name"):
+        squad_decisions = workbench_squad_runs.decision_items(store)
+        if squad_decisions:
+            items = sorted([*items, *squad_decisions],
+                           key=lambda row: (row["priority"], row["waiting_since"], row["kind"], str(row["item_id"])))[:200]
     titles = {claim["id"]: claim["title"] for claim in proof_graph.claims(store)}
     evidence_ids = [item["item_id"] for item in items if item["kind"] == "review_evidence"]
     results = {row["id"]: row for row in store.query("human", _REVIEW_RESULTS, evidence_ids)} if evidence_ids else {}
@@ -34,7 +41,6 @@ def inbox(store):
         item["claim_title"] = titles.get(claim)
         if item["kind"] == "review_evidence" and (result := results.get(item["item_id"])):
             item["detail"] = {**item["detail"], **{key: value for key, value in result.items() if key != "id" and value}}
-    identity = workbench_review.capability(store)
     result = {"items": items, **identity, **workspace_events.capability(store),
               **workbench_clarification.capability(store)}
     if identity:

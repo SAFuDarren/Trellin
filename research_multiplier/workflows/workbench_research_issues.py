@@ -210,6 +210,20 @@ def read_offer(store, offer_id, current_observations):
     return receipt
 
 
+def verified_offer(store, offer_id, resolve_inputs):
+    """Resolve only the authorized pins again before a model is sent the Work."""
+    receipt = read_offer_status(store, offer_id, lambda: None)
+    receipt.pop("input_status")
+    pins = receipt["inputs"]
+    if pins:
+        report = resolve_inputs([pin["reference_id"] for pin in pins])
+        _require_ready(_inputs_status(pins, store.workspace_id, _observed_files(store.workspace_id, report)))
+    note = receipt["direction"]["proof_note"]
+    if note is not None and _from_note(store, note) != receipt["direction"]["question"]:
+        raise ResearchIssuePreviewError("research_issue.stale")
+    return receipt
+
+
 def proof_note_status(store, note):
     if note is None:
         return "not_pinned"

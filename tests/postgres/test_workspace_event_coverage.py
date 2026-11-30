@@ -40,6 +40,7 @@ SUPPORTING_RELATIONS = {
     "research_goal_basis_bindings": "written with the captured selection and packet",
     "research_plan_dependencies": "written with the captured plan",
     "route_condition_disposition_fences": "concurrency fence alongside a condition resolution",
+    "squad_run_steps": "stage receipt written with the captured run transition or Agent Work submission",
     "workspace_event_heads": "event sequence state",
     "workspace_events": "event log itself",
 }

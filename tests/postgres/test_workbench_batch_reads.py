@@ -2,6 +2,7 @@
 """Verify batched workbench reads against disposable PostgreSQL databases."""
 
 from contextlib import contextmanager
+from contextvars import ContextVar
 import os
 from threading import Thread
 
@@ -83,16 +84,27 @@ def test_batch_project_reads_keep_limits_projection_and_access(tmp_path, monkeyp
         assert len(visible) == 43
         with running_server(workspace) as server:
             queries = []
+            in_request = ContextVar("batch_read_request", default=False)
             original_query = Store.query
+            original_read = WorkbenchServer.read
+
+            def read(server, action, *values):
+                token = in_request.set(True)
+                try:
+                    return original_read(server, action, *values)
+                finally:
+                    in_request.reset(token)
 
             def counted(store, role, statement, *values):
-                if not queries:
-                    assert original_query(store, "human", "SHOW transaction_read_only") == [
-                        {"transaction_read_only": "on"},
-                    ]
-                queries.append(role)
+                if in_request.get():
+                    if not queries:
+                        assert original_query(store, "human", "SHOW transaction_read_only") == [
+                            {"transaction_read_only": "on"},
+                        ]
+                    queries.append(role)
                 return original_query(store, role, statement, *values)
 
+            monkeypatch.setattr(WorkbenchServer, "read", read)
             monkeypatch.setattr(Store, "query", counted)
             threads = _request(server, "GET", "/api/threads")["threads"]
             assert 1 <= len(queries) <= 5 and set(queries) == {"human"}

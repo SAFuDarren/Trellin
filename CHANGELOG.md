@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.171
+
+- Run approved Squad Work through execution, exact review and one bounded rework, with durable progress and explicit recovery for uncertain model calls.
+
 ## 1.0.170
 
 - Add a repeatable evidence-history benchmark and a small PostgreSQL regression for the existing results list.
