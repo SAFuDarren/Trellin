@@ -545,33 +545,55 @@ def test_storage_preview_translates_the_exact_confirmation_token(tmp_path):
     }
 
 
-@pytest.mark.parametrize("fails_at", ["backup", "verify"])
-def test_project_upgrade_does_not_run_migration_without_a_verified_backup(
-    monkeypatch, bound_workspace, capsys, fails_at,
+def _locked_upgrade_fixture(monkeypatch, workspace, states, lineage, apply):
+    owner = "postgresql://selected/fixture"
+    monkeypatch.setenv("RM_MIGRATION_DSN", owner)
+    connection = object()
+    versions = iter(states)
+
+    def status(active, selected):
+        assert active is connection and selected == paths.require_workspace() == workspace
+        assert paths.strict_workspace()
+        return next(versions)
+
+    def upgrade(dsn, target, *, locked_upgrade):
+        assert (dsn, target) == (owner, lineage[0])
+        locked_upgrade(connection, apply)
+
+    def packaged_revisions(floor):
+        assert floor == "0070"
+        return lineage
+
+    monkeypatch.setattr(desktop_workspace, "_upgrade_status", status)
+    monkeypatch.setattr(desktop_workspace, "_verify_upgrade_human", lambda selected: None)
+    monkeypatch.setattr(desktop_workspace.migrate, "migration_lineage", packaged_revisions)
+    monkeypatch.setattr(desktop_workspace.migrate, "upgrade", upgrade)
+    return owner
+
+
+@pytest.mark.parametrize("fails_at", ["backup", "verify", "workspace"])
+def test_project_upgrade_does_not_apply_without_a_verified_backup(
+    monkeypatch, bound_workspace, tmp_path, capsys, fails_at,
 ):
-    saved_owner = "postgresql://selected/fixture"
-    _save_login(bound_workspace, RM_HUMAN_DSN="service=selected-human", RM_MIGRATION_DSN=saved_owner)
+    def apply():
+        pytest.fail("Upgrade wrote migrations without verifying a project backup.")
+
+    owner = _locked_upgrade_fixture(monkeypatch, bound_workspace, ["0084"], ("0085", "0084", "0070"), apply)
+    _save_login(bound_workspace, RM_HUMAN_DSN="service=selected-human", RM_MIGRATION_DSN=owner)
     monkeypatch.setenv("RM_MIGRATION_DSN", "postgresql://inherited/another-workspace")
     monkeypatch.setattr(sys, "argv", ["desktop", "--upgrade-project", str(bound_workspace)])
-
-    def status(dsn, workspace):
-        assert dsn == saved_owner
-        assert workspace == paths.require_workspace() == bound_workspace
-        assert paths.strict_workspace()
-        return "0081", False
-
-    def migration(*_):
-        pytest.fail("Upgrade ran without verifying a project backup.")
+    archive = tmp_path / "archive"
+    paths.initialize_workspace(archive / "project")
 
     def backup_failure(*_):
         raise ValueError("private fixture diagnostics")
 
-    monkeypatch.setattr(desktop_workspace, "_upgrade_status", status)
-    monkeypatch.setattr(desktop_workspace.migrate, "migration_url", lambda dsn: dsn)
-    monkeypatch.setattr(desktop_workspace.migrate, "migration_head", lambda: "0085")
-    monkeypatch.setattr(desktop_workspace.migrate, "upgrade", migration)
-    monkeypatch.setattr(desktop_workspace.project_archive, "backup", lambda: {"directory": "/fixture/archive"})
-    monkeypatch.setattr(desktop_workspace.project_archive, fails_at, backup_failure)
+    monkeypatch.setattr(desktop_workspace.project_archive, "backup", lambda: {"directory": str(archive)})
+    monkeypatch.setattr(desktop_workspace.project_archive, "verify", lambda _: {
+        "directory": str(archive), "schema_revision": "0084", "database_id": str(paths.database_id(bound_workspace)),
+    })
+    if fails_at != "workspace":
+        monkeypatch.setattr(desktop_workspace.project_archive, fails_at, backup_failure)
 
     assert desktop.main() == 2
     captured = capsys.readouterr()
@@ -579,27 +601,44 @@ def test_project_upgrade_does_not_run_migration_without_a_verified_backup(
     assert json.loads(captured.out) == {"version": 1, "status": "error", "code": "upgrade-backup"}
 
 
-def test_project_upgrade_from_agent_work_adds_offers_after_backup(monkeypatch, bound_workspace):
-    owner = "postgresql://selected/fixture"
-    monkeypatch.setenv("RM_MIGRATION_DSN", owner)
-    states = iter([("0084", False), ("0085", True)])
-    monkeypatch.setattr(desktop_workspace, "_upgrade_status", lambda *_: next(states))
-    monkeypatch.setattr(desktop_workspace.migrate, "migration_url", lambda dsn: dsn)
-    monkeypatch.setattr(desktop_workspace.migrate, "migration_head", lambda: "0085")
+@pytest.mark.parametrize(("source", "target"), [("0084", "0085"), ("0085", "next_schema")])
+def test_project_upgrade_uses_packaged_head_after_verified_backup(monkeypatch, bound_workspace, source, target):
     steps = []
+    _locked_upgrade_fixture(monkeypatch, bound_workspace, [source, target], (target, source, "0070"),
+                            lambda: steps.append("applied"))
 
-    def verify(archive):
-        assert archive == "/fixture/archive"
+    def verify(workspace, revision):
+        assert (workspace, revision) == (bound_workspace, source)
         steps.append("verified")
-        return {"schema_revision": "0084", "database_id": str(paths.database_id(bound_workspace))}
+        return "/fixture/archive"
 
-    def migrate(dsn, target):
-        assert (dsn, target) == (owner, "0085")
-        steps.append("upgraded")
-
-    monkeypatch.setattr(desktop_workspace.project_archive, "backup", lambda: {"directory": "/fixture/archive"})
-    monkeypatch.setattr(desktop_workspace.project_archive, "verify", verify)
-    monkeypatch.setattr(desktop_workspace.migrate, "upgrade", migrate)
+    monkeypatch.setattr(desktop_workspace, "_verified_upgrade_backup", verify)
     with paths.use_workspace(bound_workspace, strict=True):
         assert desktop_workspace.upgrade_project_database(bound_workspace) == "/fixture/archive"
-    assert steps == ["verified", "upgraded"]
+    assert steps == ["verified", "applied"]
+
+
+@pytest.mark.parametrize("revision", ["0085", "future_schema", "some_other_branch", "0069", None])
+def test_current_or_unsupported_project_has_no_backup_or_schema_writes(monkeypatch, bound_workspace, revision):
+    def unexpected(*_):
+        pytest.fail("Inspection of this revision cannot archive or change the project.")
+
+    _locked_upgrade_fixture(monkeypatch, bound_workspace, [revision], ("0085", "0084", "0070"), unexpected)
+    monkeypatch.setattr(desktop_workspace, "_verified_upgrade_backup", unexpected)
+    with paths.use_workspace(bound_workspace, strict=True):
+        if revision == "0085":
+            assert desktop_workspace.upgrade_project_database(bound_workspace) is None
+        else:
+            with pytest.raises(desktop_workspace.WorkspaceUpgradeError, match="upgrade-unsupported"):
+                desktop_workspace.upgrade_project_database(bound_workspace)
+
+
+def test_wrong_result_revision_fails_before_the_migration_transaction_commits(monkeypatch, bound_workspace):
+    steps = []
+    _locked_upgrade_fixture(monkeypatch, bound_workspace, ["0085", "0085"], ("next_schema", "0085", "0070"),
+                            lambda: steps.append("applied"))
+    monkeypatch.setattr(desktop_workspace, "_verified_upgrade_backup", lambda *_: "/fixture/archive")
+    with paths.use_workspace(bound_workspace, strict=True):
+        with pytest.raises(desktop_workspace.WorkspaceUpgradeError, match="upgrade-failed"):
+            desktop_workspace.upgrade_project_database(bound_workspace)
+    assert steps == ["applied"]
