@@ -13,7 +13,7 @@ func displayProjectName(_ name: String) -> String {
 
 @main
 final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate,
-                     WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSWindowDelegate {
+                     WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSWindowDelegate, NSMenuItemValidation {
     private static let windowSurface = WorkbenchTokens.rail
     private let defaults = UserDefaults.standard
     private let bridge = "trellinPosition"
@@ -43,6 +43,10 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
 
     private var canPresent: Bool {
         !starting && !resolvingProject && !storageBusy && !storageSettings.busy && window.attachedSheet == nil
+    }
+
+    private var workspaceForUpgrade: URL? {
+        canPresent && serverURL != nil ? requested : nil
     }
 
     private var runtime: URL? {
@@ -106,6 +110,11 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         project.target = self
         let choose = fileMenu.addItem(withTitle: localized("choose"), action: #selector(chooseWorkspace), keyEquivalent: "o")
         choose.target = self
+        fileMenu.addItem(.separator())
+        let upgrade = fileMenu.addItem(withTitle: localized("upgrade.menu"), action: #selector(confirmProjectUpgrade),
+                                       keyEquivalent: "")
+        upgrade.target = self
+        fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: localized("close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = fileMenu
         menu.addItem(fileItem)
@@ -183,15 +192,23 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         else { perform() }
     }
 
-    private func confirmProjectUpgrade() {
-        guard canPresent, let workspace = requested, let runtime else { return }
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(confirmProjectUpgrade) {
+            return workspaceForUpgrade != nil && runtime != nil
+        }
+        return true
+    }
+
+    @objc private func confirmProjectUpgrade() {
+        guard let workspace = workspaceForUpgrade, let worker = child, let runtime else { return }
         let sheet = NSAlert()
         sheet.messageText = localized("upgrade.confirm.title")
         sheet.informativeText = String(format: localized("upgrade.confirm.detail"), workspace.path)
         sheet.addButton(withTitle: localized("cancel"))
         sheet.addButton(withTitle: localized("upgrade.action"))
-        sheet.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertSecondButtonReturn, let self, self.requested == workspace else { return }
+        sheet.beginSheetModal(for: window) { [weak self, weak worker] response in
+            guard response == .alertSecondButtonReturn, let self, let worker,
+                  self.child === worker, self.requested == workspace else { return }
             self.upgradeProject(workspace, runtime: runtime)
         }
     }

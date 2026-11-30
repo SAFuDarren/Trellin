@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.173
+
+- Expose the verified project backup and upgrade in Trellin’s native File menu.
+
 ## 1.0.172
 
 - Recover prior Work, Squad runs, exact deliveries and reviews in a restored project. Keep archived assignments read-only and require a new approval for new work.
