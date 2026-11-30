@@ -1,6 +1,6 @@
 """Project recorded deliveries and evidence using their exact workspace references."""
 
-from . import proof_graph
+from . import proof_graph, workbench_research_issues
 from .workbench_agent_work import read_task_rows
 
 
@@ -94,6 +94,11 @@ def _evidence_installed(store):
     """)[0]["installed"]
 
 
+def _selected_evidence(store, evidence_id):
+    rows = store.query("human", _EVIDENCE + " WHERE e.id = %s", evidence_id)
+    return _evidence_record(rows[0]) if rows else None
+
+
 def list_evidence(store):
     """Read every recorded evidence version, independently of the Agent task or map window."""
     counts = {"attached": 0, "historical": 0, "unplaced": 0}
@@ -157,10 +162,9 @@ def evidence_detail(store, evidence_id):
     """Open one recorded receipt and its frozen scope using only authorized database records."""
     if not _evidence_installed(store):
         return {"available": False, "receipt": None}
-    rows = store.query("human", _EVIDENCE + " WHERE e.id = %s", evidence_id)
-    if not rows:
+    receipt = _selected_evidence(store, evidence_id)
+    if receipt is None:
         return None
-    receipt = _evidence_record(rows[0])
     scopes = store.query("human", _FROZEN_SCOPE, receipt["lean_check_id"], evidence_id,
                          receipt["claim_id"], receipt["contract_sha256"])
     scope = scopes[0] if scopes else None
@@ -168,3 +172,48 @@ def evidence_detail(store, evidence_id):
     literature = _result_literature(store, receipt["claim_id"], evidence_id) if scope else None
     return {"available": True, "receipt": receipt, "frozen_scope": scope, "check": checked,
             "source_fidelity": {"status": "not_recorded"}, "literature": literature}
+
+
+def _contextual_placement(offer, receipt):
+    if receipt is None:
+        return "unresolved", "evidence_unavailable"
+    recorded = receipt["placement"]
+    if offer["claim_id"] is None:
+        return "unresolved", "offer_claim_unbound"
+    if offer["claim_id"] != str(receipt["claim_id"]):
+        return "unresolved", "claim_mismatch"
+    if recorded["status"] == "historical":
+        return "historical", recorded["reason"]
+    if recorded["status"] == "unplaced":
+        return "unresolved", recorded["reason"]
+    if receipt["needs_recheck"]:
+        return "needs_recheck", "evidence_needs_recheck"
+    if offer["input_status"] != "ready":
+        if offer["input_status"] == "needs_recheck":
+            return "needs_recheck", "input_changed"
+        return "unresolved", "source_unavailable"
+    if offer["proof_note_status"] == "needs_recheck":
+        return "needs_recheck", "proof_note_changed"
+    if offer["proof_note_status"] == "unavailable":
+        return "unresolved", "proof_note_unavailable"
+    if offer["proof_note"] and offer["proof_note"]["node_id"] != recorded["node_id"]:
+        return "unresolved", "node_mismatch"
+    return "candidate", "shared_frozen_claim"
+
+
+def placement_preview(store, offer_id, evidence_id, current_observations):
+    """Compare explicit record identities without attributing a delivery or adopting evidence."""
+    selected = workbench_research_issues.read_offer_status(store, offer_id, current_observations)
+    direction = selected["direction"]
+    note = direction["proof_note"]
+    offer = {"id": selected["id"], "claim_id": direction["claim_id"], "proof_note": note,
+             "proof_note_status": workbench_research_issues.proof_note_status(store, note),
+             "inputs": selected["inputs"], "input_status": selected["input_status"]}
+    receipt = _selected_evidence(store, evidence_id) if _evidence_installed(store) else None
+    status, reason = _contextual_placement(offer, receipt)
+    return {"offer": offer, "evidence_id": evidence_id, "receipt": receipt,
+            "placement": {"status": status, "reason": reason},
+            "proposal": {"kind": "contextual_attachment", "offer_id": offer_id,
+                         "claim_id": receipt["claim_id"], "contract_sha256": receipt["contract_sha256"],
+                         "node_id": receipt["placement"]["node_id"], "evidence_id": evidence_id}
+            if status == "candidate" else None}

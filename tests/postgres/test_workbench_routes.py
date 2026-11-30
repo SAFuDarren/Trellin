@@ -7,6 +7,7 @@ from importlib.resources import files
 import json
 import os
 from threading import Thread
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -843,6 +844,8 @@ def test_legacy_review_keeps_the_original_contract_before_identity(workbench):
     assert evidence["available"] and any(row["evidence_id"] == evidence_id for row in evidence["items"])
     detail = _request(server, "GET", "/api/work-results/evidence/detail?evidence=" + evidence_id)
     assert detail["receipt"]["evidence_id"] == evidence_id and detail["frozen_scope"]["statement"]
+    preview = f"/api/work-results/placement-preview?offer={uuid4()}&evidence={evidence_id}"
+    assert _request(server, "GET", preview, status=403) == {"error": "research_issue.identity_required"}
     assert any(item["item_id"] == evidence_id for item in inbox["items"])
     body = {"evidence_id": evidence_id, "action": "approve", "reason": REASON}
     _request(server, "POST", "/api/review", body=body, status=400)
@@ -1010,3 +1013,71 @@ def test_evidence_detail_scopes_literature_to_its_recorded_result(workbench, tmp
     assert withdrawn["literature"]["reviews"][0]["status"] == "needs_review"
     assert withdrawn["literature"]["claim_sources"][0]["retired"]
     assert withdrawn["receipt"] == selected["receipt"]
+
+
+def test_placement_preview_tracks_exact_work_note_inputs_and_evidence(workbench, monkeypatch):
+    server, other_claim, _, evidence = workbench
+    workspace_id = str(paths.workspace_id(server.workspace))
+    receipt = _request(server, "GET", "/api/work-results/evidence/detail?evidence=" + evidence)["receipt"]
+    claim, node = receipt["claim_id"], receipt["placement"]["node_id"]
+    graph_path = "/api/graph?claim=" + claim
+    graph = _request(server, "GET", graph_path)
+    reference = str(uuid4())
+    pin = {"reference_id": reference, "sha256": "b" * 64}
+    observations = {"source_id": workspace_id, "revision": str(uuid4()), "status": "available",
+                    "files": [{**pin, "status": "available"}]}
+    server.source_observer = SimpleNamespace(verified_inputs=lambda _: observations, current_snapshot=lambda: observations)
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        note = workbench_proof_drafts.save(store, UUID(claim), node, None, "Fixture note.")["draft"]
+    note_pin = {"claim_id": claim, "node_id": node, "draft_revision": str(note["revision"])}
+    work = f"/api/v1/workspaces/{workspace_id}/research-issues"
+    direction = {"title": "Identical title", "deliverable": "Synthetic result",
+                 "acceptance_criteria": "Compare inputs", "required_capabilities": ["file.read"]}
+
+    def record(source, inputs):
+        return _request(server, "POST", work, headers={"Idempotency-Key": str(uuid4())},
+                        body={"direction": {**direction, **source}, "inputs": inputs}, status=201)["issue"]["id"]
+
+    original = record({"proof_note": note_pin}, [pin])
+    unrelated = record({"claim_id": other_claim, "question": "Fixture note."}, [])
+    same_claim = record({"claim_id": claim, "question": "Fixture note."}, [])
+
+    def preview(offer, item=evidence, **kwargs):
+        return _request(server, "GET", f"/api/work-results/placement-preview?offer={offer}&evidence={item}", **kwargs)
+
+    head = _request(server, "GET", "/api/inbox")["workspace_events"]["cursor"]
+    result = preview(original)
+    assert result["placement"] == {"status": "candidate", "reason": "shared_frozen_claim"}
+    assert result["proposal"] == {"kind": "contextual_attachment", "offer_id": original, "claim_id": claim,
+                                  "contract_sha256": receipt["contract_sha256"], "node_id": node, "evidence_id": evidence}
+    assert result["offer"]["proof_note"] == note_pin and result["receipt"] == receipt
+    assert result["offer"]["inputs"] == [{**pin, "source_id": workspace_id}]
+    assert preview(original) == result and preview(same_claim)["proposal"]["offer_id"] == same_claim
+    mismatch = preview(unrelated)
+    assert mismatch["proposal"] is None and mismatch["placement"]["reason"] == "claim_mismatch"
+    missing = preview(original, str(uuid4()))
+    assert missing["proposal"] is missing["receipt"] is None and missing["placement"]["reason"] == "evidence_unavailable"
+    assert preview(str(uuid4()), status=404) == {"error": "research_issue.not_found"}
+    assert _request(server, "GET", graph_path) == graph
+    assert _request(server, "GET", "/api/inbox")["workspace_events"]["cursor"] == head
+
+    observations["files"][0]["sha256"] = "c" * 64
+    changed = preview(original)
+    assert changed["proposal"] is None and changed["placement"] == {"status": "needs_recheck", "reason": "input_changed"}
+    assert changed["offer"]["inputs"] == result["offer"]["inputs"] and changed["receipt"] == receipt
+    observations["files"][0]["sha256"] = pin["sha256"]
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        workbench_proof_drafts.save(store, UUID(claim), node, note["revision"], "Revised fixture note.")
+    revised = preview(original)
+    assert revised["proposal"] is None and revised["placement"]["reason"] == "proof_note_changed"
+    assert revised["offer"]["proof_note"] == note_pin
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        store.query("human", "SELECT rm.retire_verification_input('source',%s,%s)", receipt["artifact_sha256"], REASON)
+    assert preview(same_claim)["placement"] == {"status": "needs_recheck", "reason": "evidence_needs_recheck"}
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s,%s)", claim, ACTOR, REASON, other_claim)
+    historical = preview(same_claim)
+    assert historical["proposal"] is None and historical["placement"] == {"status": "historical", "reason": "superseded"}
+    assert historical["receipt"]["issuance_sha256"] == receipt["issuance_sha256"]
+    monkeypatch.setenv("RM_HUMAN_DSN", os.environ["RM_AGENT_DSN"])
+    assert preview(original, status=404) == {"error": "Research record unavailable in this project."}
