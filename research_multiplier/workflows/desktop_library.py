@@ -830,6 +830,13 @@ class Library:
             report = desktop_references.check_tracked_references(workspace, binding, reference_ids)
             return {"source_id": project_id, "revision": _source_revision(project_id, binding), **report}
 
+    def capture_source_inputs(self, identifier, pins, byte_budget):
+        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
+            if any(pin["source_id"] != project_id for pin in pins):
+                raise LibraryError("storage-verification")
+            files = desktop_references.capture_tracked_inputs(workspace, binding, pins, byte_budget)
+            return {"source_id": project_id, "revision": _source_revision(project_id, binding), "files": files}
+
     def observe_source_references(self, identifier, sample):
         """Sample the current source and locator catalog under one short read lease."""
         with self._lease_linked_source(identifier) as (workspace, project_id, binding):

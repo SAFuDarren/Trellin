@@ -286,12 +286,17 @@ def test_archive_rejects_mismatched_source_workspace_and_does_not_publish_ancest
             )
 
 
-def test_restored_squad_approval_is_visible_without_wakeup_or_handoff(tmp_path, monkeypatch):
+@pytest.mark.parametrize("frozen_input", [False, True], ids=["legacy", "frozen-input"])
+def test_restored_squad_approval_is_visible_without_wakeup_or_handoff(tmp_path, monkeypatch, frozen_input):
     import psycopg
     from psycopg.types.json import Jsonb
 
-    from research_multiplier.storage.postgres import bind_workspace
+    from research_multiplier.protocol.serialization import fingerprint
+    from research_multiplier.storage.artifacts import Artifacts
+    from research_multiplier.storage.postgres import Store, bind_workspace
+    from research_multiplier.workflows import workbench_agent_work as work, workbench_squad_runs as runs
     from tests.postgres.test_agent_work import value
+    from tests.postgres.test_research_issues import DIRECTION, OFFER
     from tests.postgres.test_squad_run_transitions import APPROVE, BEGIN, DUE, READ_RUN, WAKE, authorization
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
@@ -307,6 +312,32 @@ def test_restored_squad_approval_is_visible_without_wakeup_or_handoff(tmp_path, 
             with (psycopg.connect(logins["RM_HUMAN_DSN"], autocommit=True) as human,
                   psycopg.connect(logins["RM_SCHEDULER_DSN"], autocommit=True) as scheduler):
                 identifier, plan, scopes = authorization(human, origin)
+                if frozen_input:
+                    original_text = "Approved synthetic material with CRLF.\r\n"
+                    original_bytes = original_text.encode("utf-8")
+                    digest = hashlib.sha256(original_bytes).hexdigest()
+                    pin = {"reference_id": str(uuid4()), "sha256": digest}
+                    pins = [{**pin, "source_id": str(origin)}]
+                    offer_id = uuid4()
+                    direction = {**DIRECTION, "required_capabilities": ["input-content.read"],
+                                 "claim_id": None, "proof_note": None}
+                    value(human, OFFER, origin, offer_id, Jsonb(direction), Jsonb(pins))
+                    plan["offer"] = {"id": str(offer_id), "inputs": pins,
+                                     "fingerprint": fingerprint({"direction": direction, "inputs": pins})}
+                    source_files = [{**pin, "text": original_text}]
+                    snapshot = Artifacts(paths.object_store()).put({
+                        "format_version": 1, "run_id": str(identifier), "workspace_id": str(origin),
+                        "user_id": str(value(human, "SELECT id FROM rm.current_local_user()")),
+                        "offer_id": str(offer_id), "source_revision": str(uuid4()), "source_files": source_files,
+                    })
+                    metadata = {"format_version": 1, "sha256": snapshot["sha256"],
+                                "file_count": 1, "byte_count": len(original_bytes)}
+                    plan["source_snapshot"] = metadata
+                    plan.pop("id")
+                    plan["id"] = fingerprint(plan)
+                    for role, scope in scopes.items():
+                        scope["request_sha256"] = fingerprint({"run_id": str(identifier), "plan_id": plan["id"],
+                                                               "role": role})
                 value(human, APPROVE, identifier, Jsonb(plan), Jsonb(scopes))
                 assert [r["id"] for r in value(scheduler, DUE)] == [str(identifier)]
                 step = value(scheduler, BEGIN, identifier, "execute", uuid4(), "a" * 64, None)
@@ -317,10 +348,27 @@ def test_restored_squad_approval_is_visible_without_wakeup_or_handoff(tmp_path, 
             project_archive.backup(archive)
             monkeypatch.setenv("RM_MIGRATION_DSN", destination)
             project_archive.restore(archive, restored)
-        with (project_logins(destination) as logins,
+        with (project_logins(destination) as logins, paths.use_workspace(restored, strict=True),
               psycopg.connect(logins["RM_HUMAN_DSN"], autocommit=True) as human,
               psycopg.connect(logins["RM_SCHEDULER_DSN"], autocommit=True) as scheduler):
+            for key, setting in logins.items():
+                monkeypatch.setenv(key, setting)
             historical = {**archived_run, "archived_workspace_id": str(origin)}
+            assert historical["workspace_id"] == str(origin) != str(paths.workspace_id(restored))
+            with Store() as store:
+                if frozen_input:
+                    assert runs.read_source_snapshot(store, identifier) == {
+                        "source_snapshot": metadata, "source_files": source_files,
+                    }
+                    assert Artifacts(paths.object_store()).read(snapshot) == (
+                        archive / "project" / "objects" / snapshot["sha256"]
+                    ).read_bytes()
+                    assert original_text.strip() not in json.dumps(historical)
+                else:
+                    with pytest.raises(work.AgentWorkError, match="agentWork.missing"):
+                        runs.read_source_snapshot(store, identifier)
+                with pytest.raises(work.AgentWorkError, match="agentWork.missing"):
+                    runs.read_source_snapshot(store, uuid4())
             assert value(human, READ_RUN, identifier) == historical
             assert value(human, "SELECT rm.list_squad_runs(%s)", archived_run["offer_id"]) == [historical]
             assert value(human, "SELECT rm.list_squad_runs(%s)", uuid4()) == []

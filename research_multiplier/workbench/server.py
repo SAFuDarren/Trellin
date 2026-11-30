@@ -298,7 +298,9 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.public_intake = workbench_intake.PublicIntake(self.connections)
         self.discussions = workbench_conversations.Discussions(self.connections, self.team_agents)
         self.agent_work = workbench_agent_work.AgentWork(self.connections, self.team_agents)
-        self.squad_runs = workbench_squad_runs.SquadRuns(self.team_squads, self.agent_work, self._offer_source_inputs)
+        self.squad_runs = workbench_squad_runs.SquadRuns(
+            self.team_squads, self.agent_work, self._offer_source_inputs, self._capture_source_inputs,
+        )
         self._squad_wakeup = threading.Event()
         self._agent_work_lock = threading.Lock()
         self._agent_work_wakeup = threading.Event()
@@ -359,6 +361,14 @@ class WorkbenchServer(ThreadingHTTPServer):
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable")
         try:
             return self.source_observer.verified_inputs(reference_ids)
+        except LibraryError:
+            raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
+
+    def _capture_source_inputs(self, pins, byte_budget):
+        if self.source_observer is None:
+            raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable")
+        try:
+            return self.source_observer.capture_inputs(pins, byte_budget)
         except LibraryError:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
 
@@ -652,13 +662,19 @@ class _Handler(BaseHTTPRequestHandler):
                 raise _BadRequest("This endpoint does not take parameters.")
             return self.server.release_updates.snapshot()
         if route.path == "/api/model-connections":
-            if route.query:
+            if route.query not in {"", "scope=squad"}:
                 raise _BadRequest("connection.invalid")
-            return {"connections": self.server.connections.list()}
+            rows = self.server.connections.list()
+            if not route.query:
+                # Existing selectors expect saved connections to be external.
+                rows = [row for row in rows if row["provider"] != "ollama-native"]
+            return {"connections": rows}
         if route.path == "/api/model-connections/native":
             if route.query:
                 raise _BadRequest("connection.invalid")
             return {"providers": self.server.connections.native()}
+        if route.path == _SQUAD_RUNS_ROUTE + "/source-snapshot":
+            return self.server.read(workbench_squad_runs.read_source_snapshot, *_uuid_parameters(route.query, "run"))
         if route.path == _SQUAD_RUNS_ROUTE:
             if route.query.startswith("run="):
                 return self.server.read(workbench_squad_runs.read_run, *_uuid_parameters(route.query, "run"))

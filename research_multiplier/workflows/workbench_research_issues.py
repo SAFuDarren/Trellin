@@ -210,18 +210,27 @@ def read_offer(store, offer_id, current_observations):
     return receipt
 
 
-def verified_offer(store, offer_id, resolve_inputs):
-    """Resolve only the authorized pins again before a model is sent the Work."""
+def read_offer_direction(store, offer_id, *, verify_files=None):
+    """Read the author's exact offer and verify its proof note independently of file availability."""
     receipt = read_offer_status(store, offer_id, lambda: None)
     receipt.pop("input_status")
-    pins = receipt["inputs"]
-    if pins:
-        report = resolve_inputs([pin["reference_id"] for pin in pins])
-        _require_ready(_inputs_status(pins, store.workspace_id, _observed_files(store.workspace_id, report)))
+    if verify_files is not None and receipt["inputs"]:
+        verify_files(receipt["inputs"])
     note = receipt["direction"]["proof_note"]
     if note is not None and _from_note(store, note) != receipt["direction"]["question"]:
         raise ResearchIssuePreviewError("research_issue.stale")
     return receipt
+
+
+def verified_offer(store, offer_id, resolve_inputs):
+    """Require current source pins as well as the authorized direction."""
+    return read_offer_direction(store, offer_id,
+                                verify_files=lambda pins: verify_inputs(store.workspace_id, pins, resolve_inputs))
+
+
+def verify_inputs(workspace_id, pins, resolve_inputs):
+    report = resolve_inputs([pin["reference_id"] for pin in pins])
+    _require_ready(_inputs_status(pins, workspace_id, _observed_files(workspace_id, report)))
 
 
 def proof_note_status(store, note):

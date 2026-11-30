@@ -5,7 +5,7 @@ from subprocess import CompletedProcess, DEVNULL
 import pytest
 
 from research_multiplier.model_adapters import AdapterReply
-from research_multiplier.models import cli_executor, connections
+from research_multiplier.models import cli_executor, connections, local_ollama
 from research_multiplier.models.connection_secrets import CredentialStoreError
 from research_multiplier.models.model_errors import ModelFailure
 
@@ -59,6 +59,39 @@ def test_added_connections_are_the_only_saved_profiles_and_keys_stay_separate(tm
     replacement = registry.add(request)
     assert replacement["id"] != added["id"]
     assert replacement["fingerprint"] != added["fingerprint"]
+
+
+def test_local_connection_is_private_and_rechecks_its_exact_selector(tmp_path, monkeypatch):
+    registry = connections.Registry(tmp_path / "connections.sqlite3", secrets=Secrets())
+    probe = {"capabilities": ["completion"], "details": {"family": "fixture"}}
+    calls = []
+
+    def show(endpoint, request, headers, timeout, *, use_proxy):
+        calls.append((endpoint, request))
+        assert not headers and not use_proxy and timeout <= 2
+        return probe
+
+    monkeypatch.setattr(local_ollama, "post_json", show)
+    document = {"provider": "ollama-native", "model": "fixture:latest"}
+    connection = registry.add(document)
+    assert connection["model"] == "fixture:latest:local"
+    assert registry.add(document) == connection
+    assert not calls
+    with registry.use(connection["id"]) as (config, identity):
+        assert config.private and config.api_key is None and config.binary is None
+        assert config.model == identity["model"] == connection["model"]
+        assert identity == registry.identity(connection["id"])
+    assert calls == [(f"{local_ollama.URL}/api/show", {"model": "fixture:latest:local"})]
+
+    probe["remote_host"] = "external.invalid"
+    with pytest.raises(connections.ConnectionError, match=r"connection\.model_unavailable"):
+        registry.resolve(connection["id"])
+    for fields in ({"api_key": "synthetic"}, {"model": "model:cloud"}, {"model": "model:local"}):
+        with pytest.raises(connections.ConnectionError, match=r"connection\.invalid"):
+            registry.add(document | fields)
+
+    registry.remove(connection["id"])
+    assert registry.list() == []
 
 
 def test_macos_registry_uses_trellin_settings_and_preserves_an_earlier_registry(tmp_path, monkeypatch):

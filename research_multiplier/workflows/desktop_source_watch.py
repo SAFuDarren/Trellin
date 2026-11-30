@@ -49,6 +49,10 @@ class SourceObserver:
         """Independently check file digests when explicitly pinning work inputs."""
         return self._library.check_source_references(self._project, reference_ids)
 
+    def capture_inputs(self, pins, byte_budget):
+        """Read only the offer's selected files in their registered source."""
+        return self._library.capture_source_inputs(self._project, pins, byte_budget)
+
     def current_snapshot(self):
         """Use only observations for the currently registered source and locators."""
         current = None
