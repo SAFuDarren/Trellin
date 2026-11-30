@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.170
+
+- Add a repeatable evidence-history benchmark and a small PostgreSQL regression for the existing results list.
+
 ## 1.0.169
 
 - Preview where a selected research Work item can be associated with an exact recorded evidence receipt. Show stale or unavailable inputs before any placement.
