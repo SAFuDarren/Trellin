@@ -1263,3 +1263,197 @@ def test_build_script_uses_distinct_bundle_identifiers_for_dev_and_trial():
     ).strip() == "org.researchmultiplier.trellin.review"
     invalid = subprocess.run(["bash", str(script), "--bundle-id", "bad id", "--print-bundle-id"], capture_output=True)
     assert invalid.returncode != 0
+
+
+@pytest.fixture
+def external_source(library, tmp_path):
+    workspace = paths.initialize_workspace(tmp_path / "restored")
+    paths.bind_database(workspace, uuid4())
+    identifier = library.register_external(workspace)["id"]
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "selection.md").write_bytes(b"approved")
+    selected = {"path": "selection.md", "sha256": sha256(b"approved").hexdigest()}
+    return workspace, identifier, source, selected
+
+
+def test_external_attach_verifies_selection_before_atomic_publication(library, external_source, monkeypatch):
+    workspace, project, source, selected = external_source
+    untouched = _folder_snapshot(workspace), _folder_snapshot(source)
+    catalog = library.anchor / "Library" / "ExternalSources" / project
+    for references, error in [
+        ([], "storage-invalid"), ([{"path": selected["path"]}], "storage-invalid"),
+        ([selected, selected], "storage-invalid"), ([{**selected, "sha256": "invalid"}], "storage-invalid"),
+        ([{**selected, "sha256": "1" * 64}], "storage-verification"),
+        ([selected, {**selected, "path": "missing.md"}], "storage-verification"),
+    ]:
+        with pytest.raises(LibraryError, match=error):
+            library.attach_source(project, str(source), references)
+        assert not catalog.exists()
+    with monkeypatch.context() as failure:
+        def unavailable(*_):
+            raise LibraryError("storage-database")
+
+        failure.setattr(desktop_library, "_check_binding", unavailable)
+        with pytest.raises(LibraryError, match="storage-database"):
+            library.attach_source(project, str(source), [selected])
+        assert not catalog.exists()
+
+    publish = desktop_library.publish_metadata
+
+    def interrupt(file, document):
+        if file.name == desktop_references.REFERENCES_FILE:
+            assert (file.parent / "binding.json").is_file()
+            assert not catalog.exists()
+            raise OSError("simulated interruption")
+        publish(file, document)
+
+    with monkeypatch.context() as failure:
+        failure.setattr(desktop_library, "publish_metadata", interrupt)
+        with pytest.raises(LibraryError, match="storage-unavailable"):
+            library.attach_source(project, str(source), [selected])
+    assert not list(catalog.parent.iterdir())
+    assert not library.has_linked_source(project)
+    assert untouched == (_folder_snapshot(workspace), _folder_snapshot(source))
+
+
+def test_external_attach_replay_identity_and_library_move(library, external_source, tmp_path, monkeypatch, capsys):
+    workspace, project, source, selected = external_source
+    untouched = _folder_snapshot(workspace), _folder_snapshot(source)
+    code, reply = _storage_source_command(monkeypatch, capsys, "--storage-attach-source", project, {
+        "root": str(source), "references": [selected],
+    })
+    assert code == 0 and reply.pop("version") == 1 and reply.pop("status") == "ready"
+    record, = reply["references"]
+    assert record == {**selected, "id": str(UUID(record["id"])), "revision": str(UUID(record["revision"]))}
+    assert reply["source"] == library.source_info(project)
+    library.unregister(project)
+    with pytest.raises(LibraryError, match="storage-project"):
+        library.attach_source(project, str(source), [selected])
+    with pytest.raises(LibraryError, match="storage-destination"):
+        library.preview(source / "library")
+    assert library.register_external(workspace)["id"] == project
+    assert library.attach_source(project, str(source), [selected]) == reply
+    original = library.open_folder(source)
+    assert reply["source"]["revision"] != library.source_info(str(paths.workspace_id(original)))["revision"]
+    assert library.open_folder(source) == original
+    assert library.resolve_project(project) == workspace
+    assert library.check_source_references(project, [record["id"]])["files"][0]["status"] == "unchanged"
+
+    proposed = tmp_path / "moved library"
+    with pytest.raises(LibraryError, match="storage-destination"):
+        library.preview(source / "library")
+    library.move(proposed, library.preview(proposed)["sha256"])
+    assert library.has_linked_source(project)
+    assert library.attach_source(project, str(source), [selected]) == reply
+    assert untouched == (_folder_snapshot(workspace), _folder_snapshot(source))
+
+    catalog = proposed / "ExternalSources" / project
+    metadata = catalog / "binding.json"
+    content = metadata.read_bytes()
+    for key, value in [("id", str(uuid4())), ("database", str(uuid4())), ("path", str(tmp_path / "other"))]:
+        desktop_library.publish_metadata(metadata, {**json.loads(content), key: value})
+        with pytest.raises(LibraryError, match="storage-verification"):
+            library.check_source_references(project, [record["id"]])
+    metadata.write_bytes(content)
+    references_file = catalog / desktop_references.REFERENCES_FILE
+    references_file.rename(catalog / "saved-locators")
+    with pytest.raises(LibraryError, match="storage-invalid"):
+        library.attach_source(project, str(source), [selected])
+    assert not references_file.exists()
+    _stub_desktop_open(monkeypatch, tmp_path)
+    output = StringIO()
+    assert desktop.run(None, BytesIO(), output, library=library, project_id=UUID(project)) == 0
+    assert json.loads(output.getvalue())["project_id"] == project
+    (catalog / "saved-locators").rename(references_file)
+    source.rename(tmp_path / "previous source")
+    source.mkdir()
+    (source / selected["path"]).write_bytes(b"approved")
+    with pytest.raises(LibraryError, match="storage-stale"):
+        library.attach_source(project, str(source), [selected])
+    assert library.source_info(project)["status"] == "identity_changed"
+
+
+def test_external_attach_rejects_wrong_project_overlap_and_symlinks(library, external_source, tmp_path):
+    workspace, project, source, selected = external_source
+    managed = library.open_default()
+    for identifier in (str(uuid4()), str(paths.workspace_id(managed))):
+        with pytest.raises(LibraryError, match="storage-project"):
+            library.attach_source(identifier, str(source), [selected])
+    for root in (workspace, workspace.parent, library.anchor, library.anchor / "Library"):
+        with pytest.raises(LibraryError, match="storage-destination"):
+            library.attach_source(project, str(root), [selected])
+    alias = tmp_path / "alias"
+    alias.symlink_to(source, target_is_directory=True)
+    with pytest.raises(LibraryError, match="storage-destination"):
+        library.attach_source(project, str(alias), [selected])
+    (source / "indirect.md").symlink_to(source / selected["path"])
+    with pytest.raises(LibraryError, match="storage-verification"):
+        library.attach_source(project, str(source), [{**selected, "path": "indirect.md"}])
+    catalog_parent = library.anchor / "Library" / "ExternalSources"
+    if catalog_parent.exists():
+        catalog_parent.rmdir()
+    catalog_parent.symlink_to(workspace, target_is_directory=True)
+    with pytest.raises(LibraryError, match="storage-invalid"):
+        library.attach_source(project, str(source), [selected])
+    assert not (workspace / project).exists()
+
+
+@pytest.mark.parametrize("relocation", ["moved", "replaced"])
+def test_external_source_replacement_requires_current_revision_and_recorded_witness(
+    library, external_source, tmp_path, monkeypatch, capsys, relocation,
+):
+    workspace, project, source, selected = external_source
+    untouched = _folder_snapshot(workspace)
+    catalog = library.anchor / "Library" / "ExternalSources" / project
+
+    def attach(folder, references, **confirmation):
+        return _storage_source_command(monkeypatch, capsys, "--storage-attach-source", project, {
+            "root": str(folder), "references": references, **confirmation,
+        })
+
+    def failure(code):
+        return 2, {"version": 1, "status": "error", "code": code}
+
+    assert attach(source, [selected], expected_revision=None) == failure("storage-invalid")
+    assert attach(source, [selected], expected_revision=str(uuid4())) == failure("storage-stale")
+    (source / "other.md").write_bytes(b"extra")
+    original = library.attach_source(project, str(source), [
+        selected, {"path": "other.md", "sha256": sha256(b"extra").hexdigest()},
+    ])
+    before = _folder_snapshot(catalog)
+    old_revision = original["source"]["revision"]
+    if relocation == "moved":
+        candidate = source.rename(tmp_path / "new source")
+    else:
+        source.rename(tmp_path / "retained source")
+        source.mkdir()
+        candidate = source
+    (candidate / selected["path"]).write_bytes(b"changed")
+    assert attach(candidate, [selected]) == failure("storage-stale")
+    assert attach(candidate, [selected], expected_revision=old_revision) == failure("storage-verification")
+    assert attach(candidate, [{**selected, "sha256": sha256(b"changed").hexdigest()}],
+                  expected_revision=old_revision) == failure("storage-stale")
+    (candidate / "unknown.md").write_bytes(b"approved")
+    assert attach(candidate, [{**selected, "path": "unknown.md"}], expected_revision=old_revision) == failure("storage-stale")
+    (candidate / selected["path"]).write_bytes(b"approved")
+
+    def interrupt(file, document):
+        assert file == catalog / "binding.json"
+        raise OSError("simulated write failure")
+
+    with monkeypatch.context() as failure_injection:
+        failure_injection.setattr(desktop_library, "publish_metadata", interrupt)
+        assert attach(candidate, [selected], expected_revision=old_revision) == failure("storage-unavailable")
+    assert _folder_snapshot(catalog) == before
+    code, reply = attach(candidate, [selected], expected_revision=old_revision)
+    assert code == 0 and reply["references"] == original["references"][:1]
+    assert reply["source"] == library.source_info(project)
+    assert reply["source"]["root"] == str(candidate)
+    assert reply["source"]["status"] == "available" and reply["source"]["revision"] != old_revision
+    assert library.list_source_references(project)["references"] == original["references"]
+    assert attach(candidate, [selected], expected_revision=old_revision) == failure("storage-stale")
+    assert attach(candidate, [selected], expected_revision=reply["source"]["revision"]) == (code, reply)
+    after = _folder_snapshot(catalog)
+    assert {path for path in after if after[path] != before[path]} == {Path("binding.json")}
+    assert _folder_snapshot(workspace) == untouched

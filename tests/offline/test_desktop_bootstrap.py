@@ -398,6 +398,10 @@ def test_run_resolves_a_moved_managed_project_before_starting_server(monkeypatch
             assert path == str(old)
             return confirmed
 
+        def has_linked_source(self, identifier):
+            assert identifier == project_id
+            return False
+
         def describe(self, path):
             assert path == confirmed
             calls.append(("describe", path))
@@ -471,6 +475,10 @@ def test_a_project_that_cannot_be_reopened_opens_the_library_instead(monkeypatch
 
         def open_default(self):
             return default
+
+        def has_linked_source(self, identifier):
+            assert identifier == project_id
+            return False
 
         def describe(self, path):
             assert path == default

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.175
+
+- Attach a verified source to a restored project and approve fresh Work using its new file references.
+
 ## 1.0.174
 
 - Bind exact linked text inputs to local Squad approval and reuse them in review and archived history.
