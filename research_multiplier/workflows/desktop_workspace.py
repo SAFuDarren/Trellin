@@ -8,12 +8,11 @@ import unicodedata
 
 from research_multiplier.storage import credentials, migrate, paths, project_archive
 from research_multiplier.storage.managed_workspaces import LibraryError
-from research_multiplier.workflows import agent_guide, workbench_research_issues
+from research_multiplier.workflows import agent_guide
 from research_multiplier.workflows.setup import Setup
 
 
-_WORKBENCH_REVISION = "0085"
-_UPGRADABLE_REVISIONS = frozenset(f"{revision:04d}" for revision in range(70, int(_WORKBENCH_REVISION)))
+_MINIMUM_DESKTOP_UPGRADE_REVISION = "0070"
 
 
 class WorkspaceCreationError(ValueError):
@@ -24,49 +23,67 @@ class WorkspaceUpgradeError(ValueError):
     """Safe error code for the native project upgrade operation."""
 
 
-def _upgrade_status(dsn, workspace):
-    import psycopg
+def _upgrade_status(connection, workspace):
+    expected = paths.database_id(workspace), paths.workspace_id(workspace)
+    state = connection.exec_driver_sql("""
+        SELECT database_id, workspace_id, (SELECT version_num FROM public.rm_alembic_version)
+        FROM rm.current_workspace_binding()
+    """).fetchone()
+    if state is None or state[:2] != expected or None in expected:
+        raise WorkspaceUpgradeError("unbound")
+    return state[2]
 
+
+def _verify_upgrade_human(workspace):
     from research_multiplier.storage.postgres import Store
 
     with Store() as store:
-        installed = workbench_research_issues.installed(store)
-    expected = paths.database_id(workspace), paths.workspace_id(workspace)
-    with psycopg.connect(dsn, connect_timeout=5, options="-c default_transaction_read_only=on -c statement_timeout=10000") as connection:
-        state = connection.execute("""
-            SELECT database_id, workspace_id, (SELECT version_num FROM public.rm_alembic_version)
-            FROM rm.current_workspace_binding()
-        """).fetchone()
-    if state is None or state[:2] != expected or expected != (store.database, store.workspace_id):
-        raise WorkspaceUpgradeError("unbound")
-    return state[2], installed
+        # Opening a strict Store verifies the bound project and required human role.
+        store.query("human", "SELECT 1")
+        if (store.database, store.workspace_id) != (paths.database_id(workspace), paths.workspace_id(workspace)):
+            raise WorkspaceUpgradeError("unbound")
+
+
+def _verified_upgrade_backup(workspace, revision):
+    try:
+        backup = project_archive.backup()["directory"]
+        verified = project_archive.verify(backup)
+        if (verified["schema_revision"] != revision
+                or verified["database_id"] != str(paths.database_id(workspace))
+                or paths.workspace_id(Path(verified["directory"]) / "project") != paths.workspace_id(workspace)):
+            raise ValueError("The archive does not match the selected workspace and database revision.")
+    except Exception:
+        raise WorkspaceUpgradeError("upgrade-backup") from None
+    return backup
 
 
 def upgrade_project_database(workspace):
-    """Verify an archive before upgrading the explicitly selected and bound project."""
+    """Upgrade the bound project only after checking its package ancestry and verified archive."""
     if not paths.strict_workspace() or paths.require_workspace() != workspace:
         raise WorkspaceUpgradeError("workspace")
     dsn = os.environ.get("RM_MIGRATION_DSN", "").strip()
     if not dsn:
         raise WorkspaceUpgradeError("login-missing")
-    migrate.migration_url(dsn)
-    revision, installed = _upgrade_status(dsn, workspace)
-    if revision == _WORKBENCH_REVISION and installed:
-        return None
-    if revision not in _UPGRADABLE_REVISIONS or installed or migrate.migration_head() != _WORKBENCH_REVISION:
+    supported = migrate.migration_lineage(_MINIMUM_DESKTOP_UPGRADE_REVISION)
+    if not supported:
         raise WorkspaceUpgradeError("upgrade-unsupported")
+    target = supported[0]
+    backup = None
 
-    try:
-        backup = project_archive.backup()["directory"]
-        verified = project_archive.verify(backup)
-        if verified["schema_revision"] != revision or verified["database_id"] != str(paths.database_id(workspace)):
-            raise ValueError("The archive does not match the selected database revision.")
-    except Exception:
-        raise WorkspaceUpgradeError("upgrade-backup") from None
+    def prepare_and_apply(connection, apply):
+        nonlocal backup
+        revision = _upgrade_status(connection, workspace)
+        _verify_upgrade_human(workspace)
+        if revision == target:
+            return
+        if revision not in supported:
+            raise WorkspaceUpgradeError("upgrade-unsupported")
+        backup = _verified_upgrade_backup(workspace, revision)
+        apply()
+        if _upgrade_status(connection, workspace) != target:
+            raise WorkspaceUpgradeError("upgrade-failed")
 
-    migrate.upgrade(dsn, _WORKBENCH_REVISION)
-    if _upgrade_status(dsn, workspace) != (_WORKBENCH_REVISION, True):
-        raise WorkspaceUpgradeError("upgrade-failed")
+    migrate.upgrade(dsn, target, locked_upgrade=prepare_and_apply)
     return backup
 
 

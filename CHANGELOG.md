@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.168
+
+- Back up and upgrade compatible desktop projects to the installed package's migration head.
+
 ## 1.0.167
 
 - Use the CLI to read and arrange the local project map.
