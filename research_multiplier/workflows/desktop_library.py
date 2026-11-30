@@ -22,6 +22,8 @@ from research_multiplier.workflows.desktop_workspace import WorkspaceCreationErr
 
 
 _REGISTRY = "registry.json"
+_EXTERNAL_SOURCES = "ExternalSources"
+_BINDING_FILE = "binding.json"
 # Managed projects removed from the list keep their folder; this records their name so Open Folder restores it.
 _REMOVED = "removed.json"
 _SETTINGS = "settings.json"
@@ -87,6 +89,47 @@ def _source_reply(identifier, binding, status):
         "source_id": identifier, "root": str(binding["source_root"]),
         "revision": _source_revision(identifier, binding), "status": status,
     }
+
+
+def _external_source(root, row):
+    catalog = root / _EXTERNAL_SOURCES / row["id"]
+    # A missing directory means no attachment. An incomplete or redirected
+    # published directory must never be treated as an unused destination.
+    for directory in (catalog.parent, catalog):
+        try:
+            info = directory.lstat()
+        except FileNotFoundError:
+            return catalog, None
+        if not stat.S_ISDIR(info.st_mode):
+            raise LibraryError("storage-invalid")
+    return catalog, _read_external_binding(catalog, row)
+
+
+def _read_external_binding(catalog, row=None):
+    try:
+        doc = read_metadata(catalog / _BINDING_FILE)
+        if not stat.S_ISREG((catalog / desktop_references.REFERENCES_FILE).lstat().st_mode):
+            raise LibraryError("storage-invalid")
+    except FileNotFoundError:
+        raise LibraryError("storage-invalid") from None
+    if doc.keys() != {"format_version", "id", "database", "path", "source_root", "source_identity", "source_revision"}:
+        raise LibraryError("storage-invalid")
+    if doc["id"] != uuid_text(catalog.name) or (row is not None and any(
+        doc[key] != row[key] for key in ("database", "path")
+    )):
+        raise LibraryError("storage-verification")
+    return {
+        "source_root": stored_absolute_path(doc["source_root"]),
+        "source_identity": _stored_source_identity(doc["source_identity"]),
+        "source_revision": uuid_text(doc["source_revision"]),
+    }
+
+
+def _publish_external_binding(catalog, row, binding):
+    publish_metadata(catalog / _BINDING_FILE, {
+        "id": row["id"], "database": row["database"], "path": row["path"],
+        **binding, "source_root": str(binding["source_root"]),
+    })
 
 
 def _project_markers(workspace):
@@ -747,15 +790,75 @@ class Library:
                 raise LibraryError("storage-destination")
             return self._create(root, data, name, str(uuid4()), binding=_new_source_binding(source, identity))
 
+    def attach_source(self, identifier, location, references, *, expected_revision=None):
+        """Attach a registered external workspace to verified files on this device."""
+        entered = stored_absolute_path(location)
+        with self._locked():
+            root, data = self._state()
+            row = self._project_row(data, uuid_text(identifier))
+            if "path" not in row:
+                raise LibraryError("storage-project")
+            workspace = self._registered_path(root, row)
+            _check_binding(workspace, row)
+            catalog, binding = _external_source(root, row)
+            if expected_revision is not None:
+                if binding is None:
+                    raise LibraryError("storage-stale")
+                _require_source_revision(row["id"], binding, expected_revision)
+            try:
+                source, existing = inspect_folder(entered)
+                if existing is not None or paths._workspace_above(source) is not None:
+                    raise ValueError
+            except (OSError, ValueError):
+                raise LibraryError("storage-destination") from None
+            for protected in (self.anchor, root, workspace):
+                _separate_source(source, protected)
+            identity = source_identity(entered)
+            if identity is None or source != entered:
+                raise LibraryError("storage-destination")
+
+            if binding is None:
+                binding = _new_source_binding(source, identity)
+                catalog.parent.mkdir(mode=0o700, exist_ok=True)
+                _directory(catalog.parent)
+                with TemporaryDirectory(dir=catalog.parent, prefix=".trellin-attach-") as directory:
+                    staged = Path(directory)
+                    _publish_external_binding(staged, row, binding)
+                    records = desktop_references.verified_selection(binding, references)
+                    publish_metadata(staged / desktop_references.REFERENCES_FILE, {"references": records})
+                    self._registered_path(root, row)
+                    staged.rename(catalog)
+                with suppress(OSError):
+                    _sync_file(catalog.parent)
+            else:
+                changed = not _same_source(source, binding["source_root"]) or binding["source_identity"] != identity
+                if changed:
+                    if expected_revision is None:
+                        raise LibraryError("storage-stale")
+                    binding = _new_source_binding(source, identity)
+                records = desktop_references.verified_selection(binding, references, desktop_references.list_references(catalog))
+                if changed:
+                    self._registered_path(root, row)
+                    _publish_external_binding(catalog, row, binding)
+            return {"source": _source_reply(row["id"], binding, "available"), "references": records}
+
+    def _source_catalog(self, root, row):
+        workspace = self._registered_path(root, row)
+        if "path" in row:
+            return _external_source(root, row)
+        return workspace, workspace_marker(workspace)
+
+    def has_linked_source(self, identifier):
+        with self._reading_state() as (root, data):
+            _, binding = self._source_catalog(root, self._project_row(data, uuid_text(identifier)))
+            return binding is not None and binding["source_root"] is not None
+
     def _linked_source(self, root, data, identifier):
         row = self._project_row(data, uuid_text(identifier))
-        if "slot" not in row:
+        catalog, binding = self._source_catalog(root, row)
+        if binding is None or binding["source_root"] is None:
             raise LibraryError("storage-project")
-        workspace = self._registered_path(root, row)
-        marker = workspace_marker(workspace)
-        if marker is None or marker["source_root"] is None:
-            raise LibraryError("storage-project")
-        return workspace, row, marker
+        return catalog, row, binding
 
     @contextmanager
     def _lease_linked_source(self, identifier, *, exclusive=False):
@@ -778,6 +881,8 @@ class Library:
         with self._locked():
             root, data = self._state()
             workspace, row, binding = self._linked_source(root, data, identifier)
+            if "slot" not in row:
+                raise LibraryError("storage-project")
             previous = binding["source_root"]
             _require_source_revision(row["id"], binding, expected_revision)
             if previous != expected:
@@ -981,6 +1086,12 @@ class Library:
         projects = [row for row in data["projects"] if "slot" in row]
         if any(Path(row["path"]).is_relative_to(target) for row in data["projects"] if "path" in row):
             raise LibraryError("storage-destination")
+        # Unlisted external workspaces retain their verified attachment just as
+        # removed managed workspaces retain their source marker.
+        for relative in directories:
+            catalog = Path(relative)
+            if catalog.parent == Path(_EXTERNAL_SOURCES) and not catalog.name.startswith(".trellin-attach-"):
+                _separate_source(_read_external_binding(root / catalog)["source_root"], target)
         for _, marker in self._managed_markers(root):
             if marker["source_root"] is not None:
                 _separate_source(marker["source_root"], target)

@@ -6,6 +6,8 @@ from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import subprocess
+import sys
 from threading import Event, Thread
 from time import monotonic, sleep
 from types import SimpleNamespace
@@ -15,13 +17,14 @@ import pytest
 
 from research_multiplier.model_adapters import ModelConfig
 from research_multiplier.models import connections, local_ollama
-from research_multiplier.storage import paths
+from research_multiplier.storage import credentials, paths, project_archive
 from research_multiplier.storage.postgres import bind_workspace
 from research_multiplier.workbench.server import WorkbenchServer
 from research_multiplier.workflows import desktop_library
 from research_multiplier.workflows.desktop_source_watch import SourceObserver
-from tests._native_db import disposable_project_logins
+from tests._native_db import disposable_database, disposable_project_logins, project_logins
 from tests.offline.test_model_connections import Secrets
+from tests.postgres.test_registered_workbench import _registered_session
 from tests.postgres.test_workbench_batch_reads import project
 from tests.postgres.test_workbench_routes import _request
 
@@ -489,3 +492,145 @@ def test_mixed_squad_cannot_request_source_contents(linked_source_project, tmp_p
         assert_source_metadata_only(rejected, source)
         assert _request(server, "GET", _ROUTE + "?offer=" + run["offer_id"])["runs"] == []
         assert requests == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Mac launcher pipes.")
+def test_restored_link_can_run_only_a_separately_approved_offer(linked_source_project, tmp_path, monkeypatch):
+    from psycopg.conninfo import conninfo_to_dict
+    from sqlalchemy.engine import make_url
+
+    workspace, library, source, original_pin = linked_source_project
+    original_id = str(paths.workspace_id(workspace))
+    old_db = paths.database_id(workspace)
+    original_binding = library.source_info(original_id)
+    archive, restored = tmp_path / "archive", tmp_path / "restored"
+    source_database = conninfo_to_dict(os.environ["RM_HUMAN_DSN"])["dbname"]
+    original_dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=source_database).render_as_string(hide_password=False)
+    original_entries = {file.name: (file.read_bytes(), file.stat().st_mode) for file in source.parent.iterdir()}
+
+    with recorded_local_ollama(monkeypatch) as requests:
+        with linked_workbench(linked_source_project, pause=lambda: bool(requests)) as original:
+            connect_local_agents(original)
+            old_request, old_preview = preview_run(original, inputs=[original_pin],
+                                                   capabilities=("work.read", "input-content.read"))
+            _request(original, "POST", _ROUTE + "/approve", body=old_request)
+            original_run = wait_run(original, old_request["run_id"],
+                                    lambda run: run["stage"] == "review" and run["state"] == "ready")
+            step, = original_run["steps"]
+            receipt_path = "/api/agent-work?task=" + step["task_id"]
+            original_receipt = _request(original, "GET", receipt_path)["task"]
+            assert original_receipt["delivery_sha256"] == step["result_sha256"]
+            assert original_receipt["delivery"] is not None
+            snapshot_path = _ROUTE + "/source-snapshot?run=" + old_request["run_id"]
+            original_snapshot = _request(original, "GET", snapshot_path)
+            assert original_snapshot["source_snapshot"] == old_preview["plan"]["source_snapshot"]
+            assert original_snapshot["source_files"] == [{**original_pin, "text": _ORIGINAL}]
+        with monkeypatch.context() as backup_env, paths.use_workspace(workspace, strict=True):
+            receipt_bytes = (paths.object_store() / step["result_sha256"]).read_bytes()
+            backup_env.setenv("RM_MIGRATION_DSN", original_dsn)
+            project_archive.backup(archive)
+
+        with disposable_database() as destination:
+            with monkeypatch.context() as restore_env:
+                restore_env.setenv("RM_MIGRATION_DSN", destination)
+                project_archive.restore(archive, restored)
+            restored_id = str(paths.workspace_id(restored))
+            assert restored_id != original_id and paths.database_id(restored) != old_db
+            assert library.register_external(restored)["id"] == restored_id
+
+            with project_logins(destination) as logins, monkeypatch.context() as selected:
+                credentials.write(restored_id, logins)
+                for key in credentials.KEYS:
+                    selected.delenv(key, raising=False)
+
+                def assert_archived(server):
+                    historical = _request(server, "GET", _ROUTE + "?run=" + old_request["run_id"])["run"]
+                    assert (historical["archived_workspace_id"], historical["state"], historical["stage"]) == (
+                        original_id, "ready", "review",
+                    )
+                    assert historical["steps"] == original_run["steps"]
+                    assert _request(server, "GET", receipt_path)["task"] == {
+                        **original_receipt, "archived_workspace_id": original_id,
+                    }
+                    assert _request(server, "GET", snapshot_path) == original_snapshot
+                    replay = _request(server, "POST", _ROUTE + "/approve", body=old_request, status=409)
+                    assert replay["error"] == "agentWork.stale"
+
+                with _registered_session(restored_id) as native:
+                    assert _request(native, "GET", "/api/source-observations")["status"] == "inactive"
+                    assert_archived(native)
+
+                def attach(path, digest):
+                    child = subprocess.run(
+                        [sys.executable, "-B", "-m", "research_multiplier.workbench.desktop",
+                         "--storage-attach-source", restored_id],
+                        input=json.dumps({"root": str(source.parent), "references": [{"path": path, "sha256": digest}]}),
+                        text=True, capture_output=True, check=False, timeout=30,
+                    )
+                    return child.returncode, json.loads(child.stdout)
+
+                for path, digest in ((source.name + ".missing", original_pin["sha256"]), (source.name, "0" * 64)):
+                    assert attach(path, digest) == (2, {"version": 1, "status": "error", "code": "storage-verification"})
+                assert not library.has_linked_source(restored_id)
+                code, attached = attach(source.name, original_pin["sha256"])
+                assert code == 0 and attached["status"] == "ready"
+                assert attached["source"]["source_id"] == restored_id
+                reference, = attached["references"]
+                assert reference["path"] == source.name and reference["sha256"] == original_pin["sha256"]
+                pin = {"reference_id": reference["id"], "sha256": reference["sha256"]}
+                assert pin["reference_id"] != original_pin["reference_id"]
+                assert library.open_folder(source.parent) == workspace
+
+                with _registered_session(restored_id) as native:
+                    deadline = monotonic() + 10
+                    while monotonic() < deadline:
+                        observed = _request(native, "GET", "/api/source-observations")
+                        if observed["status"] == "available":
+                            break
+                        sleep(.02)
+                    assert observed["status"] == "available" and observed["source_id"] == restored_id
+                    file, = observed["files"]
+                    assert file["reference_id"] == pin["reference_id"] and file["sha256"] == pin["sha256"]
+                    assert_archived(native)
+                assert len(requests) == 1
+
+                for key, setting in logins.items():
+                    selected.setenv(key, setting)
+                restored_fixture = restored, library, source, pin
+                with monkeypatch.context() as without_runtime:
+                    without_runtime.delenv("RM_SCHEDULER_DSN")
+                    with linked_workbench(restored_fixture) as server:
+                        connect_local_agents(server)
+                        fresh = propose_run(server, inputs=[pin], capabilities=("work.read", "input-content.read"))
+                        blocked = _request(server, "POST", _ROUTE + "/preview", body=fresh, status=503)
+                        assert blocked["error"] == "agentWork.runtimeUnavailable"
+
+                with linked_workbench(restored_fixture) as server:
+                    preview = _request(server, "POST", _ROUTE + "/preview", body=fresh)
+                    pending = {**fresh, "token": preview["token"], "confirm_external": False}
+                    replace_source(source)
+                    rejected = _request(server, "POST", _ROUTE + "/approve", body=pending, status=409)
+                    assert rejected["error"] == "research_issue.input_changed"
+                    assert _request(server, "GET", _ROUTE + "?offer=" + fresh["offer_id"])["runs"] == []
+                    assert len(requests) == 1
+                    source.write_bytes(original_entries[source.name][0])
+
+                    preview = _request(server, "POST", _ROUTE + "/preview", body=fresh)
+                    assert preview["plan"]["offer"]["inputs"] == [{**pin, "source_id": restored_id}]
+                    approved = _request(server, "POST", _ROUTE + "/approve", body={
+                        **pending, "token": preview["token"],
+                    })["run"]
+                    assert approved["workspace_id"] == restored_id
+                    assert approved["id"] != old_request["run_id"] and approved["offer_id"] != old_request["offer_id"]
+                    completed = wait_run(server, fresh["run_id"], lambda run: run["stage"] == "report")
+                    assert (completed["state"], completed["outcome"]) == ("completed", "passed")
+                    assert_archived(server)
+
+                with paths.use_workspace(restored, strict=True):
+                    assert (paths.object_store() / step["result_sha256"]).read_bytes() == receipt_bytes
+
+    assert [task["stage"] for task, _ in requests] == ["execute", "execute", "review", "rework", "review-rework"]
+    assert all(task["source_files"] == [{**pin, "text": _ORIGINAL}] for task, _ in requests[1:])
+    assert {file.name: (file.read_bytes(), file.stat().st_mode) for file in source.parent.iterdir()} == original_entries
+    assert paths.database_id(workspace) == old_db and str(paths.workspace_id(workspace)) == original_id
+    assert library.source_info(original_id) == original_binding

@@ -10,7 +10,7 @@ from threading import Thread
 from uuid import UUID
 
 from research_multiplier.storage import credentials, paths
-from research_multiplier.storage.managed_workspaces import uuid_text, workspace_marker, workspace_registration
+from research_multiplier.storage.managed_workspaces import uuid_text, workspace_registration
 from research_multiplier.storage.postgres import DatabaseOperationError
 
 from research_multiplier.workflows import desktop_intake, desktop_intake_draft, release_updates, workbench_intake
@@ -216,9 +216,10 @@ def _session(workspace_path, lifetime, output, *, select=False, library=None, ne
                         # Older projects can still open if the app library is offline.
                         project = None
                 if project is not None:
-                    marker = workspace_marker(server.workspace)
-                    if marker is not None and marker["source_root"] is not None:
-                        server.source_observer = resources.enter_context(SourceObserver(library, project["id"]))
+                    # Historical work remains readable when local source metadata is unavailable.
+                    with suppress(LibraryError):
+                        if library.has_linked_source(project["id"]):
+                            server.source_observer = resources.enter_context(SourceObserver(library, project["id"]))
                     selection["name"] = project["name"]
                     selection["project_id"] = project["id"]
                     if hasattr(library, "remember_project"):
@@ -267,7 +268,7 @@ def _unique_request_keys(pairs):
     return result
 
 
-def _storage_request(*keys, unique=False, limit=64 * 1024):
+def _storage_request(*keys, optional=(), unique=False, limit=64 * 1024):
     try:
         raw = sys.stdin.buffer.read(limit + 1)
         if len(raw) > limit:
@@ -275,7 +276,7 @@ def _storage_request(*keys, unique=False, limit=64 * 1024):
         document = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_request_keys if unique else None)
     except (OSError, ValueError, RecursionError):
         raise LibraryError("storage-invalid") from None
-    if not isinstance(document, dict) or document.keys() != set(keys):
+    if not isinstance(document, dict) or not set(keys) <= document.keys() <= set(keys).union(optional):
         raise LibraryError("storage-invalid")
     return document
 
@@ -287,6 +288,10 @@ def _storage(library, args, output):
         data = {"workspace": str(library.resolve_project(args[1], verify_database=True))}
     elif len(args) == 2 and args[0] == "--storage-source":
         data = {"source": library.source_info(args[1])}
+    elif len(args) == 2 and args[0] == "--storage-attach-source":
+        request = _storage_request("root", "references", optional=("expected_revision",), unique=True)
+        revision = uuid_text(request["expected_revision"]) if "expected_revision" in request else None
+        data = library.attach_source(args[1], request["root"], request["references"], expected_revision=revision)
     elif len(args) == 2 and args[0] == "--storage-rebind-source":
         request = _storage_request("expected_root", "root", "expected_revision")
         data = {"source": library.rebind_source(

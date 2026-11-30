@@ -5,6 +5,7 @@ from uuid import uuid4
 from research_multiplier.storage.managed_workspaces import LibraryError, publish_metadata, read_metadata, uuid_text
 from research_multiplier.workflows.desktop_source import (
     MAX_FILE_CHECKS, capture_text_files, check_references, source_status, validate_reference_path, validate_reference_sha256,
+    validate_references,
 )
 
 
@@ -58,6 +59,23 @@ def _lookup(records, identifier):
     if identifier not in records:
         raise LibraryError("storage-project")
     return records[identifier]
+
+
+def verified_selection(binding, requests, existing=None):
+    """Create fresh locators only after every explicitly supplied digest matches."""
+    selected = validate_references(requests)
+    if any(digest is None for _, digest in selected):
+        raise LibraryError("storage-invalid")
+    if existing is not None:
+        by_path = {record["path"]: record for record in existing}
+        if any(by_path.get(path.as_posix(), {}).get("sha256") != digest for path, digest in selected):
+            raise LibraryError("storage-stale")
+    observed = _observed_files(binding, requests)
+    if any(row["status"] != "unchanged" for row in observed):
+        raise LibraryError("storage-verification")
+    if existing is None:
+        return [{"id": str(uuid4()), "revision": str(uuid4()), **request} for request in requests]
+    return [by_path[path.as_posix()] for path, _ in selected]
 
 
 def track_reference(workspace, binding, path):
