@@ -16,6 +16,10 @@
         "title": { "type": "string" },
         "agent_id": { "type": ["string", "null"], "format": "uuid" },
         "agent_name": { "type": "string" },
+        "archived_workspace_id": {
+          "type": "string", "format": "uuid",
+          "description": "Original workspace of a read-only archived task. Present only in a restored project."
+        },
         "status": {
           "enum": ["queued", "running", "interrupted", "blocked", "failed", "delivered", "accepted", "returned"]
         },

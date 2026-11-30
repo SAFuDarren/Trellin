@@ -411,7 +411,8 @@ class WorkbenchServer(ThreadingHTTPServer):
 
     def agent_work_tasks(self):
         result = self.read(workbench_agent_work.list_tasks)
-        if result["available"] and any(task["status"] in {"queued", "running"} for task in result["tasks"]):
+        if any(task["status"] in {"queued", "running"} and not task.get("archived_workspace_id")
+               for task in result["tasks"]):
             self._wake_agent_work()
         return result
 

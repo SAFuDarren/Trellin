@@ -183,6 +183,8 @@ def _present(task, *, detail=False):
             error, error,
         ),
     }
+    if task.get("archived_workspace_id"):
+        result["archived_workspace_id"] = task["archived_workspace_id"]
     if detail:
         result.update(
             delivery=_delivery(task) if _has_delivery(task) else None,
@@ -197,8 +199,15 @@ def _get(store, task_id):
     return _query(store, "human", "SELECT rm.read_agent_work(%s) AS result", UUID(task_id))
 
 
+def _current_task(store, task_id):
+    task = _get(store, task_id)
+    if task and task.get("archived_workspace_id"):
+        raise AgentWorkError("stale")
+    return task
+
+
 def read_task_rows(store):
-    """Read the local researcher's current tasks in database order, or None before installation."""
+    """Read the local researcher's visible tasks in database order, or None before installation."""
     if not installed(store):
         return None
     return _query(store, "human", "SELECT rm.list_agent_work() AS result")
@@ -232,7 +241,7 @@ def record_review(store, document):
     reason = _text(document["reason"], 2000)
     if decision not in ("accept", "return"):
         raise AgentWorkError("invalid")
-    task = _get(store, identifier)
+    task = _current_task(store, identifier)
     if task is None or not _has_delivery(task):
         raise AgentWorkError("missing")
     if task["attempt"]["result_sha256"] != digest:
@@ -264,7 +273,7 @@ def _retry_target(store, document, *, start=False):
     if not isinstance(document, dict) or document.keys() != fields:
         raise AgentWorkError("invalid")
     task_id, action_id = _uuid(document["task_id"]), _uuid(document["action_id"])
-    task = _get(store, task_id)
+    task = _current_task(store, task_id)
     if not task:
         raise AgentWorkError("missing")
     generation = document["generation"] if start else task["generation"]
@@ -307,7 +316,7 @@ class AgentWork:
         if mode == "implement":
             inputs = _code_inputs(request)
         elif mode == "review":
-            predecessor = _get(store, request["predecessor_id"])
+            predecessor = _current_task(store, request["predecessor_id"])
             if not predecessor or not _has_delivery(predecessor) or predecessor["state"] == "returned":
                 raise AgentWorkError("predecessorUnavailable")
             inputs = {"predecessor": {
@@ -390,7 +399,7 @@ class AgentWork:
     def start(self, store, document):
         _require_available(store)
         request = _draft(document, start=True)
-        existing = _get(store, request["task_id"])
+        existing = _current_task(store, request["task_id"])
         if existing is not None:
             if (existing["spec"]["request_sha256"] != fingerprint(request)
                     or existing["spec"]["external"] != document["confirm_external"]):

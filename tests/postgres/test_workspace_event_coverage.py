@@ -39,6 +39,7 @@ SUPPORTING_RELATIONS = {
     "project_model_months": "rollup with the captured dispatch reservation",
     "research_goal_basis_bindings": "written with the captured selection and packet",
     "research_plan_dependencies": "written with the captured plan",
+    "restored_workspace_history": "database identity initialization during checked restore, before subscriptions",
     "route_condition_disposition_fences": "concurrency fence alongside a condition resolution",
     "squad_run_steps": "stage receipt written with the captured run transition or Agent Work submission",
     "workspace_event_heads": "event sequence state",
