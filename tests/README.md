@@ -27,3 +27,33 @@ python -m pytest --import-mode=importlib -p no:cacheprovider \
 The [preserved compatibility suite](compat_validation/PROVENANCE.md) runs through
 its own runner. See the [contributor guide](../CONTRIBUTING.md#run-the-compatibility-regressions)
 for the complete release checks and optional external test data.
+
+## Evidence list performance baseline
+
+The small PostgreSQL test verifies the synthetic history, HTTP response and
+query instrumentation in the normal lane. To measure the existing private
+evidence list at 1,000, 10,000 and 100,000 rows, install the wheel and use a
+dedicated disposable PostgreSQL cluster as described above. From outside the
+checkout, unset `PYTHONPATH` and run:
+
+```sh
+RM_WORKBENCH_EVIDENCE_BENCHMARK=1 python -m pytest --import-mode=importlib \
+  -p no:cacheprovider -m postgres /path/to/repository/tests/postgres/test_workbench_results_metrics.py
+```
+
+Keep the `WORKBENCH_EVIDENCE_METRICS` JSON lines with the wheel's commit and
+the test machine's hardware details. Each case seeds two verified graph
+claims and adds inconclusive numeric receipts with a deterministic review
+mix. One archived claim accounts for one quarter of the receipts. Each
+measurement times a serial loopback HTTP request through reading its full body.
+Cold samples are the first request to each fresh workbench server. The PostgreSQL
+server and OS caches remain shared across samples for that size. Warm samples
+follow five requests against the same workbench. Latency uses nearest-rank
+percentiles. With 24 cold samples, the reported p99 is the largest observed
+value. An HTTP or transport failure emits the size, phase and progress before
+stopping that case.
+
+The report records the received body length, projection SQL round trips
+(each `Store.query` call in the evidence read), and the same SQL plans with
+`EXPLAIN (ANALYZE, BUFFERS)` after timing. Connection setup, role checks and
+transaction control run through the normal handler during the timed requests.
