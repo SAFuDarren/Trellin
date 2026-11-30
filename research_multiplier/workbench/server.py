@@ -26,7 +26,7 @@ from research_multiplier.workflows import (claim_references, doctor, proof_graph
     workbench_clarification, workbench_conversations, workbench_goal_review, workbench_guidance, workbench_intake,
     workbench_lemma_plans, workbench_library, workbench_premises, workbench_project_canvas, workbench_proof_drafts,
     workbench_proof_tasks, workbench_research_issues, workbench_results, workbench_review, workbench_sections,
-    workbench_squads, workbench_theorems, workspace_events)
+    workbench_squad_runs, workbench_squads, workbench_theorems, workspace_events)
 
 
 # The interface is built from web/ into the package (docs/engineering.md); only its exact files are served.
@@ -43,6 +43,7 @@ _MAX_CLARIFICATION_BYTES = 64_000
 _MAX_PROJECT_BYTES = 240_000
 _DOCTOR_SECONDS = 120
 _AGENT_WORK_RETRY_DELAYS = (0.25, 0.5, 1.0)
+_SQUAD_RECONCILE_SECONDS = 15
 _SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 # Each workspace-wide page takes no parameters.
 _SECTIONS = {
@@ -69,6 +70,7 @@ _CONNECTION_WRITES = {
     "/api/model-connections/remove": "remove",
     "/api/model-connections/test": "test",
 }
+_SQUAD_RUNS_ROUTE = "/api/squad-runs"
 _TEAM_SQUADS_ROUTE = "/api/team-squads"
 _TEAM_SQUADS_ERRORS = {
     "team_squads.invalid": HTTPStatus.BAD_REQUEST,
@@ -296,6 +298,8 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.public_intake = workbench_intake.PublicIntake(self.connections)
         self.discussions = workbench_conversations.Discussions(self.connections, self.team_agents)
         self.agent_work = workbench_agent_work.AgentWork(self.connections, self.team_agents)
+        self.squad_runs = workbench_squad_runs.SquadRuns(self.team_squads, self.agent_work, self._offer_source_inputs)
+        self._squad_wakeup = threading.Event()
         self._agent_work_lock = threading.Lock()
         self._agent_work_wakeup = threading.Event()
         self._agent_work_thread = None
@@ -315,8 +319,29 @@ class WorkbenchServer(ThreadingHTTPServer):
     def launch_url(self):
         return f"{self.origin}/#session={self.session}"
 
+    def serve_forever(self, poll_interval=0.5):
+        if os.environ.get("RM_SCHEDULER_DSN"):
+            threading.Thread(target=self._resume_squads, name="trellin-squad-runs", daemon=True).start()
+        return super().serve_forever(poll_interval)
+
+    def _resume_squads(self):
+        worker = uuid4()
+        while not self.closing.is_set():
+            self._squad_wakeup.clear()
+            try:
+                with paths.use_workspace(self.workspace, strict=True), Store() as store:
+                    delay = self.squad_runs.poll(store, worker)
+            except (ValueError, OSError) as error:
+                _LOG.warning("Squad worker could not read or advance a run (%s).", type(error).__name__)
+                delay = 5
+            if not self.closing.is_set():
+                # An approval committed by another process cannot set this process's event.
+                timeout = _SQUAD_RECONCILE_SECONDS if delay is None else min(delay, _SQUAD_RECONCILE_SECONDS)
+                self._squad_wakeup.wait(timeout)
+
     def server_close(self):
         self.closing.set()
+        self._squad_wakeup.set()
         self._agent_work_wakeup.set()
         super().server_close()
 
@@ -633,6 +658,11 @@ class _Handler(BaseHTTPRequestHandler):
             if route.query:
                 raise _BadRequest("connection.invalid")
             return {"providers": self.server.connections.native()}
+        if route.path == _SQUAD_RUNS_ROUTE:
+            if route.query.startswith("run="):
+                return self.server.read(workbench_squad_runs.read_run, *_uuid_parameters(route.query, "run"))
+            offer = _uuid_parameters(route.query, "offer")[0] if route.query else None
+            return self.server.read(workbench_squad_runs.list_runs, offer)
         if route.path == _TEAM_SQUADS_ROUTE:
             if not route.query:
                 return self.server.team_squads.snapshot()
@@ -1245,6 +1275,14 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(HTTPStatus.OK, result)
             elif self.path in _CONNECTION_WRITES:
                 self._json(HTTPStatus.OK, self._change_connection(_CONNECTION_WRITES[self.path]))
+            elif self.path == _SQUAD_RUNS_ROUTE + "/preview":
+                self._json(HTTPStatus.OK, self.server.read(self.server.squad_runs.preview, self._body()))
+            elif self.path == _SQUAD_RUNS_ROUTE + "/reconcile":
+                self._json(HTTPStatus.OK, self.server.write(workbench_squad_runs.reconcile, self._body()))
+            elif self.path == _SQUAD_RUNS_ROUTE + "/approve":
+                response = self.server.write(self.server.squad_runs.approve, self._body())
+                self.server._squad_wakeup.set()
+                self._json(HTTPStatus.OK, response)
             elif self.path == _TEAM_SQUADS_ROUTE + "/save":
                 document = self._body(workbench_squads.MAX_REQUEST_BYTES)
                 self._json(HTTPStatus.OK, {"squad": self.server.team_squads.save(document, self.server.team_agents)})
@@ -1270,6 +1308,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.NOT_FOUND, "Page unavailable.")
         except _BadRequest as error:
             self._error(HTTPStatus.BAD_REQUEST, str(error))
+        except workbench_research_issues.ResearchIssuePreviewError as error:
+            self._error(_V1_ERRORS.get(str(error), (HTTPStatus.CONFLICT, str(error)))[0], str(error))
         except workbench_agent_work.AgentWorkError as error:
             self._error(_AGENT_WORK_ERRORS.get(error.code, HTTPStatus.CONFLICT), error.code)
         except workbench_review.ReviewError as error:

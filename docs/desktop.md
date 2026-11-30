@@ -68,6 +68,12 @@ Team opens on **Agents**. Add installed models from [Team → Runtimes](project-
 
 If **Proof activity** needs a newer database, choose **Back up and upgrade**. Confirm the project path in the Mac dialog. Trellin verifies a local archive containing the project files and PostgreSQL snapshot before it upgrades the selected database, then reopens the project. Keep the archive for recovery. The dialog requires this project’s saved database owner login. The backup uses PostgreSQL client tools at least as new as the server, found on `PATH` or in the usual install locations such as Homebrew's `postgresql@N`. If none is installed, the message names the version to install.
 
+### Approved Squad runs
+
+Database revision 0086 adds the private Workbench Squad interface. Scope an approved run to a saved Work offer and named executor and reviewer. The Workbench resolves their recorded roles, sources, connections and execution limits before each call. Input pins supply identifiers and hashes. An external connection requires confirmation of the disclosed Work and previously recorded deliveries that it can receive.
+
+The local authenticated endpoint `/api/squad-runs/preview` shows the scope for a proposed run. Approve it through `/api/squad-runs/approve`. Read the stage, responsible Agent, exact receipts and final report through `/api/squad-runs?run=…`. Work can resume when the project reopens. A call whose submission outcome is unknown stays blocked. Inspect the provider record and record the resolution for that exact call via `/api/squad-runs/reconcile` before a separate authorization. This first preset uses capped structured model calls and has one rework round.
+
 ## Manage storage
 
 The default location needs no action. Moving the library is an advanced tool, for example to keep it on another disk. Open **Trellin → Settings… → Storage** or press **⌘,** to see the active library location and open it in Finder. **Move Data…** lets you select the parent for a new **Trellin Library** folder. Review the exact old and new paths and confirm the move. Trellin copies the managed library, verifies its files, workspace IDs and existing database bindings, then switches the registered location. The original is retained as a recovery copy. An interrupted or failed check leaves the original library active. Open a managed project's new location from **Open Project…**.
