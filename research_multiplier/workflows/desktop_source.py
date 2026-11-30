@@ -178,7 +178,7 @@ def _verify_file(root, path, expected):
     raise _ObservationError("unstable")
 
 
-def preview_files(descriptor, selected, byte_budget, *, pdf_worker):
+def preview_files(descriptor, selected, byte_budget, *, pdf_worker, any_text_suffix=False):
     """Read explicit files against one open root, then settle each successful name."""
     files = []
     observed = []
@@ -192,7 +192,7 @@ def preview_files(descriptor, selected, byte_budget, *, pdf_worker):
         if is_pdf and pdf_worker is None:
             row["status"] = "pdf_unavailable"
             continue
-        if not is_pdf and suffix not in {".txt", ".md", ".markdown", ".tex", ".lean"}:
+        if not is_pdf and not any_text_suffix and suffix not in {".txt", ".md", ".markdown", ".tex", ".lean"}:
             row["status"] = "unsupported"
             continue
         try:
@@ -242,6 +242,21 @@ def preview_files(descriptor, selected, byte_budget, *, pdf_worker):
             row.clear()
             row.update(path=path.as_posix(), status="unstable")
     return files
+
+
+def capture_text_files(root, requests, expected_identity, byte_budget):
+    """Capture selected UTF-8 files only while their registered root identity matches."""
+    selected = validate_references(requests)
+    try:
+        with _source_directory(root) as descriptor:
+            if _descriptor_status(descriptor, expected_identity) != "available":
+                raise LibraryError("storage-verification")
+            files = preview_files(descriptor, selected, byte_budget, pdf_worker=None, any_text_suffix=True)
+            if source_status(root, expected_identity) != "available":
+                raise LibraryError("storage-verification")
+            return files
+    except OSError:
+        raise LibraryError("storage-verification") from None
 
 
 def _observe(root, path, previous, *, cached=None):

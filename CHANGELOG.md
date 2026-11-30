@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.174
+
+- Bind exact linked text inputs to local Squad approval and reuse them in review and archived history.
+
 ## 1.0.173
 
 - Expose the verified project backup and upgrade in Trellin’s native File menu.

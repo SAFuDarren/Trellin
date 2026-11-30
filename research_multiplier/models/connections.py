@@ -1,6 +1,7 @@
 """User-added desktop model connections, separate from per-workspace authority."""
 
 from contextlib import closing, contextmanager
+from functools import partial
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ import sys
 from uuid import UUID, uuid4
 
 from research_multiplier.model_adapters import PROVIDERS, ModelConfig, ModelRequest, _adapter, _validate_reply
-from research_multiplier.models import cli_executor
+from research_multiplier.models import cli_executor, local_ollama
 from research_multiplier.models.connection_secrets import CredentialStoreError, Keychain
 from research_multiplier.models.model_errors import ModelFailure
 from research_multiplier.models.model_http import post_json
@@ -21,7 +22,8 @@ from research_multiplier.storage.managed_workspaces import application_home
 
 
 _NATIVE_PROVIDERS = {"codex-cli": "Codex", "claude-code": "Claude Code"}
-SUPPORTED_PROVIDERS = frozenset({*_NATIVE_PROVIDERS, "openai", "anthropic"})
+_ON_DEVICE_PROVIDER = "ollama-native"
+SUPPORTED_PROVIDERS = frozenset({*_NATIVE_PROVIDERS, "openai", "anthropic", _ON_DEVICE_PROVIDER})
 _MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,254}")
 _SCHEMA = """
     CREATE TABLE IF NOT EXISTS model_connections (
@@ -116,7 +118,10 @@ def _input(document):
     label = _text(document["label"], 120) if "label" in document else model
     transport, command, _, _ = PROVIDERS[provider]
     binary, key = document.get("binary"), document.get("api_key")
-    if transport == "cli":
+    if provider == _ON_DEVICE_PROVIDER:
+        if binary is not None or key is not None or local_ollama.selector(model) is None:
+            raise ConnectionError("invalid")
+    elif transport == "cli":
         if key is not None or model == cli_executor.NATIVE_DEFAULT_MODEL:
             raise ConnectionError("invalid")
         if binary is not None:
@@ -156,8 +161,13 @@ def _descriptor(row):
         endpoint = ""
         version = (executable.st_dev, executable.st_ino, executable.st_size, executable.st_mtime_ns)
     config = {"provider": provider, "model": row["model"], "family": family, "base_url": endpoint, "binary": binary}
+    if provider == _ON_DEVICE_PROVIDER:
+        model = local_ollama.selector(row["model"])
+        if model is None:
+            raise ConnectionError("configuration")
+        config.update(model=model, base_url=local_ollama.URL, private=True)
     digest = fingerprint({"id": row["id"], **config, "executable_identity": version})
-    identity = {key: row[key] for key in ("id", "provider", "model")} | {"fingerprint": digest}
+    identity = {"id": row["id"], "provider": provider, "model": config["model"], "fingerprint": digest}
     return config, identity
 
 
@@ -192,7 +202,8 @@ def _test(config):
     )
     # This explicit connection check uses a constant message and no project
     # context, project budget, artifacts, logs, or provider response storage.
-    reply = _adapter(config, timeout, post_json).complete(request)
+    post = partial(post_json, use_proxy=False) if config.private else post_json
+    reply = _adapter(config, timeout, post).complete(request)
     _validate_reply(reply)
     if reply.finish_reason not in {"stop", "end_turn", "stop_sequence"} or not reply.text.strip():
         raise ModelFailure("invalid_output", "Connection check returned no complete response.")
@@ -296,7 +307,8 @@ class Registry:
         return self._add(provider, model, _NATIVE_PROVIDERS[provider], binary, None, deduplicate=True)
 
     def add(self, document):
-        return self._add(*_input(document))
+        fields = _input(document)
+        return self._add(*fields, deduplicate=fields[0] == _ON_DEVICE_PROVIDER)
 
     def _add(self, provider, model, label, binary, key, *, deduplicate=False):
         identifier = str(uuid4())
@@ -305,7 +317,7 @@ class Registry:
             with self._write() as database:
                 if deduplicate:
                     existing = database.execute(
-                        "SELECT * FROM model_connections WHERE provider = ? AND model = ? AND binary = ? LIMIT 1",
+                        "SELECT * FROM model_connections WHERE provider = ? AND model = ? AND binary IS ? LIMIT 1",
                         (provider, model, binary),
                     ).fetchone()
                     if existing is not None:
@@ -356,7 +368,7 @@ class Registry:
         with self._dispatch_lock(exclusive=True), self._write() as database:
             row = database.execute("SELECT provider FROM model_connections WHERE id = ?", (identifier,)).fetchone()
             if row is not None:
-                if PROVIDERS[row["provider"]][0] != "cli":
+                if row["provider"] != _ON_DEVICE_PROVIDER and PROVIDERS[row["provider"]][0] != "cli":
                     self._secret("remove", identifier)
                 database.execute("DELETE FROM model_connections WHERE id = ?", (identifier,))
                 database.execute("DELETE FROM intake_grants WHERE connection_id = ?", (identifier,))
@@ -404,6 +416,11 @@ class Registry:
         """Bind the exact selected config to a secret-free identity for review and dispatch."""
         row = self._find(identifier)
         config, identity = _descriptor(row)
+        if row["provider"] == _ON_DEVICE_PROVIDER:
+            local = local_ollama.configuration(row["model"])
+            if local is None or local.model != config["model"] or local.base_url != config["base_url"]:
+                raise ConnectionError("model_unavailable")
+            return local, identity
         if config["binary"] is None:
             key = self._secret("get", row["id"])
             if not key:
@@ -436,7 +453,7 @@ class Registry:
                 raise ConnectionError("missing")
             sequence = row["test_sequence"] + 1
             database.execute("UPDATE model_connections SET test_sequence = ? WHERE id = ?", (sequence, identifier))
-        result = {"provider": row["provider"], "model": row["model"]}
+        result = {"provider": row["provider"], "model": _public(row)["model"]}
         try:
             with self.use(identifier) as (config, _):
                 reported_model = _test(config)

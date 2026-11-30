@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from research_multiplier.storage.managed_workspaces import LibraryError, publish_metadata, read_metadata, uuid_text
 from research_multiplier.workflows.desktop_source import (
-    MAX_FILE_CHECKS, check_references, source_status, validate_reference_path, validate_reference_sha256,
+    MAX_FILE_CHECKS, capture_text_files, check_references, source_status, validate_reference_path, validate_reference_sha256,
 )
 
 
@@ -93,6 +93,15 @@ def check_tracked_references(workspace, binding, reference_ids):
             for row, record in zip(report["files"], selected, strict=True)
         ]
     return report
+
+
+def capture_tracked_inputs(workspace, binding, pins, byte_budget):
+    """Use the offer's digests, including newer versions than the original locator record."""
+    records = {record["id"]: record for record in list_references(workspace)}
+    selected = [{"path": _lookup(records, pin["reference_id"])["path"], "sha256": pin["sha256"]} for pin in pins]
+    files = capture_text_files(binding["source_root"], selected, binding["source_identity"], byte_budget)
+    return [{"reference_id": pin["reference_id"], **{key: row[key] for key in ("status", "sha256", "text") if key in row}}
+            for pin, row in zip(pins, files, strict=True)]
 
 
 def repair_reference(workspace, binding, reference_id, expected_reference_revision, path):

@@ -21,7 +21,7 @@ flowchart TD
         workflows["workflows (70 modules)"]
     end
     subgraph layer_kernel["Kernel foundation (A1, A3)"]
-        models["models (6 modules)"]
+        models["models (7 modules)"]
         policy["policy (9 modules)"]
         protocol["protocol (2 modules)"]
         sources["sources (3 modules)"]
@@ -88,7 +88,7 @@ flowchart TD
 | `domain_packages` | plugin | 3 | `protocol` | `cli`, `evaluations`, `workflows` |
 | `evaluations` | plugin | 10 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `workflows` |
 | `lean_support` | plugin | 0 | — | — |
-| `models` | kernel | 6 | `protocol`, `storage` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
+| `models` | kernel | 7 | `protocol`, `storage` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
 | `policy` | kernel | 9 | `evaluations`, `models`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `storage`, `workflows` |
 | `proof` | plugin | 14 | `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
 | `protocol` | kernel | 2 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workflows` |

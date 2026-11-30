@@ -11,6 +11,37 @@ from research_multiplier.workflows import desktop_source
 pytestmark = [pytest.mark.offline, pytest.mark.skipif(os.name != "posix", reason="POSIX directory descriptors.")]
 
 
+def test_capture_selected_utf8_scripts_uses_offered_version_and_total_byte_limit(tmp_path):
+    root = tmp_path.resolve()
+    data = "print('α')\r\n".encode()
+    (root / "analysis.py").write_bytes(data)
+    (root / "note").write_text("x")
+    digest = sha256(data).hexdigest()
+    pins = [{"path": "analysis.py", "sha256": digest}, {"path": "note", "sha256": sha256(b"x").hexdigest()}]
+    identity = desktop_source.source_identity(root)
+    first, second = desktop_source.capture_text_files(root, pins, identity, len(data))
+    assert first == {"path": "analysis.py", "status": "available", "text": data.decode(), "sha256": digest}
+    assert second == {"path": "note", "status": "too_large"}
+    (root / "analysis.py").write_bytes(b"changed")
+    changed, = desktop_source.capture_text_files(root, pins[:1], identity, len(data))
+    assert changed == {"path": "analysis.py", "status": "changed"}
+
+
+def test_capture_script_excludes_links_binary_and_pdf(tmp_path):
+    root = tmp_path.resolve() / "source"
+    root.mkdir()
+    outside = root.parent / "other"
+    outside.write_bytes(b"unselected")
+    (root / "linked.py").symlink_to(outside)
+    for name, content in (("binary.py", b"bad\0"), ("invalid", b"\xff"), ("paper.pdf", b"%PDF")):
+        (root / name).write_bytes(content)
+    pins = [{"path": name, "sha256": sha256((root / name).read_bytes()).hexdigest()}
+            for name in ("linked.py", "binary.py", "invalid", "paper.pdf")]
+    result = desktop_source.capture_text_files(root, pins, desktop_source.source_identity(root), 18000)
+    assert [row["status"] for row in result] == ["unsupported", "binary", "invalid_utf8", "pdf_unavailable"]
+    assert all("text" not in row for row in result)
+
+
 def test_check_references_reports_current_digests_without_changing_files(tmp_path):
     root = tmp_path.resolve()
     directory = root / "稿件"

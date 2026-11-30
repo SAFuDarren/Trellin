@@ -6,7 +6,8 @@ import json
 import re
 from uuid import UUID
 
-from research_multiplier.model_adapters import ModelConfig, PROVIDERS
+from research_multiplier.model_adapters import PROVIDERS
+from research_multiplier.models import local_ollama
 from research_multiplier.models.connections import ConnectionError, provider_error_code
 from research_multiplier.models.model_errors import ModelFailure, ModelOutputError
 from research_multiplier.models.model_http import post_json
@@ -18,13 +19,11 @@ from research_multiplier.storage.postgres import DatabaseOperationError
 from . import intake
 
 
-_OLLAMA_HOST = "127.0.0.1"
-_OLLAMA_PORT = 11434
-_OLLAMA_URL = f"http://{_OLLAMA_HOST}:{_OLLAMA_PORT}"
+_OLLAMA_HOST = local_ollama.HOST
+_OLLAMA_PORT = local_ollama.PORT
+_OLLAMA_URL = local_ollama.URL
 _CATALOG_TIMEOUT = 2
 _CATALOG_BYTES = 262_144
-_MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,248}")
-_CLOUD_NAME = re.compile(r"(^|[-:/])cloud($|[-:/])", re.IGNORECASE)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _ITEM_ID = re.compile(r"i[1-9][0-9]?")
 _INTAKE_FIELDS = {"title", "domain", "objective", "notes"}
@@ -63,30 +62,14 @@ def _candidate(row):
     if not isinstance(row, dict):
         return None
     name, size = row.get("name"), row.get("size")
-    if (not isinstance(name, str) or not _MODEL_NAME.fullmatch(name) or name.endswith(":local")
-            or _CLOUD_NAME.search(name) or type(size) is not int or size <= 0
+    if (local_ollama.selector(name) is None or type(size) is not int or size <= 0
             or row.get("remote_host") or row.get("remote_model")):
         return None
     return name
 
 
 def _model_config(name):
-    # Ollama's explicit :local source refuses remote manifests even if the
-    # daemon offers cloud models. Probe the exact selector before sending notes.
-    selector = f"{name}:local"
-    try:
-        details = post_json(f"{_OLLAMA_URL}/api/show", {"model": selector}, {},
-                            _CATALOG_TIMEOUT, use_proxy=False)
-        capabilities = details.get("capabilities")
-        model_details = details.get("details")
-        family = model_details.get("family") if isinstance(model_details, dict) else None
-        if (not isinstance(capabilities, list) or "completion" not in capabilities
-                or details.get("remote_host") or details.get("remote_model")
-                or not isinstance(family, str) or not family.strip()):
-            return None
-        return ModelConfig("ollama-native", selector, family, _OLLAMA_URL, private=True)
-    except ModelFailure:
-        return None
+    return local_ollama.configuration(name, url=_OLLAMA_URL, send=post_json)
 
 
 def models():
