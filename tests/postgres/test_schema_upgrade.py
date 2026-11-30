@@ -154,7 +154,7 @@ def _seed_workbench_upgrade_fixture(workspace, logins):
     import psycopg
 
     with paths.use_workspace(workspace, strict=True), Store() as store:
-        claim = frozen_claim(store, "Upgrade fixture", "True")
+        claim = frozen_claim(store, "Upgrade fixture", "True ∧ True")
         work, task, worker = uuid4(), uuid4(), uuid4()
         request = {"offer_id": str(work), "direction": {
             "title": "Continue the fixture", "question": "Which versions are preserved?",
