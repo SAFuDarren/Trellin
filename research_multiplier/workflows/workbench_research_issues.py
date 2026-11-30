@@ -190,8 +190,8 @@ def _read_offers(store, offer_id=None):
     return store.query("human", "SELECT * FROM rm.read_research_offers(%s,%s)", store.workspace_id, offer_id)
 
 
-def read_offer(store, offer_id, current_observations):
-    """Read the author's exact offer when its pinned digests match the current observation."""
+def read_offer_status(store, offer_id, current_observations):
+    """Read one author-visible offer, retaining its pins when observations have changed."""
     _require_storage(store)
     if not isinstance(offer_id, UUID):
         raise ResearchIssuePreviewError("research_issue.invalid")
@@ -199,10 +199,29 @@ def read_offer(store, offer_id, current_observations):
     if not rows:
         raise ResearchIssuePreviewError("research_issue.not_found")
     row, = rows
-    if row["inputs"]:
-        files = _observed_files(store.workspace_id, current_observations())
-        _require_ready(_inputs_status(row["inputs"], store.workspace_id, files))
-    return _receipt(row)
+    files = _observed_files(store.workspace_id, current_observations()) if row["inputs"] else {}
+    return {**_receipt(row), "input_status": _inputs_status(row["inputs"], store.workspace_id, files)}
+
+
+def read_offer(store, offer_id, current_observations):
+    """Read the author's exact offer when its pinned digests match the current observation."""
+    receipt = read_offer_status(store, offer_id, current_observations)
+    _require_ready(receipt.pop("input_status"))
+    return receipt
+
+
+def proof_note_status(store, note):
+    if note is None:
+        return "not_pinned"
+    try:
+        _from_note(store, note)
+    except ResearchIssuePreviewError as error:
+        if str(error) == "research_issue.stale":
+            return "needs_recheck"
+        if str(error) in {"research_issue.not_found", "research_issue.source_unavailable"}:
+            return "unavailable"
+        raise
+    return "ready"
 
 
 def offer(store, document, resolve_inputs):

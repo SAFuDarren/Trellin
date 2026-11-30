@@ -684,6 +684,9 @@ class _Handler(BaseHTTPRequestHandler):
             return self.server.read(proof_graph.atlas)
         if route.path == "/api/work-results/evidence/detail":
             return self.server.read(workbench_results.evidence_detail, *_uuid_parameters(route.query, "evidence"))
+        if route.path == "/api/work-results/placement-preview":
+            return self.server.read(workbench_results.placement_preview, *_uuid_parameters(route.query, "offer", "evidence"),
+                                    self.server.current_source_observations)
         if route.path in _SECTIONS:
             if route.query:
                 raise _BadRequest("This endpoint does not take parameters.")

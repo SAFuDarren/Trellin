@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.169
+
+- Preview where a selected research Work item can be associated with an exact recorded evidence receipt. Show stale or unavailable inputs before any placement.
+
 ## 1.0.168
 
 - Back up and upgrade compatible desktop projects to the installed package's migration head.

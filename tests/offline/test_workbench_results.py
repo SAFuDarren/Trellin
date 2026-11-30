@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify the Work results projection against the authorized Agent work records."""
 
+from datetime import datetime, timezone
 import json
 from types import SimpleNamespace
 from uuid import uuid4
@@ -183,3 +184,63 @@ def test_detail_requires_one_evidence_id_and_a_read_only_human_session(agent_wor
     store.query = lambda role, sql: [{"installed": False}]
     response, body = request(server, "GET", url)
     assert response.status == 200 and json.loads(body) == {"available": False, "receipt": None}
+
+
+def test_placement_preview_reads_only_selected_authorized_records(agent_work_polling):
+    server, store = agent_work_polling
+    workspace, offer, evidence, claim = uuid4(), uuid4(), uuid4(), uuid4()
+    store.workspace_id = workspace
+    store.local_user = lambda: {"id": _USER}
+    direction = {"claim_id": str(claim), "proof_note": None, "title": "Private Work"}
+    reads = []
+
+    def query(role, statement, *args):
+        assert role == "human"
+        if "to_reg" in statement:
+            return [{"installed": True}]
+        if "rm.read_research_offers" in statement:
+            assert args == (workspace, offer)
+            return [{"id": offer, "direction": direction, "inputs": [], "created_at": datetime.now(timezone.utc)}]
+        assert "WHERE e.id = %s" in statement and args == (evidence,)
+        return [{"evidence_id": evidence, "claim_id": claim, "contract_sha256": _DIGEST,
+                 "recorded_claim_status": "open", "matched_claim_id": claim, "graph_check_id": None,
+                 "needs_recheck": False}]
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        reads.append(1)
+        return action()
+
+    store.query, store.transaction = query, transaction
+    server.current_source_observations = lambda: pytest.fail("An unpinned offer must not consult local sources.")
+    path = "/api/work-results/placement-preview"
+    url = f"{path}?offer={offer}&evidence={evidence}"
+    assert request(server, "GET", url, session=False)[0].status == 403
+    for invalid in (path, f"{path}?offer={offer}", url + f"&offer={offer}", url.replace(str(evidence), "bad")):
+        assert request(server, "GET", invalid)[0].status == 400
+    assert not reads
+    response, body = request(server, "GET", url)
+    result = json.loads(body)
+    assert response.status == 200 and "Private Work" not in body.decode() and reads == [1]
+    assert result["proposal"] == {
+        "kind": "contextual_attachment", "offer_id": str(offer), "claim_id": str(claim),
+        "contract_sha256": _DIGEST, "node_id": f"goal:{claim}", "evidence_id": str(evidence),
+    }
+    direction["claim_id"] = None
+    _, body = request(server, "GET", url)
+    assert json.loads(body)["placement"] == {"status": "unresolved", "reason": "offer_claim_unbound"}
+
+
+@pytest.mark.parametrize("input_state,note_state,node,expected", [
+    ("needs_recheck", "ready", "goal:one", ("needs_recheck", "input_changed")),
+    ("source_unavailable", "ready", "goal:one", ("unresolved", "source_unavailable")),
+    ("ready", "unavailable", "goal:one", ("unresolved", "proof_note_unavailable")),
+    ("ready", "needs_recheck", "goal:one", ("needs_recheck", "proof_note_changed")),
+    ("ready", "ready", "hypothesis:two", ("unresolved", "node_mismatch")),
+])
+def test_placement_requires_each_recorded_pin(input_state, note_state, node, expected):
+    offer = {"claim_id": "one", "input_status": input_state, "proof_note_status": note_state,
+             "proof_note": {"node_id": node}}
+    receipt = {"claim_id": "one", "placement": {"status": "attached", "node_id": "goal:one"},
+               "needs_recheck": False}
+    assert workbench_results._contextual_placement(offer, receipt) == expected
