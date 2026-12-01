@@ -48,8 +48,6 @@ _SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 # Each workspace-wide page takes no parameters.
 _SECTIONS = {
     "/api/inbox": workbench_sections.inbox,
-    "/api/work-results": workbench_results.list_results,
-    "/api/work-results/evidence": workbench_results.list_evidence,
     "/api/decision-records": workbench_sections.decision_records,
     "/api/library": workbench_sections.library,
     "/api/team": workbench_sections.team,
@@ -242,6 +240,31 @@ def _uuid_parameters(query, *fields):
         return tuple(UUID(values[field][0]) for field in fields)
     except (ValueError, KeyError):
         raise _BadRequest("Supply one valid UUID for each requested reference.") from None
+
+
+def _results_page_parameters(query):
+    if not query:
+        return None, None
+    try:
+        values = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+    except ValueError:
+        raise _BadRequest("results.invalid_limit") from None
+    if not values.keys() <= {"limit", "cursor"}:
+        raise _BadRequest("results.invalid_limit")
+    limit = None
+    if "limit" in values:
+        if len(values["limit"]) != 1:
+            raise _BadRequest("results.invalid_limit")
+        try:
+            limit = workbench_results.parse_page_limit(values["limit"][0])
+        except workbench_results.ResultsError as error:
+            raise _BadRequest(str(error)) from None
+    cursor = None
+    if "cursor" in values:
+        if len(values["cursor"]) != 1 or not values["cursor"][0]:
+            raise _BadRequest("results.invalid_cursor")
+        cursor = values["cursor"][0]
+    return limit, cursor
 
 
 def _reference_parameter(query):
@@ -729,6 +752,14 @@ class _Handler(BaseHTTPRequestHandler):
             if route.query:
                 raise _BadRequest("This endpoint does not take parameters.")
             return self.server.read(proof_graph.atlas)
+        if route.path == "/api/work-results":
+            limit, cursor = _results_page_parameters(route.query)
+            return self.server.read(workbench_results.list_results, limit, cursor)
+        if route.path == "/api/work-results/detail":
+            return self.server.read(workbench_results.result_detail, *_uuid_parameters(route.query, "task"))
+        if route.path == "/api/work-results/evidence":
+            limit, cursor = _results_page_parameters(route.query)
+            return self.server.read(workbench_results.list_evidence, limit, cursor)
         if route.path == "/api/work-results/evidence/detail":
             return self.server.read(workbench_results.evidence_detail, *_uuid_parameters(route.query, "evidence"))
         if route.path == "/api/work-results/placement-preview":
@@ -803,6 +834,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             self._json(HTTPStatus.OK, result)
         except _BadRequest as error:
+            self._error(HTTPStatus.BAD_REQUEST, str(error))
+        except workbench_results.ResultsError as error:
             self._error(HTTPStatus.BAD_REQUEST, str(error))
         except workbench_research_issues.ResearchIssuePreviewError as error:
             self._error(_V1_ERRORS[str(error)][0], str(error))

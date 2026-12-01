@@ -273,4 +273,5 @@ def test_work_results_before_agent_work_storage(workbench):
     server, *_ = workbench
     assert _request(server, "GET", "/api/work-results") == {
         "available": False, "items": [], "counts": {"unplaced": 0, "supporting": 0},
+        "page": {"limit": 50, "has_more": False, "next_cursor": None},
     }
