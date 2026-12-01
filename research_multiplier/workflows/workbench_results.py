@@ -245,7 +245,7 @@ LEFT JOIN LATERAL (
 _EVIDENCE_PAGE = """
 WITH base AS (
     SELECT e.id, e.claim_id, e.contract_sha256, e.issued_at,
-           claim.status AS recorded_claim_status, claim.id AS matched_claim_id
+           claim.status::text AS recorded_claim_status, claim.id AS matched_claim_id
     FROM rm.evidence e
     LEFT JOIN rm.claims claim ON (claim.id, claim.contract_sha256) = (e.claim_id, e.contract_sha256)
                             AND claim.kind = 'researcher_claim' AND claim.frozen_at IS NOT NULL
@@ -278,8 +278,8 @@ page_rows AS (
            CASE WHEN checked."current" AND checked.packet_id = (
                SELECT graph_packet.id FROM (""" + proof_graph._CURRENT_PACKET + """) graph_packet
            ) THEN checked.id END AS graph_check_id
-    FROM page_ids p
-    JOIN rm.evidence_foundation_status e ON e.id = p.id
+    FROM page_ids page_entry
+    JOIN rm.evidence_foundation_status e ON e.id = page_entry.id
     LEFT JOIN rm.claims claim ON (claim.id, claim.contract_sha256) = (e.claim_id, e.contract_sha256)
                             AND claim.kind = 'researcher_claim' AND claim.frozen_at IS NOT NULL
     LEFT JOIN rm.lean_check_status checked ON checked.id = e.lean_check_id AND checked.evidence_id = e.id
