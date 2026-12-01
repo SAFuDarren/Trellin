@@ -29,6 +29,7 @@ arch = _load_module()
 
 @pytest.mark.offline
 def test_no_new_reverse_or_kernel_to_lean_imports():
+    assert arch.EXISTING_REVERSE_IMPORTS == frozenset()
     graph = arch.scan_package(arch.DEFAULT_PACKAGE_ROOT)
     report = arch.check_boundaries(graph)
     assert report.ok, report.format_errors()

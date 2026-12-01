@@ -1,13 +1,5 @@
 """Render database-backed command results through the same JSON encoder."""
 
-from datetime import datetime
-from decimal import Decimal
-from uuid import UUID
+from research_multiplier.protocol.serialization import json_default
 
-
-def json_default(value):
-    if isinstance(value, (UUID, Decimal)):
-        return str(value)
-    if isinstance(value, datetime):
-        return value.isoformat()
-    raise TypeError(f"Cannot encode {type(value).__name__}")
+__all__ = ["json_default"]

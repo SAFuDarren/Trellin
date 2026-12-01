@@ -1,7 +1,18 @@
 """Canonical serialization for application-owned JSON and content digests."""
 
+from datetime import datetime
+from decimal import Decimal
 import hashlib
 import json
+from uuid import UUID
+
+
+def json_default(value):
+    if isinstance(value, (UUID, Decimal)):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat()
+    raise TypeError(f"Cannot encode {type(value).__name__}")
 
 
 def json_text(value):
