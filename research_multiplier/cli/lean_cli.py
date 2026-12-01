@@ -6,9 +6,8 @@ from pathlib import Path
 from uuid import UUID
 
 from research_multiplier.workflows import lean_jobs, lean_workflow
-from research_multiplier.proof import packaged_lean
+from research_multiplier.proof.packaged_lean import prepare as _prepare
 from research_multiplier.storage import paths
-from research_multiplier.storage.artifacts import write_bytes
 from research_multiplier.proof.lean_runner import CANDIDATES, LeanProject
 
 
@@ -158,27 +157,6 @@ def add_commands(commands):
     for action in (confirm, review):
         action.add_argument("--actor", required=True)
         action.add_argument("--reason", required=True)
-
-
-def _prepare(source, project):
-    project = project.resolve()
-    directory, sources = packaged_lean.read(source)
-    if directory == project:
-        raise ValueError("Use a different directory for the prepared Lean project.")
-    pending = {}
-    for name, content in sources.items():
-        destination = project / name
-        if paths.strict_workspace():
-            destination = paths.category_path(destination, "lean-project")
-        if destination.exists():
-            if destination.read_bytes() != content:
-                raise ValueError(f"Prepared project already contains a different {name}. Choose another directory.")
-        else:
-            pending[destination] = content
-    for destination, content in pending.items():
-        destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        write_bytes(destination, content)
-    return {"project_dir": str(project)}
 
 
 def run(args):

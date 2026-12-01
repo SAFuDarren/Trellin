@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 import webbrowser
 
-from research_multiplier.cli._output import json_default
+from research_multiplier.protocol.serialization import json_default
 from research_multiplier.models import connections
 from research_multiplier.proof.lean_watch import LakeWatch
 from research_multiplier.storage import paths

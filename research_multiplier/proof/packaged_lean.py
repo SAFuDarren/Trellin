@@ -6,6 +6,8 @@ import sysconfig
 
 from research_multiplier.lean_candidates import AUDIT_SHA256, AUDIT_SOURCE
 from research_multiplier.proof.lean_runner import PINNED_SOURCES, digest
+from research_multiplier.storage import paths
+from research_multiplier.storage.artifacts import write_bytes
 
 
 SETUP_SOURCES = {
@@ -67,3 +69,25 @@ def read(source=None):
             continue
         return directory.resolve(), contents
     raise ValueError("The pinned Lean setup is unavailable. Install the release wheel or supply a verified source path.")
+
+
+def prepare(source, project):
+    """Copy the verified pinned Lean setup or legacy sources into a workspace directory."""
+    project = Path(project).resolve()
+    directory, sources = read(source)
+    if directory == project:
+        raise ValueError("Use a different directory for the prepared Lean project.")
+    pending = {}
+    for name, content in sources.items():
+        destination = project / name
+        if paths.strict_workspace():
+            destination = paths.category_path(destination, "lean-project")
+        if destination.exists():
+            if destination.read_bytes() != content:
+                raise ValueError(f"Prepared project already contains a different {name}. Choose another directory.")
+        else:
+            pending[destination] = content
+    for destination, content in pending.items():
+        destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        write_bytes(destination, content)
+    return {"project_dir": str(project)}

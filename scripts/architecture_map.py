@@ -59,11 +59,8 @@ FORBIDDEN_LAYERS: dict[str, tuple[str, ...]] = {
 # The workbench CLI command invokes the server's public launcher.
 WORKBENCH_LAUNCHER = ("cli/workbench_cli.py", "research_multiplier.workbench.server.serve")
 
-# Existing reverse dependencies tracked by #16. This allowlist may only shrink.
-EXISTING_REVERSE_IMPORTS: frozenset[tuple[str, str]] = frozenset({
-    ("workbench/server.py", "research_multiplier.cli._output.json_default"),
-    ("workflows/setup.py", "research_multiplier.cli.lean_cli._prepare"),
-})
+# Existing reverse dependencies tracked by #16. All resolved in #425; keep empty.
+EXISTING_REVERSE_IMPORTS: frozenset[tuple[str, str]] = frozenset()
 
 # Kernel packages and non-Lean workflow modules must not add new Lean imports (A3).
 KERNEL_GUARDED_PACKAGES: frozenset[str] = frozenset({
@@ -109,7 +106,7 @@ EXISTING_KERNEL_TO_LEAN_IMPORTS: frozenset[tuple[str, str]] = frozenset({
     ("workflows/research_progress.py", "research_multiplier.storage.lean_progress.pending_lean_passes"),
     ("workflows/research_progress.py", "research_multiplier.workflows.lean_search.search"),
     ("workflows/runtime.py", "research_multiplier.policy.lean_budget.claim"),
-    ("workflows/setup.py", "research_multiplier.cli.lean_cli._prepare"),
+    ("workflows/setup.py", "research_multiplier.proof.packaged_lean.prepare"),
     ("workflows/target_draft.py", "research_multiplier.lean_parameters.parameters"),
     ("workflows/workbench_activity.py", "research_multiplier.storage.lean_progress.ACTIVE_LEAN_POLICY_SQL"),
     ("workflows/workbench_lemma_plans.py", "research_multiplier.general_lean"),

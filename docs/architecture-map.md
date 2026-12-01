@@ -64,12 +64,11 @@ flowchart TD
     proof --> workflows
     storage --> policy
     storage --> protocol
-    workbench --> cli
     workbench --> models
     workbench --> proof
+    workbench --> protocol
     workbench --> storage
     workbench --> workflows
-    workflows --> cli
     workflows --> domain_packages
     workflows --> evaluations
     workflows --> models
@@ -84,18 +83,18 @@ flowchart TD
 
 | Package | Layer | Modules | Imports | Imported by |
 | --- | --- | ---: | --- | --- |
-| `cli` | entry | 19 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | `workbench`, `workflows` |
+| `cli` | entry | 19 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | — |
 | `domain_packages` | plugin | 3 | `protocol` | `cli`, `evaluations`, `workflows` |
 | `evaluations` | plugin | 10 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `workflows` |
 | `lean_support` | plugin | 0 | — | — |
 | `models` | kernel | 7 | `protocol`, `storage` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
 | `policy` | kernel | 9 | `evaluations`, `models`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `storage`, `workflows` |
 | `proof` | plugin | 14 | `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
-| `protocol` | kernel | 2 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workflows` |
+| `protocol` | kernel | 2 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workbench`, `workflows` |
 | `sources` | kernel | 3 | — | `cli`, `workflows` |
 | `storage` | kernel | 12 | `policy`, `protocol` | `cli`, `evaluations`, `models`, `policy`, `proof`, `workbench`, `workflows` |
-| `workbench` | entry | 4 | `cli`, `models`, `proof`, `storage`, `workflows` | `cli` |
-| `workflows` | workflows | 70 | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
+| `workbench` | entry | 4 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
+| `workflows` | workflows | 70 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
 
 ## Enforced layering boundaries
 
@@ -109,12 +108,9 @@ forbidden import or a stale allowlist entry (baselines may only shrink):
    and non-Lean `workflows` modules must not add new imports of Lean-specific modules (`proof`,
    `lean_support`, or Lean-named modules) or new Lean-named files inside kernel packages.
 
-### Recorded reverse-entry imports (2)
+### Recorded reverse-entry imports (0)
 
-| Source | Target |
-| --- | --- |
-| `workbench/server.py` | `research_multiplier.cli._output.json_default` |
-| `workflows/setup.py` | `research_multiplier.cli.lean_cli._prepare` |
+None.
 
 ### Recorded kernel-to-Lean imports (17)
 
@@ -132,7 +128,7 @@ forbidden import or a stale allowlist entry (baselines may only shrink):
 | `workflows/research_progress.py` | `research_multiplier.storage.lean_progress.pending_lean_passes` |
 | `workflows/research_progress.py` | `research_multiplier.workflows.lean_search.search` |
 | `workflows/runtime.py` | `research_multiplier.policy.lean_budget.claim` |
-| `workflows/setup.py` | `research_multiplier.cli.lean_cli._prepare` |
+| `workflows/setup.py` | `research_multiplier.proof.packaged_lean.prepare` |
 | `workflows/target_draft.py` | `research_multiplier.lean_parameters.parameters` |
 | `workflows/workbench_activity.py` | `research_multiplier.storage.lean_progress.ACTIVE_LEAN_POLICY_SQL` |
 | `workflows/workbench_lemma_plans.py` | `research_multiplier.general_lean` |

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.177
+
+- Move `json_default` to `protocol.serialization` and `prepare` to `proof.packaged_lean`, eliminating the last two reverse CLI imports (`EXISTING_REVERSE_IMPORTS` is now empty).
+
 ## 1.0.176
 
 - Add bounded keyset pagination, workspace-scoped cursors, and direct result detail for workbench work results and evidence reads.
