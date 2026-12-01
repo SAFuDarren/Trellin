@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify the Work results projection against the authorized Agent work records."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import base64
 import json
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -20,18 +21,18 @@ _FINISHED = "2026-01-01T12:00:00+00:00"
 _REVIEWED = "2026-01-02T12:00:00+00:00"
 
 
-def _task(*, mode="draft", digest=_DIGEST, generation=1, **scope):
+def _task(*, mode="draft", digest=_DIGEST, generation=1, finished_at=_FINISHED, task_id=None, **scope):
     return {
-        "id": str(uuid4()), "workspace_id": _WORKSPACE, "user_id": _USER,
+        "id": task_id or str(uuid4()), "workspace_id": _WORKSPACE, "user_id": _USER,
         "generation": generation, "state": "delivered" if digest else "queued",
-        "updated_at": _FINISHED, "created_at": _FINISHED, "review": None,
+        "updated_at": finished_at or _FINISHED, "created_at": _FINISHED, "review": None,
         "spec": {"mode": mode, "title": "Shared title", "agent_id": str(uuid4()),
                  "agent_name": "Fixture agent", "instructions": "Private instructions", **scope},
-        "attempt": {"generation": generation, "result_sha256": digest, "finished_at": _FINISHED if digest else None},
+        "attempt": {"generation": generation, "result_sha256": digest, "finished_at": finished_at if digest else None},
     }
 
 
-def _store(tasks, *, installed=True):
+def _store(tasks, *, installed=True, workspace_id=None, database=None):
     def query(role, statement):
         assert role == "human" and "rm.list_agent_work()" in statement
         if "to_regprocedure" in statement:
@@ -39,7 +40,12 @@ def _store(tasks, *, installed=True):
         assert installed
         return [{"result": tasks}]
 
-    return SimpleNamespace(query=query)
+    return SimpleNamespace(query=query, workspace_id=workspace_id, database=database)
+
+
+def _tamper_cursor(payload):
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
 def test_shared_receipts_keep_distinct_work_and_only_exact_visible_predecessors():
@@ -54,6 +60,7 @@ def test_shared_receipts_keep_distinct_work_and_only_exact_visible_predecessors(
     items = {item["task_id"]: item for item in snapshot["items"]}
     assert len(snapshot["items"]) == len(items) == 5
     assert snapshot["available"] and snapshot["counts"] == {"unplaced": 4, "supporting": 1}
+    assert snapshot["page"] == {"limit": 50, "has_more": False, "next_cursor": None}
     assert items[draft["id"]]["generation"] == 2
     assert items[other["id"]]["agent_id"] == other["spec"]["agent_id"]
     assert items[other["id"]]["agent_name"] == "Fixture agent"
@@ -90,12 +97,33 @@ def test_results_read_requires_session_and_never_wakes_agent_work(agent_work_pol
     store.transaction = transaction
     monkeypatch.setattr(server, "_wake_agent_work", lambda: wakeups.append(True))
     assert request(server, "GET", "/api/work-results", session=False)[0].status == 403
-    assert request(server, "GET", "/api/work-results?limit=1")[0].status == 400
+    for invalid in (
+        "/api/work-results?limit=0",
+        "/api/work-results?limit=-1",
+        "/api/work-results?limit=101",
+        "/api/work-results?limit=abc",
+        "/api/work-results?limit=",
+        "/api/work-results?limit=1&limit=2",
+        "/api/work-results?cursor=",
+        "/api/work-results?cursor=a&cursor=b",
+        "/api/work-results?unknown=1",
+    ):
+        resp, err = request(server, "GET", invalid)
+        assert resp.status == 400
+        assert json.loads(err)["error"] in {"results.invalid_limit", "results.invalid_cursor"}
     assert reads == []
     response, body = request(server, "GET", "/api/work-results")
     assert response.status == 200
-    assert json.loads(body) == {"available": installed, "items": [], "counts": {"unplaced": 0, "supporting": 0}}
-    assert reads == [("human", True)] and not wakeups
+    assert json.loads(body) == {
+        "available": installed,
+        "items": [],
+        "counts": {"unplaced": 0, "supporting": 0},
+        "page": {"limit": 50, "has_more": False, "next_cursor": None},
+    }
+    limited_resp, limited_body = request(server, "GET", "/api/work-results?limit=100")
+    assert limited_resp.status == 200
+    assert json.loads(limited_body)["page"] == {"limit": 100, "has_more": False, "next_cursor": None}
+    assert reads == [("human", True), ("human", True)] and not wakeups
 
 
 @pytest.mark.parametrize("installed", [True, False])
@@ -104,19 +132,23 @@ def test_evidence_route_reads_only_metadata_and_requires_session(agent_work_poll
     route = "/api/work-results/evidence"
     reads, queries = [], []
     claim, check = str(uuid4()), str(uuid4())
+    issued_at = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
     rows = [
         {"claim_id": claim, "matched_claim_id": matched, "recorded_claim_status": status, "graph_check_id": node,
-         "evidence_id": str(uuid4()), "artifact_sha256": _DIGEST, "needs_recheck": True}
+         "evidence_id": str(uuid4()), "artifact_sha256": _DIGEST, "needs_recheck": True, "issued_at": issued_at,
+         "_total_attached": 2, "_total_historical": 2, "_total_unplaced": 1}
         for matched, status, node in ((claim, "open", check), (claim, "open", None), (claim, "superseded", check),
                                       (claim, "archived", None), (None, None, None))
     ]
 
-    def query(role, statement):
+    def query(role, statement, *args):
         assert role == "human"
-        queries.append(statement)
+        queries.append((statement, args))
         if "to_regclass" in statement:
+            assert args == ()
             return [{"installed": installed}]
         assert installed and "rm.evidence_foundation_status" in statement
+        assert args == (None, None, None, None, 51)
         return rows
 
     def transaction(role, action, *, read_only):
@@ -131,12 +163,15 @@ def test_evidence_route_reads_only_metadata_and_requires_session(agent_work_poll
     assert response.status == 200 and reads == [("human", True)] and len(queries) == 1 + installed
     result = json.loads(body)
     assert result["available"] is installed
+    assert result["page"] == {"limit": 50, "has_more": False, "next_cursor": None}
     if not installed:
         assert result["items"] == [] and result["counts"] == {"attached": 0, "historical": 0, "unplaced": 0}
         return
     assert result["counts"] == {"attached": 2, "historical": 2, "unplaced": 1}
     assert [item["evidence_id"] for item in result["items"]] == [row["evidence_id"] for row in rows]
     assert all(item["needs_recheck"] for item in result["items"])
+    assert all("_total_attached" not in item and "_total_historical" not in item and "_total_unplaced" not in item
+               for item in result["items"])
     assert [item["placement"] for item in result["items"]] == [
         {"status": "attached", "reason": "recorded_check", "node_id": "lean:" + check},
         {"status": "attached", "reason": "frozen_claim", "node_id": "goal:" + claim},
@@ -244,3 +279,208 @@ def test_placement_requires_each_recorded_pin(input_state, note_state, node, exp
     receipt = {"claim_id": "one", "placement": {"status": "attached", "node_id": "goal:one"},
                "needs_recheck": False}
     assert workbench_results._contextual_placement(offer, receipt) == expected
+
+
+@pytest.mark.parametrize("raw,expected", [(None, 50), (1, 1), (50, 50), (100, 100), ("1", 1), ("100", 100)])
+def test_parse_page_limit_accepts_bounded_positive_integers(raw, expected):
+    assert workbench_results.parse_page_limit(raw) == expected
+
+
+@pytest.mark.parametrize("raw", [True, False, 0, -1, 101, 1.5, "", "0", "-1", "101", "abc", " 10", "10 ", "+10", "²"])
+def test_parse_page_limit_rejects_invalid_values(raw):
+    with pytest.raises(workbench_results.ResultsError, match=r"^results\.invalid_limit$"):
+        workbench_results.parse_page_limit(raw)
+
+
+def test_results_pagination_ties_inserts_replay_and_cursor_isolation():
+    workspace_a, workspace_b = uuid4(), uuid4()
+    base = datetime(2026, 2, 1, 12, 0, tzinfo=timezone.utc)
+    tie_ids = sorted(str(uuid4()) for _ in range(4))
+    tasks = []
+    for index in range(1, 49):
+        tasks.append(_task(finished_at=(base + timedelta(minutes=index)).isoformat()))
+    for tid in reversed(tie_ids):
+        tasks.append(_task(task_id=tid, finished_at=base.isoformat()))
+    for index in range(1, 13):
+        tasks.append(_task(finished_at=(base - timedelta(minutes=index)).isoformat()))
+    tasks.append(_task(finished_at=None))
+    tasks[-1]["attempt"]["finished_at"] = None
+    tasks.append(_task(digest=None))
+
+    store_a = _store(tasks, workspace_id=workspace_a)
+    page1 = workbench_results.list_results(store_a)
+    assert page1["page"]["limit"] == 50 and page1["page"]["has_more"] is True
+    assert page1["page"]["next_cursor"]
+    assert len(page1["items"]) == 50
+    assert page1["counts"] == {"unplaced": 65, "supporting": 0}
+
+    # Insert a newer delivery between pages; page 2 must neither skip nor duplicate.
+    tasks.insert(0, _task(finished_at=(base + timedelta(days=1)).isoformat()))
+    replayed_store = _store(tasks, workspace_id=workspace_a)
+    page2 = workbench_results.list_results(replayed_store, cursor=page1["page"]["next_cursor"])
+    assert page2["page"]["limit"] == 50 and page2["page"]["has_more"] is False and page2["page"]["next_cursor"] is None
+    assert page2["counts"] == {"unplaced": 66, "supporting": 0}
+    assert len(page2["items"]) == 15
+    assert workbench_results.list_results(replayed_store, cursor=page1["page"]["next_cursor"]) == page2
+
+    combined = page1["items"] + page2["items"]
+    assert len({item["task_id"] for item in combined}) == 65
+    assert combined[-1]["delivered_at"] is None
+    tie_positions = [item["task_id"] for item in combined if item["delivered_at"] == base.isoformat()]
+    assert tie_positions == tie_ids
+
+    store_b = _store(tasks, workspace_id=workspace_b)
+    with pytest.raises(workbench_results.ResultsError, match=r"^results\.invalid_cursor$"):
+        workbench_results.list_results(store_b, cursor=page1["page"]["next_cursor"])
+
+    evidence_cursor = workbench_results._encode_cursor("evidence", str(workspace_a), base, uuid4())
+    with pytest.raises(workbench_results.ResultsError, match=r"^results\.invalid_cursor$"):
+        workbench_results.list_results(store_a, cursor=evidence_cursor)
+
+
+@pytest.mark.parametrize("bad_cursor", [
+    "",
+    "a" * 513,
+    "not_valid_json!",
+    "a",
+    base64.urlsafe_b64encode(b"not-json").decode("ascii").rstrip("="),
+    _tamper_cursor({"v": 2, "k": "evidence", "w": "", "t": _FINISHED, "id": str(uuid4())}),
+    _tamper_cursor({"v": True, "k": "evidence", "w": "", "t": _FINISHED, "id": str(uuid4())}),
+    _tamper_cursor({"v": 1, "k": "results", "w": "", "t": _FINISHED, "id": str(uuid4())}),
+    _tamper_cursor({"v": 1, "k": "evidence", "w": "other", "t": _FINISHED, "id": str(uuid4())}),
+    _tamper_cursor({"v": 1, "k": "evidence", "w": "", "t": None, "id": str(uuid4())}),
+    _tamper_cursor({"v": 1, "k": "evidence", "w": "", "t": "2026-01-01T12:00:00", "id": str(uuid4())}),
+    _tamper_cursor({"v": 1, "k": "evidence", "w": "", "t": "2026-01-01", "id": str(uuid4())}),
+    _tamper_cursor({"v": 1, "k": "evidence", "w": "", "t": _FINISHED, "id": "not-a-uuid"}),
+    _tamper_cursor({"v": 1, "k": "evidence", "w": "", "t": _FINISHED, "id": str(uuid4()), "extra": 1}),
+])
+def test_decode_cursor_rejects_malformed_wrong_kind_and_cross_scope(bad_cursor):
+    with pytest.raises(workbench_results.ResultsError, match=r"^results\.invalid_cursor$"):
+        workbench_results._decode_cursor(bad_cursor, "evidence", "")
+
+
+def test_result_detail_route_and_bounds(agent_work_polling):
+    server, store = agent_work_polling
+    workspace = uuid4()
+    store.workspace_id = workspace
+    draft = _task(generation=2)
+    review = _task(mode="review", predecessor_id=draft["id"], predecessor_sha256=_DIGEST)
+    queued = _task(digest=None)
+    reads = []
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        reads.append(1)
+        return action()
+
+    store.query = _store([draft, review, queued], workspace_id=workspace).query
+    store.transaction = transaction
+
+    path = "/api/work-results/detail"
+    url = f"{path}?task={review['id']}"
+    assert request(server, "GET", url, session=False)[0].status == 403
+    for invalid in (path, f"{path}?task=bad", f"{url}&task={review['id']}"):
+        assert request(server, "GET", invalid)[0].status == 400
+    assert not reads
+
+    resp, body = request(server, "GET", url)
+    assert resp.status == 200 and reads == [1]
+    payload = json.loads(body)
+    assert payload["available"] is True
+    assert payload["item"]["task_id"] == review["id"]
+    assert payload["item"]["predecessor"] == {
+        "task_id": draft["id"], "generation": 2, "delivery_sha256": _DIGEST,
+    }
+    assert request(server, "GET", f"{path}?task={queued['id']}")[0].status == 404
+    assert request(server, "GET", f"{path}?task={uuid4()}")[0].status == 404
+
+    store.query = _store([], installed=False, workspace_id=workspace).query
+    unavailable_resp, unavailable_body = request(server, "GET", url)
+    assert unavailable_resp.status == 200
+    assert json.loads(unavailable_body) == {"available": False, "item": None}
+
+
+def test_list_evidence_pagination_empty_page_counts_and_cursor_validation(agent_work_polling):
+    server, store = agent_work_polling
+    workspace_a, workspace_b = uuid4(), uuid4()
+    store.workspace_id = workspace_a
+    claim = str(uuid4())
+    t1 = datetime(2026, 2, 1, 12, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 2, 1, 11, 0, tzinfo=timezone.utc)
+    e1, e2, e3 = uuid4(), uuid4(), uuid4()
+    sql_calls = []
+
+    def row_for(eid, issued):
+        return {
+            "evidence_id": eid, "claim_id": claim, "contract_sha256": _DIGEST, "issuance_sha256": _DIGEST,
+            "issued_at": issued, "kind": "numeric", "verdict": "inconclusive", "diff_status": "undetermined",
+            "review_status": "pending", "needs_recheck": False, "artifact_sha256": _DIGEST,
+            "attempt_id": str(uuid4()), "audit_attempt_id": None, "verification_attempt_id": None,
+            "verifier_name": "fixture", "verifier_version": "1", "lean_check_id": None,
+            "recorded_claim_status": "open", "matched_claim_id": claim, "review_id": None,
+            "reviewed_by": None, "reviewed_at": None, "graph_check_id": None,
+            "_total_attached": 2, "_total_historical": 1, "_total_unplaced": 0,
+        }
+
+    mode = {"case": "page1", "installed": True}
+
+    def query(role, statement, *args):
+        assert role == "human"
+        if "to_regclass" in statement:
+            return [{"installed": mode["installed"]}]
+        sql_calls.append(args)
+        if mode["case"] == "page1":
+            return [row_for(e1, t1), row_for(e2, t1), row_for(e3, t2)]
+        return [{
+            "evidence_id": None, "_total_attached": 2, "_total_historical": 1, "_total_unplaced": 0,
+        }]
+
+    store.query = query
+    store.transaction = lambda role, action, *, read_only: action()
+
+    for bad in (
+        "/api/work-results/evidence?limit=0",
+        "/api/work-results/evidence?limit=101",
+        "/api/work-results/evidence?limit=abc",
+        "/api/work-results/evidence?limit=2&limit=3",
+        "/api/work-results/evidence?extra=1",
+    ):
+        resp, body = request(server, "GET", bad)
+        assert resp.status == 400 and json.loads(body)["error"] == "results.invalid_limit"
+
+    resp1, body1 = request(server, "GET", "/api/work-results/evidence?limit=2")
+    assert resp1.status == 200
+    data1 = json.loads(body1)
+    assert len(data1["items"]) == 2
+    assert data1["counts"] == {"attached": 2, "historical": 1, "unplaced": 0}
+    assert data1["page"]["limit"] == 2 and data1["page"]["has_more"] is True
+    cursor1 = data1["page"]["next_cursor"]
+    assert cursor1 and sql_calls[-1] == (None, None, None, None, 3)
+
+    mode["case"] = "empty"
+    resp2, body2 = request(server, "GET", f"/api/work-results/evidence?limit=2&cursor={cursor1}")
+    assert resp2.status == 200
+    data2 = json.loads(body2)
+    assert data2 == {
+        "available": True,
+        "items": [],
+        "counts": {"attached": 2, "historical": 1, "unplaced": 0},
+        "page": {"limit": 2, "has_more": False, "next_cursor": None},
+    }
+    assert sql_calls[-1] == (t1, t1, t1, e2, 3)
+
+    results_cursor = workbench_results._encode_cursor("results", str(workspace_a), t1, e1)
+    bad_kind_resp, bad_kind_body = request(server, "GET", f"/api/work-results/evidence?cursor={results_cursor}")
+    assert bad_kind_resp.status == 400 and json.loads(bad_kind_body)["error"] == "results.invalid_cursor"
+
+    store.workspace_id = workspace_b
+    cross_resp, cross_body = request(server, "GET", f"/api/work-results/evidence?cursor={cursor1}")
+    assert cross_resp.status == 400 and json.loads(cross_body)["error"] == "results.invalid_cursor"
+
+    mode["installed"] = False
+    cross_uninstalled, cross_uninstalled_body = request(
+        server, "GET", f"/api/work-results/evidence?cursor={cursor1}",
+    )
+    assert cross_uninstalled.status == 400
+    assert json.loads(cross_uninstalled_body)["error"] == "results.invalid_cursor"
+

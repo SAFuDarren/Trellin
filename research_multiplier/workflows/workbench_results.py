@@ -1,7 +1,124 @@
 """Project recorded deliveries and evidence using their exact workspace references."""
 
+import base64
+import binascii
+from datetime import datetime, timezone
+import json
+import re
+import secrets
+from uuid import UUID
+
 from . import proof_graph, workbench_research_issues
 from .workbench_agent_work import read_task_rows
+
+
+DEFAULT_PAGE_SIZE = 50
+MAX_PAGE_SIZE = 100
+_MAX_CURSOR_CHARS = 512
+_BASE64URL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_ISO_FRACTION_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?([Zz]|[+-]\d{2}:?\d{2})?$"
+)
+
+
+class ResultsError(ValueError):
+    """Invalid bounded results query or cursor."""
+
+
+def _workspace_scope(store):
+    workspace_id = getattr(store, "workspace_id", None)
+    if workspace_id is not None:
+        return str(workspace_id)
+    return str(getattr(store, "database", None) or "")
+
+
+def _parse_iso_datetime(value, *, require_tz=False):
+    if not isinstance(value, str) or not value or ("T" not in value and "t" not in value and " " not in value):
+        raise ValueError("Invalid ISO-8601 datetime.")
+    text = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
+    match = _ISO_FRACTION_RE.fullmatch(text)
+    if match:
+        stem, fraction, offset = match.groups()
+        if fraction is not None:
+            text = f"{stem}.{fraction.ljust(6, '0')}{offset or ''}"
+    parsed = datetime.fromisoformat(text)
+    if require_tz and (parsed.tzinfo is None or parsed.utcoffset() is None):
+        raise ValueError("Timezone offset required.")
+    return parsed
+
+
+def _sort_timestamp(value):
+    parsed = _parse_iso_datetime(value)
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def _encode_cursor(kind, scope, timestamp, record_id):
+    if timestamp is None:
+        timestamp_iso = None
+    elif hasattr(timestamp, "isoformat"):
+        timestamp_iso = timestamp.isoformat()
+    else:
+        timestamp_iso = str(timestamp)
+    payload = {"v": 1, "k": kind, "w": scope, "t": timestamp_iso, "id": str(record_id)}
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(cursor, expected_kind, expected_scope):
+    if not isinstance(cursor, str) or not 0 < len(cursor) <= _MAX_CURSOR_CHARS or not _BASE64URL_RE.fullmatch(cursor):
+        raise ResultsError("results.invalid_cursor")
+    padding = "=" * (-len(cursor) % 4)
+    if len(padding) == 3:
+        raise ResultsError("results.invalid_cursor")
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode("ascii") + padding.encode("ascii"))
+        payload = json.loads(raw.decode("utf-8"))
+        if not isinstance(payload, dict) or payload.keys() != {"v", "k", "w", "t", "id"}:
+            raise ValueError
+        if type(payload["v"]) is not int or payload["v"] != 1:
+            raise ValueError
+        if not isinstance(payload["k"], str) or payload["k"] != expected_kind:
+            raise ValueError
+        scope = payload["w"]
+        if not isinstance(scope, str) or not secrets.compare_digest(
+            scope.encode("utf-8"), expected_scope.encode("utf-8")
+        ):
+            raise ValueError
+        id_text = payload["id"]
+        if not isinstance(id_text, str):
+            raise ValueError
+        record_id = UUID(id_text)
+        timestamp_text = payload["t"]
+        if expected_kind == "evidence":
+            if not isinstance(timestamp_text, str) or not timestamp_text:
+                raise ValueError
+            timestamp = _parse_iso_datetime(timestamp_text, require_tz=True)
+        else:
+            if timestamp_text is None:
+                timestamp = None
+            elif isinstance(timestamp_text, str) and timestamp_text:
+                timestamp = _parse_iso_datetime(timestamp_text, require_tz=False)
+            else:
+                raise ValueError
+    except (ValueError, TypeError, UnicodeDecodeError, binascii.Error) as error:
+        raise ResultsError("results.invalid_cursor") from error
+    return timestamp, record_id
+
+
+def parse_page_limit(raw):
+    if raw is None:
+        return DEFAULT_PAGE_SIZE
+    if isinstance(raw, bool):
+        raise ResultsError("results.invalid_limit")
+    if isinstance(raw, int):
+        value = raw
+    elif isinstance(raw, str) and raw and raw.isascii() and raw.isdigit():
+        value = int(raw)
+    else:
+        raise ResultsError("results.invalid_limit")
+    if not 1 <= value <= MAX_PAGE_SIZE:
+        raise ResultsError("results.invalid_limit")
+    return value
 
 
 def _review_receipt(task):
@@ -36,16 +153,69 @@ def _result(task, deliveries):
     }
 
 
-def list_results(store):
+def _after_results_cursor(item, cursor_ts, cursor_id):
+    item_id = UUID(item["task_id"])
+    delivered_at = item["delivered_at"]
+    if cursor_ts is None:
+        return delivered_at is None and item_id > cursor_id
+    if delivered_at is None:
+        return True
+    item_ts = _sort_timestamp(delivered_at)
+    target_ts = cursor_ts.astimezone(timezone.utc) if cursor_ts.tzinfo is not None else cursor_ts.replace(tzinfo=timezone.utc)
+    return item_ts < target_ts or (item_ts == target_ts and item_id > cursor_id)
+
+
+def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
+    limit = parse_page_limit(limit)
     tasks = read_task_rows(store)
-    deliveries = {task["id"]: task for task in tasks or [] if (task["attempt"] or {}).get("result_sha256")}
+    scope = _workspace_scope(store)
+    cursor_ts, cursor_id = _decode_cursor(cursor, "results", scope) if cursor is not None else (None, None)
+    if tasks is None:
+        return {
+            "available": False,
+            "items": [],
+            "counts": {"unplaced": 0, "supporting": 0},
+            "page": {"limit": limit, "has_more": False, "next_cursor": None},
+        }
+    deliveries = {task["id"]: task for task in tasks if (task["attempt"] or {}).get("result_sha256")}
     counts = {"unplaced": 0, "supporting": 0}
     items = []
     for task in deliveries.values():
         item = _result(task, deliveries)
         counts[item["placement"]["status"]] += 1
         items.append(item)
-    return {"available": tasks is not None, "items": items, "counts": counts}
+    non_null = [item for item in items if item["delivered_at"] is not None]
+    null_items = [item for item in items if item["delivered_at"] is None]
+    non_null.sort(key=lambda item: UUID(item["task_id"]))
+    non_null.sort(key=lambda item: _sort_timestamp(item["delivered_at"]), reverse=True)
+    null_items.sort(key=lambda item: UUID(item["task_id"]))
+    ordered = non_null + null_items
+    filtered = [item for item in ordered if _after_results_cursor(item, cursor_ts, cursor_id)] if cursor is not None else ordered
+    has_more = len(filtered) > limit
+    page_items = filtered[:limit]
+    next_cursor = (
+        _encode_cursor("results", scope, page_items[-1]["delivered_at"], page_items[-1]["task_id"])
+        if has_more
+        else None
+    )
+    return {
+        "available": True,
+        "items": page_items,
+        "counts": counts,
+        "page": {"limit": limit, "has_more": has_more, "next_cursor": next_cursor},
+    }
+
+
+def result_detail(store, task_id):
+    """Open one delivered Agent work result using only authorized workspace records."""
+    tasks = read_task_rows(store)
+    if tasks is None:
+        return {"available": False, "item": None}
+    deliveries = {task["id"]: task for task in tasks if (task["attempt"] or {}).get("result_sha256")}
+    selected = deliveries.get(str(task_id))
+    if selected is None:
+        return None
+    return {"available": True, "item": _result(selected, deliveries)}
 
 
 _EVIDENCE = """
@@ -72,6 +242,62 @@ LEFT JOIN LATERAL (
 """
 
 
+_EVIDENCE_PAGE = """
+WITH base AS (
+    SELECT e.id, e.claim_id, e.contract_sha256, e.issued_at,
+           claim.status::text AS recorded_claim_status, claim.id AS matched_claim_id
+    FROM rm.evidence e
+    LEFT JOIN rm.claims claim ON (claim.id, claim.contract_sha256) = (e.claim_id, e.contract_sha256)
+                            AND claim.kind = 'researcher_claim' AND claim.frozen_at IS NOT NULL
+),
+totals AS (
+    SELECT
+        count(*) FILTER (WHERE matched_claim_id IS NULL)::integer AS _total_unplaced,
+        count(*) FILTER (WHERE matched_claim_id IS NOT NULL
+                         AND recorded_claim_status IN ('superseded', 'archived'))::integer AS _total_historical,
+        count(*) FILTER (WHERE matched_claim_id IS NOT NULL
+                         AND coalesce(recorded_claim_status, '') NOT IN ('superseded', 'archived'))::integer AS _total_attached
+    FROM base
+),
+page_ids AS (
+    SELECT b.id, b.issued_at
+    FROM base b
+    WHERE (%s::timestamptz IS NULL
+           OR b.issued_at < %s::timestamptz
+           OR (b.issued_at = %s::timestamptz AND b.id > %s::uuid))
+    ORDER BY b.issued_at DESC, b.id ASC
+    LIMIT %s
+),
+page_rows AS (
+    SELECT e.id AS evidence_id, e.claim_id, e.contract_sha256, e.issuance_sha256, e.issued_at,
+           e.kind, e.verdict, e.diff_status, e.review_status, e.needs_recheck,
+           e.artifact_sha256, e.attempt_id, e.audit_attempt_id, e.verification_attempt_id,
+           e.verifier_name, e.verifier_version, e.lean_check_id,
+           claim.status AS recorded_claim_status, claim.id AS matched_claim_id,
+           review.id AS review_id, review.actor_ref AS reviewed_by, review.decided_at AS reviewed_at,
+           CASE WHEN checked."current" AND checked.packet_id = (
+               SELECT graph_packet.id FROM (""" + proof_graph._CURRENT_PACKET + """) graph_packet
+           ) THEN checked.id END AS graph_check_id
+    FROM page_ids page_entry
+    JOIN rm.evidence_foundation_status e ON e.id = page_entry.id
+    LEFT JOIN rm.claims claim ON (claim.id, claim.contract_sha256) = (e.claim_id, e.contract_sha256)
+                            AND claim.kind = 'researcher_claim' AND claim.frozen_at IS NOT NULL
+    LEFT JOIN rm.lean_check_status checked ON checked.id = e.lean_check_id AND checked.evidence_id = e.id
+                                          AND (checked.claim_id, checked.contract_sha256) = (claim.id, claim.contract_sha256)
+    LEFT JOIN LATERAL (
+        SELECT d.id, d.actor_ref, d.decided_at FROM rm.decisions d
+        WHERE (d.evidence_id, d.claim_id, d.contract_sha256) = (e.id, e.claim_id, e.contract_sha256)
+          AND d.action IN ('approve', 'return')
+        ORDER BY d.sequence_no DESC LIMIT 1
+    ) review ON true
+)
+SELECT totals._total_attached, totals._total_historical, totals._total_unplaced, page_rows.*
+FROM totals
+LEFT JOIN page_rows ON true
+ORDER BY page_rows.issued_at DESC, page_rows.evidence_id ASC
+"""
+
+
 def _evidence_placement(row):
     if row["matched_claim_id"] is None:
         return {"status": "unplaced", "reason": "frozen_claim_unavailable", "node_id": None}
@@ -82,8 +308,13 @@ def _evidence_placement(row):
     return {"status": "attached", "reason": "frozen_claim", "node_id": f"goal:{row['claim_id']}"}
 
 
+_EXCLUDED_EVIDENCE_KEYS = (
+    "_total_attached", "_total_historical", "_total_unplaced", "matched_claim_id", "graph_check_id",
+)
+
+
 def _evidence_record(row):
-    item = {key: value for key, value in row.items() if key not in ("matched_claim_id", "graph_check_id")}
+    item = {key: value for key, value in row.items() if key not in _EXCLUDED_EVIDENCE_KEYS}
     item["placement"] = _evidence_placement(row)
     return item
 
@@ -99,17 +330,42 @@ def _selected_evidence(store, evidence_id):
     return _evidence_record(rows[0]) if rows else None
 
 
-def list_evidence(store):
-    """Read every recorded evidence version, independently of the Agent task or map window."""
-    counts = {"attached": 0, "historical": 0, "unplaced": 0}
+def list_evidence(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
+    """Read one bounded page of recorded evidence versions and full-scope totals."""
+    limit = parse_page_limit(limit)
     installed = _evidence_installed(store)
-    items = []
-    if installed:
-        for row in store.query("human", _EVIDENCE + " ORDER BY e.issued_at DESC, e.id"):
-            item = _evidence_record(row)
-            counts[item["placement"]["status"]] += 1
-            items.append(item)
-    return {"available": installed, "items": items, "counts": counts}
+    scope = _workspace_scope(store)
+    cursor_ts, cursor_id = _decode_cursor(cursor, "evidence", scope) if cursor is not None else (None, None)
+    if not installed:
+        return {
+            "available": False,
+            "items": [],
+            "counts": {"attached": 0, "historical": 0, "unplaced": 0},
+            "page": {"limit": limit, "has_more": False, "next_cursor": None},
+        }
+    rows = store.query("human", _EVIDENCE_PAGE, cursor_ts, cursor_ts, cursor_ts, cursor_id, limit + 1)
+    if rows:
+        counts = {
+            "attached": rows[0].get("_total_attached") or 0,
+            "historical": rows[0].get("_total_historical") or 0,
+            "unplaced": rows[0].get("_total_unplaced") or 0,
+        }
+    else:
+        counts = {"attached": 0, "historical": 0, "unplaced": 0}
+    fetched = [_evidence_record(row) for row in rows if row.get("evidence_id") is not None]
+    has_more = len(fetched) > limit
+    page_items = fetched[:limit]
+    next_cursor = (
+        _encode_cursor("evidence", scope, page_items[-1]["issued_at"], page_items[-1]["evidence_id"])
+        if has_more
+        else None
+    )
+    return {
+        "available": True,
+        "items": page_items,
+        "counts": counts,
+        "page": {"limit": limit, "has_more": has_more, "next_cursor": next_cursor},
+    }
 
 
 _FROZEN_SCOPE = """

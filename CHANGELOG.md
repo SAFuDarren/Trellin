@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.176
+
+- Add bounded keyset pagination, workspace-scoped cursors, and direct result detail for workbench work results and evidence reads.
+
 ## 1.0.175
 
 - Attach a verified source to a restored project and approve fresh Work using its new file references.

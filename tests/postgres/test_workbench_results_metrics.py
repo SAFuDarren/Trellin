@@ -182,12 +182,12 @@ class _ReadFailure(AssertionError):
         super().__init__(self.outcome)
 
 
-def _measure(server, queries):
+def _measure(server, queries, path=ROUTE):
     start = perf_counter()
     status = None
     try:
         with closing(HTTPConnection("127.0.0.1", server.server_port, timeout=120)) as connection:
-            connection.request("GET", ROUTE, headers={"X-RM-Session": server.session})
+            connection.request("GET", path, headers={"X-RM-Session": server.session})
             response = connection.getresponse()
             status = response.status
             body = response.read()
@@ -202,6 +202,15 @@ def _measure(server, queries):
     return elapsed_ms, body, commands
 
 
+def _get_json(server, path, *, status=200):
+    with closing(HTTPConnection("127.0.0.1", server.server_port, timeout=30)) as connection:
+        connection.request("GET", path, headers={"X-RM-Session": server.session})
+        response = connection.getresponse()
+        body = response.read()
+    assert response.status == status, body.decode("utf-8", errors="replace")
+    return json.loads(body), len(body)
+
+
 def _fixture_mix(expected):
     return {
         key: dict(Counter(values[index] for values in expected.values()))
@@ -209,9 +218,8 @@ def _fixture_mix(expected):
     }
 
 
-def _check_fixture(body, expected, workload):
-    response = json.loads(body)
-    assert response["available"] and len(response["items"]) == len(expected)
+def _check_page_items(response, expected, workload):
+    assert response["available"]
     actual = {}
     for item in response["items"]:
         actual[item["evidence_id"]] = (
@@ -225,10 +233,26 @@ def _check_fixture(body, expected, workload):
             assert item["reviewed_by"] == ACTOR and item["reviewed_at"]
         else:
             assert item["reviewed_by"] is None and item["reviewed_at"] is None
-    assert actual == expected
+    assert actual == {eid: expected[eid] for eid in actual}
     assert response["counts"] == {**workload["placement"], "unplaced": 0}
     order = [(item["issued_at"], item["evidence_id"]) for item in response["items"]]
     assert order == sorted(sorted(order, key=lambda item: item[1]), key=lambda item: item[0], reverse=True)
+
+
+def _check_fixture(body, expected, workload):
+    response = json.loads(body)
+    assert len(response["items"]) == len(expected)
+    _check_page_items(response, expected, workload)
+    assert response["page"] == {"limit": workbench_results.DEFAULT_PAGE_SIZE, "has_more": False, "next_cursor": None}
+
+
+def _check_scale_page(body, expected, workload):
+    response = json.loads(body)
+    assert len(response["items"]) == workbench_results.DEFAULT_PAGE_SIZE
+    _check_page_items(response, expected, workload)
+    assert response["page"]["limit"] == workbench_results.DEFAULT_PAGE_SIZE
+    assert response["page"]["has_more"] is True
+    assert isinstance(response["page"]["next_cursor"], str) and response["page"]["next_cursor"]
 
 
 def _plans(workspace, commands):
@@ -258,6 +282,129 @@ def test_evidence_list_benchmark_fixture_and_instrumentation(tmp_path, monkeypat
         _check_fixture(body, expected, mix)
         assert len({item["issued_at"] for item in json.loads(body)["items"]}) < 8
         assert all("Execution Time" in plan for plan in _plans(workspace, queries))
+
+
+def test_evidence_pagination_fixed_queries_replay_inserts_and_direct_detail(tmp_path, monkeypatch, projection_queries):
+    with project(tmp_path, monkeypatch) as (workspace, _):
+        expected = _populate(workspace, 60)
+        mix = _fixture_mix(expected)
+        with running_server(workspace) as server:
+            _, body1, queries1 = _measure(server, projection_queries)
+            assert len(queries1) == 2
+            page1 = json.loads(body1)
+            assert len(page1["items"]) == 50
+            assert page1["page"]["limit"] == 50 and page1["page"]["has_more"] is True
+            cursor1 = page1["page"]["next_cursor"]
+            assert cursor1
+            assert page1["counts"] == {**mix["placement"], "unplaced": 0}
+
+            _, body2, queries2 = _measure(server, projection_queries, f"{ROUTE}?cursor={cursor1}")
+            assert len(queries2) == 2
+            page2 = json.loads(body2)
+            assert len(page2["items"]) == 10
+            assert page2["page"] == {"limit": 50, "has_more": False, "next_cursor": None}
+            assert page2["counts"] == page1["counts"]
+
+            all_items = page1["items"] + page2["items"]
+            assert len({item["evidence_id"] for item in all_items}) == 60
+            assert {item["evidence_id"] for item in all_items} == set(expected)
+            _check_page_items({"available": True, "items": all_items, "counts": page1["counts"]}, expected, mix)
+
+            payload_sizes = {}
+            for limit in (1, 10, 50, 100):
+                _, b, q = _measure(server, projection_queries, f"{ROUTE}?limit={limit}")
+                assert len(q) == 2
+                parsed = json.loads(b)
+                assert len(parsed["items"]) == min(limit, 60)
+                payload_sizes[limit] = len(b)
+            assert payload_sizes[10] < payload_sizes[50]
+
+            for bad in (f"{ROUTE}?limit=101", f"{ROUTE}?limit=0"):
+                err, _ = _get_json(server, bad, status=400)
+                assert err == {"error": "results.invalid_limit"}
+            err, _ = _get_json(server, f"{ROUTE}?cursor=malformed", status=400)
+            assert err == {"error": "results.invalid_cursor"}
+            assert len(projection_queries.get_nowait()) == 1
+
+            target = page2["items"][-1]
+            detail, _ = _get_json(server, f"{ROUTE}/detail?evidence={target['evidence_id']}")
+            assert detail["receipt"] == target
+
+            # Reconnect & page replay across server restart.
+            _, sub_body1, sub_q1 = _measure(server, projection_queries, f"{ROUTE}?limit=20")
+            assert len(sub_q1) == 2
+            sub_page1 = json.loads(sub_body1)
+            replay_cursor = sub_page1["page"]["next_cursor"]
+            _, sub_body2, sub_q2 = _measure(server, projection_queries, f"{ROUTE}?limit=20&cursor={replay_cursor}")
+            assert len(sub_q2) == 2
+            expected_replay = json.loads(sub_body2)
+
+        with running_server(workspace) as restarted:
+            _, replayed_body, replayed_q = _measure(restarted, projection_queries, f"{ROUTE}?limit=20&cursor={replay_cursor}")
+            assert len(replayed_q) == 2
+            replayed = json.loads(replayed_body)
+            assert replayed == expected_replay
+
+            # Insert a newer evidence row between pages; page 2 must not duplicate or skip items.
+            with paths.use_workspace(workspace, strict=True), Store() as store:
+                (sample,) = store.query(
+                    "human",
+                    """
+                    SELECT e.claim_id::text, e.contract_sha256, e.attempt_id::text, e.artifact_uri, e.artifact_sha256
+                    FROM rm.evidence e
+                    JOIN rm.claims c ON (c.id, c.contract_sha256) = (e.claim_id, e.contract_sha256)
+                    WHERE c.status = 'open'
+                    LIMIT 1
+                """,
+                )
+                revision = sha256(b"workbench-evidence-between-pages").hexdigest()
+                extra_receipt = {
+                    "subject": {"claim_id": sample["claim_id"], "contract_sha256": sample["contract_sha256"]},
+                    "attempt_id": sample["attempt_id"],
+                    "kind": "numeric",
+                    "verdict": "inconclusive",
+                    "diff_status": "undetermined",
+                    "audit_mode": "none",
+                    "artifact": {"uri": sample["artifact_uri"], "sha256": sample["artifact_sha256"]},
+                    "verifier": {"name": "synthetic-workbench-fixture", "version": str(FIXTURE_VERSION)},
+                    "provenance": {"code_revision": revision, "environment_sha256": revision},
+                    "result": {"fixture_sequence": 999},
+                }
+                inserted_id = str(
+                    store.query("verifier", "SELECT rm.issue_evidence(%s::jsonb) AS id", store.json(extra_receipt))[0]["id"]
+                )
+
+            _, after_p2_body, after_q2 = _measure(restarted, projection_queries, f"{ROUTE}?limit=20&cursor={replay_cursor}")
+            assert len(after_q2) == 2
+            after_p2 = json.loads(after_p2_body)
+            assert after_p2["items"] == expected_replay["items"]
+            assert after_p2["counts"]["attached"] == expected_replay["counts"]["attached"] + 1
+            _, after_p3_body, after_q3 = _measure(
+                restarted, projection_queries, f"{ROUTE}?limit=20&cursor={after_p2['page']['next_cursor']}",
+            )
+            assert len(after_q3) == 2
+            after_p3 = json.loads(after_p3_body)
+            walked_after = [item["evidence_id"] for item in sub_page1["items"] + after_p2["items"] + after_p3["items"]]
+            assert len(walked_after) == 60 and inserted_id not in walked_after
+            assert set(walked_after) == set(expected)
+            assert projection_queries.empty()
+
+
+def test_evidence_cursor_is_scoped_to_workspace(tmp_path, monkeypatch):
+    with project(tmp_path / "a", monkeypatch) as (workspace_a, _):
+        _populate(workspace_a, 8)
+        with running_server(workspace_a) as server_a:
+            page, _ = _get_json(server_a, f"{ROUTE}?limit=4")
+            cursor_a = page["page"]["next_cursor"]
+            assert cursor_a
+            wrong_kind, _ = _get_json(server_a, f"/api/work-results?cursor={cursor_a}", status=400)
+            assert wrong_kind == {"error": "results.invalid_cursor"}
+
+    with project(tmp_path / "b", monkeypatch) as (workspace_b, _):
+        _populate(workspace_b, 8)
+        with running_server(workspace_b) as server_b:
+            cross_ws, _ = _get_json(server_b, f"{ROUTE}?limit=4&cursor={cursor_a}", status=400)
+            assert cross_ws == {"error": "results.invalid_cursor"}
 
 
 def _environment(workspace):
@@ -344,7 +491,7 @@ def test_evidence_list_scale(tmp_path, monkeypatch, projection_queries, pytestco
             report["successful_samples"] = {"cold": len(cold), "warmup": finished_warmups, "warm": len(warm)}
             _emit(pytestconfig, report)
             pytest.fail(f"Evidence list request failed during {phase}. See WORKBENCH_EVIDENCE_METRICS.", pytrace=False)
-        _check_fixture(body, expected, report["fixture_mix"])
+        _check_scale_page(body, expected, report["fixture_mix"])
         report.update(
             {
                 "cold_first_request_after_workbench_start": _summarize(cold),
