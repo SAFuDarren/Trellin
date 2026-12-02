@@ -268,18 +268,31 @@ def _snapshot_files(run):
     return _source_text(_approved_snapshot(run)["source_files"])
 
 
+def accepted_delivery_steps(run):
+    """Identify the execution and review that ended a passed run."""
+    if (run["state"], run["stage"], run["outcome"]) != ("completed", "report", "passed"):
+        return None
+    steps = run["steps"]
+    if len(steps) not in (2, 4):
+        return None
+    execution, review = steps[-2:]
+    if (
+        (execution["stage"], review["stage"]) not in (("execute", "review"), ("rework", "review-rework"))
+        or not execution["result_sha256"] or not review["result_sha256"]
+        or review["verdict"] != "accept"
+        or review["predecessor_id"] != execution["task_id"]
+        or review["predecessor_sha256"] != execution["result_sha256"]
+    ):
+        return None
+    return execution, review
+
+
 def _accepted_patch(store, run, snapshot):
     try:
-        if len(run["steps"]) not in (2, 4):
-            raise ValueError("invalid patch stage history")
-        execution, review = run["steps"][-2:]
-        if (
-            (execution["stage"], review["stage"]) not in (("execute", "review"), ("rework", "review-rework"))
-            or review["verdict"] != "accept"
-            or review["predecessor_id"] != execution["task_id"]
-            or review["predecessor_sha256"] != execution["result_sha256"]
-        ):
+        accepted = accepted_delivery_steps(run)
+        if accepted is None:
             raise ValueError("invalid patch review")
+        execution, review = accepted
         delivery_task = _step_task(store, run, execution)
         review_task = _step_task(store, run, review)
         if (

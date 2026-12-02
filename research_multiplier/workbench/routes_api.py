@@ -192,6 +192,8 @@ def _get_research_or_review(handler, route):
         return handler.server.read(workbench_results.list_results, limit, cursor)
     if path == "/api/work-results/detail":
         return handler.server.read(workbench_results.result_detail, *uuid_parameters(route.query, "task"))
+    if path == "/api/work-results/squad-run":
+        return handler.server.read(workbench_results.squad_results, *uuid_parameters(route.query, "run"))
     if path == "/api/work-results/evidence":
         limit, cursor = results_page_parameters(route.query)
         return handler.server.read(workbench_results.list_evidence, limit, cursor)

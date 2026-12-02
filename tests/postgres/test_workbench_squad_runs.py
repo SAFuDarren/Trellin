@@ -33,6 +33,7 @@ from tests.postgres.test_workbench_routes import _request
 
 pytestmark = pytest.mark.postgres
 _ROUTE = "/api/squad-runs"
+_RESULTS = "/api/work-results/squad-run?run="
 
 
 @contextmanager
@@ -189,6 +190,12 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             original_receipt = prior["steps"][0]["result_sha256"]
             assert original_receipt and len(requests) == 1
             assert prior["state"] == "ready" and not review_started.is_set()
+            pending = _request(server, "GET", _RESULTS + document["run_id"])
+            assert pending["run"]["id"] == document["run_id"]
+            assert pending["run"]["offer_id"] == document["offer_id"]
+            assert pending["final_delivery"] is None and pending["accepting_review"] is None
+            item, = pending["items"]
+            assert item["delivery_sha256"] == original_receipt and item["squad_stage"] == "execute"
         with fixture_workbench(workspace, roles, registry, observations=observations) as reopened:
             # No read or mutation triggers the restarted worker.
             assert review_started.wait(10)
@@ -196,6 +203,24 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             assert (run["state"], run["outcome"]) == ("completed", "passed")
             assert _request(reopened, "POST", _ROUTE + "/approve", body=document)["run"] == run
             assert _request(reopened, "GET", _ROUTE + "?offer=" + document["offer_id"])["runs"] == [run]
+
+            projection = _request(reopened, "GET", _RESULTS + document["run_id"])
+            execute, returned, new, accepted = projection["items"]
+            assert projection["run"]["outcome"] == "passed"
+            assert [row["placement"]["status"] for row in projection["items"]] == [
+                "historical", "historical", "unplaced", "supporting",
+            ]
+            assert returned["squad_verdict"] == "return" and accepted["squad_verdict"] == "accept"
+            receipt_keys = ("task_id", "generation", "delivery_sha256")
+            assert projection["final_delivery"] == {key: new[key] for key in receipt_keys}
+            assert projection["accepting_review"] == {key: accepted[key] for key in receipt_keys}
+            for later, earlier in zip((returned, new, accepted), (execute, returned, new)):
+                assert later["predecessor"] == {key: earlier[key] for key in receipt_keys}
+            assert new["review"] is None  # The Squad verdict is not a human adoption.
+            assert _request(reopened, "GET", _RESULTS + document["run_id"]) == projection
+
+        with fixture_workbench(workspace, roles, registry, observations=observations) as restarted:
+            assert _request(restarted, "GET", _RESULTS + document["run_id"]) == projection
 
         assert source.read_bytes() == original
         assert original.decode().strip() not in json.dumps(requests)
@@ -413,6 +438,14 @@ def test_local_squad_reviews_frozen_source_after_reopen(linked_source_project, m
                 (document["offer_id"], "needs_recheck"),
             ]
             assert_source_metadata_only(offers, source)
+            projection = _request(reopened, "GET", _RESULTS + document["run_id"])
+            assert_source_metadata_only(projection, source)
+            assert projection["items"][0]["delivery_sha256"] == first_delivery
+            delivery, review = projection["items"][-2:]
+            assert delivery["delivery_sha256"] == completed["steps"][-2]["result_sha256"]
+            assert review["squad_verdict"] == "accept"
+            assert projection["final_delivery"]["task_id"] == delivery["task_id"]
+            assert projection["accepting_review"]["task_id"] == review["task_id"]
             expected = [{**pin, "text": _ORIGINAL}]
             private_read = _request(reopened, "GET", snapshot_path)
             assert private_read == {"source_snapshot": snapshot, "source_files": expected}
@@ -850,6 +883,9 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
         foreign_download = _request(server, "GET", download, status=404)
         assert accepted_text.strip() not in json.dumps(foreign_download, ensure_ascii=False)
         _request(server, "GET", _patch_task_path(final_tasks[0]), status=404)
+        assert _request(server, "GET", _RESULTS + reply["run_id"], status=404) == {
+            "error": "agentWork.missing",
+        }
 
     _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply, final_tasks)
 
@@ -886,6 +922,12 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
                 for task in final_tasks:
                     assert _request(native, "GET", _patch_task_path(task)) == archived
                 _assert_patch_download(native, expected)
+                projection = _request(native, "GET", _RESULTS + expected["run_id"])
+                assert projection["run"]["archived_workspace_id"] == str(paths.workspace_id(workspace))
+                assert projection["run"]["outcome"] == "passed"
+                assert [row["placement"]["reason"] for row in projection["items"]] == ["archived_run"] * 4
+                assert projection["final_delivery"]["task_id"] == final_tasks[0]
+                assert projection["accepting_review"]["task_id"] == final_tasks[1]
 
 
 def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_project, monkeypatch):
