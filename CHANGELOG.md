@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.186
+
+- Open a recorded Work result directly by task ID, including its exact reviewed delivery when available.
+
 ## 1.0.185
 
 - Trace exact Squad deliveries and accepting reviews from a Work results lookup.

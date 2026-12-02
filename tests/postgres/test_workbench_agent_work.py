@@ -224,6 +224,9 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
     items = {item["task_id"]: item for item in results["items"]}
     assert set(items) == {task["id"] for task in (first, accepted, written, returned)}
     assert results["counts"] == {"unplaced": 2, "supporting": 2}
+    result_detail = "/api/work-results/detail?task="
+    for task_id, item in items.items():
+        assert _request(server, "GET", result_detail + task_id) == {"available": True, "item": item}
     for work, parent in ((accepted, first), (returned, written)):
         item = items[work["id"]]
         assert item["status"] == work["status"]
@@ -239,6 +242,7 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
         mismatch.setenv("RM_HUMAN_DSN", os.environ["RM_AGENT_DSN"])
         denied = _request(server, "GET", "/api/work-results", status=404)
         assert set(denied) == {"error"}
+        assert _request(server, "GET", result_detail + accepted["id"], status=404) == denied
 
     with WorkbenchServer(server.workspace, claim_id=None, port=0) as restarted:
         browser = Thread(target=restarted.serve_forever, daemon=True)
@@ -263,6 +267,9 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
                 "error": "agentWork.deliveryUnavailable",
             }
             assert _request(restarted, "GET", "/api/work-results") == results
+            assert _request(restarted, "GET", result_detail + accepted["id"]) == {
+                "available": True, "item": items[accepted["id"]],
+            }
         finally:
             restarted.shutdown()
             browser.join()
@@ -274,4 +281,7 @@ def test_work_results_before_agent_work_storage(workbench):
     assert _request(server, "GET", "/api/work-results") == {
         "available": False, "items": [], "counts": {"unplaced": 0, "supporting": 0},
         "page": {"limit": 50, "has_more": False, "next_cursor": None},
+    }
+    assert _request(server, "GET", f"/api/work-results/detail?task={uuid4()}") == {
+        "available": False, "item": None,
     }
