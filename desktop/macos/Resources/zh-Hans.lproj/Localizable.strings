@@ -99,3 +99,15 @@
 "details.copy" = "复制";
 "details.code" = "代码：";
 "project.default" = "我的研究";
+"patch.export.menu" = "导出已审核补丁…";
+"patch.export.title" = "导出已审核补丁";
+"patch.export.action" = "导出";
+"patch.export.status.ready" = "检查时，关联文件与审核所用的版本一致。";
+"patch.export.status.changed" = "关联文件在审核后有变更。使用补丁前请检查当前文件。";
+"patch.export.status.unavailable" = "暂时无法检查关联文件。使用补丁前请核对文件。";
+"patch.export.status.archived" = "此补丁来自归档工作记录。使用前请核对当前文件。";
+"patch.export.error.title" = "无法导出已审核补丁";
+"patch.export.error.missing" = "请打开已完成小队补丁任务的最终交付或通过该交付的审核记录。";
+"patch.export.error.fetch" = "请重新打开工作记录后重试。";
+"patch.export.error.exists" = "请选择新的文件名保存补丁。";
+"patch.export.error.write" = "请选择可写入的文件夹，并使用以 .patch 结尾的文件名。";

@@ -183,6 +183,8 @@ This binding belongs to the registered restored project. An original managed pro
 
 ### Retrieve a reviewed patch from a linked project
 
+In the Mac app, open the final delivery or its accepting review in **Agent Work**, then choose **File → Export Reviewed Patch**. The Save panel shows whether the linked source still matches. Choose a destination to save the exact reviewed patch. Earlier proposals remain in Work history.
+
 For a Squad with two local Ollama roles and pinned text files, the private workbench preview and approval accept `"output": "patch"`. Trellin freezes the relative paths, locator versions and source bytes with the approval. Git must be available for the temporary replay of each proposed replacement against the approved bytes. The reviewer gets that exact proposal, and any return uses the same frozen inputs for rework.
 
 After an accepting review, `GET /api/squad-runs/reviewed-patch?run=UUID` returns the patch and its delivery and review receipt digests. The source status is `ready` if a fresh read matches the approved bindings and inputs, `changed` when the checked versions differ, or `unavailable` if they cannot be verified. An authorized archived run returns the historical patch with `archived` status. The status describes the check at retrieval time. The researcher decides whether to incorporate the patch. Portable archives retain the relative paths and locator versions recorded in approved patch snapshots and receipts. The live locator catalog and absolute source binding stay on the Mac.

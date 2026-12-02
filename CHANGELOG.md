@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.183
+
+- Export an accepted Squad patch from an open Agent Work record in the native Mac File menu.
+
 ## 1.0.182
 
 - Persist directed display links on the project map (`source -> target`) with automatic migration for existing undirected SQLite links, render directed links as arrows while preserving legacy undirected links, and lay out unpositioned claims top to bottom by recorded derivation order (`uses`).

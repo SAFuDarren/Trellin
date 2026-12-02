@@ -35,6 +35,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private var movingStorage = false
     private var upgradingProject = false
     private var resolvingProject = false
+    private var reviewedPatchRequest: UUID?
 
     private var storageBusy: Bool { movingStorage || upgradingProject }
     private lazy var storageSettings = StorageSettings(window: window) { [weak self] plan in
@@ -114,6 +115,10 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         let upgrade = fileMenu.addItem(withTitle: localized("upgrade.menu"), action: #selector(confirmProjectUpgrade),
                                        keyEquivalent: "")
         upgrade.target = self
+        fileMenu.addItem(.separator())
+        let export = fileMenu.addItem(withTitle: localized("patch.export.menu"), action: #selector(exportReviewedPatch),
+                                      keyEquivalent: "")
+        export.target = self
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: localized("close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = fileMenu
@@ -196,7 +201,66 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         if menuItem.action == #selector(confirmProjectUpgrade) {
             return workspaceForUpgrade != nil && runtime != nil
         }
+        if menuItem.action == #selector(exportReviewedPatch) {
+            return selectionForReviewedPatch != nil
+        }
         return true
+    }
+
+    private var selectionForReviewedPatch: ReviewedPatchExport.Selection? {
+        guard canPresent, reviewedPatchRequest == nil else { return nil }
+        return ReviewedPatchExport.Selection(workbench: webView?.url, launch: serverURL)
+    }
+
+    @objc private func exportReviewedPatch() {
+        guard let selection = selectionForReviewedPatch, let web = webView else { return }
+        let request = UUID()
+        reviewedPatchRequest = request
+        web.callAsyncJavaScript(ReviewedPatchExport.request, arguments: selection.arguments, in: nil,
+                                in: .defaultClient) { [weak self, weak web] result in
+            guard let self, self.reviewedPatchRequest == request else { return }
+            self.reviewedPatchRequest = nil
+            guard let web, self.webView === web, self.selectionForReviewedPatch == selection else { return }
+            let reply = try? result.get()
+            guard let attachment = ReviewedPatchExport.Attachment(reply) else {
+                self.showPatchExportProblem((reply as? String == "missing") ? "missing" : "fetch")
+                return
+            }
+
+            let panel = NSSavePanel()
+            panel.title = localized("patch.export.title")
+            panel.prompt = localized("patch.export.action")
+            panel.message = localized("patch.export.status.\(attachment.status.rawValue)")
+            panel.nameFieldStringValue = attachment.filename
+            if let type = UTType(filenameExtension: "patch", conformingTo: .data) {
+                panel.allowedContentTypes = [type]
+                panel.allowsOtherFileTypes = false
+            }
+            panel.canCreateDirectories = true
+            self.reviewedPatchRequest = request
+            panel.beginSheetModal(for: self.window) { [weak self, weak web] response in
+                guard let self, self.reviewedPatchRequest == request else { return }
+                self.reviewedPatchRequest = nil
+                guard response == .OK, let destination = panel.url, let web, self.webView === web,
+                      ReviewedPatchExport.Selection(workbench: web.url, launch: self.serverURL) == selection
+                else { return }
+                do {
+                    try attachment.save(to: destination)
+                } catch CocoaError.fileWriteFileExists {
+                    self.showPatchExportProblem("exists")
+                } catch {
+                    self.showPatchExportProblem("write")
+                }
+            }
+        }
+    }
+
+    private func showPatchExportProblem(_ reason: String) {
+        let sheet = NSAlert()
+        sheet.alertStyle = .warning
+        sheet.messageText = localized("patch.export.error.title")
+        sheet.informativeText = localized("patch.export.error.\(reason)")
+        sheet.beginSheetModal(for: window)
     }
 
     @objc private func confirmProjectUpgrade() {
@@ -440,6 +504,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         else { child?.stop() }
         child = nil
         starting = false
+        reviewedPatchRequest = nil
         serverURL = nil
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: bridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: upgradeBridge)

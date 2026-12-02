@@ -17,7 +17,76 @@ struct WorkbenchProcessTests {
         environment()
         releaseNotesLinks()
         try statusScreens()
-        print("14 Trellin native boundary checks passed.")
+        try reviewedPatchExport()
+        print("15 Trellin native boundary checks passed.")
+    }
+
+    private static func reviewedPatchExport() throws {
+        let task = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb"
+        let run = "aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa"
+        let session = String(repeating: "a", count: 43)
+        let origin = "http://127.0.0.1:50123"
+        let launch = URL(string: "\(origin)/#session=\(session)")
+        let workbench = URL(string: "\(origin)/#agent-work/\(task)")
+        let selection = ReviewedPatchExport.Selection(workbench: workbench, launch: launch)
+        precondition(selection?.taskID == task && selection?.origin == origin && selection?.session == session)
+        for url in [
+            "\(origin)/#agent-work", "\(origin)/#agent-work/new/\(task)", "\(origin)/#agent-work/\(task)/",
+            "\(origin)/#agent-work/not-a-task", "\(origin)/other#agent-work/\(task)",
+            "\(origin)/?task=\(task)#agent-work/\(task)", "http://127.0.0.1:50124/#agent-work/\(task)",
+            "http://127.0.0.1.evil.test:50123/#agent-work/\(task)", "http://user@127.0.0.1:50123/#agent-work/\(task)"
+        ] {
+            precondition(ReviewedPatchExport.Selection(workbench: URL(string: url), launch: launch) == nil)
+        }
+        precondition(ReviewedPatchExport.Selection(workbench: workbench,
+                                                  launch: URL(string: "\(origin)/#session=bad")) == nil)
+
+        let patch = Data("+量子 e\u{301}\r\n".utf8)
+        let fields = ["run": run, "source_status": "archived", "patch": patch.base64EncodedString()]
+        guard let attachment = ReviewedPatchExport.Attachment(fields) else { preconditionFailure("valid attachment") }
+        precondition(attachment.status == .archived && attachment.bytes == patch)
+        precondition(attachment.filename == "reviewed-patch-\(run).patch")
+        for (key, value) in [
+            ("run", "../source"), ("source_status", "unknown"), ("patch", ""),
+            ("patch", "bad encoding"), ("patch", Data(repeating: 0, count: ReviewedPatchExport.maxBytes + 1).base64EncodedString())
+        ] {
+            var invalid = fields
+            invalid[key] = value
+            precondition(ReviewedPatchExport.Attachment(invalid) == nil)
+        }
+
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("trellin-patch-test-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let output = temp.appendingPathComponent(attachment.filename)
+        try attachment.save(to: output)
+        let written = try Data(contentsOf: output)
+        precondition(written == patch)
+
+        let competing = Data("Another process has saved this file.".utf8)
+        try competing.write(to: output)
+        do {
+            try attachment.save(to: output)
+            preconditionFailure("export overwrote an existing file")
+        } catch CocoaError.fileWriteFileExists {}
+        let preserved = try Data(contentsOf: output)
+        precondition(preserved == competing)
+
+        let invalidDestination = temp.appendingPathComponent("source.txt")
+        do {
+            try attachment.save(to: invalidDestination)
+            preconditionFailure("export wrote a different file type")
+        } catch CocoaError.fileWriteInvalidFileName {}
+        precondition(!FileManager.default.fileExists(atPath: invalidDestination.path))
+
+        let alias = temp.appendingPathComponent("existing-alias.patch")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: output)
+        do {
+            try attachment.save(to: alias)
+            preconditionFailure("export wrote through an existing symlink")
+        } catch CocoaError.fileWriteFileExists {}
+        let preservedAlias = try Data(contentsOf: alias)
+        precondition(preservedAlias == competing)
     }
 
     /// #286: every status screen uses one component, and each problem offers an action that leads out of it.
