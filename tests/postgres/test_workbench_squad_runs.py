@@ -932,6 +932,14 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
                 assert detail["available"] is True
                 assert detail["item"]["delivery_sha256"] == projection["accepting_review"]["delivery_sha256"]
                 assert detail["item"]["predecessor"] == projection["final_delivery"]
+                results = _request(native, "GET", "/api/work-results?limit=2")
+                older = _request(native, "GET", "/api/work-results?limit=2&cursor=" + results["page"]["next_cursor"])
+                items = results["items"] + older["items"]
+                assert results["counts"] == older["counts"] == {"unplaced": 0, "supporting": 0, "historical": 4}
+                assert {item["task_id"] for item in items} == {item["task_id"] for item in projection["items"]}
+                assert {item["archived_workspace_id"] for item in items} == {str(paths.workspace_id(workspace))}
+                assert all(item["placement"] == {"status": "historical", "reason": "archived_run"}
+                           and item["squad"]["run_id"] == expected["run_id"] for item in items)
 
 
 def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_project, monkeypatch):
