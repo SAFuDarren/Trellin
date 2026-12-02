@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.184
+
+- Reuse an on-demand local PostgreSQL test instance with isolated regression data.
+
 ## 1.0.183
 
 - Export an accepted Squad patch from an open Agent Work record in the native Mac File menu.
