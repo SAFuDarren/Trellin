@@ -20,7 +20,7 @@ from research_multiplier.models import connections, local_ollama
 from research_multiplier.storage import credentials, paths, project_archive
 from research_multiplier.storage.postgres import bind_workspace
 from research_multiplier.workbench.server import WorkbenchServer
-from research_multiplier.workflows import desktop_library
+from research_multiplier.workflows import desktop_library, desktop_source, workbench_squad_runs
 from research_multiplier.workflows.desktop_source_watch import SourceObserver
 from tests._native_db import disposable_database, disposable_project_logins, project_logins
 from tests.offline.test_model_connections import Secrets
@@ -142,8 +142,10 @@ def propose_run(server, *, inputs=(), capabilities=("work.read",)):
     return {"run_id": str(uuid4()), "offer_id": work, "squad_id": squad_id}
 
 
-def preview_run(server, *, inputs=(), capabilities=("work.read",)):
+def preview_run(server, *, inputs=(), capabilities=("work.read",), output=None):
     run = propose_run(server, inputs=inputs, capabilities=capabilities)
+    if output is not None:
+        run["output"] = output
     preview = _request(server, "POST", _ROUTE + "/preview", body=run)
     assert preview["max_calls"] == 4 and preview["max_rework"] == 1
     assert _request(server, "GET", _ROUTE + "?offer=" + run["offer_id"])["runs"] == []
@@ -239,8 +241,9 @@ def test_squad_stops_after_an_unconfirmed_provider_send(tmp_path, monkeypatch):
 
 
 @contextmanager
-def recorded_local_ollama(monkeypatch):
+def recorded_local_ollama(monkeypatch, *, deliveries=None):
     requests = []
+    deliveries = {} if deliveries is None else deliveries
 
     class Model(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -257,9 +260,12 @@ def recorded_local_ollama(monkeypatch):
                 task = json.loads(body["messages"][1]["content"])
                 stage = task["stage"]
                 requests.append((task, body["model"]))
-                item = {"summary": "Synthetic " + stage, "body": "Only synthetic contents were reviewed."}
-                if stage in {"review", "review-rework"}:
-                    item["decision"] = "return" if stage == "review" else "accept"
+                if stage in deliveries:
+                    item = deliveries[stage]
+                else:
+                    item = {"summary": "Synthetic " + stage, "body": "Only synthetic contents were reviewed."}
+                    if stage in {"review", "review-rework"}:
+                        item["decision"] = "return" if stage == "review" else "accept"
                 reply = {"model": body["model"], "message": {"content": json.dumps(item)},
                          "done": True, "done_reason": "stop", "prompt_eval_count": 12, "eval_count": 4}
             response = json.dumps(reply).encode()
@@ -408,6 +414,7 @@ def test_local_squad_reviews_frozen_source_after_reopen(linked_source_project, m
             expected = [{**pin, "text": _ORIGINAL}]
             private_read = _request(reopened, "GET", snapshot_path)
             assert private_read == {"source_snapshot": snapshot, "source_files": expected}
+            _request(reopened, "GET", _ROUTE + "/reviewed-patch?run=" + document["run_id"], status=404)
             denied = _request(reopened, "GET", snapshot_path, status=403,
                               headers={"X-RM-Session": "not-the-session"})
             assert_source_metadata_only(denied, source)
@@ -487,9 +494,10 @@ def test_mixed_squad_cannot_request_source_contents(linked_source_project, tmp_p
         connect_agent(server, "Reviewer", {"provider": "openai", "model": "fixture-reviewer",
                                           "api_key": "test-secret-api-key"})
         run = propose_run(server, inputs=[pin], capabilities=("work.read", "input-content.read"))
-        rejected = _request(server, "POST", _ROUTE + "/preview", body=run, status=409)
-        assert rejected["error"] == "agentWork.capabilityUnavailable"
-        assert_source_metadata_only(rejected, source)
+        for request in (run, {**run, "output": "patch"}):
+            rejected = _request(server, "POST", _ROUTE + "/preview", body=request, status=409)
+            assert rejected["error"] == "agentWork.capabilityUnavailable"
+            assert_source_metadata_only(rejected, source)
         assert _request(server, "GET", _ROUTE + "?offer=" + run["offer_id"])["runs"] == []
         assert requests == []
 
@@ -634,3 +642,179 @@ def test_restored_link_can_run_only_a_separately_approved_offer(linked_source_pr
     assert {file.name: (file.read_bytes(), file.stat().st_mode) for file in source.parent.iterdir()} == original_entries
     assert paths.database_id(workspace) == old_db and str(paths.workspace_id(workspace)) == original_id
     assert library.source_info(original_id) == original_binding
+
+
+def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
+    linked_source_project, tmp_path, monkeypatch,
+):
+    workspace, library, source, pin = linked_source_project
+    project_id = str(paths.workspace_id(workspace))
+    reference, = library.list_source_references(project_id)["references"]
+    first_text = "Synthetic first proposal.\r\n"
+    accepted_text = "Synthetic reviewed replacement.\r\n"
+    deliveries = {
+        stage: {"summary": "Synthetic " + stage,
+                "changes": [{"reference_id": pin["reference_id"], "content": text}]}
+        for stage, text in (("execute", first_text), ("rework", accepted_text))
+    }
+    file_before = source.read_bytes(), source.stat().st_mode
+    with recorded_local_ollama(monkeypatch, deliveries=deliveries) as requests:
+        with linked_workbench(linked_source_project, pause=lambda: bool(requests)) as server:
+            connect_local_agents(server)
+            document, preview = preview_run(
+                server, inputs=[pin], capabilities=("work.read", "input-content.read"), output="patch",
+            )
+            assert preview["plan"]["source_snapshot"]["format_version"] == 2
+            assert_source_metadata_only(preview, source)
+            route = _ROUTE + "/reviewed-patch?run=" + document["run_id"]
+            legacy = {key: value for key, value in document.items() if key != "output"}
+            _request(server, "POST", _ROUTE + "/approve", body=legacy, status=409)
+            assert requests == []
+            _request(server, "POST", _ROUTE + "/approve", body=document)
+            waiting = wait_run(server, document["run_id"],
+                               lambda run: run["stage"] == "review" and run["state"] == "ready")
+            assert waiting["steps"][0]["result_sha256"]
+            _request(server, "GET", route, status=404)
+        assert [task["stage"] for task, _ in requests] == ["execute"]
+
+        with linked_workbench(linked_source_project) as server:
+            completed = wait_run(server, document["run_id"], lambda run: run["stage"] == "report")
+            assert (completed["state"], completed["outcome"]) == ("completed", "passed")
+            assert _request(server, "POST", _ROUTE + "/approve", body=document)["run"] == completed
+            _request(server, "POST", _ROUTE + "/approve", body=legacy, status=409)
+            assert (source.read_bytes(), source.stat().st_mode) == file_before
+            assert_source_metadata_only(completed, source)
+            headers = {}
+            reply = _request(server, "GET", route, response_headers=headers)
+            assert headers["Cache-Control"] == "no-store"
+            assert reply["run_id"] == document["run_id"]
+            assert reply["source_status"] == "ready"
+            steps = {step["stage"]: step for step in completed["steps"]}
+            assert reply["delivery_receipt_sha256"] == steps["rework"]["result_sha256"]
+            assert reply["review_receipt_sha256"] == steps["review-rework"]["result_sha256"]
+            assert reply["delivery_receipt_sha256"] != steps["execute"]["result_sha256"]
+            assert reply["review_receipt_sha256"] != steps["review"]["result_sha256"]
+            patch = reply["patch"]
+            assert patch["kind"] == "patch" and "patch_applies" in patch["checks"]
+            assert _ORIGINAL.strip() in patch["body"] and accepted_text.strip() in patch["body"]
+            assert first_text.strip() not in patch["body"]
+            base_file, = patch["base_files"]
+            assert base_file == {**pin, "path": source.name, "reference_revision": reference["revision"]}
+            assert _request(server, "GET", route) == reply
+            denied = _request(server, "GET", route, status=403, headers={"X-RM-Session": "not-the-session"})
+            assert_source_metadata_only(denied, source)
+            assert accepted_text.strip() not in json.dumps(denied, ensure_ascii=False)
+
+            replace_source(source)
+            assert _request(server, "GET", route) == {**reply, "source_status": "changed"}
+            assert source.read_bytes() == _CHANGED.encode("utf-8")
+            source.write_bytes(file_before[0])
+            assert _request(server, "GET", route) == reply
+
+            displaced = source.rename(tmp_path / "displaced source")
+            source.symlink_to(displaced)
+            assert _request(server, "GET", route) == {**reply, "source_status": "unavailable"}
+            assert source.is_symlink() and displaced.read_bytes() == file_before[0]
+            source.unlink()
+            displaced.rename(source)
+
+        with fixture_workbench(workspace) as server:
+            assert _request(server, "GET", route) == {**reply, "source_status": "unavailable"}
+
+        verify_file = desktop_source._verify_file
+
+        def save_before_final_check(*args):
+            replace_source(source)
+            return verify_file(*args)
+
+        # Avoid a periodic observer read so only this GET can trigger the save.
+        observer = SourceObserver(library, project_id)
+        with fixture_workbench(workspace, observer=observer) as server, monkeypatch.context() as racing:
+            racing.setattr(desktop_source, "_verify_file", save_before_final_check)
+            assert _request(server, "GET", route) == {**reply, "source_status": "changed"}
+        assert source.read_bytes() == _CHANGED.encode("utf-8")
+        source.write_bytes(file_before[0])
+
+        replacement = tmp_path.resolve() / "same content at another root"
+        replacement.mkdir()
+        new_file = replacement / source.name
+        new_file.write_bytes(file_before[0])
+        before = library.source_info(project_id)
+        library.rebind_source(project_id, str(source.parent), str(replacement), expected_revision=before["revision"])
+        with linked_workbench(linked_source_project) as server:
+            assert _request(server, "GET", route) == {**reply, "source_status": "changed"}
+        assert (source.read_bytes(), source.stat().st_mode) == file_before
+        assert new_file.read_bytes() == file_before[0]
+        assert sorted(path.name for path in source.parent.iterdir()) == ["paper.txt", "unselected.txt"]
+
+    assert [task["stage"] for task, _ in requests] == ["execute", "review", "rework", "review-rework"]
+    assert [model for _, model in requests] == ["fixture-executor:local", "fixture-reviewer:local"] * 2
+    reviewed = requests[-1][0]["deliveries"][-1]
+    assert reviewed["receipt_sha256"] == reply["delivery_receipt_sha256"] and reviewed["delivery"] == patch
+
+    with project(tmp_path / "unrelated", monkeypatch) as (unrelated, _), fixture_workbench(unrelated) as server:
+        foreign = _request(server, "GET", route, status=404)
+        assert accepted_text.strip() not in json.dumps(foreign, ensure_ascii=False)
+
+
+    _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply)
+
+
+def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, monkeypatch, route, expected):
+    from psycopg.conninfo import conninfo_to_dict
+    from sqlalchemy.engine import make_url
+
+    archive, restored = tmp_path / "patch archive", tmp_path / "restored patch"
+    database = conninfo_to_dict(os.environ["RM_HUMAN_DSN"])["dbname"]
+    original_dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
+    with monkeypatch.context() as backup_env, paths.use_workspace(workspace, strict=True):
+        backup_env.setenv("RM_MIGRATION_DSN", original_dsn)
+        project_archive.backup(archive)
+
+    with disposable_database() as destination:
+        with monkeypatch.context() as restore_env:
+            restore_env.setenv("RM_MIGRATION_DSN", destination)
+            project_archive.restore(archive, restored)
+        restored_id = str(paths.workspace_id(restored))
+        assert restored_id != str(paths.workspace_id(workspace))
+        assert library.register_external(restored)["id"] == restored_id
+        with project_logins(destination) as logins, monkeypatch.context() as selected:
+            credentials.write(restored_id, logins)
+            for key in credentials.KEYS:
+                selected.delenv(key, raising=False)
+            selected_files = [{key: row[key] for key in ("path", "sha256")}
+                              for row in expected["patch"]["base_files"]]
+            attached = library.attach_source(restored_id, str(source_root), selected_files)
+            assert attached["source"]["status"] == "available"
+            with _registered_session(restored_id) as native:
+                assert _request(native, "GET", route) == {**expected, "source_status": "archived"}
+
+
+def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_project, monkeypatch):
+    _, _, source, pin = linked_source_project
+    deliveries = {
+        "execute": {"summary": "Synthetic invalid proposal",
+                    "changes": [{"reference_id": str(uuid4()), "content": "Out of scope."}]},
+    }
+    original = source.read_bytes()
+    with recorded_local_ollama(monkeypatch, deliveries=deliveries) as requests:
+        with linked_workbench(linked_source_project) as server:
+            connect_local_agents(server)
+            run = propose_run(server, inputs=[pin], capabilities=("work.read", "input-content.read"))
+            run["output"] = "patch"
+            with monkeypatch.context() as missing_git:
+                missing_git.setattr(workbench_squad_runs, "which", lambda _: None)
+                blocked = _request(server, "POST", _ROUTE + "/preview", body=run, status=503)
+                assert blocked["error"] == "agentWork.runtimeUnavailable"
+                assert _request(server, "GET", _ROUTE + "?offer=" + run["offer_id"])["runs"] == []
+                assert requests == []
+
+            preview = _request(server, "POST", _ROUTE + "/preview", body=run)
+            document = {**run, "token": preview["token"], "confirm_external": False}
+            _request(server, "POST", _ROUTE + "/approve", body=document)
+            run = wait_run(server, document["run_id"], lambda run: run["state"] == "blocked")
+            assert run["outcome"] == "invalid_delivery"
+            assert run["steps"][0]["result_sha256"] is None
+            _request(server, "GET", _ROUTE + "/reviewed-patch?run=" + document["run_id"], status=404)
+    assert [task["stage"] for task, _ in requests] == ["execute"]
+    assert source.read_bytes() == original

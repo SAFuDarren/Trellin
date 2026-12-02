@@ -116,10 +116,12 @@ def check_tracked_references(workspace, binding, reference_ids):
 def capture_tracked_inputs(workspace, binding, pins, byte_budget):
     """Use the offer's digests, including newer versions than the original locator record."""
     records = {record["id"]: record for record in list_references(workspace)}
-    selected = [{"path": _lookup(records, pin["reference_id"])["path"], "sha256": pin["sha256"]} for pin in pins]
+    locators = [_lookup(records, pin["reference_id"]) for pin in pins]
+    selected = [{"path": record["path"], "sha256": pin["sha256"]} for record, pin in zip(locators, pins, strict=True)]
     files = capture_text_files(binding["source_root"], selected, binding["source_identity"], byte_budget)
-    return [{"reference_id": pin["reference_id"], **{key: row[key] for key in ("status", "sha256", "text") if key in row}}
-            for pin, row in zip(pins, files, strict=True)]
+    return [{"reference_id": record["id"], "path": record["path"], "reference_revision": record["revision"],
+             **{key: row[key] for key in ("status", "sha256", "text") if key in row}}
+            for record, row in zip(locators, files, strict=True)]
 
 
 def repair_reference(workspace, binding, reference_id, expected_reference_revision, path):

@@ -1,12 +1,14 @@
 """Validate a scoped Agent's output and replay code patches against pinned inputs."""
 
 import difflib
+from hashlib import sha256
 import os
 from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from research_multiplier.storage.managed_workspaces import uuid_text
 from research_multiplier.workflows.agent_work_git import (
     isolated_git_environment,
     validate_code_path,
@@ -14,7 +16,7 @@ from research_multiplier.workflows.agent_work_git import (
 )
 
 
-_MAX_FILES = 12
+MAX_PATCH_FILES = 12
 _MAX_TEXT_BYTES = 100 * 1024
 _MAX_FILE_LINES = 10_000
 _MAX_PATCH_BYTES = 256 * 1024
@@ -32,15 +34,9 @@ def _text(value, limit, *, empty=False):
     return value, size
 
 
-def _files(inputs, changes):
-    if not isinstance(inputs, dict) or set(inputs) != {"revision", "files"}:
-        raise ValueError("Implementation requires an exact code input snapshot.")
-    validate_code_revision(inputs["revision"])
-    originals = inputs["files"]
-    if not isinstance(originals, dict) or not 1 <= len(originals) <= _MAX_FILES:
+def _validate_originals(originals):
+    if not isinstance(originals, dict) or not 1 <= len(originals) <= MAX_PATCH_FILES:
         raise ValueError("Implementation requires a bounded set of pinned files.")
-    if not isinstance(changes, list) or not 1 <= len(changes) <= len(originals):
-        raise ValueError("Implementation must replace at least one pinned file.")
     remaining = _MAX_TEXT_BYTES
     for name, content in originals.items():
         validate_code_path(name)
@@ -48,6 +44,11 @@ def _files(inputs, changes):
         if content.count("\n") > _MAX_FILE_LINES:
             raise ValueError("The code input exceeds the patch line limit.")
         remaining -= size
+
+
+def _replacements(originals, changes):
+    if not isinstance(changes, list) or not 1 <= len(changes) <= len(originals):
+        raise ValueError("Implementation must replace at least one pinned file.")
     replacements = {}
     remaining = _MAX_TEXT_BYTES
     for change in changes:
@@ -64,7 +65,7 @@ def _files(inputs, changes):
             raise ValueError("The replacement exceeds the patch line limit.")
         remaining -= size
         replacements[name] = content
-    return originals, replacements
+    return replacements
 
 
 def _git_path(name):
@@ -138,6 +139,64 @@ def _check_patch(originals, replacements, patch):
         raise ValueError("The proposed patch could not be verified against its pinned inputs.") from None
 
 
+def _result_summary(result, field):
+    if not isinstance(result, dict) or set(result) != {"summary", field}:
+        raise ValueError("The work result did not match its expected fields.")
+    summary, _ = _text(result["summary"], 400)
+    if not summary.isprintable():
+        raise ValueError("The work result summary must fit on one line.")
+    return summary.strip()
+
+
+def _patch_delivery(summary, originals, replacements):
+    body = _patch(originals, replacements)
+    _check_patch(originals, replacements, body)
+    return {"kind": "patch", "summary": summary, "body": body, "checks": ["patch_applies"]}
+
+
+def validate_source_patch_base(source_files):
+    """Validate and index a patch-ready source snapshot without running Git."""
+    if not isinstance(source_files, list) or not 1 <= len(source_files) <= MAX_PATCH_FILES:
+        raise ValueError("Implementation requires a bounded set of pinned files.")
+    originals, references = {}, {}
+    for row in source_files:
+        if not isinstance(row, dict) or row.keys() != {"reference_id", "sha256", "text", "path", "reference_revision"}:
+            raise ValueError("Implementation requires a complete source snapshot.")
+        name, reference_id = row["path"], uuid_text(row["reference_id"])
+        uuid_text(row["reference_revision"])
+        if not isinstance(name, str) or name in originals or reference_id in references:
+            raise ValueError("Each pinned file and its reference must appear once.")
+        originals[name] = row["text"]
+        references[reference_id] = row
+    _validate_originals(originals)
+    if any(sha256(row["text"].encode("utf-8")).hexdigest() != row["sha256"] for row in references.values()):
+        raise ValueError("The approved source snapshot does not match its digest.")
+    return originals, references
+
+
+def build_source_patch(source_files, output):
+    """Build a replayed patch from approved linked-file text and locators."""
+    summary = _result_summary(output, "changes")
+    originals, references = validate_source_patch_base(source_files)
+    if not isinstance(output["changes"], list) or not 1 <= len(output["changes"]) <= len(originals):
+        raise ValueError("Implementation must replace at least one pinned file.")
+    changes = []
+    for change in output["changes"]:
+        if not isinstance(change, dict) or change.keys() != {"reference_id", "content"}:
+            raise ValueError("Each change must name one pinned reference and its replacement text.")
+        reference_id = change["reference_id"]
+        if not isinstance(reference_id, str) or reference_id not in references:
+            raise ValueError("Each change must refer to an approved pinned file.")
+        changes.append({"path": references[reference_id]["path"], "content": change["content"]})
+    replacements = _replacements(originals, changes)
+    base_files = [
+        {key: value for key, value in row.items() if key != "text"}
+        for row in sorted(references.values(), key=lambda row: row["path"])
+        if row["path"] in replacements
+    ]
+    return {**_patch_delivery(summary, originals, replacements), "base_files": base_files}
+
+
 def build_delivery(mode, inputs, result):
     """Return a bounded delivery for a typed model result.
 
@@ -150,15 +209,13 @@ def build_delivery(mode, inputs, result):
         field = "body"
     else:
         raise ValueError("The work result mode is unavailable.")
-    if not isinstance(result, dict) or set(result) != {"summary", field}:
-        raise ValueError("The work result did not match its expected fields.")
-    summary, _ = _text(result["summary"], 400)
-    if not summary.isprintable():
-        raise ValueError("The work result summary must fit on one line.")
+    summary = _result_summary(result, field)
     if mode == "implement":
-        originals, replacements = _files(inputs, result[field])
-        body = _patch(originals, replacements)
-        _check_patch(originals, replacements, body)
-        return {"kind": "patch", "summary": summary.strip(), "body": body, "checks": ["patch_applies"]}
+        if not isinstance(inputs, dict) or set(inputs) != {"revision", "files"}:
+            raise ValueError("Implementation requires an exact code input snapshot.")
+        validate_code_revision(inputs["revision"])
+        originals = inputs["files"]
+        _validate_originals(originals)
+        return _patch_delivery(summary, originals, _replacements(originals, result[field]))
     body, _ = _text(result[field], 16_000)
-    return {"kind": mode, "summary": summary.strip(), "body": body, "checks": []}
+    return {"kind": mode, "summary": summary, "body": body, "checks": []}

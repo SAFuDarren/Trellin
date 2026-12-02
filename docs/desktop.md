@@ -181,6 +181,12 @@ To reconnect after a move or directory replacement, use the same command with th
 
 This binding belongs to the registered restored project. An original managed project can keep the same source and still open through **Open Folder**. Open the restored project by its own registered ID. New offers use the new reference IDs and current workspace, while historical Work continues to display the archived receipts and pins.
 
+### Retrieve a reviewed patch from a linked project
+
+For a Squad with two local Ollama roles and pinned text files, the private workbench preview and approval accept `"output": "patch"`. Trellin freezes the relative paths, locator versions and source bytes with the approval. Git must be available for the temporary replay of each proposed replacement against the approved bytes. The reviewer gets that exact proposal, and any return uses the same frozen inputs for rework.
+
+After an accepting review, `GET /api/squad-runs/reviewed-patch?run=UUID` returns the patch and its delivery and review receipt digests. The source status is `ready` if a fresh read matches the approved bindings and inputs, `changed` when the checked versions differ, or `unavailable` if they cannot be verified. An authorized archived run returns the historical patch with `archived` status. The status describes the check at retrieval time. The researcher decides whether to incorporate the patch. Portable archives retain the relative paths and locator versions recorded in approved patch snapshots and receipts. The live locator catalog and absolute source binding stay on the Mac.
+
 ### Check and repair tracked file references
 
 Tracking records one local locator with its stable `id`, `revision`, relative `path` and recorded `sha256`. A workspace keeps up to 128 locators in one app-owned metadata file. They move with the application library. They are local navigation state and do not enter portable research archives.
