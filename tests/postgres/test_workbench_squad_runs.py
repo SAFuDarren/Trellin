@@ -928,6 +928,10 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
                 assert [row["placement"]["reason"] for row in projection["items"]] == ["archived_run"] * 4
                 assert projection["final_delivery"]["task_id"] == final_tasks[0]
                 assert projection["accepting_review"]["task_id"] == final_tasks[1]
+                detail = _request(native, "GET", "/api/work-results/detail?task=" + final_tasks[1])
+                assert detail["available"] is True
+                assert detail["item"]["delivery_sha256"] == projection["accepting_review"]["delivery_sha256"]
+                assert detail["item"]["predecessor"] == projection["final_delivery"]
 
 
 def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_project, monkeypatch):

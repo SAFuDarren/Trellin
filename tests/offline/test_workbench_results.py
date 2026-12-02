@@ -365,15 +365,29 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     store.workspace_id = workspace
     draft = _task(generation=2)
     review = _task(mode="review", predecessor_id=draft["id"], predecessor_sha256=_DIGEST)
+    stale = _task(mode="review", predecessor_id=draft["id"], predecessor_sha256="b" * 64)
+    hidden = _task(mode="review", predecessor_id=str(uuid4()), predecessor_sha256=_DIGEST)
     queued = _task(digest=None)
-    reads = []
+    tasks = {UUID(task["id"]): task for task in (draft, review, stale, hidden, queued)}
+    reads, queries = [], []
+    installed = True
+
+    def query(role, statement, *params):
+        assert role == "human"
+        if "to_regprocedure" in statement:
+            assert not params
+            return [{"installed": installed}]
+        assert statement == "SELECT rm.read_agent_work(%s) AS result"
+        task_id, = params
+        queries.append(task_id)
+        return [{"result": tasks.get(task_id)}]
 
     def transaction(role, action, *, read_only):
         assert role == "human" and read_only
         reads.append(1)
         return action()
 
-    store.query = _store([draft, review, queued], workspace_id=workspace).query
+    store.query = query
     store.transaction = transaction
 
     path = "/api/work-results/detail"
@@ -381,7 +395,7 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     assert request(server, "GET", url, session=False)[0].status == 403
     for invalid in (path, f"{path}?task=bad", f"{url}&task={review['id']}"):
         assert request(server, "GET", invalid)[0].status == 400
-    assert not reads
+    assert not reads and not queries
 
     resp, body = request(server, "GET", url)
     assert resp.status == 200 and reads == [1]
@@ -391,13 +405,30 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     assert payload["item"]["predecessor"] == {
         "task_id": draft["id"], "generation": 2, "delivery_sha256": _DIGEST,
     }
+    assert queries == [UUID(review["id"]), UUID(draft["id"])]
+
+    queries.clear()
+    assert request(server, "GET", f"{path}?task={draft['id']}")[0].status == 200
+    assert queries == [UUID(draft["id"])]
+
+    for task in (stale, hidden):
+        queries.clear()
+        response, body = request(server, "GET", f"{path}?task={task['id']}")
+        assert response.status == 200
+        item = json.loads(body)["item"]
+        assert item["placement"] == {"status": "unplaced", "reason": "predecessor_unavailable"}
+        assert item["predecessor"] is None
+        assert queries == [UUID(task["id"]), UUID(task["spec"]["predecessor_id"])]
+
     assert request(server, "GET", f"{path}?task={queued['id']}")[0].status == 404
     assert request(server, "GET", f"{path}?task={uuid4()}")[0].status == 404
 
-    store.query = _store([], installed=False, workspace_id=workspace).query
+    installed = False
+    queries.clear()
     unavailable_resp, unavailable_body = request(server, "GET", url)
     assert unavailable_resp.status == 200
     assert json.loads(unavailable_body) == {"available": False, "item": None}
+    assert not queries
 
 
 def test_list_evidence_pagination_empty_page_counts_and_cursor_validation(agent_work_polling):

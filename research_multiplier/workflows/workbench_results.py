@@ -8,7 +8,7 @@ import re
 import secrets
 from uuid import UUID
 
-from . import proof_graph, workbench_research_issues, workbench_squad_runs
+from . import proof_graph, workbench_agent_work, workbench_research_issues, workbench_squad_runs
 from .workbench_agent_work import AgentWorkError, read_task_rows
 
 
@@ -208,13 +208,18 @@ def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
 
 def result_detail(store, task_id):
     """Open one delivered Agent work result using only authorized workspace records."""
-    tasks = read_task_rows(store)
-    if tasks is None:
+    if not workbench_agent_work.installed(store):
         return {"available": False, "item": None}
-    deliveries = {task["id"]: task for task in tasks if (task["attempt"] or {}).get("result_sha256")}
-    selected = deliveries.get(str(task_id))
-    if selected is None:
+    selected = workbench_agent_work._get(store, str(task_id))
+    if selected is None or not workbench_agent_work._has_delivery(selected):
         return None
+
+    deliveries = {}
+    spec = selected["spec"]
+    if spec["mode"] == "review" and spec.get("predecessor_id"):
+        previous = workbench_agent_work._get(store, spec["predecessor_id"])
+        if previous is not None and workbench_agent_work._has_delivery(previous):
+            deliveries[previous["id"]] = previous
     return {"available": True, "item": _result(selected, deliveries)}
 
 
