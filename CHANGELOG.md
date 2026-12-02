@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.180
+
+- Retrieve an exact patch accepted by a local Squad and check it against the current linked source.
+
 ## 1.0.179
 
 - Invalidate `intake-review` and `decision-records` TanStack Query caches on matching live workspace SSE events so open intake review and decision history views stay current without manual reloads.

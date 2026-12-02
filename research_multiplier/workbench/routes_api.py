@@ -119,6 +119,8 @@ def _get_system_or_team(handler, route):
         return {"providers": handler.server.connections.native()}
     if path == SQUAD_RUNS_ROUTE + "/source-snapshot":
         return handler.server.read(workbench_squad_runs.read_source_snapshot, *uuid_parameters(route.query, "run"))
+    if path == SQUAD_RUNS_ROUTE + "/reviewed-patch":
+        return handler.server.read(handler.server.squad_runs.read_reviewed_patch, *uuid_parameters(route.query, "run"))
     if path == SQUAD_RUNS_ROUTE:
         if route.query.startswith("run="):
             return handler.server.read(workbench_squad_runs.read_run, *uuid_parameters(route.query, "run"))
