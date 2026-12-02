@@ -531,6 +531,18 @@ def evidence_detail(store, evidence_id):
             "source_fidelity": {"status": "not_recorded"}, "literature": literature}
 
 
+def _placement_pin_problem(input_status, proof_note_status):
+    if input_status != "ready":
+        if input_status == "needs_recheck":
+            return "needs_recheck", "input_changed"
+        return "unresolved", "source_unavailable"
+    if proof_note_status == "needs_recheck":
+        return "needs_recheck", "proof_note_changed"
+    if proof_note_status == "unavailable":
+        return "unresolved", "proof_note_unavailable"
+    return None
+
+
 def _contextual_placement(offer, receipt):
     if receipt is None:
         return "unresolved", "evidence_unavailable"
@@ -545,14 +557,8 @@ def _contextual_placement(offer, receipt):
         return "unresolved", recorded["reason"]
     if receipt["needs_recheck"]:
         return "needs_recheck", "evidence_needs_recheck"
-    if offer["input_status"] != "ready":
-        if offer["input_status"] == "needs_recheck":
-            return "needs_recheck", "input_changed"
-        return "unresolved", "source_unavailable"
-    if offer["proof_note_status"] == "needs_recheck":
-        return "needs_recheck", "proof_note_changed"
-    if offer["proof_note_status"] == "unavailable":
-        return "unresolved", "proof_note_unavailable"
+    if problem := _placement_pin_problem(offer["input_status"], offer["proof_note_status"]):
+        return problem
     if offer["proof_note"] and offer["proof_note"]["node_id"] != recorded["node_id"]:
         return "unresolved", "node_mismatch"
     return "candidate", "shared_frozen_claim"
@@ -574,3 +580,92 @@ def placement_preview(store, offer_id, evidence_id, current_observations):
                          "claim_id": receipt["claim_id"], "contract_sha256": receipt["contract_sha256"],
                          "node_id": receipt["placement"]["node_id"], "evidence_id": evidence_id}
             if status == "candidate" else None}
+
+
+def _delivery_map_target(store, offer):
+    direction = offer["direction"]
+    claim_id, note = direction["claim_id"], direction["proof_note"]
+    if claim_id is None:
+        return "unresolved", "offer_claim_unbound", None
+    rows = store.query("human", """
+        SELECT claim.contract_sha256, claim.status::text AS recorded_status, effective.status
+        FROM rm.claims claim JOIN rm.claim_foundation_status effective ON effective.id = claim.id
+        WHERE claim.id = %s AND claim.kind = 'researcher_claim' AND claim.contract_sha256 IS NOT NULL
+    """, UUID(claim_id))
+    if not rows:
+        return "unresolved", "claim_unavailable", None
+    claim, = rows
+    if claim["recorded_status"] in {"archived", "superseded"}:
+        return "historical", "claim_" + claim["recorded_status"], None
+    if claim["status"] == "needs_recheck":
+        return "needs_recheck", "claim_needs_recheck", None
+    note_status = workbench_research_issues.proof_note_status(store, note)
+    if problem := _placement_pin_problem(offer["input_status"], note_status):
+        return (*problem, None)
+    node_id = f"goal:{claim_id}"
+    if note is not None:
+        if note["claim_id"] != claim_id:
+            return "unresolved", "claim_mismatch", None
+        graph = proof_graph.snapshot(store, UUID(claim_id), references=False)
+        node = next((node for node in graph["nodes"] if node["id"] == note["node_id"]), None)
+        if node is None:
+            return "unresolved", "node_unavailable", None
+        if node["status"] in {"needs_recheck", "withdrawn", "waiting_for_reduction"}:
+            return "needs_recheck", "node_needs_recheck", None
+        node_id = node["id"]
+    return "candidate", "recorded_proof_note" if note else "recorded_claim", {
+        "claim_id": claim_id, "contract_sha256": claim["contract_sha256"], "node_id": node_id,
+    }
+
+
+def _reviewed_delivery_target(store, projection, current_observations):
+    run = projection["run"]
+    delivery, review = projection["final_delivery"], projection["accepting_review"]
+    if delivery is None or review is None:
+        return "unresolved", "reviewed_delivery_unavailable", None
+    items = {item["task_id"]: item for item in projection["items"] if item["status"] != "unavailable"}
+    for receipt in (delivery, review):
+        item = items.get(receipt["task_id"])
+        if item is None:
+            return "unresolved", "delivery_record_unavailable", None
+        if item["review"] and item["review"]["decision"] == "return":
+            return "unresolved", "human_review_returned", None
+    try:
+        for receipt in (delivery, review):
+            task = workbench_agent_work._get(store, receipt["task_id"])
+            workbench_agent_work._delivery(task)
+    except AgentWorkError as error:
+        if error.code != "agentWork.deliveryUnavailable":
+            raise
+        return "unresolved", "delivery_artifact_unavailable", None
+    try:
+        offer = workbench_research_issues.read_offer_status(store, UUID(run["offer_id"]), current_observations)
+    except workbench_research_issues.ResearchIssuePreviewError as error:
+        if str(error) != "research_issue.not_found":
+            raise
+        return "unresolved", "offer_unavailable", None
+    status, reason, target = _delivery_map_target(store, offer)
+    note = offer["direction"]["proof_note"]
+    proposal = {
+        "kind": "contextual_attachment", "target": target, "delivery": delivery,
+        "basis": {"offer_id": run["offer_id"], "run_id": run["id"], "proof_note": note},
+    } if target else None
+    return status, reason, proposal
+
+
+def delivery_placement_preview(store, run_id, current_observations):
+    """Find the recorded graph context of an exact independently reviewed delivery."""
+    projection = squad_results(store, run_id)
+    run = projection["run"]
+    proposal = None
+    if not projection["available"]:
+        status, reason = "unresolved", "storage_unavailable"
+    elif run.get("archived_workspace_id"):
+        status, reason = "historical", "archived_run"
+    else:
+        status, reason, proposal = _reviewed_delivery_target(store, projection, current_observations)
+    return {
+        "available": projection["available"], "run": run, "delivery": projection["final_delivery"],
+        "accepting_review": projection["accepting_review"], "placement": {"status": status, "reason": reason},
+        "proposal": proposal, "formal_verification": "not_recorded", "adoption": "not_recorded",
+    }
