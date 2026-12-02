@@ -942,6 +942,12 @@ class Library:
             files = desktop_references.capture_tracked_inputs(workspace, binding, pins, byte_budget)
             return {"source_id": project_id, "revision": _source_revision(project_id, binding), "files": files}
 
+    def check_pinned_source(self, identifier, expected_revision, files):
+        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
+            if _source_revision(project_id, binding) != expected_revision:
+                return "changed", [{"reason": "binding_changed"}]
+            return desktop_references.check_pinned_locators(workspace, binding, files)
+
     def observe_source_references(self, identifier, sample):
         """Sample the current source and locator catalog under one short read lease."""
         with self._lease_linked_source(identifier) as (workspace, project_id, binding):

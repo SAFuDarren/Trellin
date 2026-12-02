@@ -124,6 +124,37 @@ def capture_tracked_inputs(workspace, binding, pins, byte_budget):
             for record, row in zip(locators, files, strict=True)]
 
 
+def check_pinned_locators(workspace, binding, files):
+    """Compare approved locators before hashing any of their current paths."""
+    records = {record["id"]: record for record in list_references(workspace)}
+    conflicts = []
+    for file in files:
+        reference = records.get(file["reference_id"])
+        if not reference or (reference["path"], reference["revision"]) != (file["path"], file["reference_revision"]):
+            conflicts.append({"reason": "locator_changed", "reference_id": file["reference_id"]})
+    if conflicts:
+        return "changed", conflicts
+
+    # Compare to the reviewed input digest, which can be newer than the locator's
+    # recorded digest. A fresh read must bypass the background observer cache.
+    report = _check(binding, [_reference_request(file) for file in files])
+    if report["status"] != "available":
+        reason = {"identity_changed": "source_identity_changed", "unstable": "source_unstable"}.get(
+            report["status"], "source_unavailable",
+        )
+        return "unavailable", [{"reason": reason}]
+    changed = {"changed", "missing", "unstable"}
+    for file, observed in zip(files, report["files"], strict=True):
+        status = observed["status"]
+        if status != "unchanged":
+            reason = status if status in changed | {"too_large"} else "unavailable"
+            conflicts.append({"reason": "file_" + reason, "reference_id": file["reference_id"]})
+    if not conflicts:
+        return "ready", []
+    status = "changed" if any(row["status"] in changed for row in report["files"]) else "unavailable"
+    return status, conflicts
+
+
 def repair_reference(workspace, binding, reference_id, expected_reference_revision, path):
     """Change a missing locator's path while preserving its ID and recorded digest."""
     identifier = uuid_text(reference_id)

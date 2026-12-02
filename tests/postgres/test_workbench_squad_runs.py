@@ -3,6 +3,7 @@
 
 from contextlib import contextmanager, nullcontext
 from hashlib import sha256
+from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -21,6 +22,7 @@ from research_multiplier.storage import credentials, paths, project_archive
 from research_multiplier.storage.postgres import bind_workspace
 from research_multiplier.workbench.server import WorkbenchServer
 from research_multiplier.workflows import desktop_library, desktop_source, workbench_squad_runs
+from research_multiplier.workflows.agent_work_git import isolated_git_environment
 from research_multiplier.workflows.desktop_source_watch import SourceObserver
 from tests._native_db import disposable_database, disposable_project_logins, project_logins
 from tests.offline.test_model_connections import Secrets
@@ -415,6 +417,7 @@ def test_local_squad_reviews_frozen_source_after_reopen(linked_source_project, m
             private_read = _request(reopened, "GET", snapshot_path)
             assert private_read == {"source_snapshot": snapshot, "source_files": expected}
             _request(reopened, "GET", _ROUTE + "/reviewed-patch?run=" + document["run_id"], status=404)
+            _request(reopened, "GET", _patch_download_path(document["run_id"]), status=404)
             denied = _request(reopened, "GET", snapshot_path, status=403,
                               headers={"X-RM-Session": "not-the-session"})
             assert_source_metadata_only(denied, source)
@@ -644,6 +647,28 @@ def test_restored_link_can_run_only_a_separately_approved_offer(linked_source_pr
     assert library.source_info(original_id) == original_binding
 
 
+def _patch_download_path(run_id):
+    return _ROUTE + "/reviewed-patch/download?run=" + run_id
+
+
+def _assert_patch_download(server, reviewed):
+    run_id = reviewed["run_id"]
+    connection = HTTPConnection("127.0.0.1", server.server_port, timeout=20)
+    try:
+        connection.request("GET", _patch_download_path(run_id), headers={"X-RM-Session": server.session})
+        response = connection.getresponse()
+        body = response.read()
+        assert response.status == 200
+        assert response.getheader("Content-Type") == "application/octet-stream"
+        assert response.getheader("Content-Disposition") == f'attachment; filename="reviewed-patch-{run_id}.patch"'
+        assert response.getheader("Cache-Control") == "no-store"
+        assert int(response.getheader("Content-Length")) == len(body)
+        assert body == reviewed["patch"]["body"].encode("utf-8")
+        return body
+    finally:
+        connection.close()
+
+
 def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
     linked_source_project, tmp_path, monkeypatch,
 ):
@@ -667,6 +692,7 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
             assert preview["plan"]["source_snapshot"]["format_version"] == 2
             assert_source_metadata_only(preview, source)
             route = _ROUTE + "/reviewed-patch?run=" + document["run_id"]
+            download = _patch_download_path(document["run_id"])
             legacy = {key: value for key, value in document.items() if key != "output"}
             _request(server, "POST", _ROUTE + "/approve", body=legacy, status=409)
             assert requests == []
@@ -675,6 +701,7 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
                                lambda run: run["stage"] == "review" and run["state"] == "ready")
             assert waiting["steps"][0]["result_sha256"]
             _request(server, "GET", route, status=404)
+            _request(server, "GET", download, status=404)
         assert [task["stage"] for task, _ in requests] == ["execute"]
 
         with linked_workbench(linked_source_project) as server:
@@ -688,7 +715,7 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
             reply = _request(server, "GET", route, response_headers=headers)
             assert headers["Cache-Control"] == "no-store"
             assert reply["run_id"] == document["run_id"]
-            assert reply["source_status"] == "ready"
+            assert reply["source_status"] == "ready" and reply["source_conflicts"] == []
             steps = {step["stage"]: step for step in completed["steps"]}
             assert reply["delivery_receipt_sha256"] == steps["rework"]["result_sha256"]
             assert reply["review_receipt_sha256"] == steps["review-rework"]["result_sha256"]
@@ -704,22 +731,49 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
             denied = _request(server, "GET", route, status=403, headers={"X-RM-Session": "not-the-session"})
             assert_source_metadata_only(denied, source)
             assert accepted_text.strip() not in json.dumps(denied, ensure_ascii=False)
+            denied_download = _request(server, "GET", download, status=403, headers={"X-RM-Session": "not-the-session"})
+            assert accepted_text.strip() not in json.dumps(denied_download, ensure_ascii=False)
+            _request(server, "GET", download, status=403, headers={"Origin": "http://127.0.0.1:1"})
+            _request(server, "GET", download + "&run=" + document["run_id"], status=400)
+
+            exported = _assert_patch_download(server, reply)
+            scratch = tmp_path.resolve() / "apply reviewed patch"
+            scratch.mkdir()
+            copy = scratch / source.name
+            copy.write_bytes(file_before[0])
+            subprocess.run(
+                ["git", "apply", "--whitespace=nowarn", "-"], cwd=scratch, input=exported,
+                check=True, timeout=10,
+                env={**isolated_git_environment(), "GIT_CEILING_DIRECTORIES": str(scratch.parent)},
+            )
+            assert copy.read_bytes() == accepted_text.encode("utf-8")
+            assert (source.read_bytes(), source.stat().st_mode) == file_before
 
             replace_source(source)
-            assert _request(server, "GET", route) == {**reply, "source_status": "changed"}
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "changed",
+                "source_conflicts": [{"reason": "file_changed", "reference_id": pin["reference_id"]}],
+            }
+            _assert_patch_download(server, reply)
             assert source.read_bytes() == _CHANGED.encode("utf-8")
             source.write_bytes(file_before[0])
             assert _request(server, "GET", route) == reply
 
             displaced = source.rename(tmp_path / "displaced source")
             source.symlink_to(displaced)
-            assert _request(server, "GET", route) == {**reply, "source_status": "unavailable"}
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "unavailable",
+                "source_conflicts": [{"reason": "file_unavailable", "reference_id": pin["reference_id"]}],
+            }
             assert source.is_symlink() and displaced.read_bytes() == file_before[0]
             source.unlink()
             displaced.rename(source)
 
         with fixture_workbench(workspace) as server:
-            assert _request(server, "GET", route) == {**reply, "source_status": "unavailable"}
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "unavailable", "source_conflicts": [{"reason": "source_unavailable"}],
+            }
+            _assert_patch_download(server, reply)
 
         verify_file = desktop_source._verify_file
 
@@ -731,9 +785,31 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
         observer = SourceObserver(library, project_id)
         with fixture_workbench(workspace, observer=observer) as server, monkeypatch.context() as racing:
             racing.setattr(desktop_source, "_verify_file", save_before_final_check)
-            assert _request(server, "GET", route) == {**reply, "source_status": "changed"}
+            _assert_patch_download(server, reply)
+            assert source.read_bytes() == file_before[0]
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "changed",
+                "source_conflicts": [{"reason": "file_unstable", "reference_id": pin["reference_id"]}],
+            }
         assert source.read_bytes() == _CHANGED.encode("utf-8")
         source.write_bytes(file_before[0])
+
+        moved = source.rename(source.with_name("renamed.txt"))
+        with fixture_workbench(workspace, observer=observer) as server:
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "changed",
+                "source_conflicts": [{"reason": "file_missing", "reference_id": pin["reference_id"]}],
+            }
+            library.repair_source_reference(
+                project_id, reference["id"], moved.name,
+                expected_revision=library.source_info(project_id)["revision"],
+                expected_reference_revision=reference["revision"],
+            )
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "changed",
+                "source_conflicts": [{"reason": "locator_changed", "reference_id": pin["reference_id"]}],
+            }
+        moved.rename(source)
 
         replacement = tmp_path.resolve() / "same content at another root"
         replacement.mkdir()
@@ -742,7 +818,10 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
         before = library.source_info(project_id)
         library.rebind_source(project_id, str(source.parent), str(replacement), expected_revision=before["revision"])
         with linked_workbench(linked_source_project) as server:
-            assert _request(server, "GET", route) == {**reply, "source_status": "changed"}
+            assert _request(server, "GET", route) == {
+                **reply, "source_status": "changed", "source_conflicts": [{"reason": "binding_changed"}],
+            }
+            _assert_patch_download(server, reply)
         assert (source.read_bytes(), source.stat().st_mode) == file_before
         assert new_file.read_bytes() == file_before[0]
         assert sorted(path.name for path in source.parent.iterdir()) == ["paper.txt", "unselected.txt"]
@@ -755,7 +834,8 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
     with project(tmp_path / "unrelated", monkeypatch) as (unrelated, _), fixture_workbench(unrelated) as server:
         foreign = _request(server, "GET", route, status=404)
         assert accepted_text.strip() not in json.dumps(foreign, ensure_ascii=False)
-
+        foreign_download = _request(server, "GET", download, status=404)
+        assert accepted_text.strip() not in json.dumps(foreign_download, ensure_ascii=False)
 
     _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply)
 
@@ -788,6 +868,7 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
             assert attached["source"]["status"] == "available"
             with _registered_session(restored_id) as native:
                 assert _request(native, "GET", route) == {**expected, "source_status": "archived"}
+                _assert_patch_download(native, expected)
 
 
 def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_project, monkeypatch):
@@ -816,5 +897,6 @@ def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_proje
             assert run["outcome"] == "invalid_delivery"
             assert run["steps"][0]["result_sha256"] is None
             _request(server, "GET", _ROUTE + "/reviewed-patch?run=" + document["run_id"], status=404)
+            _request(server, "GET", _patch_download_path(document["run_id"]), status=404)
     assert [task["stage"] for task, _ in requests] == ["execute"]
     assert source.read_bytes() == original

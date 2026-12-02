@@ -56,7 +56,7 @@ from .errors import (
     resolve_post_unexpected_error,
 )
 from .params import MAX_GUIDANCE_BYTES, parse_json_body
-from .routes_api import dispatch_get, dispatch_post
+from .routes_api import Attachment, dispatch_get, dispatch_post
 from .routes_v1 import handle_get_v1, handle_post_v1
 
 
@@ -114,6 +114,7 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.agent_work = workbench_agent_work.AgentWork(self.connections, self.team_agents)
         self.squad_runs = workbench_squad_runs.SquadRuns(
             self.team_squads, self.agent_work, self._offer_source_inputs, self._capture_source_inputs,
+            self._check_reviewed_source,
         )
         self._squad_wakeup = threading.Event()
         self._agent_work_lock = threading.Lock()
@@ -190,6 +191,14 @@ class WorkbenchServer(ThreadingHTTPServer):
             return self.source_observer.capture_inputs(pins, byte_budget)
         except LibraryError:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
+
+    def _check_reviewed_source(self, revision, files):
+        try:
+            if self.source_observer is not None:
+                return self.source_observer.check_pinned_source(revision, files)
+        except (LibraryError, OSError):
+            pass
+        return "unavailable", [{"reason": "source_unavailable"}]
 
     def current_source_observations(self):
         return self.source_observer.current_snapshot() if self.source_observer is not None else None
@@ -405,11 +414,13 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass  # Do not record project URLs, IDs or request headers.
 
-    def _headers(self, status, content, length=None):
+    def _headers(self, status, content, length=None, *, filename=None):
         self.send_response(status)
         self.send_header("Content-Type", content)
         if length is not None:
             self.send_header("Content-Length", str(length))
+        if filename is not None:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -420,8 +431,8 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("X-Request-Id", self.request_id)
         self.end_headers()
 
-    def _send(self, status, content, body):
-        self._headers(status, content, len(body))
+    def _send(self, status, content, body, *, filename=None):
+        self._headers(status, content, len(body), filename=filename)
         self.wfile.write(body)
 
     def _json(self, status, payload):
@@ -477,7 +488,10 @@ class _Handler(BaseHTTPRequestHandler):
             if result is None:
                 self._error(HTTPStatus.NOT_FOUND, "Research record unavailable.")
                 return
-            self._json(HTTPStatus.OK, result)
+            if isinstance(result, Attachment):
+                self._send(HTTPStatus.OK, "application/octet-stream", result.body, filename=result.filename)
+            else:
+                self._json(HTTPStatus.OK, result)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
         except Exception as error:
