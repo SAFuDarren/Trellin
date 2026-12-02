@@ -15,7 +15,7 @@ Decisions: **A1** (five-layer structure), **A2** (workflow business logic), **A3
 flowchart TD
     subgraph layer_entry["Entry points (A1)"]
         cli["cli (19 modules)"]
-        workbench["workbench (4 modules)"]
+        workbench["workbench (8 modules)"]
     end
     subgraph layer_workflows["Workflows (A2)"]
         workflows["workflows (70 modules)"]
@@ -93,7 +93,7 @@ flowchart TD
 | `protocol` | kernel | 2 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workbench`, `workflows` |
 | `sources` | kernel | 3 | — | `cli`, `workflows` |
 | `storage` | kernel | 12 | `policy`, `protocol` | `cli`, `evaluations`, `models`, `policy`, `proof`, `workbench`, `workflows` |
-| `workbench` | entry | 4 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
+| `workbench` | entry | 8 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
 | `workflows` | workflows | 70 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
 
 ## Enforced layering boundaries

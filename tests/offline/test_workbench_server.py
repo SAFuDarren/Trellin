@@ -1497,3 +1497,37 @@ def test_intake_grants_require_the_project_session(server, monkeypatch):
         assert response.status == 200
     assert calls == [("grant", {"connection_id": "x"}), ("revoke", {"connection_id": "x"})]
     assert request(server, "POST", "/api/project-intake/public-preview", body={})[0].status == 404
+
+
+def test_shared_error_registry_preserves_method_and_db_mappings():
+    from http import HTTPStatus
+    from research_multiplier.models.connections import ConnectionError as ModelConnectionError
+    from research_multiplier.storage.postgres import DatabaseOperationError
+    from research_multiplier.workbench import errors
+    from research_multiplier.workflows import workbench_proof_tasks
+
+    assert errors.resolve_api_error(workbench_proof_tasks.ProofTaskError("proof_task.missing"), method="GET") == (
+        HTTPStatus.NOT_FOUND, "proof_task.missing",
+    )
+    assert errors.resolve_api_error(workbench_proof_tasks.ProofTaskError("proof_task.invalid"), method="POST") == (
+        HTTPStatus.BAD_REQUEST, "proof_task.invalid",
+    )
+    assert errors.resolve_api_error(workbench_proof_tasks.ProofTaskError("proof_task.busy"), method="POST") == (
+        HTTPStatus.CONFLICT, "proof_task.busy",
+    )
+    assert errors.resolve_api_error(ModelConnectionError("unavailable"), method="GET") == (
+        HTTPStatus.SERVICE_UNAVAILABLE, "connection.unavailable",
+    )
+    assert errors.resolve_api_error(ModelConnectionError("unavailable"), method="POST") == (
+        HTTPStatus.CONFLICT, "connection.unavailable",
+    )
+    db_err = DatabaseOperationError("human", "23514", "conflict")
+    assert errors.resolve_db_error(db_err, "/api/lemma-plans", method="POST") == (
+        HTTPStatus.CONFLICT, "lemmaPlan.stale",
+    )
+    assert errors.resolve_db_error(db_err, "/api/intake-review?intake=x", method="GET") == (
+        HTTPStatus.SERVICE_UNAVAILABLE, "intakeReview.unavailable",
+    )
+    assert errors.resolve_post_unexpected_error("/api/intake-review/confirm") == (
+        HTTPStatus.INTERNAL_SERVER_ERROR, "intakeReview.unavailable",
+    )
