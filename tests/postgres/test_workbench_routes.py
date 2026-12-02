@@ -183,9 +183,8 @@ def test_workbench_canvas_links_leave_recorded_proof_dependencies_intact(workben
     assert before["ledger"] == {"lemmas": [], "tried_routes": [], "counts": {"lemmas": 0, "tried_routes": 0}}
     absent = {"action": "link", "source": claim, "target": str(uuid4())}
     assert _request(server, "POST", endpoint, body=absent, status=409) == {"error": "project_canvas.missing"}
-    source, target = sorted((claim, other))
     assert _request(server, "POST", endpoint, body={**absent, "target": other})["links"] == [
-        {"source": source, "target": target},
+        {"source": claim, "target": other, "directed": True},
     ]
     after = _request(server, "GET", f"/api/graph?claim={claim}")
     assert after["nodes"] == before["nodes"]

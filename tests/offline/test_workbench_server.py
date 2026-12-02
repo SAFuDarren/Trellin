@@ -393,7 +393,7 @@ def test_canvas_layout_and_links_persist_without_crossing_workspace_boundaries(t
         assert request(instance, "POST", endpoint, body=move, headers={"Origin": "https://foreign.test"})[0].status == 403
         assert snapshot(instance) == empty
         for body in ({**move, "x": True}, {**move, "y": float("nan")}, {**move, "y": 10**20},
-                     {**move, "project": foreign}, {**link, "source": first}):
+                     {**move, "project": foreign}, {**link, "source": first}, {**link, "directed": 1}):
             assert post(instance, body, 400) == {"error": "project_canvas.invalid"}
         assert post(instance, {**link, "source": foreign}, 409) == {"error": "project_canvas.missing"}
         assert not settings.exists()
@@ -401,10 +401,20 @@ def test_canvas_layout_and_links_persist_without_crossing_workspace_boundaries(t
         other_position = {**move, "id": second, "x": 100}
         with ThreadPoolExecutor(max_workers=3) as executor:
             list(executor.map(lambda body: post(instance, body), (move, other_position, link)))
+        assert snapshot(instance) == {
+            "positions": {first: {"x": 174, "y": -23}, second: {"x": 100, "y": -23}},
+            "links": [{"source": second, "target": first, "directed": True}],
+        }
         expected = {
             "positions": {first: {"x": 174, "y": -23}, second: {"x": 100, "y": -23}},
-            "links": [{"source": first, "target": second}],
+            "links": [{"source": first, "target": second, "directed": True}],
         }
+        assert post(instance, {**link, "source": first, "target": second}) == expected
+        undirected = {
+            "positions": expected["positions"],
+            "links": [{"source": first, "target": second, "directed": False}],
+        }
+        assert post(instance, {**link, "directed": False}) == undirected
         assert post(instance, {**link, "source": first, "target": second}) == expected
 
     with _profile_server(second_workspace, ()) as instance:

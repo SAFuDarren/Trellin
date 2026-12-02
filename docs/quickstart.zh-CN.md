@@ -110,7 +110,7 @@ research-multiplier research map move CLAIM_ID 120 80
 research-multiplier research map unlink CLAIM_A CLAIM_B
 ```
 
-位置和无向展示连线与工作台共用本机项目设置。数据库支持依赖索引时，`show` 返回的每条课题的 `uses` 列出已记录的前置课题 UUID。正式依赖和审批以研究记录为准。
+位置和有向展示连线（`CLAIM_A -> CLAIM_B`，同时兼容旧的无向连线）与工作台共用本机项目设置。数据库支持依赖索引时，`show` 返回的每条课题的 `uses` 列出已记录的前置课题 UUID，未保存位置的课题在图谱中按推导顺序自上而下排布。正式依赖和审批以研究记录为准。
 
 ## 打开本机证明工作台
 

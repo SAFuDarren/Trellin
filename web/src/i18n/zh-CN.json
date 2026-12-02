@@ -229,11 +229,14 @@
     "linkToAnother": "请选择另一个课题建立关联。",
     "linkFrom": "连接「{{title}}」",
     "selectLink": "「{{source}}」与「{{target}}」的研究关联",
+    "selectDirectedLink": "从「{{source}}」指向「{{target}}」的研究关联",
     "linkDescription": "{{source}} ↔ {{target}}",
+    "directedLinkDescription": "{{source}} → {{target}}",
     "linkRemoved": "已移除研究关联。",
     "linkRestored": "已恢复研究关联。",
     "undo": "撤销",
     "removeLink": "移除「{{source}}」与「{{target}}」的关联",
+    "removeDirectedLink": "移除从「{{source}}」指向「{{target}}」的关联",
     "remove": "移除"
   },
   "canvasShell": {

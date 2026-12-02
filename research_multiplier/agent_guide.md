@@ -188,10 +188,12 @@ specific Codex or Claude Code model added under **Team → Runtimes**.
    Use the target and assumption steps above to freeze and confirm them.
 4. In the same bound workspace, use `research map show` to find the claim UUIDs.
    Each claim's `uses` lists its recorded prerequisite claim IDs. Use
-   `research map link CLAIM_A CLAIM_B` to add an undirected display link,
-   `research map move CLAIM_ID X Y` to group claims by section with prerequisites
-   above consequences, and `research map unlink CLAIM_A CLAIM_B` to remove a
-   display link. The commands share Workbench's local project settings.
+   `research map link CLAIM_A CLAIM_B` to add a directed display link from
+   prerequisite `CLAIM_A` to consequence `CLAIM_B`, `research map move CLAIM_ID X Y`
+   to group claims by section with prerequisites above consequences, and
+   `research map unlink CLAIM_A CLAIM_B` to remove a display link. Unpositioned
+   claims default to top-to-bottom derivation layers from `uses`. The commands
+   share Workbench's local project settings.
    Formal dependencies and approvals come from the research records.
 5. Report which results were left out and why, including any pending modelling
    or interpretation decisions.

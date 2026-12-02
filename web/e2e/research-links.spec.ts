@@ -124,11 +124,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.reload();
     await expect(paths).toHaveCount(1);
     await expect(paths).toHaveAttribute("d", previewPath!);
+    await expect(paths).toHaveAttribute("data-directed", "true");
     await clickLink(page);
     const details = page.locator(".project-canvas-link-detail");
     const names = details.locator(".project-canvas-link-names span");
-    await expect(names).toHaveText([FIXTURE_CLAIM_TITLE, "↔", TARGET]);
-    await expect(details).toHaveAccessibleName(`${FIXTURE_CLAIM_TITLE} ↔ ${TARGET}`);
+    await expect(names).toHaveText([FIXTURE_CLAIM_TITLE, "→", TARGET]);
+    await expect(details).toHaveAccessibleName(`${FIXTURE_CLAIM_TITLE} → ${TARGET}`);
     await expect(map.locator(".project-canvas-link")).toHaveCSS("outline-style", "none");
     await expect(paths).toHaveCSS("stroke-width", "3px");
     await expect(paths).toHaveCSS("stroke-dasharray", "none");
@@ -178,7 +179,7 @@ test("keyboard linking cycles through cards and focuses a saved link for removal
   await page.keyboard.press("Tab");
   await expect(page.locator(".project-canvas-node:focus")).not.toHaveAttribute("data-claim-id", current!);
   await page.keyboard.press("Enter");
-  const link = map.getByRole("button", { name: /Research link between/ });
+  const link = map.getByRole("button", { name: /Research link from/ });
   await expect(link).toBeAttached();
   await link.press("Enter");
   await expect(link).toHaveAttribute("aria-pressed", "true");
@@ -253,9 +254,9 @@ test("selected links expose both names in the compact map and retain a keyboard 
   await page.mouse.up();
   const path = map.locator("[data-research-link]");
   await expect(path).toHaveCount(1);
-  const link = map.getByRole("button", { name: /Research link between/ });
+  const link = map.getByRole("button", { name: /Research link from/ });
   await link.press("Enter");
-  const details = page.getByRole("group", { name: `${FIXTURE_CLAIM_TITLE} ↔ ${TARGET}` });
+  const details = page.getByRole("group", { name: `${FIXTURE_CLAIM_TITLE} → ${TARGET}` });
   await expect(details).toBeVisible();
   await expectLinkDetailClearOfCards(page, details);
   await expect(link).toHaveCSS("outline-style", "none");
@@ -420,6 +421,28 @@ for (const route of routes) {
     }
     const saved = map.locator("[data-research-link]");
     await expect(saved).toHaveAttribute("d", snappedPath!);
+    await expect(saved).toHaveAttribute("data-directed", "true");
     await expect(markers).toHaveCount(0);
   });
 }
+
+test("legacy undirected links still load without arrows alongside directed links", async ({ page }) => {
+  await page.route("**/api/project-canvas", async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      json: { positions: {}, links: [{ source: SOURCE_ID, target: TARGET_ID, directed: false }] },
+    });
+  });
+  await page.goto("/#session=fixture");
+  const map = getMap(page);
+  const path = map.locator("[data-research-link]");
+  await expect(path).toHaveCount(1);
+  await expect(path).not.toHaveAttribute("data-directed", "true");
+  await clickLink(page);
+  const details = page.locator(".project-canvas-link-detail");
+  await expect(details.locator(".project-canvas-link-names span")).toHaveText([FIXTURE_CLAIM_TITLE, "↔", TARGET]);
+  await expect(details).toHaveAccessibleName(`${FIXTURE_CLAIM_TITLE} ↔ ${TARGET}`);
+});

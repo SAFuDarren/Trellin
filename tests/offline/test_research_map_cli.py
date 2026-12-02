@@ -104,11 +104,13 @@ def test_map_cli_shares_layout_with_workbench_and_isolates_workspace(projects, m
     first_canvas.apply({"action": "move", "id": SECOND, "x": 1, "y": 2}, lambda _: {SECOND})
     assert _cli(first, "move", FIRST, "120.5", "-80") == 0
     assert _cli(first, "link", SECOND, FIRST) == 0
+    capsys.readouterr()
+    assert first_canvas.snapshot()["links"] == [{"source": SECOND, "target": FIRST, "directed": True}]
     assert _cli(first, "link", FIRST, SECOND) == 0
     capsys.readouterr()
     saved = {
         "positions": {FIRST: {"x": 120.5, "y": -80}, SECOND: {"x": 1, "y": 2}},
-        "links": [{"source": FIRST, "target": SECOND}],
+        "links": [{"source": FIRST, "target": SECOND, "directed": True}],
     }
     assert first_canvas.snapshot() == saved
     assert _cli(first, "show") == 0
@@ -158,6 +160,49 @@ def test_map_cli_keeps_local_settings_accessible_on_older_schema(projects, capsy
     first, _ = projects
     first.has_index = False
     assert _cli(first, "link", FIRST, SECOND) == 0
-    saved = json.loads(capsys.readouterr().out)
+    capsys.readouterr()
     assert _cli(first, "show") == 0
-    assert json.loads(capsys.readouterr().out) == {**saved, "claims": None}
+    assert json.loads(capsys.readouterr().out) == {
+        "positions": {},
+        "links": [{"source": FIRST, "target": SECOND, "directed": True}],
+        "claims": None,
+    }
+
+
+def test_project_canvas_loads_and_migrates_legacy_undirected_links(projects):
+    import sqlite3
+
+    first, _ = projects
+    workspace_id = str(paths.workspace_id(first.folder))
+    third = str(UUID(int=4))
+    settings_dir = workbench_project_canvas.settings_directory()
+    settings_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    db_file = settings_dir / "project-canvas.sqlite3"
+    db_file.touch(mode=0o600)
+    with sqlite3.connect(db_file) as database:
+        database.execute("""
+            CREATE TABLE canvas_positions (
+                workspace_id TEXT NOT NULL, claim_id TEXT NOT NULL,
+                x REAL NOT NULL, y REAL NOT NULL, PRIMARY KEY (workspace_id, claim_id)
+            )
+        """)
+        database.execute("""
+            CREATE TABLE canvas_links (
+                workspace_id TEXT NOT NULL, source TEXT NOT NULL,
+                target TEXT NOT NULL CHECK (target > source), PRIMARY KEY (workspace_id, source, target)
+            )
+        """)
+        database.execute("INSERT INTO canvas_links VALUES (?, ?, ?)", (workspace_id, FIRST, SECOND))
+    canvas = workbench_project_canvas.ProjectCanvas(first.folder)
+    assert canvas.snapshot() == {
+        "positions": {},
+        "links": [{"source": FIRST, "target": SECOND, "directed": False}],
+    }
+    updated = canvas.apply({"action": "link", "source": third, "target": SECOND}, lambda ids: set(ids))
+    assert updated["links"] == [
+        {"source": FIRST, "target": SECOND, "directed": False},
+        {"source": third, "target": SECOND, "directed": True},
+    ]
+    assert canvas.apply({"action": "unlink", "source": SECOND, "target": FIRST}, lambda _: set())["links"] == [
+        {"source": third, "target": SECOND, "directed": True},
+    ]

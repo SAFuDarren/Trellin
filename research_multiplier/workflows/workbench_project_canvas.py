@@ -27,7 +27,8 @@ _LINK_TABLE = """
     CREATE TABLE IF NOT EXISTS canvas_links (
         workspace_id TEXT NOT NULL,
         source TEXT NOT NULL,
-        target TEXT NOT NULL CHECK (target > source),
+        target TEXT NOT NULL CHECK (target <> source),
+        directed INTEGER NOT NULL DEFAULT 1 CHECK (directed IN (0, 1)),
         PRIMARY KEY (workspace_id, source, target)
     )
 """
@@ -35,6 +36,36 @@ _LINK_TABLE = """
 
 class ProjectCanvasError(ValueError):
     pass
+
+
+def _has_column(database, table, column):
+    if database is None or not has_table(database, table):
+        return False
+    return any(row[1] == column for row in database.execute(f"PRAGMA table_info({table})"))
+
+
+def _ensure_schema(database):
+    database.execute(_POSITION_TABLE)
+    if not has_table(database, "canvas_links"):
+        database.execute(_LINK_TABLE)
+    elif not _has_column(database, "canvas_links", "directed"):
+        # Preserve legacy undirected display links while allowing directed source -> target edges.
+        database.execute("DROP TABLE IF EXISTS canvas_links_v2")
+        database.execute("""
+            CREATE TABLE canvas_links_v2 (
+                workspace_id TEXT NOT NULL,
+                source TEXT NOT NULL,
+                target TEXT NOT NULL CHECK (target <> source),
+                directed INTEGER NOT NULL DEFAULT 1 CHECK (directed IN (0, 1)),
+                PRIMARY KEY (workspace_id, source, target)
+            )
+        """)
+        database.execute("""
+            INSERT INTO canvas_links_v2 (workspace_id, source, target, directed)
+            SELECT workspace_id, source, target, 0 FROM canvas_links
+        """)
+        database.execute("DROP TABLE canvas_links")
+        database.execute("ALTER TABLE canvas_links_v2 RENAME TO canvas_links")
 
 
 def _operation(document):
@@ -46,10 +77,17 @@ def _operation(document):
             identifier, x, y = uuid_text(document["id"]), document["x"], document["y"]
             if all(type(value) in (int, float) and -_MAX_COORDINATE <= value <= _MAX_COORDINATE for value in (x, y)):
                 return action, (identifier,), (x, y)
-        if action in ("link", "unlink") and document.keys() == {"action", "source", "target"}:
-            source, target = sorted((uuid_text(document["source"]), uuid_text(document["target"])))
+        if action in ("link", "unlink") and {"action", "source", "target"} <= document.keys() <= {
+            "action", "source", "target", "directed",
+        }:
+            directed = document.get("directed", True)
+            if type(directed) is not bool:
+                raise ValueError
+            source, target = uuid_text(document["source"]), uuid_text(document["target"])
             if source != target:
-                return action, (source, target), ()
+                if action == "link" and not directed:
+                    source, target = sorted((source, target))
+                return action, (source, target), (int(directed),) if action == "link" else ()
     except ValueError:
         pass
     raise ProjectCanvasError("project_canvas.invalid")
@@ -61,12 +99,22 @@ def _read(database, workspace):
     positions = database.execute("""
         SELECT claim_id, x, y FROM canvas_positions WHERE workspace_id = ? ORDER BY claim_id
     """, (workspace,))
-    links = database.execute("""
-        SELECT source, target FROM canvas_links WHERE workspace_id = ? ORDER BY source, target
-    """, (workspace,))
+    if _has_column(database, "canvas_links", "directed"):
+        links = database.execute("""
+            SELECT source, target, directed FROM canvas_links WHERE workspace_id = ? ORDER BY source, target
+        """, (workspace,))
+        link_rows = [{"source": source, "target": target, "directed": bool(directed)}
+                     for source, target, directed in links]
+    elif has_table(database, "canvas_links"):
+        links = database.execute("""
+            SELECT source, target FROM canvas_links WHERE workspace_id = ? ORDER BY source, target
+        """, (workspace,))
+        link_rows = [{"source": source, "target": target, "directed": False} for source, target in links]
+    else:
+        link_rows = []
     return {
         "positions": {identifier: {"x": x, "y": y} for identifier, x, y in positions},
-        "links": [{"source": source, "target": target} for source, target in links],
+        "links": link_rows,
     }
 
 
@@ -89,8 +137,7 @@ class ProjectCanvas:
             file = self._file if self._file is not None else settings_directory() / "project-canvas.sqlite3"
             with private_database(file, write=write) as database:
                 if write:
-                    database.execute(_POSITION_TABLE)
-                    database.execute(_LINK_TABLE)
+                    _ensure_schema(database)
                 elif database is not None:
                     database.execute("BEGIN")
                 yield database
@@ -106,17 +153,28 @@ class ProjectCanvas:
         if action != "unlink" and not set(endpoints).issubset(eligible_claim_ids(endpoints)):
             raise ProjectCanvasError("project_canvas.missing")
         with self._database(write=True) as database:
-            values = (self._workspace, *endpoints, *coordinates)
             if action == "move":
                 database.execute("""
                     INSERT INTO canvas_positions (workspace_id, claim_id, x, y) VALUES (?, ?, ?, ?)
                     ON CONFLICT (workspace_id, claim_id) DO UPDATE SET x = excluded.x, y = excluded.y
-                """, values)
+                """, (self._workspace, *endpoints, *coordinates))
             elif action == "link":
-                database.execute("INSERT OR IGNORE INTO canvas_links (workspace_id, source, target) VALUES (?, ?, ?)",
-                                 values)
+                source, target = endpoints
+                directed, = coordinates
+                database.execute("""
+                    DELETE FROM canvas_links
+                    WHERE workspace_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))
+                """, (self._workspace, source, target, target, source))
+                database.execute(
+                    "INSERT INTO canvas_links (workspace_id, source, target, directed) VALUES (?, ?, ?, ?)",
+                    (self._workspace, source, target, directed),
+                )
             else:
-                database.execute("DELETE FROM canvas_links WHERE workspace_id = ? AND source = ? AND target = ?", values)
+                source, target = endpoints
+                database.execute("""
+                    DELETE FROM canvas_links
+                    WHERE workspace_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))
+                """, (self._workspace, source, target, target, source))
             return _read(database, self._workspace)
 
 

@@ -13,18 +13,23 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { Claim } from "../api/client";
 import {
-  orderedResearchLink,
+  isDirectedResearchLink,
   sameResearchLink,
   type ProjectCanvasLayout,
   type ProjectCanvasOperation,
+  type ProjectClaim,
   type ResearchLink,
 } from "../api/projectCanvas";
 import { formatShortcut, SHORTCUTS } from "../shortcuts";
 import { graphAction } from "../workbench/actions";
 import type { ClaimProgress } from "../workbench/claimProgress";
 import type { Point } from "../workbench/graph";
+import {
+  CANVAS_CARD_HEIGHT as HEIGHT,
+  CANVAS_CARD_WIDTH as WIDTH,
+  layoutProjectCanvasClaims,
+} from "../workbench/projectCanvasLayout";
 import { nodeTitle } from "../workbench/text";
 import type { AtlasClaim } from "../workbench/types";
 import type { AtlasBox } from "../workbench/useLayout";
@@ -49,10 +54,6 @@ type Preview = { id: string; point: Point };
 type KeyboardMove = Preview & { origin: Point };
 type LinkGesture = { pointer: number; handle: HTMLButtonElement; source: string; client: Point };
 
-const WIDTH = 192;
-const HEIGHT = 80;
-const COLUMN_STEP = 240;
-const ROW_STEP = 128;
 const BOUND = 1_000_000;
 const DOUBLE_CLICK_MS = 400;
 const LINK_DETAIL_HEIGHT = 38;
@@ -204,7 +205,7 @@ function MapViewToggle({
 }
 
 type Props = {
-  claims: Claim[];
+  claims: ProjectClaim[];
   active?: boolean;
   claimProgress?: ReadonlyMap<string, ClaimProgress>;
   selected: string | null;
@@ -254,6 +255,7 @@ export function ProjectCanvas({
   empty,
 }: Props) {
   const { t } = useTranslation();
+  const arrowId = `project-canvas-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const stage = useRef<HTMLDivElement>(null);
   const nodes = useRef(new Map<string, HTMLButtonElement>());
   const removingLastLink = useRef(false);
@@ -283,18 +285,15 @@ export function ProjectCanvas({
   const cards = useMemo(() => {
     // Titles may change. A stable claim identifier keeps the fallback placement deterministic.
     const ordered = [...claims].sort((a, b) => a.id.localeCompare(b.id));
-    const columns = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(ordered.length))));
-    return ordered.map((claim, index) => {
+    const positions = layoutProjectCanvasClaims(ordered, layout.positions);
+    return ordered.map((claim) => {
       const node = { id: `goal:${claim.id}`, kind: "goal", title: claim.title ?? undefined, status: claim.status };
       return {
         id: claim.id,
         title: nodeTitle(t, node, { full: true }),
         status: claim.status,
         domain: claim.domain,
-        point: layout.positions[claim.id] ?? {
-          x: (index % columns) * COLUMN_STEP,
-          y: Math.floor(index / columns) * ROW_STEP,
-        },
+        point: positions.get(claim.id)!,
       };
     });
   }, [claims, layout.positions, t]);
@@ -599,7 +598,7 @@ export function ProjectCanvas({
       return false;
     }
     setLinkNotice("");
-    onLayout({ action: "link", source, target });
+    onLayout({ action: "link", source, target, directed: true });
     return true;
   }
 
@@ -607,7 +606,7 @@ export function ProjectCanvas({
     if (editingDisabled) return;
     setSelectedLink(null);
     removingLastLink.current = visibleLinks.length === 1;
-    onLayout({ action: "unlink", ...link });
+    onLayout({ action: "unlink", source: link.source, target: link.target, directed: isDirectedResearchLink(link) });
   }
 
   function startLinkDrag(event: PointerEvent<HTMLButtonElement>, source: string) {
@@ -921,7 +920,11 @@ export function ProjectCanvas({
 
   const sourceName = activeLink ? byId.get(activeLink.source)!.title : "";
   const targetName = activeLink ? byId.get(activeLink.target)!.title : "";
-  const linkLabel = t("projectCanvas.linkDescription", { source: sourceName, target: targetName });
+  const activeLinkDirected = activeLink ? isDirectedResearchLink(activeLink) : false;
+  const linkLabel = t(activeLinkDirected ? "projectCanvas.directedLinkDescription" : "projectCanvas.linkDescription", {
+    source: sourceName,
+    target: targetName,
+  });
   const linkDetails = activeLink && (
     <div
       className="project-canvas-link-detail"
@@ -932,7 +935,7 @@ export function ProjectCanvas({
     >
       <div className="project-canvas-link-names" title={linkLabel} aria-hidden="true">
         <span>{sourceName}</span>
-        <span>↔</span>
+        <span>{activeLinkDirected ? "→" : "↔"}</span>
         <span>{targetName}</span>
       </div>
       <button
@@ -959,8 +962,8 @@ export function ProjectCanvas({
       y: (linkClient.y - canvasBounds.top - camera.y) / camera.k,
     };
 
-  const snappedLink =
-    activeSource && validTarget && orderedResearchLink({ source: activeSource.id, target: validTarget });
+  const snappedLink: ResearchLink | null =
+    activeSource && validTarget ? { source: activeSource.id, target: validTarget, directed: true } : null;
   const snappedConnection = snappedLink && connect(position(snappedLink.source), position(snappedLink.target));
   const previewPath = snappedConnection
     ? snappedConnection.path
@@ -1012,16 +1015,20 @@ export function ProjectCanvas({
             className="project-canvas-popover"
             groups={[
               {
-                options: visibleLinks.map(({ source, target }) => ({
-                  id: `${source}:${target}`,
-                  label: t("projectCanvas.removeLink", {
-                    source: byId.get(source)!.title,
-                    target: byId.get(target)!.title,
-                  }),
-                  disabled: editingDisabled,
-                  destructive: true,
-                  onSelect: () => removeLink({ source, target }),
-                })),
+                options: visibleLinks.map((link) => {
+                  const { source, target } = link;
+                  const directed = isDirectedResearchLink(link);
+                  return {
+                    id: `${source}:${target}`,
+                    label: t(directed ? "projectCanvas.removeDirectedLink" : "projectCanvas.removeLink", {
+                      source: byId.get(source)!.title,
+                      target: byId.get(target)!.title,
+                    }),
+                    disabled: editingDisabled,
+                    destructive: true,
+                    onSelect: () => removeLink(link),
+                  };
+                }),
               },
             ]}
           />
@@ -1092,9 +1099,47 @@ export function ProjectCanvas({
             } as React.CSSProperties
           }
         >
-          <svg className="project-canvas-paths" width="1" height="1" aria-label={t("projectCanvas.researchLinks")}>
+          <svg
+            className="project-canvas-paths"
+            width="1"
+            height="1"
+            aria-label={t("projectCanvas.researchLinks")}
+            style={
+              {
+                "--link-arrow": `url(#${arrowId}-edge)`,
+                "--link-arrow-active": `url(#${arrowId}-accent)`,
+              } as React.CSSProperties
+            }
+          >
+            <defs>
+              <marker
+                id={`${arrowId}-edge`}
+                viewBox="0 0 10 10"
+                refX="8.5"
+                refY="5"
+                markerWidth="8"
+                markerHeight="8"
+                orient="auto"
+                markerUnits="userSpaceOnUse"
+              >
+                <path className="project-canvas-arrow-edge" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
+              </marker>
+              <marker
+                id={`${arrowId}-accent`}
+                viewBox="0 0 10 10"
+                refX="8.5"
+                refY="5"
+                markerWidth="8"
+                markerHeight="8"
+                orient="auto"
+                markerUnits="userSpaceOnUse"
+              >
+                <path className="project-canvas-arrow-accent" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
+              </marker>
+            </defs>
             {visibleLinks.map((link) => {
               const { source, target } = link;
+              const directed = isDirectedResearchLink(link);
               const path = connect(position(source), position(target)).path;
               const select = () => {
                 if (activeSource) return;
@@ -1109,7 +1154,7 @@ export function ProjectCanvas({
                   key={`${source}:${target}`}
                   tabIndex={0}
                   role="button"
-                  aria-label={t("projectCanvas.selectLink", {
+                  aria-label={t(directed ? "projectCanvas.selectDirectedLink" : "projectCanvas.selectLink", {
                     source: byId.get(source)!.title,
                     target: byId.get(target)!.title,
                   })}
@@ -1124,7 +1169,12 @@ export function ProjectCanvas({
                     select();
                   }}
                 >
-                  <path data-research-link="" d={path} aria-hidden="true" />
+                  <path
+                    data-research-link=""
+                    data-directed={directed ? "true" : undefined}
+                    d={path}
+                    aria-hidden="true"
+                  />
                   <path className="project-canvas-link-hit" d={path} aria-hidden="true" />
                 </g>
               );

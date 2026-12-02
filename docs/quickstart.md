@@ -109,10 +109,12 @@ research-multiplier research map move CLAIM_ID 120 80
 research-multiplier research map unlink CLAIM_A CLAIM_B
 ```
 
-Positions and undirected display links are stored in the same device settings
-as the Workbench. Each claim's `uses` in `show` lists its recorded prerequisite
-claim IDs when the database supports the dependency index. Formal dependencies
-and approvals come from the research records.
+Positions and directed display links (`CLAIM_A -> CLAIM_B`, plus any older
+undirected links) are stored in the same device settings as the Workbench. Each
+claim's `uses` in `show` lists its recorded prerequisite claim IDs when the
+database supports the dependency index, and unpositioned claims arrange from
+prerequisites to consequences on the map. Formal dependencies and approvals come
+from the research records.
 
 ## Choose your next workflow
 

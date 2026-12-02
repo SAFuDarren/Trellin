@@ -350,10 +350,9 @@ test("moving nodes and linking claims are deliberate and remain after reopen", a
   await second.click();
   await expect(paths).toHaveCount(1);
   await expect(page.locator(".graph-edge")).toHaveCount(0);
-  const [source, target] = [firstId, secondId].sort();
   await expect
     .poll(async () => (await (await request.get("/api/project-canvas")).json()).links)
-    .toEqual([{ source, target }]);
+    .toEqual([{ source: firstId, target: secondId, directed: true }]);
   const position = (await (await request.get("/api/project-canvas")).json()).positions[firstId];
 
   const toggle = canvas.getByRole("button", { name: "Global map", exact: true });
@@ -375,7 +374,7 @@ test("moving nodes and linking claims are deliberate and remain after reopen", a
   }));
   expect(restored).toEqual({ x: Math.round(position.x), y: Math.round(position.y) });
   await page.getByRole("button", { name: "Research links", exact: true }).click();
-  await page.getByRole("menuitem", { name: /^Remove link between/ }).click();
+  await page.getByRole("menuitem", { name: /^Remove link from/ }).click();
   await expect(paths).toHaveCount(0);
   await expect(page.getByRole("application", { name: "Project map", exact: true })).toBeFocused();
   await expect.poll(async () => (await (await request.get("/api/project-canvas")).json()).links).toEqual([]);

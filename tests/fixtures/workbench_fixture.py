@@ -306,12 +306,21 @@ class Handler(BaseHTTPRequestHandler):
             if action == "move":
                 PROJECT_CANVAS["positions"][body["id"]] = {"x": body["x"], "y": body["y"]}
             elif action in {"link", "unlink"}:
-                source, target = sorted((body["source"], body["target"]))
-                link = {"source": source, "target": target}
-                if action == "link" and link not in PROJECT_CANVAS["links"]:
-                    PROJECT_CANVAS["links"].append(link)
-                elif action == "unlink" and link in PROJECT_CANVAS["links"]:
-                    PROJECT_CANVAS["links"].remove(link)
+                directed = body.get("directed", True)
+                if type(directed) is not bool:
+                    self.send(b'{"error": "project_canvas.invalid"}', "application/json", 400)
+                    return
+                source, target = body["source"], body["target"]
+                pair = {source, target}
+                PROJECT_CANVAS["links"][:] = [
+                    existing for existing in PROJECT_CANVAS["links"]
+                    if {existing["source"], existing["target"]} != pair
+                ]
+                if action == "link":
+                    if not directed:
+                        source, target = sorted((source, target))
+                    PROJECT_CANVAS["links"].append({"source": source, "target": target, "directed": directed})
+                    PROJECT_CANVAS["links"].sort(key=lambda item: (item["source"], item["target"]))
             else:
                 self.send(b'{"error": "project_canvas.invalid"}', "application/json", 400)
                 return
