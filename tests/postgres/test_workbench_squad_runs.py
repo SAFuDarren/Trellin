@@ -669,6 +669,10 @@ def _assert_patch_download(server, reviewed):
         connection.close()
 
 
+def _patch_task_path(task_id):
+    return _ROUTE + "/reviewed-patch?task=" + task_id
+
+
 def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
     linked_source_project, tmp_path, monkeypatch,
 ):
@@ -702,6 +706,7 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
             assert waiting["steps"][0]["result_sha256"]
             _request(server, "GET", route, status=404)
             _request(server, "GET", download, status=404)
+            _request(server, "GET", _patch_task_path(waiting["steps"][0]["task_id"]), status=404)
         assert [task["stage"] for task, _ in requests] == ["execute"]
 
         with linked_workbench(linked_source_project) as server:
@@ -717,6 +722,14 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
             assert reply["run_id"] == document["run_id"]
             assert reply["source_status"] == "ready" and reply["source_conflicts"] == []
             steps = {step["stage"]: step for step in completed["steps"]}
+            final_tasks = [steps[stage]["task_id"] for stage in ("rework", "review-rework")]
+            for task_id in final_tasks:
+                assert _request(server, "GET", _patch_task_path(task_id)) == reply
+            for stage in ("execute", "review"):
+                _request(server, "GET", _patch_task_path(steps[stage]["task_id"]), status=404)
+            _request(server, "GET", _patch_task_path(final_tasks[0]) + "&run=" + document["run_id"], status=400)
+            _request(server, "GET", _patch_task_path(final_tasks[0]), status=403,
+                     headers={"X-RM-Session": "not-the-session"})
             assert reply["delivery_receipt_sha256"] == steps["rework"]["result_sha256"]
             assert reply["review_receipt_sha256"] == steps["review-rework"]["result_sha256"]
             assert reply["delivery_receipt_sha256"] != steps["execute"]["result_sha256"]
@@ -836,11 +849,12 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
         assert accepted_text.strip() not in json.dumps(foreign, ensure_ascii=False)
         foreign_download = _request(server, "GET", download, status=404)
         assert accepted_text.strip() not in json.dumps(foreign_download, ensure_ascii=False)
+        _request(server, "GET", _patch_task_path(final_tasks[0]), status=404)
 
-    _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply)
+    _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply, final_tasks)
 
 
-def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, monkeypatch, route, expected):
+def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, monkeypatch, route, expected, final_tasks):
     from psycopg.conninfo import conninfo_to_dict
     from sqlalchemy.engine import make_url
 
@@ -867,7 +881,10 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
             attached = library.attach_source(restored_id, str(source_root), selected_files)
             assert attached["source"]["status"] == "available"
             with _registered_session(restored_id) as native:
-                assert _request(native, "GET", route) == {**expected, "source_status": "archived"}
+                archived = {**expected, "source_status": "archived"}
+                assert _request(native, "GET", route) == archived
+                for task in final_tasks:
+                    assert _request(native, "GET", _patch_task_path(task)) == archived
                 _assert_patch_download(native, expected)
 
 

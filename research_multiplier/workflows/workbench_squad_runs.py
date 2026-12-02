@@ -307,12 +307,37 @@ def _accepted_patch(store, run, snapshot):
     }
 
 
-def _reviewed_patch(store, identifier):
+def _patch_run_for_task(store, task_id):
+    """Resolve the run from a visible task's immutable context."""
+    task = work._get(store, str(task_id))
+    if not task or not work._has_delivery(task):
+        raise work.AgentWorkError("missing")
+    context = work._context(task)
+    user = context.get("user") if isinstance(context, dict) else None
+    metadata = user.get("source_snapshot") if isinstance(user, dict) else None
+    if not isinstance(metadata, dict) or metadata.get("format_version") != 2:
+        raise work.AgentWorkError("missing")
+    try:
+        envelope = work._artifacts().read_json(work._ref(metadata["sha256"]))
+        return UUID(envelope["run_id"]), metadata
+    except (AttributeError, OSError, KeyError, ValueError, TypeError):
+        raise work.AgentWorkError("deliveryUnavailable") from None
+
+
+def _reviewed_patch(store, identifier, *, by_task=False):
     _available(store)
+    task_id = identifier if by_task else None
+    if task_id is not None:
+        identifier, metadata = _patch_run_for_task(store, task_id)
     run = work._query(store, "human", "SELECT rm.read_squad_run(%s) AS result", identifier)
     if not run or run["plan"].get("output") != "patch" or (
         run["state"], run["stage"], run["outcome"]
     ) != ("completed", "report", "passed"):
+        raise work.AgentWorkError("missing")
+    if task_id is not None and (
+        run["plan"].get("source_snapshot") != metadata
+        or str(task_id) not in {step["task_id"] for step in run["steps"][-2:]}
+    ):
         raise work.AgentWorkError("missing")
     snapshot = _approved_snapshot(run)
     return run, snapshot, _accepted_patch(store, run, snapshot)
@@ -459,9 +484,9 @@ class SquadRuns:
                 raise work.AgentWorkError("deliveryUnavailable") from None
         return {"run": _present(run)}
 
-    def read_reviewed_patch(self, store, identifier):
+    def read_reviewed_patch(self, store, identifier, by_task=False):
         """Retrieve the immutable accepted patch and a point-in-time source check."""
-        run, snapshot, result = _reviewed_patch(store, identifier)
+        run, snapshot, result = _reviewed_patch(store, identifier, by_task=by_task)
         if run.get("archived_workspace_id") or run["workspace_id"] != str(store.workspace_id):
             status, conflicts = "archived", []
         elif self.check_source is None:

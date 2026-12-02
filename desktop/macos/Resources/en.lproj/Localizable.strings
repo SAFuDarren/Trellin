@@ -99,3 +99,15 @@
 "details.copy" = "Copy";
 "details.code" = "Code:";
 "project.default" = "My research";
+"patch.export.menu" = "Export Reviewed Patch…";
+"patch.export.title" = "Export reviewed patch";
+"patch.export.action" = "Export";
+"patch.export.status.ready" = "The linked files matched the reviewed versions when checked.";
+"patch.export.status.changed" = "Linked files changed after review. Inspect the current files before using this patch.";
+"patch.export.status.unavailable" = "Trellin could not check the linked files. Verify them before using this patch.";
+"patch.export.status.archived" = "This patch comes from archived Work. Verify your current files before using it.";
+"patch.export.error.title" = "Could not export the reviewed patch";
+"patch.export.error.missing" = "Open the final delivery or accepting review from a completed Squad patch run.";
+"patch.export.error.fetch" = "Reopen the Work record and try again.";
+"patch.export.error.exists" = "Choose a new filename to save the reviewed patch.";
+"patch.export.error.write" = "Choose a writable folder and a filename ending in .patch.";

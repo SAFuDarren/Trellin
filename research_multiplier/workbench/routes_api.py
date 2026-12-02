@@ -126,7 +126,9 @@ def _get_system_or_team(handler, route):
     if path == SQUAD_RUNS_ROUTE + "/source-snapshot":
         return handler.server.read(workbench_squad_runs.read_source_snapshot, *uuid_parameters(route.query, "run"))
     if path == SQUAD_RUNS_ROUTE + "/reviewed-patch":
-        return handler.server.read(handler.server.squad_runs.read_reviewed_patch, *uuid_parameters(route.query, "run"))
+        by_task = route.query.startswith("task=")
+        identifier, = uuid_parameters(route.query, "task" if by_task else "run")
+        return handler.server.read(handler.server.squad_runs.read_reviewed_patch, identifier, by_task)
     if path == SQUAD_RUNS_ROUTE + "/reviewed-patch/download":
         identifier, = uuid_parameters(route.query, "run")
         body = handler.server.read(workbench_squad_runs.reviewed_patch_bytes, identifier)
