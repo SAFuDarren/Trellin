@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.185
+
+- Trace exact Squad deliveries and accepting reviews from a Work results lookup.
+
 ## 1.0.184
 
 - Pin all GitHub Actions in `.github/workflows/` to 40-character commit SHAs, add offline verification for workflow pins and dated exception policies, and run `pip-audit` against the installed package and extras in CI (`scripts/audit_dependencies.py` + `.github/pip-audit-ignore.json`).

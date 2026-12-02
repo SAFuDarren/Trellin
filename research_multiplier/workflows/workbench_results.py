@@ -8,8 +8,8 @@ import re
 import secrets
 from uuid import UUID
 
-from . import proof_graph, workbench_research_issues
-from .workbench_agent_work import read_task_rows
+from . import proof_graph, workbench_research_issues, workbench_squad_runs
+from .workbench_agent_work import AgentWorkError, read_task_rows
 
 
 DEFAULT_PAGE_SIZE = 50
@@ -217,6 +217,75 @@ def result_detail(store, task_id):
         return None
     return {"available": True, "item": _result(selected, deliveries)}
 
+
+def _squad_receipt(step):
+    return {"task_id": step["task_id"], "generation": step["generation"], "delivery_sha256": step["result_sha256"]}
+
+
+def _matches_squad_receipt(task, run, step):
+    attempt = task.get("attempt") or {}
+    spec = task["spec"]
+    mode = "review" if step["stage"] in ("review", "review-rework") else "draft"
+    return (
+        task["workspace_id"] == run["workspace_id"] and task["user_id"] == run["user_id"]
+        and task["generation"] == attempt.get("generation") == step["generation"]
+        and attempt.get("result_sha256") == step["result_sha256"] and spec["mode"] == mode
+        and (spec.get("predecessor_id"), spec.get("predecessor_sha256"))
+        == (step["predecessor_id"], step["predecessor_sha256"])
+    )
+
+
+def squad_results(store, run_id):
+    """Reconcile an exact visible Squad run, including restored and superseded receipts."""
+    try:
+        run = workbench_squad_runs.read_run(store, run_id)["run"]
+    except AgentWorkError as error:
+        if error.code == "agentWork.upgrade":
+            return {"available": False, "run": None, "items": [], "final_delivery": None, "accepting_review": None}
+        raise
+
+    steps = [step for step in run["steps"] if step["result_sha256"]]
+    recorded = {step["task_id"]: step for step in steps}
+    rows = store.query(
+        "human", "SELECT rm.read_agent_work(requested.id) AS result FROM unnest(%s::uuid[]) AS requested(id)",
+        [UUID(identifier) for identifier in recorded],
+    ) if recorded else []
+    tasks = {}
+    for row in rows:
+        task = row["result"]
+        if task and task["id"] in recorded and _matches_squad_receipt(task, run, recorded[task["id"]]):
+            tasks[task["id"]] = task
+
+    items = []
+    archived = run.get("archived_workspace_id")
+    reworked = any(step["stage"] == "rework" for step in steps)
+    returned = {step["predecessor_id"] for step in steps if step["verdict"] == "return"}
+    for step in steps:
+        identifier = step["task_id"]
+        if identifier in tasks:
+            item = _result(tasks[identifier], tasks)
+            parent = step["predecessor_id"]
+            if parent in tasks and recorded[parent]["result_sha256"] == step["predecessor_sha256"]:
+                item["predecessor"] = _squad_receipt(recorded[parent])
+            if archived:
+                item["placement"] = {"status": "historical", "reason": "archived_run"}
+            elif reworked and step["stage"] in ("execute", "review"):
+                item["placement"] = {"status": "historical", "reason": "superseded_by_rework"}
+            elif identifier in returned:
+                item["placement"] = {"status": "unplaced", "reason": "squad_review_returned"}
+        else:
+            item = {**_squad_receipt(step), "status": "unavailable", "review": None, "predecessor": None,
+                    "placement": {"status": "unplaced", "reason": "delivery_record_unavailable"}}
+        items.append({**item, "squad_stage": step["stage"], "squad_verdict": step["verdict"]})
+
+    final_delivery = accepting_review = None
+    if accepted := workbench_squad_runs.accepted_delivery_steps(run):
+        final_delivery, accepting_review = map(_squad_receipt, accepted)
+    summary = {key: run[key] for key in ("id", "offer_id", "state", "stage", "outcome")}
+    if archived:
+        summary["archived_workspace_id"] = archived
+    return {"available": True, "run": summary, "items": items,
+            "final_delivery": final_delivery, "accepting_review": accepting_review}
 
 _EVIDENCE = """
 SELECT e.id AS evidence_id, e.claim_id, e.contract_sha256, e.issuance_sha256, e.issued_at,

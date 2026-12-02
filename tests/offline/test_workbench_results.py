@@ -484,3 +484,62 @@ def test_list_evidence_pagination_empty_page_counts_and_cursor_validation(agent_
     assert cross_uninstalled.status == 400
     assert json.loads(cross_uninstalled_body)["error"] == "results.invalid_cursor"
 
+
+
+def test_squad_results_keeps_missing_and_mismatched_work_as_unplaced(monkeypatch):
+    task = _task(generation=2)
+    step = {
+        "task_id": task["id"], "generation": 1, "result_sha256": _DIGEST, "stage": "execute",
+        "verdict": None, "predecessor_id": None, "predecessor_sha256": None,
+    }
+    run = {"id": str(uuid4()), "offer_id": str(uuid4()), "workspace_id": _WORKSPACE, "user_id": _USER,
+           "state": "ready", "stage": "review", "outcome": None, "steps": [step]}
+    monkeypatch.setattr(workbench_results.workbench_squad_runs, "read_run", lambda *_: {"run": run})
+
+    def query(role, statement, identifiers):
+        assert role == "human" and "rm.read_agent_work" in statement
+        assert identifiers == [UUID(task["id"])]
+        return [{"result": task}]
+
+    store = SimpleNamespace(query=query)
+    for variant in (task, {**_task(task_id=task["id"]), "user_id": str(uuid4())}):
+        task = variant
+        projection = workbench_results.squad_results(store, UUID(run["id"]))
+        item, = projection["items"]
+        assert item["generation"] == 1 and item["delivery_sha256"] == _DIGEST
+        assert item["placement"] == {"status": "unplaced", "reason": "delivery_record_unavailable"}
+        assert item["status"] == "unavailable" and item["predecessor"] is None
+        assert projection["final_delivery"] is None
+
+
+def test_squad_results_requires_exact_run_and_handles_older_database(agent_work_polling):
+    server, store = agent_work_polling
+    url = "/api/work-results/squad-run"
+
+    def query(role, statement):
+        assert role == "human" and "to_regprocedure('rm.read_squad_run(uuid)')" in statement
+        return [{"ok": False}]
+
+    store.query = query
+    store.transaction = lambda _role, action, *, read_only: action()
+    assert request(server, "GET", f"{url}?run={uuid4()}", session=False)[0].status == 403
+    assert request(server, "GET", url)[0].status == 400
+    assert request(server, "GET", f"{url}?run={uuid4()}&task={uuid4()}")[0].status == 400
+    response, payload = request(server, "GET", f"{url}?run={uuid4()}")
+    assert response.status == 200
+    assert json.loads(payload) == {
+        "available": False, "run": None, "items": [], "final_delivery": None, "accepting_review": None,
+    }
+
+
+def test_squad_final_receipts_accept_the_exact_first_delivery_without_rework():
+    first, review = str(uuid4()), str(uuid4())
+    steps = [
+        {"stage": "execute", "task_id": first, "result_sha256": _DIGEST},
+        {"stage": "review", "task_id": review, "result_sha256": "b" * 64, "verdict": "accept",
+         "predecessor_id": first, "predecessor_sha256": _DIGEST},
+    ]
+    run = {"state": "completed", "stage": "report", "outcome": "passed", "steps": steps}
+    assert workbench_results.workbench_squad_runs.accepted_delivery_steps(run) == tuple(steps)
+    steps[1]["predecessor_sha256"] = "c" * 64
+    assert workbench_results.workbench_squad_runs.accepted_delivery_steps(run) is None
