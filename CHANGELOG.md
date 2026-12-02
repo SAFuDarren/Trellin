@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.178
+
+- Split the monolithic `research_multiplier/workbench/server.py` into focused route, parameter validation, and shared error-registry modules (`errors.py`, `params.py`, `routes_api.py`, `routes_v1.py`) while preserving all HTTP routes, headers, and error contracts.
+
 ## 1.0.177
 
 - Move `json_default` to `protocol.serialization` and `prepare` to `proof.packaged_lean`, eliminating the last two reverse CLI imports (`EXISTING_REVERSE_IMPORTS` is now empty).
