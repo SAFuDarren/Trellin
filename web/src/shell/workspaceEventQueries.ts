@@ -22,9 +22,12 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
   };
   const clarifications = () => add("clarification", session);
   const goals = () => add("goal-review", session);
+  const intakeReview = () => add("intake-review", session);
+  const decisionRecords = () => add("decision-records", session);
   const intake = () => {
     add("project-intake-drafts", session);
     add("manual-theorems", session);
+    intakeReview();
   };
   const runtime = () => {
     add("team");
@@ -39,6 +42,8 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "basis-item":
         inbox();
         goals();
+        intakeReview();
+        decisionRecords();
         add("library");
         if (event.kind === "basis-item") {
           add("atlas");
@@ -50,6 +55,8 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "recheck":
         inbox();
         goals();
+        intakeReview();
+        decisionRecords();
         clarifications();
         claimIndexes();
         add("atlas");
@@ -64,6 +71,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "claim":
         inbox();
         goals();
+        decisionRecords();
         clarifications();
         claimIndexes();
         add("atlas");
@@ -85,6 +93,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "evidence":
         inbox();
         if (event.kind !== "proof") {
+          decisionRecords();
           add("atlas");
           add("project-canvas-claims", session);
           add("graph", event.claimId);
@@ -139,10 +148,12 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             graph();
             break;
           case "claim":
+            decisionRecords();
             clarifications();
             claims();
             break;
           case "clarification":
+            decisionRecords();
             clarifications();
             goals();
             claims();
@@ -150,6 +161,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
           case "intake":
           case "library":
             intake();
+            decisionRecords();
             goals();
             add("library");
             claims();
@@ -160,6 +172,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             goals();
             clarifications();
             intake();
+            decisionRecords();
             runtime();
             add("library");
             add("progress");

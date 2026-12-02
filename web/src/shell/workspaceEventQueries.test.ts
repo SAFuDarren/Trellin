@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { WorkspaceRefresh } from "../api/workspaceEvents";
 import { workspaceEventQueries } from "./workspaceEventQueries";
 
 describe("Workspace event read models", () => {
@@ -13,6 +14,8 @@ describe("Workspace event read models", () => {
     expect(keys).toEqual([
       ["project-intake-drafts", "session"],
       ["manual-theorems", "session"],
+      ["intake-review", "session"],
+      ["decision-records", "session"],
       ["goal-review", "session"],
       ["library"],
       ["claims"],
@@ -44,5 +47,71 @@ describe("Workspace event read models", () => {
 
   it("refreshes agent work without treating a delivery as proof evidence", () => {
     expect(workspaceEventQueries([{ kind: "agent-work" }], "session")).toEqual([["agent-work", "session"]]);
+  });
+
+  it("refreshes intake-review only for intake, library, basis-item, recheck, and workspace events", () => {
+    const refreshEvents: WorkspaceRefresh[] = [
+      { kind: "change", area: "intake" },
+      { kind: "library" },
+      { kind: "change", area: "library" },
+      { kind: "basis-item" },
+      { kind: "recheck" },
+      { kind: "change", area: "workspace" },
+    ];
+    for (const event of refreshEvents) {
+      expect(workspaceEventQueries([event], "session")).toContainEqual(["intake-review", "session"]);
+    }
+
+    const unrelatedEvents: WorkspaceRefresh[] = [
+      { kind: "claim", claimId: "claim" },
+      { kind: "basis", claimId: "claim" },
+      { kind: "proof", claimId: "claim" },
+      { kind: "proof-result", claimId: "claim" },
+      { kind: "evidence", claimId: "claim" },
+      { kind: "job", claimId: "claim" },
+      { kind: "runtime" },
+      { kind: "agent-work" },
+      { kind: "change", area: "activity", claimId: "claim" },
+      { kind: "change", area: "operations" },
+      { kind: "change", area: "proof", claimId: "claim" },
+      { kind: "change", area: "claim", claimId: "claim" },
+      { kind: "change", area: "clarification", claimId: "claim" },
+    ];
+    for (const event of unrelatedEvents) {
+      expect(workspaceEventQueries([event], "session")).not.toContainEqual(["intake-review", "session"]);
+    }
+  });
+
+  it("refreshes decision-records for decision-producing events without broadening unrelated updates", () => {
+    const decisionEvents: WorkspaceRefresh[] = [
+      { kind: "change", area: "intake" },
+      { kind: "library" },
+      { kind: "change", area: "library" },
+      { kind: "basis-item" },
+      { kind: "basis", claimId: "claim" },
+      { kind: "claim", claimId: "claim" },
+      { kind: "change", area: "claim", claimId: "claim" },
+      { kind: "change", area: "clarification", claimId: "claim" },
+      { kind: "proof-result", claimId: "claim" },
+      { kind: "evidence", claimId: "claim" },
+      { kind: "recheck" },
+      { kind: "change", area: "workspace" },
+    ];
+    for (const event of decisionEvents) {
+      expect(workspaceEventQueries([event], "session")).toContainEqual(["decision-records", "session"]);
+    }
+
+    const unrelatedEvents: WorkspaceRefresh[] = [
+      { kind: "job", claimId: "claim" },
+      { kind: "proof", claimId: "claim" },
+      { kind: "runtime" },
+      { kind: "agent-work" },
+      { kind: "change", area: "activity", claimId: "claim" },
+      { kind: "change", area: "operations" },
+      { kind: "change", area: "proof", claimId: "claim" },
+    ];
+    for (const event of unrelatedEvents) {
+      expect(workspaceEventQueries([event], "session")).not.toContainEqual(["decision-records", "session"]);
+    }
   });
 });

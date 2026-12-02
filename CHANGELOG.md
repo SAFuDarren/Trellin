@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.179
+
+- Invalidate `intake-review` and `decision-records` TanStack Query caches on matching live workspace SSE events so open intake review and decision history views stay current without manual reloads.
+
 ## 1.0.178
 
 - Split the monolithic `research_multiplier/workbench/server.py` into focused route, parameter validation, and shared error-registry modules (`errors.py`, `params.py`, `routes_api.py`, `routes_v1.py`) while preserving all HTTP routes, headers, and error contracts.
