@@ -44,7 +44,8 @@ def _add_map(actions):
     project_map = register(actions, "map", help="Inspect or arrange the local project map.")
     modes = project_map.add_subparsers(dest="map_action", required=True)
     register(modes, "show", help="Read saved positions, display links and recorded claim dependencies.")
-    for mode, help_text in (("link", "Add a display link."), ("unlink", "Remove a display link.")):
+    for mode, help_text in (("link", "Add a directed display link from CLAIM_A to CLAIM_B."),
+                            ("unlink", "Remove a display link.")):
         link = register(modes, mode, help=help_text)
         link.add_argument("source", metavar="CLAIM_A")
         link.add_argument("target", metavar="CLAIM_B")

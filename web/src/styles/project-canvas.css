@@ -175,6 +175,27 @@
   vector-effect: non-scaling-stroke;
 }
 
+.project-canvas-paths .project-canvas-arrow-edge {
+  fill: var(--edge);
+  stroke: none;
+  stroke-dasharray: none;
+}
+
+.project-canvas-paths .project-canvas-arrow-accent {
+  fill: var(--accent);
+  stroke: none;
+  stroke-dasharray: none;
+}
+
+.project-canvas-paths [data-research-link][data-directed="true"] {
+  marker-end: var(--link-arrow);
+}
+
+.project-canvas-link:is(:hover, :focus-visible, [aria-pressed="true"]) [data-research-link][data-directed="true"],
+.project-canvas-paths .project-canvas-link-preview {
+  marker-end: var(--link-arrow-active);
+}
+
 .project-canvas-node {
   position: absolute;
   display: grid;

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Claim } from "./client";
 
 type Point = { x: number; y: number };
-export type ResearchLink = { source: string; target: string };
+export type ResearchLink = { source: string; target: string; directed?: boolean };
 export type ProjectCanvasLayout = { positions: Record<string, Point>; links: ResearchLink[] };
 export type ObligationCount = { verified: number; total: number };
 /** #342: the decisive evidence kind and its review, and the kinds of other verified evidence, as recorded. */
@@ -15,6 +15,10 @@ export type ProjectCanvasOperation =
 
 const PATH = "/api/project-canvas";
 const EMPTY: ProjectCanvasLayout = { positions: {}, links: [] };
+
+export function isDirectedResearchLink(link: ResearchLink): boolean {
+  return link.directed === true;
+}
 
 export function orderedResearchLink({ source, target }: ResearchLink): ResearchLink {
   return source < target ? { source, target } : { source: target, target: source };
@@ -28,7 +32,10 @@ function preview(layout: ProjectCanvasLayout, operation: ProjectCanvasOperation)
   if (operation.action === "move") {
     return { ...layout, positions: { ...layout.positions, [operation.id]: { x: operation.x, y: operation.y } } };
   }
-  const link = orderedResearchLink(operation);
+  const directed = operation.directed !== false;
+  const link: ResearchLink = directed
+    ? { source: operation.source, target: operation.target, directed: true }
+    : { ...orderedResearchLink(operation), directed: false };
   const others = layout.links.filter((candidate) => !sameResearchLink(candidate, link));
   return { ...layout, links: operation.action === "link" ? [...others, link] : others };
 }
