@@ -370,6 +370,7 @@ issue 的每一条验收标准都满足、并且有测试或 CI 检查能证明�
 - **卡住了就别等。** 一个 job 远远超过平时耗时、日志又没有新输出，就是卡住了。取消这次运行（`gh run cancel ID`），读日志（`gh run view ID --log`），然后修掉原因，或者重跑一次（`gh run rerun ID --failed`）。如果重跑又卡住，按下面的事故复盘处理，修好原因再合并。
 - **运行环境里已有的东西不要再下载。** 优先用 runner 镜像自带的工具（例如端到端测试用镜像里的 Google Chrome），并固定版本，不要在运行时下载。
 - **全绿才合并。** 有必需的检查还在等待或已失败时，不要合并；也不要为了通过而关闭、跳过或放宽检查。时好时坏的检查要开 issue 修好。
+- **固定 Actions 提交号并审计 Python 依赖。**[工作流文件](../.github/workflows/) 中的所有第三方 GitHub Action 均须固定为完整 40 位提交 SHA（由 [Dependabot](../.github/dependabot.yml) 每周更新），并由离线测试调用 `scripts/audit_dependencies.py check-policy` 校验。CI 通过 `scripts/audit_dependencies.py audit` 对已安装包及其额外依赖组（`[dev,postgres]`）运行 `pip-audit`；发现已知漏洞即失败，除非维护者在 [`.github/pip-audit-ignore.json`](../.github/pip-audit-ignore.json) 中登记带理由、负责人和到期日（`id`、`package`、`reason`、`expires`、`owner`）的临时例外，过期例外会自动导致 CI 失败。
 
 ## 工程事故复盘
 

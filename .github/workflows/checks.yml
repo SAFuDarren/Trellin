@@ -30,10 +30,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - name: Build and install the wheel
@@ -76,7 +76,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # A pull request checks out its merge commit; the first parent is the base.
@@ -128,7 +128,7 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write(f"PostgreSQL and Lean regressions: {'run' if full else 'skipped'} ({reason}).\n")
           PYCODE
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: Build and install the wheel
@@ -136,6 +136,11 @@ jobs:
           python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/rm-dist" .
           wheels=("$RUNNER_TEMP"/rm-dist/research_multiplier-*.whl)
           python -m pip install "${wheels[0]}[dev,postgres]"
+      - name: Scheduled dependency vulnerability audit (pip-audit)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          python -m pip install pip-audit
+          python scripts/audit_dependencies.py audit
       - name: Select the version-matched compatibility tests
         working-directory: ${{ runner.temp }}
         env:
