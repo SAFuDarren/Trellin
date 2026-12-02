@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.187
+
+- Page all visible Work deliveries, including archived history and exact Squad receipt associations.
+
 ## 1.0.186
 
 - Open a recorded Work result directly by task ID, including its exact reviewed delivery when available.

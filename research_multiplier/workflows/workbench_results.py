@@ -165,18 +165,57 @@ def _after_results_cursor(item, cursor_ts, cursor_id):
     return item_ts < target_ts or (item_ts == target_ts and item_id > cursor_id)
 
 
+def _results_page(items, counts, limit, scope, *, available=True):
+    has_more = len(items) > limit
+    page_items = items[:limit]
+    next_cursor = (
+        _encode_cursor("results", scope, page_items[-1]["delivered_at"], page_items[-1]["task_id"])
+        if has_more else None
+    )
+    return {
+        "available": available, "items": page_items, "counts": counts,
+        "page": {"limit": limit, "has_more": has_more, "next_cursor": next_cursor},
+    }
+
+
+def _stored_results_page(store, limit, scope, cursor_ts, cursor_id):
+    page = workbench_agent_work._query(
+        store, "human", "SELECT rm.read_work_result_page(%s, %s, %s) AS result",
+        cursor_ts, cursor_id, limit,
+    )
+    items = []
+    for row in page["rows"]:
+        task, previous = row["task"], row["predecessor"]
+        item = _result(task, {previous["id"]: previous} if previous else {})
+        item["placement"] = row["placement"]
+        if archived := task.get("archived_workspace_id"):
+            item["archived_workspace_id"] = archived
+        if squad := row["squad"]:
+            item["squad"] = squad
+            if squad["stage"] == "rework" and previous:
+                item["predecessor"] = {
+                    "task_id": previous["id"], "generation": previous["generation"],
+                    "delivery_sha256": previous["attempt"]["result_sha256"],
+                }
+        items.append(item)
+    return _results_page(items, page["counts"], limit, scope)
+
+
 def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
     limit = parse_page_limit(limit)
-    tasks = read_task_rows(store)
     scope = _workspace_scope(store)
     cursor_ts, cursor_id = _decode_cursor(cursor, "results", scope) if cursor is not None else (None, None)
+    if cursor_ts is not None and cursor_ts.tzinfo is None:
+        cursor_ts = cursor_ts.replace(tzinfo=timezone.utc)
+    installed, = store.query("human", """
+        SELECT to_regprocedure('rm.read_work_result_page(timestamptz,uuid,integer)') IS NOT NULL AS installed
+    """)
+    if installed["installed"]:
+        return _stored_results_page(store, limit, scope, cursor_ts, cursor_id)
+
+    tasks = read_task_rows(store)
     if tasks is None:
-        return {
-            "available": False,
-            "items": [],
-            "counts": {"unplaced": 0, "supporting": 0},
-            "page": {"limit": limit, "has_more": False, "next_cursor": None},
-        }
+        return _results_page([], {"unplaced": 0, "supporting": 0}, limit, scope, available=False)
     deliveries = {task["id"]: task for task in tasks if (task["attempt"] or {}).get("result_sha256")}
     counts = {"unplaced": 0, "supporting": 0}
     items = []
@@ -191,19 +230,7 @@ def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
     null_items.sort(key=lambda item: UUID(item["task_id"]))
     ordered = non_null + null_items
     filtered = [item for item in ordered if _after_results_cursor(item, cursor_ts, cursor_id)] if cursor is not None else ordered
-    has_more = len(filtered) > limit
-    page_items = filtered[:limit]
-    next_cursor = (
-        _encode_cursor("results", scope, page_items[-1]["delivered_at"], page_items[-1]["task_id"])
-        if has_more
-        else None
-    )
-    return {
-        "available": True,
-        "items": page_items,
-        "counts": counts,
-        "page": {"limit": limit, "has_more": has_more, "next_cursor": next_cursor},
-    }
+    return _results_page(filtered, counts, limit, scope)
 
 
 def result_detail(store, task_id):

@@ -34,7 +34,10 @@ def _task(*, mode="draft", digest=_DIGEST, generation=1, finished_at=_FINISHED, 
 
 def _store(tasks, *, installed=True, workspace_id=None, database=None):
     def query(role, statement):
-        assert role == "human" and "rm.list_agent_work()" in statement
+        assert role == "human"
+        if "rm.read_work_result_page(" in statement:
+            return [{"installed": False}]
+        assert "rm.list_agent_work()" in statement
         if "to_regprocedure" in statement:
             return [{"installed": installed}]
         assert installed
