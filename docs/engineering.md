@@ -367,6 +367,7 @@ An issue is done when every acceptance criterion holds and a test or a check in 
 - **Do not wait on a hung job.** A job that runs well past its usual time with no new log output is hung. Cancel the run (`gh run cancel ID`), read its log (`gh run view ID --log`), and either fix the cause or rerun once (`gh run rerun ID --failed`). If it hangs again, treat it as an incident (below) and fix the cause before merging.
 - **Do not download what the runner already has.** Prefer tools on the runner image (for example its Google Chrome for the end-to-end tests) and pinned versions over downloads during the run.
 - **Merge only on green.** Never merge with a required check pending or failed, and never disable, skip or loosen a check to make it pass. A flaky check gets an issue and a fix.
+- **Pin Actions and audit Python dependencies.** Every third-party Action in [the workflow files](../.github/workflows/) is pinned to a full 40-character commit SHA (updated weekly by [Dependabot](../.github/dependabot.yml)) and verified offline by `scripts/audit_dependencies.py check-policy`. CI runs `pip-audit` against the installed package and its extras (`[dev,postgres]`) via `scripts/audit_dependencies.py audit`. Unfixed advisories fail the check unless the maintainer records a time-bounded entry (`id`, `package`, `reason`, `expires`, `owner`) in [`.github/pip-audit-ignore.json`](../.github/pip-audit-ignore.json); expired entries fail CI automatically.
 
 ## Engineering incident reviews
 
