@@ -983,6 +983,61 @@ def test_native_tracked_reference_survives_process_restart_atomic_save_and_renam
     assert _folder_snapshot(source) == before_repair
 
 
+@pytest.mark.parametrize("change", ["binding", "locator"])
+def test_pinned_source_stops_before_hashing_a_changed_binding_or_locator(library, tmp_path, monkeypatch, change):
+    source = tmp_path / "linked source"
+    source.mkdir()
+    paper = source / "paper.md"
+    paper.write_bytes(b"Approved fixture")
+    project = str(paths.workspace_id(library.open_folder(source)))
+    revision = library.source_info(project)["revision"]
+    reference = library.track_source_reference(project, paper.name, expected_revision=revision)["reference"]
+    files = [{"reference_id": reference["id"], "path": paper.name, "reference_revision": reference["revision"],
+              "sha256": reference["sha256"]}]
+
+    assert library.check_pinned_source(project, revision, files) == ("ready", [])
+    if change == "binding":
+        replacement = tmp_path / "replacement source"
+        replacement.mkdir()
+        (replacement / paper.name).write_bytes(paper.read_bytes())
+        library.rebind_source(project, str(source), str(replacement), expected_revision=revision)
+        conflict = {"reason": "binding_changed"}
+    else:
+        moved = paper.rename(source / "renamed.md")
+        library.repair_source_reference(project, reference["id"], moved.name, expected_revision=revision,
+                                        expected_reference_revision=reference["revision"])
+        conflict = {"reason": "locator_changed", "reference_id": reference["id"]}
+
+    def unexpected_check(*args, **kwargs):
+        pytest.fail("The previously approved path scope changed before the content check.")
+
+    monkeypatch.setattr(desktop_references, "check_references", unexpected_check)
+    assert library.check_pinned_source(project, revision, files) == ("changed", [conflict])
+
+
+def test_pinned_source_compares_the_reviewed_digest_instead_of_registration(library, tmp_path):
+    source = tmp_path / "linked source"
+    source.mkdir()
+    paper = source / "paper.md"
+    paper.write_bytes(b"Initial registration")
+    project = str(paths.workspace_id(library.open_folder(source)))
+    revision = library.source_info(project)["revision"]
+    reference = library.track_source_reference(project, paper.name, expected_revision=revision)["reference"]
+
+    reviewed = b"Subsequently reviewed input"
+    paper.write_bytes(reviewed)
+    files = [{"reference_id": reference["id"], "path": paper.name, "reference_revision": reference["revision"],
+              "sha256": sha256(reviewed).hexdigest()}]
+    assert library.check_pinned_source(project, revision, files) == ("ready", [])
+    assert library.list_source_references(project)["references"] == [reference]
+
+    paper.write_bytes(b"Unreviewed input")
+    assert library.check_pinned_source(project, revision, files) == ("changed", [
+        {"reason": "file_changed", "reference_id": reference["id"]},
+    ])
+    assert paper.read_bytes() == b"Unreviewed input"
+
+
 def test_tracked_references_wait_for_source_confirmation_and_follow_library_move(
     monkeypatch, capsys, library, tmp_path,
 ):

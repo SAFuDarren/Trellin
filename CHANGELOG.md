@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.181
+
+- Export an exact reviewed patch and identify linked-source conflicts before incorporation.
+
 ## 1.0.180
 
 - Retrieve an exact patch accepted by a local Squad and check it against the current linked source.

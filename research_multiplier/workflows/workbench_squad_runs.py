@@ -307,12 +307,30 @@ def _accepted_patch(store, run, snapshot):
     }
 
 
+def _reviewed_patch(store, identifier):
+    _available(store)
+    run = work._query(store, "human", "SELECT rm.read_squad_run(%s) AS result", identifier)
+    if not run or run["plan"].get("output") != "patch" or (
+        run["state"], run["stage"], run["outcome"]
+    ) != ("completed", "report", "passed"):
+        raise work.AgentWorkError("missing")
+    snapshot = _approved_snapshot(run)
+    return run, snapshot, _accepted_patch(store, run, snapshot)
+
+
+def reviewed_patch_bytes(store, identifier):
+    """Export the exact accepted patch independently of the working folder."""
+    _, _, result = _reviewed_patch(store, identifier)
+    return result["patch"]["body"].encode("utf-8")
+
+
 class SquadRuns:
-    def __init__(self, squads, agents, verified_inputs, capture_inputs=None):
+    def __init__(self, squads, agents, verified_inputs, capture_inputs=None, check_source=None):
         self.squads = squads
         self.agents = agents
         self.verified_inputs = verified_inputs
         self.capture_inputs = capture_inputs
+        self.check_source = check_source
 
     def _capture(self, store, request, pins):
         if self.capture_inputs is None:
@@ -443,24 +461,14 @@ class SquadRuns:
 
     def read_reviewed_patch(self, store, identifier):
         """Retrieve the immutable accepted patch and a point-in-time source check."""
-        _available(store)
-        run = work._query(store, "human", "SELECT rm.read_squad_run(%s) AS result", identifier)
-        if not run or run["plan"].get("output") != "patch" or (
-            run["state"], run["stage"], run["outcome"]
-        ) != ("completed", "report", "passed"):
-            raise work.AgentWorkError("missing")
-        snapshot = _approved_snapshot(run)
-        result = _accepted_patch(store, run, snapshot)
+        run, snapshot, result = _reviewed_patch(store, identifier)
         if run.get("archived_workspace_id") or run["workspace_id"] != str(store.workspace_id):
-            return {**result, "source_status": "archived"}
-        request = {"run_id": run["id"], "offer_id": run["offer_id"], "output": "patch"}
-        try:
-            _, current = self._capture(store, request, run["plan"]["offer"]["inputs"])
-        except issues.ResearchIssuePreviewError as error:
-            status = "changed" if str(error) == "research_issue.input_changed" else "unavailable"
+            status, conflicts = "archived", []
+        elif self.check_source is None:
+            status, conflicts = "unavailable", [{"reason": "source_unavailable"}]
         else:
-            status = "ready" if current == run["plan"]["source_snapshot"] else "changed"
-        return {**result, "source_status": status}
+            status, conflicts = self.check_source(snapshot["source_revision"], snapshot["source_files"])
+        return {**result, "source_status": status, "source_conflicts": conflicts}
 
     def _current(self, store, run):
         plan = run["plan"]

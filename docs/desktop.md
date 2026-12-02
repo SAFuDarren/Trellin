@@ -187,6 +187,10 @@ For a Squad with two local Ollama roles and pinned text files, the private workb
 
 After an accepting review, `GET /api/squad-runs/reviewed-patch?run=UUID` returns the patch and its delivery and review receipt digests. The source status is `ready` if a fresh read matches the approved bindings and inputs, `changed` when the checked versions differ, or `unavailable` if they cannot be verified. An authorized archived run returns the historical patch with `archived` status. The status describes the check at retrieval time. The researcher decides whether to incorporate the patch. Portable archives retain the relative paths and locator versions recorded in approved patch snapshots and receipts. The live locator catalog and absolute source binding stay on the Mac.
 
+The patch detail includes `source_conflicts`. A changed binding reports `binding_changed`. A moved or replaced locator reports `locator_changed` and its reference ID. The verifier compares those records before opening the approved files. File-level reasons identify changed, missing, unstable, oversized or unavailable files by their reference IDs.
+
+To save the exact reviewed UTF-8 patch, request `GET /api/squad-runs/reviewed-patch/download?run=UUID` using the same local session header. It returns an attachment named `reviewed-patch-UUID.patch`, including when the current files conflict or the patch is archived. Export reads the frozen delivery and its review. Use the detail endpoint to check the current source before deliberate incorporation.
+
 ### Check and repair tracked file references
 
 Tracking records one local locator with its stable `id`, `revision`, relative `path` and recorded `sha256`. A workspace keeps up to 128 locators in one app-owned metadata file. They move with the application library. They are local navigation state and do not enter portable research archives.

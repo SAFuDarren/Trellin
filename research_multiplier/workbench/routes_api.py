@@ -1,6 +1,7 @@
 """Private /api/* GET and POST route dispatch grouped by workbench resource domain."""
 
 from http import HTTPStatus
+from typing import NamedTuple
 
 from research_multiplier.workflows import (
     claim_references,
@@ -62,6 +63,11 @@ from .params import (
 from .routes_v1 import activity_snapshot
 
 
+class Attachment(NamedTuple):
+    filename: str
+    body: bytes
+
+
 # Parameterless workspace-wide read projections.
 _SECTIONS = {
     "/api/inbox": workbench_sections.inbox,
@@ -121,6 +127,10 @@ def _get_system_or_team(handler, route):
         return handler.server.read(workbench_squad_runs.read_source_snapshot, *uuid_parameters(route.query, "run"))
     if path == SQUAD_RUNS_ROUTE + "/reviewed-patch":
         return handler.server.read(handler.server.squad_runs.read_reviewed_patch, *uuid_parameters(route.query, "run"))
+    if path == SQUAD_RUNS_ROUTE + "/reviewed-patch/download":
+        identifier, = uuid_parameters(route.query, "run")
+        body = handler.server.read(workbench_squad_runs.reviewed_patch_bytes, identifier)
+        return Attachment(f"reviewed-patch-{identifier}.patch", body)
     if path == SQUAD_RUNS_ROUTE:
         if route.query.startswith("run="):
             return handler.server.read(workbench_squad_runs.read_run, *uuid_parameters(route.query, "run"))

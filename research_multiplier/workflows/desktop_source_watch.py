@@ -53,6 +53,9 @@ class SourceObserver:
         """Read only the offer's selected files in their registered source."""
         return self._library.capture_source_inputs(self._project, pins, byte_budget)
 
+    def check_pinned_source(self, expected_revision, files):
+        return self._library.check_pinned_source(self._project, expected_revision, files)
+
     def current_snapshot(self):
         """Use only observations for the currently registered source and locators."""
         current = None
