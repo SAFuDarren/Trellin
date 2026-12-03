@@ -397,6 +397,9 @@ def test_result_detail_route_and_bounds(agent_work_polling):
         assert role == "human"
         if "to_regprocedure" in statement:
             assert not params
+            if "rm.read_work_result_task_placement(uuid)" in statement:
+                return [{"installed": False}]
+            assert "rm.list_agent_work()" in statement
             return [{"installed": installed}]
         assert statement == "SELECT rm.read_agent_work(%s) AS result"
         task_id, = params

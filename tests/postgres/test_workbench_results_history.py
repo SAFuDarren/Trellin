@@ -18,7 +18,7 @@ from tests.postgres.test_workbench_routes import _request
 
 pytestmark = pytest.mark.postgres
 _ROUTE = "/api/work-results"
-_PAGE = "SELECT rm.read_work_result_page(%s, %s, %s) AS result"
+_PAGE = "SELECT rm.read_work_result_linked_page(%s, %s, %s) AS result"
 _DIGEST = "a" * 64
 _STAMP = "2026-01-01 00:00:00+00"
 _HISTORIES = 105
