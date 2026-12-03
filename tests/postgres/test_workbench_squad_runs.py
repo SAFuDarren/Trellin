@@ -38,6 +38,8 @@ _RESULTS = "/api/work-results/squad-run?run="
 _PLACEMENT = "/api/work-results/delivery-placement-preview?run="
 _DECISION = "/api/work-results/delivery-placement-decision"
 _ATTACHMENTS = "/api/work-results/delivery-attachments?claim="
+_WORK_HISTORY = "/api/work-results"
+_WORK_DETAIL = _WORK_HISTORY + "/detail?task="
 
 
 @contextmanager
@@ -289,8 +291,27 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             _request(reopened, "POST", _DECISION, body={**adoption, "decision": "dismiss"}, status=409)
             assert _request(reopened, "GET", canvas_route) == canvas
 
+            task_id = placement["delivery"]["task_id"]
+            linked_run = _request(reopened, "GET", _RESULTS + document["run_id"])
+            final = next(item for item in linked_run["items"] if item["task_id"] == task_id)
+            assert final["placement"] == {"status": "attached", "reason": "recorded_proof_note"}
+            receipt = final["placement_decision"]
+            assert receipt == {
+                "run_id": document["run_id"], "action_id": adoption["action_id"],
+                "decision": "attach", "target": placement["proposal"]["target"],
+            }
+            history = _request(reopened, "GET", _WORK_HISTORY)
+            work_row = next(item for item in history["items"] if item["task_id"] == task_id)
+            work_detail = _request(reopened, "GET", _WORK_DETAIL + task_id)["item"]
+            for display in (work_row, work_detail):
+                assert display["placement"] == final["placement"]
+                assert display["placement_decision"] == receipt
+            assert history["counts"] == {"attached": 1, "historical": 2, "supporting": 1, "unplaced": 0}
+            assert _request(reopened, "GET", _WORK_HISTORY + "?limit=1")["counts"] == history["counts"]
+
         with fixture_workbench(workspace, roles, registry, observations=observations) as restarted:
-            assert _request(restarted, "GET", _RESULTS + document["run_id"]) == projection
+            assert _request(restarted, "GET", _RESULTS + document["run_id"]) == linked_run
+            assert _request(restarted, "GET", _WORK_HISTORY) == history
 
             attached = _request(restarted, "GET", target_route)
             assert attached["placement"] == {"status": "attached", "reason": "recorded_proof_note"}
@@ -363,7 +384,7 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
 
         database = conninfo_to_dict(logins["RM_HUMAN_DSN"])["dbname"]
         dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
-        upgrade(dsn)
+        upgrade(dsn, "0089")
         with fixture_workbench(workspace, roles, registry) as server:
             first = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
             assert first["proposal"] == old_preview["proposal"]
@@ -402,6 +423,29 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
             assert second["page"] == {"limit": 1, "has_more": False, "next_cursor": None}
             _request(server, "GET", _ATTACHMENTS + other_id + "&cursor=" + cursor, status=400)
             assert len(requests) == 6
+            old_history = _request(server, "GET", _WORK_HISTORY)
+            assert old_history["counts"] == {"unplaced": 3, "supporting": 3}
+
+        upgrade(dsn)
+        with fixture_workbench(workspace, roles, registry) as server:
+            counts = {"attached": 2, "dismissed": 1, "unplaced": 0, "supporting": 3}
+            history = _request(server, "GET", _WORK_HISTORY + "?limit=2")
+            assert history["counts"] == counts and history["page"]["has_more"]
+            assert _request(server, "GET", _WORK_HISTORY + "?cursor=" + history["page"]["next_cursor"])["counts"] == counts
+            decisions = (replayed[0]["decision"], *later)
+            for decision in decisions:
+                task_id = decision["basis"]["proposal"]["delivery"]["task_id"]
+                detail = _request(server, "GET", _WORK_DETAIL + task_id)["item"]
+                expected = "attached" if decision["decision"] == "attach" else "dismissed"
+                assert detail["placement"]["status"] == expected
+                assert detail["placement_decision"]["action_id"] == decision["action_id"]
+
+            for role in ("AGENT", "SCHEDULER", "VERIFIER"):
+                with psycopg.connect(logins[f"RM_{role}_DSN"], autocommit=True) as connection:
+                    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                        connection.execute("SELECT rm.read_work_result_task_placement(%s)", (task_id,))
+                    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                        connection.execute("SELECT rm.read_work_result_linked_page(NULL,NULL,1)")
 
         archive, restored = tmp_path / "archive", tmp_path / "restored"
         with monkeypatch.context() as env, paths.use_workspace(workspace, strict=True):
@@ -417,6 +461,11 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
                     lookup = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
                     assert lookup["placement"] == {"status": "historical", "reason": "archived_run"}
                     assert lookup["decision"] == replayed[0]["decision"]
+                    history = _request(server, "GET", _WORK_HISTORY)
+                    assert history["counts"] == {"historical": 6, "unplaced": 0, "supporting": 0}
+                    detail = _request(server, "GET", _WORK_DETAIL + lookup["delivery"]["task_id"])["item"]
+                    assert detail["placement"] == {"status": "historical", "reason": "archived_run"}
+                    assert detail["placement_decision"]["action_id"] == first_body["action_id"]
                     archived = _request(server, "GET", _ATTACHMENTS + claim_id)["items"]
                     assert archived == [
                         row | {"archived_workspace_id": str(paths.workspace_id(workspace))}
@@ -429,6 +478,8 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
                 _request(other, "GET", _PLACEMENT + runs[0]["run_id"], status=404)
                 _request(other, "POST", _DECISION, body=first_body, status=404)
                 assert _request(other, "GET", _ATTACHMENTS + claim_id)["items"] == []
+                _request(other, "GET", _WORK_DETAIL + task_id, status=404)
+                assert _request(other, "GET", _WORK_HISTORY)["counts"] == {"unplaced": 0, "supporting": 0}
 
 
 def test_squad_stops_after_an_unconfirmed_provider_send(tmp_path, monkeypatch):

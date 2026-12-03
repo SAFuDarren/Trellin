@@ -178,16 +178,19 @@ def _results_page(items, counts, limit, scope, *, available=True):
     }
 
 
-def _stored_results_page(store, limit, scope, cursor_ts, cursor_id):
-    page = workbench_agent_work._query(
-        store, "human", "SELECT rm.read_work_result_page(%s, %s, %s) AS result",
-        cursor_ts, cursor_id, limit,
+def _stored_results_page(store, limit, scope, cursor_ts, cursor_id, *, linked):
+    query = (
+        "SELECT rm.read_work_result_linked_page(%s, %s, %s) AS result" if linked
+        else "SELECT rm.read_work_result_page(%s, %s, %s) AS result"
     )
+    page = workbench_agent_work._query(store, "human", query, cursor_ts, cursor_id, limit)
     items = []
     for row in page["rows"]:
         task, previous = row["task"], row["predecessor"]
         item = _result(task, {previous["id"]: previous} if previous else {})
         item["placement"] = row["placement"]
+        if decision := row.get("placement_decision"):
+            item["placement_decision"] = decision
         if archived := task.get("archived_workspace_id"):
             item["archived_workspace_id"] = archived
         if squad := row["squad"]:
@@ -208,10 +211,11 @@ def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
     if cursor_ts is not None and cursor_ts.tzinfo is None:
         cursor_ts = cursor_ts.replace(tzinfo=timezone.utc)
     installed, = store.query("human", """
-        SELECT to_regprocedure('rm.read_work_result_page(timestamptz,uuid,integer)') IS NOT NULL AS installed
+        SELECT to_regprocedure('rm.read_work_result_page(timestamptz,uuid,integer)') IS NOT NULL AS installed,
+               to_regprocedure('rm.read_work_result_linked_page(timestamptz,uuid,integer)') IS NOT NULL AS linked
     """)
     if installed["installed"]:
-        return _stored_results_page(store, limit, scope, cursor_ts, cursor_id)
+        return _stored_results_page(store, limit, scope, cursor_ts, cursor_id, linked=installed["linked"])
 
     tasks = read_task_rows(store)
     if tasks is None:
@@ -233,6 +237,17 @@ def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
     return _results_page(filtered, counts, limit, scope)
 
 
+def _recorded_task_placement(store, task_id):
+    installed, = store.query("human", """
+        SELECT to_regprocedure('rm.read_work_result_task_placement(uuid)') IS NOT NULL AS installed
+    """)
+    if not installed["installed"]:
+        return {}
+    return workbench_agent_work._query(
+        store, "human", "SELECT rm.read_work_result_task_placement(%s) AS result", task_id,
+    ) or {}
+
+
 def result_detail(store, task_id):
     """Open one delivered Agent work result using only authorized workspace records."""
     if not workbench_agent_work.installed(store):
@@ -247,7 +262,9 @@ def result_detail(store, task_id):
         previous = workbench_agent_work._get(store, spec["predecessor_id"])
         if previous is not None and workbench_agent_work._has_delivery(previous):
             deliveries[previous["id"]] = previous
-    return {"available": True, "item": _result(selected, deliveries)}
+    item = _result(selected, deliveries)
+    item.update(_recorded_task_placement(store, task_id))
+    return {"available": True, "item": item}
 
 
 def _squad_receipt(step):
@@ -267,7 +284,7 @@ def _matches_squad_receipt(task, run, step):
     )
 
 
-def squad_results(store, run_id):
+def squad_results(store, run_id, *, recorded_placement=True):
     """Reconcile an exact visible Squad run, including restored and superseded receipts."""
     try:
         run = workbench_squad_runs.read_run(store, run_id)["run"]
@@ -313,6 +330,12 @@ def squad_results(store, run_id):
     final_delivery = accepting_review = None
     if accepted := workbench_squad_runs.accepted_delivery_steps(run):
         final_delivery, accepting_review = map(_squad_receipt, accepted)
+        if recorded_placement and final_delivery["task_id"] in tasks:
+            placement = _recorded_task_placement(store, UUID(final_delivery["task_id"]))
+            for item in items:
+                if item["task_id"] == final_delivery["task_id"]:
+                    item.update(placement)
+                    break
     summary = {key: run[key] for key in ("id", "offer_id", "state", "stage", "outcome")}
     if archived:
         summary["archived_workspace_id"] = archived
@@ -655,7 +678,7 @@ def _reviewed_delivery_target(store, projection, current_observations):
 
 def delivery_placement_preview(store, run_id, current_observations):
     """Find the recorded graph context of an exact independently reviewed delivery."""
-    projection = squad_results(store, run_id)
+    projection = squad_results(store, run_id, recorded_placement=False)
     run = projection["run"]
     proposal = None
     if not projection["available"]:

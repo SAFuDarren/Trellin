@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.191
+
+- Show recorded delivery placement decisions consistently in Work history, totals, and delivery detail.
+
 ## 1.0.190
 
 - Confirm or dismiss a reviewed Squad delivery's contextual attachment and read the decision after reopening.
