@@ -14,6 +14,7 @@ import { ClaimReviewLinks } from "./ClaimReviewLinks";
 import { Mark } from "./Icons";
 import { ProofLedger } from "./ProofLedger";
 import { reviewItemHref, reviewLinkLabel, reviewOptions } from "../shell/reviewItems";
+import { evidenceResultHref } from "../shell/route";
 
 const REFERENCE_KEYS = [
   "claim_id",
@@ -260,6 +261,10 @@ function NodeDetail({
   const references = REFERENCE_KEYS.filter((key) => ["string", "number"].includes(typeof node.reference?.[key]));
   const nameFor = (entry: ImpactEntry) => relation(entry.id, impactTitle(t, entry, claims, claimId));
   const conditionId = node.kind === "proposed_premise" ? node.reference?.condition_id : undefined;
+  const evidenceHref =
+    !isImpact && node.kind === "evidence" && node.verification_status === "verified"
+      ? evidenceResultHref(node.reference?.evidence_id)
+      : undefined;
   const affectedList = impact?.affected ?? [];
   const scope = impact?.scope ?? [];
   return (
@@ -319,6 +324,11 @@ function NodeDetail({
       {prose && <Block label={t("detail.statement")} value={prose} />}
       {math && math !== lean && <Block label={t("detail.formula")} value={math} />}
       {lean && <Block label={t("detail.lean")} value={lean} lean />}
+      {evidenceHref && (
+        <p>
+          <a href={evidenceHref}>{t("workResults.openEvidence")}</a>
+        </p>
+      )}
       <dl className="facts">
         {work && (
           <>

@@ -136,3 +136,60 @@ it.each([
   expect(screen.getByText(message)).toBeTruthy();
   expect(screen.queryByText(LEAN_TYPE)).toBeNull();
 });
+
+const exactAddress = `results/evidence/${EVIDENCE}`;
+const frozenStatement = details.frozen_scope!.statement!;
+
+function openEvidenceAddress(sub: string, response: (session: string | null) => Response) {
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    expect(path).toBe(`/api/work-results/evidence/detail?evidence=${EVIDENCE}`);
+    expect(init.method).toBe("GET");
+    return response(new Headers(init.headers).get("X-RM-Session"));
+  });
+  vi.stubGlobal("fetch", fetch);
+  const client = new QueryClient();
+  const tree = (session: string, workspace: string) => (
+    <QueryClientProvider client={client}>
+      <WorkResultsPage sub={sub} session={session} workspace={workspace} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree("fixture-a", "workspace-a"));
+  return { fetch, switchProject: () => rerender(tree("fixture-b", "workspace-b")) };
+}
+
+it("opens one historical receipt by ID without reading the result inventory", async () => {
+  const { fetch } = openEvidenceAddress(exactAddress, () => Response.json(details));
+  expect(await screen.findByText(frozenStatement)).toBeTruthy();
+  expect(screen.getByText(labels.placement.historical)).toBeTruthy();
+  expect(screen.getByText(labels.reasons.evidence_needs_recheck)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: labels.recordDetail }));
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a malformed evidence address without reading any record", async () => {
+  const { fetch } = openEvidenceAddress(exactAddress + "/extra", () => Response.json(details));
+  expect((await screen.findByRole("alert")).textContent).toBe(labels.invalidEvidenceLink);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("rejects a detail response for any other evidence ID", async () => {
+  const wrongId = "20000000-0000-4000-8000-000000000005";
+  openEvidenceAddress(exactAddress, () => Response.json({ ...details, receipt: { ...receipt, evidence_id: wrongId } }));
+  expect((await screen.findByRole("alert")).textContent).toBe(labels.errors["results.evidence_link_mismatch"]);
+  expect(screen.queryByText(frozenStatement)).toBeNull();
+});
+
+it.each([
+  [403, labels.errors.forbidden],
+  [404, labels.errors.missing],
+])("hides the old receipt when another project returns HTTP %s", async (status, message) => {
+  const { fetch, switchProject } = openEvidenceAddress(exactAddress, (session) =>
+    session === "fixture-a" ? Response.json(details) : Response.json({ error: "Fixture denial" }, { status }),
+  );
+  expect(await screen.findByText(frozenStatement)).toBeTruthy();
+  switchProject();
+  expect(screen.queryByText(frozenStatement)).toBeNull();
+  expect((await screen.findByRole("alert")).textContent).toBe(message);
+  expect(screen.queryByText(LEAN_TYPE)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

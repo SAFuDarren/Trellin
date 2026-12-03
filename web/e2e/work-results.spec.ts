@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DeliveryResult, EvidenceReceipt, Page as ResultPage } from "../src/api/workResults";
 import { openDestination } from "./navigation";
+import { openProof } from "./project-map";
 import { LEAN_TYPE, SEARCH_SCOPE, resultReviewMetadata } from "./work-results-fixture";
 
 const WORKSPACE = "10000000-0000-4000-8000-000000000001";
@@ -286,4 +287,90 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   await expect(detail.getByText("A pinned input has changed.")).toBeVisible();
   await expect(detail.getByText("Placement candidate", { exact: true })).toHaveCount(0);
   expect(requests.every(({ method }) => method === "GET")).toBe(true);
+});
+
+test("a checked canvas node opens a historical receipt directly in a compact window", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  const graphClaim = "11111111-1111-4111-8111-111111111111";
+  const graphEvidence = "77777777-7777-4777-8777-777777777777";
+  const graphCheck = "66666666-6666-4666-8666-666666666666";
+  const checkedType = "(∀ n : Nat, 0 + n = n) → ∀ n : Nat, n = 0 + n";
+  const frozen = "Exact historical proposition for the selected check.";
+  const historical = {
+    ...evidence,
+    claim_id: graphClaim,
+    evidence_id: graphEvidence,
+    lean_check_id: graphCheck,
+    needs_recheck: true,
+    placement: { status: "historical", reason: "superseded", node_id: null },
+  };
+  let denied = false;
+  const requests = await mockReads(page, (url) => {
+    if (url.pathname === "/api/work-results/evidence/detail" && url.searchParams.get("evidence") === graphEvidence) {
+      return {
+        available: true,
+        receipt: historical,
+        frozen_scope: {
+          title: "Historical fixture",
+          statement: frozen,
+          effective_status: "superseded",
+          hypotheses: [],
+          conclusion: null,
+        },
+        check: {
+          id: graphCheck,
+          sha256: "9c41e0aa".repeat(8),
+          statement_id: graphClaim,
+          statement_sha256: DIGEST,
+          statement_version: 2,
+          target: "goal",
+          recorded_at: DATE,
+          actual_type: checkedType,
+          statement_type: checkedType,
+        },
+        ...resultReviewMetadata(graphEvidence, DATE),
+      };
+    }
+    return resultPage([evidence], { attached: 1, historical: 1 }, "later-page");
+  });
+  await page.route("**/api/work-results/evidence/detail?*", (route) =>
+    denied ? route.fulfill({ status: 404, json: { error: "Research record unavailable." } }) : route.fallback(),
+  );
+
+  await page.goto("/#session=fixture");
+  await openProof(page);
+  const node = page.locator(".main-proof-graph").getByRole("button", { name: /^reverseZeroAdd,/ });
+  await node.focus();
+  await node.press("Enter");
+  await expect(node).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(new RegExp(`/node/lean%3A${graphCheck}$`));
+  const nodeAddress = page.url();
+  const link = page.locator("#node-detail").getByRole("link", { name: "Open verification evidence" });
+  await expect(link).toBeVisible();
+  await link.focus();
+  await link.press("Enter");
+
+  const pane = page.getByRole("region", { name: "Recorded version" });
+  await expect(pane.getByText(frozen)).toBeVisible();
+  await expect(pane.getByText(checkedType)).toBeVisible();
+  await expect(pane.getByText("Historical", { exact: true })).toBeVisible();
+  await expect(pane.getByText("This evidence needs recheck.")).toBeVisible();
+  await expect(pane).toBeFocused();
+  expect(requests.length).toBeGreaterThan(0);
+  expect(
+    requests.every(
+      ({ method, url }) =>
+        method === "GET" &&
+        url.pathname === "/api/work-results/evidence/detail" &&
+        url.searchParams.get("evidence") === graphEvidence,
+    ),
+  ).toBe(true);
+
+  await page.goBack();
+  await expect(page).toHaveURL(nodeAddress);
+  await expect(node).toHaveAttribute("aria-pressed", "true");
+  denied = true;
+  await link.press("Enter");
+  await expect(pane.getByRole("alert")).toHaveText("This record is no longer available in the project.");
+  await expect(pane.getByText(frozen)).toHaveCount(0);
 });

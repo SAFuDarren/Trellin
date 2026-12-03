@@ -17,11 +17,21 @@ export type Section = (typeof SECTIONS)[number];
 export type Route = { section: Section; sub: string };
 
 export const EMPLOYEE_CHAT_PATH = "employee/";
+export const EVIDENCE_RESULTS_PATH = "results/evidence";
+const EVIDENCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const validEvidenceId = (id: string) => id.length === 36 && EVIDENCE_ID.test(id);
 
 export function parseRoute(hash: string): Route {
   const [head = "", ...rest] = hash.replace(/^#/, "").split("/");
   const section = (SECTIONS as readonly string[]).includes(head) ? (head as Section) : "workbench";
-  const sub = decodeURIComponent(rest.join("/"));
+  const raw = rest.join("/");
+  let sub: string;
+  try {
+    sub = decodeURIComponent(raw);
+  } catch {
+    // Preserve the route prefix so its page can reject the malformed address.
+    sub = raw.replace(/%2f/gi, "/");
+  }
   if (section === "claims" && (sub === "agent-work" || sub.startsWith("agent-work/"))) {
     return { section: "agent-work", sub: sub.slice("agent-work/".length) };
   }
@@ -30,6 +40,17 @@ export function parseRoute(hash: string): Route {
 
 export function href(section: Section, sub = ""): string {
   return "#" + section + (sub ? "/" + encodeURIComponent(sub) : "");
+}
+
+export function parseEvidenceResultId(sub: string): string | null {
+  const prefix = `${EVIDENCE_RESULTS_PATH}/`;
+  if (!sub.startsWith(prefix)) return null;
+  const id = sub.slice(prefix.length);
+  return validEvidenceId(id) ? id.toLowerCase() : null;
+}
+
+export function evidenceResultHref(id: string | undefined): string | undefined {
+  return id && validEvidenceId(id) ? href("agent-work", `${EVIDENCE_RESULTS_PATH}/${id.toLowerCase()}`) : undefined;
 }
 
 /** #274: the workbench address names the open proof, as claim/<id> or claim/<id>/node/<node-id>. */
