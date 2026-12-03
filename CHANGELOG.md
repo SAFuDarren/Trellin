@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.199
+
+- Offer an exact saved proof note as a Work direction and recover a lost issue receipt from the project map.
+
 ## 1.0.198
 
 - Choose bounded alternate Lean proof routes on an existing local model adapter, with the approved route policy fixed across restart.
