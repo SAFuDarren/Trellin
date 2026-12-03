@@ -15,7 +15,6 @@ from .workbench_agent_work import AgentWorkError
 MAX_REQUEST_BYTES = 4096
 _MAX_SQUADS = 100
 _MAX_REVISION = 2**53 - 1
-_TEMPLATE_ID = "execute-and-review"
 _ROLES = ("executor", "reviewer")
 _CAPABILITIES = {
     "work.read", "input-pin.read", "delivery.read", "research.draft", "delivery.review", "input-content.read",
@@ -36,9 +35,10 @@ class SquadError(ValueError):
     pass
 
 
-def _template():
-    return {
-        "id": _TEMPLATE_ID, "version": 1, "max_rework": 1,
+def _templates():
+    """Build fresh descriptors for the exact template versions shipped by this installation."""
+    return [{
+        "id": "execute-and-review", "version": 1, "max_rework": 1,
         "stages": [
             {"id": "execute", "role": "executor", "after": "approval"},
             {"id": "review", "role": "reviewer", "after": "delivery"},
@@ -46,7 +46,16 @@ def _template():
             {"id": "review-rework", "role": "reviewer", "after": "revised_delivery"},
             {"id": "report", "after": "terminal_outcome"},
         ],
-    }
+    }]
+
+
+def _find_template(squad):
+    version = squad["template_version"]
+    if type(version) is int:
+        for template in _templates():
+            if (squad["template_id"], version) == (template["id"], template["version"]):
+                return template
+    return None
 
 
 def _validated(document):
@@ -54,8 +63,7 @@ def _validated(document):
         raise SquadError("team_squads.invalid")
     name = document["name"]
     if (not isinstance(name, str) or not 1 <= len(name) <= 80 or not name.strip() or not name.isprintable()
-            or document["template_id"] != _TEMPLATE_ID or type(document["template_version"]) is not int
-            or document["template_version"] != 1 or type(document["revision"]) is not int
+            or _find_template(document) is None or type(document["revision"]) is not int
             or not 0 <= document["revision"] <= _MAX_REVISION):
         raise SquadError("team_squads.invalid")
     try:
@@ -90,7 +98,8 @@ def require_template_capabilities(offer):
 
 def _resolve(workspace_id, squad, offer, profiles, connections):
     """Resolve only from a snapshot of already-read metadata; no transport or queue access."""
-    if squad["template_id"] != _TEMPLATE_ID or squad["template_version"] != 1:
+    template = _find_template(squad)
+    if template is None:
         raise SquadError("team_squads.template_unavailable")
     bindings = _role_profiles(squad, profiles)
     usable = {row["id"]: row for row in connections
@@ -104,7 +113,7 @@ def _resolve(workspace_id, squad, offer, profiles, connections):
                        "connection_id": connection["id"], "connection_fingerprint": connection["fingerprint"]}
     offer_content = {"direction": offer["direction"], "inputs": offer["inputs"]}
     plan = {
-        "workspace_id": workspace_id, "squad": squad, "roles": roles, "template": _template(),
+        "workspace_id": workspace_id, "squad": squad, "roles": roles, "template": template,
         "offer": {"id": offer["id"], "fingerprint": fingerprint(offer_content),
                   "inputs": offer["inputs"]},
     }
@@ -149,7 +158,7 @@ class TeamSquads:
                     f"SELECT {_COLUMNS} FROM team_squads WHERE workspace_id = ? ORDER BY name COLLATE NOCASE, id",
                     (self.workspace_id,),
                 )]
-        return {"templates": [_template()], "squads": squads}
+        return {"templates": _templates(), "squads": squads}
 
     def save(self, document, profiles):
         squad = _validated(document)
