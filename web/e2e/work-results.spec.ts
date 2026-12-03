@@ -1,41 +1,36 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { DeliveryResult, EvidenceReceipt, Page as ResultPage } from "../src/api/workResults";
+import type { DeliveryPlacementReceipt, EvidenceReceipt, Page as ResultPage } from "../src/api/workResults";
 import { openDestination } from "./navigation";
 import { openProof } from "./project-map";
-import { LEAN_TYPE, SEARCH_SCOPE, resultReviewMetadata } from "./work-results-fixture";
+import {
+  CHECK,
+  CLAIM,
+  DATE,
+  DELIVERY_PREVIEW,
+  DIGEST,
+  LEAN_TYPE,
+  NODE,
+  OFFER,
+  PIN,
+  PROPOSAL_DIGEST,
+  REVIEWED_DELIVERY as delivery,
+  REVIEW_DELIVERY as review,
+  RUN,
+  SEARCH_SCOPE,
+  TARGET,
+  TARGET_LINK,
+  TASK,
+  WORKSPACE,
+  decidedPreview,
+  placedDelivery,
+  recordedPlacement,
+  resultReviewMetadata,
+} from "./work-results-fixture";
 
-const WORKSPACE = "10000000-0000-4000-8000-000000000001";
-const TASK = "20000000-0000-4000-8000-000000000001";
-const RUN = "30000000-0000-4000-8000-000000000001";
-const REVIEW = "40000000-0000-4000-8000-000000000001";
-const CLAIM = "50000000-0000-4000-8000-000000000001";
-const OFFER = "60000000-0000-4000-8000-000000000001";
 const OTHER_OFFER = "60000000-0000-4000-8000-000000000002";
 const EVIDENCE = "70000000-0000-4000-8000-000000000001";
-const CHECK = "80000000-0000-4000-8000-000000000001";
-const DIGEST = "a".repeat(64);
-const DELIVERY_DIGEST = "b".repeat(64);
 const EVIDENCE_DIGEST = "c".repeat(64);
 const ISSUANCE_DIGEST = "d".repeat(64);
-const DATE = "2026-11-01T12:10:01Z";
-const NODE = `lean:${CHECK}`;
-const TARGET = { claim_id: CLAIM, contract_sha256: DIGEST, node_id: NODE };
-
-const accepted = { task_id: TASK, generation: 2, delivery_sha256: DELIVERY_DIGEST };
-const review = { task_id: REVIEW, generation: 1, delivery_sha256: "e".repeat(64) };
-const decision = { run_id: RUN, action_id: "e0000000-0000-4000-8000-000000000001", decision: "attach", target: TARGET };
-const delivery: DeliveryResult = {
-  ...accepted,
-  title: "Reviewed draft",
-  agent_name: "Fixture agent",
-  mode: "draft",
-  status: "accepted",
-  delivered_at: DATE,
-  placement: { status: "unplaced", reason: "claim_binding_unavailable" },
-  review: null,
-  predecessor: null,
-  squad: { run_id: RUN, offer_id: OFFER, stage: "rework", verdict: null, outcome: "pass" },
-};
 const evidence: EvidenceReceipt = {
   evidence_id: EVIDENCE,
   claim_id: CLAIM,
@@ -104,11 +99,13 @@ test("Work Results keeps recorded placements, unbound deliveries and historical 
   page,
 }) => {
   const next = "opaque:+/=";
-  const attached = {
-    ...delivery,
-    placement: { status: "attached", reason: "recorded_claim" },
-    placement_decision: decision,
-  };
+  const recorded = recordedPlacement({
+    run_id: RUN,
+    action_id: "e0000000-0000-4000-8000-000000000001",
+    decision: "attach",
+    proposal_sha256: PROPOSAL_DIGEST,
+  });
+  const attached = placedDelivery(recorded);
   const untargeted = { ...delivery, title: "Independent task", task_id: TASK.slice(0, -1) + "2", squad: undefined };
   const supporting = {
     ...delivery,
@@ -124,6 +121,7 @@ test("Work Results keeps recorded placements, unbound deliveries and historical 
   };
   const requests = await mockReads(page, (url) => {
     if (url.pathname.endsWith("/detail")) return { available: true, item: { ...attached, squad: undefined } };
+    if (url.pathname.endsWith("/delivery-placement-preview")) return decidedPreview(recorded);
     const counts = { attached: 1, unplaced: 1, supporting: 1, historical: 1 };
     if (url.searchParams.has("cursor")) return resultPage([historical], counts);
     return resultPage([attached, untargeted, supporting], counts, next);
@@ -137,12 +135,9 @@ test("Work Results keeps recorded placements, unbound deliveries and historical 
   await expect(page.getByText("4 of 4 records loaded")).toBeVisible();
   await page.getByRole("button", { name: /Reviewed draft/ }).click();
   const detail = page.getByRole("region", { name: "Recorded version" });
-  await expect(detail.getByText(DELIVERY_DIGEST, { exact: true })).toBeVisible();
+  await expect(detail.getByText(delivery.delivery_sha256, { exact: true })).toBeVisible();
   await expect(detail.getByRole("link", { name: "Open Agent task" })).toHaveAttribute("href", `#agent-work/${TASK}`);
-  await expect(detail.getByRole("link", { name: "Open map node" })).toHaveAttribute(
-    "href",
-    `#workbench/claim/${CLAIM}/node/${encodeURIComponent(NODE)}`,
-  );
+  await expect(detail.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
   expect(requests.every(({ method }) => method === "GET")).toBe(true);
   expect(requests.some(({ url }) => url.searchParams.get("cursor") === next)).toBe(true);
   expect(requests.some(({ url }) => url.searchParams.get("task") === TASK)).toBe(true);
@@ -164,24 +159,7 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
       case "/api/work-results/detail":
         return { available: true, item: { ...delivery, squad: undefined } };
       case "/api/work-results/delivery-placement-preview":
-        return {
-          available: true,
-          run: { id: RUN, offer_id: OFFER },
-          delivery: accepted,
-          accepting_review: review,
-          placement: { status: "candidate", reason: "recorded_proof_note" },
-          proposal: {
-            target: TARGET,
-            delivery: accepted,
-            basis: {
-              run_id: RUN,
-              offer_id: OFFER,
-              proof_note: { claim_id: CLAIM, node_id: NODE, draft_revision: REVIEW },
-            },
-          },
-          formal_verification: "not_recorded",
-          adoption: "not_recorded",
-        };
+        return DELIVERY_PREVIEW;
       case "/api/work-results/evidence":
         return resultPage([evidence, missing], { attached: 1, unplaced: 1 });
       case "/api/work-results/evidence/detail":
@@ -237,7 +215,7 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   expect(requests.filter(({ url }) => url.pathname.endsWith("placement-preview"))).toHaveLength(0);
   await preview.click();
   await expect(detail.getByText("Placement candidate", { exact: true })).toBeVisible();
-  await expect(detail.getByText("No formal verification recorded for this preview")).toBeVisible();
+  await expect(detail.getByText("No formal verification recorded for this delivery")).toBeVisible();
   await expect(detail.getByText(review.delivery_sha256, { exact: true })).toBeVisible();
   await expect(detail.getByText(NODE, { exact: true })).toHaveCount(2);
   expect(
@@ -287,6 +265,50 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   await expect(detail.getByText("A pinned input has changed.")).toBeVisible();
   await expect(detail.getByText("Placement candidate", { exact: true })).toHaveCount(0);
   expect(requests.every(({ method }) => method === "GET")).toBe(true);
+});
+
+test("Work Results dismisses an exact preview and reopens the immutable decision", async ({ page }) => {
+  let saved: DeliveryPlacementReceipt | undefined;
+  const writes: unknown[] = [];
+  await mockReads(page, (url) => {
+    if (url.pathname.endsWith("/delivery-placement-preview")) return saved ? decidedPreview(saved) : DELIVERY_PREVIEW;
+    const item = saved ? placedDelivery(saved) : delivery;
+    if (url.pathname.endsWith("/detail")) return { available: true, item };
+    return resultPage([item], { [item.placement.status]: 1 });
+  });
+  await page.route("**/api/work-results/delivery-placement-decision", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    const action = route.request().postDataJSON() as Parameters<typeof recordedPlacement>[0];
+    writes.push(action);
+    saved = recordedPlacement(action);
+    await route.fulfill({ json: { decision: saved } });
+  });
+
+  await openResults(page);
+  await page.getByRole("button", { name: /Reviewed draft.*Unplaced/ }).click();
+  const detail = page.getByRole("region", { name: "Recorded version" });
+  await expect(detail.getByRole("button", { name: "Dismiss placement" })).toHaveCount(0);
+  await detail.getByRole("button", { name: "Preview placement" }).click();
+  await expect(detail.getByRole("list", { name: "Pinned inputs" }).getByText(PIN.sha256)).toBeVisible();
+  await expect(detail.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
+  expect(writes).toHaveLength(0);
+  await detail.getByRole("button", { name: "Dismiss placement" }).click();
+  const receipt = detail.getByRole("region", { name: "Recorded placement decision" });
+  await expect(receipt.getByText("Placement dismissed", { exact: true })).toBeVisible();
+  await expect(receipt.getByText(PROPOSAL_DIGEST)).toBeVisible();
+  expect(writes).toEqual([
+    {
+      run_id: RUN,
+      action_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      decision: "dismiss",
+      proposal_sha256: PROPOSAL_DIGEST,
+    },
+  ]);
+  await detail.getByRole("button", { name: "Close detail" }).click();
+  await page.getByRole("button", { name: /Reviewed draft.*Placement dismissed/ }).click();
+  await expect(receipt.getByText(saved!.action_id)).toBeVisible();
+  await expect(receipt.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
+  expect(writes).toHaveLength(1);
 });
 
 test("a checked canvas node opens a historical receipt directly in a compact window", async ({ page }) => {

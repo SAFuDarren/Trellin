@@ -608,3 +608,30 @@ def test_squad_final_receipts_accept_the_exact_first_delivery_without_rework():
     assert workbench_results.workbench_squad_runs.accepted_delivery_steps(run) == tuple(steps)
     steps[1]["predecessor_sha256"] = "c" * 64
     assert workbench_results.workbench_squad_runs.accepted_delivery_steps(run) is None
+
+
+def test_delivery_placement_withholds_pins_and_token_for_a_different_sql_input_basis(monkeypatch):
+    run_id = uuid4()
+    pin = {"source_id": _WORKSPACE, "reference_id": str(uuid4()), "sha256": _DIGEST}
+    basis = {"proposal": {"kind": "contextual_attachment"}, "accepting_review": {}, "inputs": [pin]}
+    preview = {
+        "available": True, "proposal": basis["proposal"], "accepting_review": basis["accepting_review"],
+        "placement": {"status": "candidate", "reason": "recorded_claim"},
+    }
+    sql_record = {"candidate": basis, "decision": None, "proposal_sha256": "b" * 64}
+    monkeypatch.setattr(workbench_results, "_delivery_placement_preview", lambda *_: (preview.copy(), basis))
+    monkeypatch.setattr(workbench_results, "_placement_installed", lambda _: True)
+    monkeypatch.setattr(workbench_results, "_read_placement", lambda *_, candidate: sql_record)
+
+    exact = workbench_results.delivery_placement(None, run_id, None)
+    assert exact["candidate_inputs"] == [pin]
+    assert exact["proposal_sha256"] == sql_record["proposal_sha256"]
+
+    sql_record["candidate"] = {**basis, "inputs": [{**pin, "sha256": "0" * 64}]}
+    mismatched = workbench_results.delivery_placement(None, run_id, None)
+    assert mismatched["proposal"] == exact["proposal"]
+    assert mismatched["proposal_sha256"] is None and "candidate_inputs" not in mismatched
+    action = {"run_id": str(run_id), "action_id": str(uuid4()), "decision": "attach",
+              "proposal_sha256": exact["proposal_sha256"]}
+    with pytest.raises(workbench_results.AgentWorkError, match="agentWork.stale"):
+        workbench_results.decide_delivery_placement(None, action, None, None)

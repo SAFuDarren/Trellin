@@ -181,6 +181,17 @@
   margin: 12px 0;
 }
 
+.work-results-placement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.work-results-placement-actions p {
+  flex-basis: 100%;
+  margin: 12px 0 0;
+}
+
 .work-results-fault {
   padding: 0 8px;
 }

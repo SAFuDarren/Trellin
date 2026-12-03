@@ -641,7 +641,7 @@ def _delivery_map_target(store, offer):
     }
 
 
-def _reviewed_delivery_target(store, projection, current_observations):
+def _reviewed_delivery_basis(store, projection, current_observations):
     run = projection["run"]
     delivery, review = projection["final_delivery"], projection["accepting_review"]
     if delivery is None or review is None:
@@ -669,29 +669,32 @@ def _reviewed_delivery_target(store, projection, current_observations):
         return "unresolved", "offer_unavailable", None
     status, reason, target = _delivery_map_target(store, offer)
     note = offer["direction"]["proof_note"]
+    if target is None:
+        return status, reason, None
     proposal = {
         "kind": "contextual_attachment", "target": target, "delivery": delivery,
         "basis": {"offer_id": run["offer_id"], "run_id": run["id"], "proof_note": note},
-    } if target else None
-    return status, reason, proposal
+    }
+    return status, reason, {"proposal": proposal, "accepting_review": review, "inputs": offer["inputs"]}
 
 
-def delivery_placement_preview(store, run_id, current_observations):
+def _delivery_placement_preview(store, run_id, current_observations):
     """Find the recorded graph context of an exact independently reviewed delivery."""
     projection = squad_results(store, run_id, recorded_placement=False)
     run = projection["run"]
-    proposal = None
+    basis = None
     if not projection["available"]:
         status, reason = "unresolved", "storage_unavailable"
     elif run.get("archived_workspace_id"):
         status, reason = "historical", "archived_run"
     else:
-        status, reason, proposal = _reviewed_delivery_target(store, projection, current_observations)
+        status, reason, basis = _reviewed_delivery_basis(store, projection, current_observations)
     return {
         "available": projection["available"], "run": run, "delivery": projection["final_delivery"],
         "accepting_review": projection["accepting_review"], "placement": {"status": status, "reason": reason},
-        "proposal": proposal, "formal_verification": "not_recorded", "adoption": "not_recorded",
-    }
+        "proposal": basis["proposal"] if basis else None, "formal_verification": "not_recorded",
+        "adoption": "not_recorded",
+    }, basis
 
 
 def _placement_installed(store):
@@ -706,26 +709,23 @@ def _read_placement(store, run_id, *, candidate=False):
     )
 
 
-def _matches_placement_basis(preview, basis):
-    return basis is not None and (
-        preview["proposal"], preview["accepting_review"]
-    ) == (basis["proposal"], basis["accepting_review"])
-
-
 def delivery_placement(store, run_id, current_observations):
     """Return the live placement status together with any immutable prior decision."""
-    preview = delivery_placement_preview(store, run_id, current_observations)
+    preview, basis = _delivery_placement_preview(store, run_id, current_observations)
     if not preview["available"] or not _placement_installed(store):
         return preview
-    candidate = preview["proposal"] is not None
-    record = _read_placement(store, run_id, candidate=candidate)
+    record = _read_placement(store, run_id, candidate=basis is not None)
     if record is None:
         raise AgentWorkError("missing")
     decision = record["decision"]
-    if decision is not None and candidate and _matches_placement_basis(preview, decision["basis"]):
+    if decision is not None and basis == decision["basis"]:
         preview["placement"]["status"] = "attached" if decision["decision"] == "attach" else "dismissed"
         preview["proposal"] = None
-    token = record["proposal_sha256"] if candidate and _matches_placement_basis(preview, record["candidate"]) else None
+    token = (
+        record["proposal_sha256"] if decision is None and basis is not None and basis == record["candidate"] else None
+    )
+    if token is not None:
+        preview["candidate_inputs"] = basis["inputs"]
     return {**preview, "decision": decision, "proposal_sha256": token}
 
 
@@ -755,9 +755,8 @@ def decide_delivery_placement(store, document, current_observations, verify_sour
     if digest != record["proposal_sha256"]:
         raise AgentWorkError("stale")
 
-    preview = delivery_placement_preview(store, run_id, current_observations)
-    basis = record["candidate"]
-    if not _matches_placement_basis(preview, basis):
+    _, basis = _delivery_placement_preview(store, run_id, current_observations)
+    if basis is None or basis != record["candidate"]:
         raise AgentWorkError("stale")
     if basis["inputs"]:
         workbench_research_issues.verify_inputs(store.workspace_id, basis["inputs"], verify_sources)
