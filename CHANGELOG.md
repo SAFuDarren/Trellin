@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.188
+
+- Preview the exact proof-graph target of a reviewed Squad delivery with its recorded Work context.
+
 ## 1.0.187
 
 - Page all visible Work deliveries, including archived history and exact Squad receipt associations.

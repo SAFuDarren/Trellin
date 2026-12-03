@@ -205,6 +205,12 @@ def _get_research_or_review(handler, route):
             *uuid_parameters(route.query, "offer", "evidence"),
             handler.server.current_source_observations,
         )
+    if path == "/api/work-results/delivery-placement-preview":
+        return handler.server.read(
+            workbench_results.delivery_placement_preview,
+            *uuid_parameters(route.query, "run"),
+            handler.server.current_source_observations,
+        )
     if path in _SECTIONS:
         _no_query(route)
         return handler.server.read(_SECTIONS[path])

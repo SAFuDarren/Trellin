@@ -284,6 +284,24 @@ def test_placement_requires_each_recorded_pin(input_state, note_state, node, exp
     assert workbench_results._contextual_placement(offer, receipt) == expected
 
 
+def test_delivery_placement_uses_bound_goal_without_guessing_a_claim():
+    claim = uuid4()
+
+    def query(role, statement, identifier):
+        assert role == "human" and "rm.claim_foundation_status" in statement and identifier == claim
+        return [{"contract_sha256": _DIGEST, "recorded_status": "open", "status": "open"}]
+
+    store = SimpleNamespace(query=query)
+    direction = {"claim_id": str(claim), "proof_note": None}
+    offer = {"direction": direction, "input_status": "ready"}
+    assert workbench_results._delivery_map_target(store, offer) == (
+        "candidate", "recorded_claim",
+        {"claim_id": str(claim), "contract_sha256": _DIGEST, "node_id": f"goal:{claim}"},
+    )
+    direction["claim_id"] = None
+    assert workbench_results._delivery_map_target(store, offer) == ("unresolved", "offer_claim_unbound", None)
+
+
 @pytest.mark.parametrize("raw,expected", [(None, 50), (1, 1), (50, 50), (100, 100), ("1", 1), ("100", 100)])
 def test_parse_page_limit_accepts_bounded_positive_integers(raw, expected):
     assert workbench_results.parse_page_limit(raw) == expected
@@ -563,6 +581,16 @@ def test_squad_results_requires_exact_run_and_handles_older_database(agent_work_
     assert response.status == 200
     assert json.loads(payload) == {
         "available": False, "run": None, "items": [], "final_delivery": None, "accepting_review": None,
+    }
+    placement_url = "/api/work-results/delivery-placement-preview"
+    assert request(server, "GET", f"{placement_url}?run={uuid4()}", session=False)[0].status == 403
+    assert request(server, "GET", f"{placement_url}?run=invalid")[0].status == 400
+    response, payload = request(server, "GET", f"{placement_url}?run={uuid4()}")
+    assert response.status == 200
+    assert json.loads(payload) == {
+        "available": False, "run": None, "delivery": None, "accepting_review": None, "proposal": None,
+        "placement": {"status": "unresolved", "reason": "storage_unavailable"},
+        "formal_verification": "not_recorded", "adoption": "not_recorded",
     }
 
 

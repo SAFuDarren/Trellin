@@ -12,28 +12,29 @@ import sys
 from threading import Event, Thread
 from time import monotonic, sleep
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
 from research_multiplier.model_adapters import ModelConfig
 from research_multiplier.models import connections, local_ollama
 from research_multiplier.storage import credentials, paths, project_archive
-from research_multiplier.storage.postgres import bind_workspace
+from research_multiplier.storage.postgres import Store, bind_workspace
 from research_multiplier.workbench.server import WorkbenchServer
-from research_multiplier.workflows import desktop_library, desktop_source, workbench_squad_runs
+from research_multiplier.workflows import desktop_library, desktop_source, proof_graph, workbench_squad_runs
 from research_multiplier.workflows.agent_work_git import isolated_git_environment
 from research_multiplier.workflows.desktop_source_watch import SourceObserver
 from tests._native_db import disposable_database, disposable_project_logins, project_logins
 from tests.offline.test_model_connections import Secrets
 from tests.postgres.test_registered_workbench import _registered_session
 from tests.postgres.test_workbench_batch_reads import project
-from tests.postgres.test_workbench_routes import _request
+from tests.postgres.test_workbench_routes import ACTOR, REASON, _approved_statement, _request
 
 
 pytestmark = pytest.mark.postgres
 _ROUTE = "/api/squad-runs"
 _RESULTS = "/api/work-results/squad-run?run="
+_PLACEMENT = "/api/work-results/delivery-placement-preview?run="
 
 
 @contextmanager
@@ -106,7 +107,8 @@ def fixture_workbench(workspace, roles=None, registry=None, *, after_execute=Non
         if registry is not None:
             server.connections = server.agent_work.registry = registry
         if observations is not None:
-            server.source_observer = SimpleNamespace(verified_inputs=lambda _: observations)
+            server.source_observer = SimpleNamespace(verified_inputs=lambda _: observations,
+                                                     current_snapshot=lambda: observations)
         elif observer is not None:
             server.source_observer = observer
         if after_execute is not None:
@@ -128,11 +130,12 @@ def fixture_workbench(workspace, roles=None, registry=None, *, after_execute=Non
             assert not thread.is_alive()
 
 
-def propose_run(server, *, inputs=(), capabilities=("work.read",)):
+def propose_run(server, *, inputs=(), capabilities=("work.read",), direction=None):
     workspace_id = str(paths.workspace_id(server.workspace))
+    direction = {"question": "Does the fixture preserve each receipt?"} if direction is None else direction
     work = _request(server, "POST", f"/api/v1/workspaces/{workspace_id}/research-issues", status=201,
                     headers={"Idempotency-Key": str(uuid4())}, body={"direction": {
-                        "title": "Synthetic research Work", "question": "Does the fixture preserve each receipt?",
+                        "title": "Synthetic research Work", **direction,
                         "deliverable": "A small comparison.", "acceptance_criteria": "Check the recorded version.",
                         "required_capabilities": list(capabilities),
                     }, "inputs": list(inputs)})["issue"]["id"]
@@ -145,8 +148,8 @@ def propose_run(server, *, inputs=(), capabilities=("work.read",)):
     return {"run_id": str(uuid4()), "offer_id": work, "squad_id": squad_id}
 
 
-def preview_run(server, *, inputs=(), capabilities=("work.read",), output=None):
-    run = propose_run(server, inputs=inputs, capabilities=capabilities)
+def preview_run(server, *, inputs=(), capabilities=("work.read",), output=None, direction=None):
+    run = propose_run(server, inputs=inputs, capabilities=capabilities, direction=direction)
     if output is not None:
         run["output"] = output
     preview = _request(server, "POST", _ROUTE + "/preview", body=run)
@@ -155,8 +158,8 @@ def preview_run(server, *, inputs=(), capabilities=("work.read",), output=None):
     return {**run, "token": preview["token"], "confirm_external": preview["external"]}, preview
 
 
-def approve(server, *, inputs=()):
-    document, preview = preview_run(server, inputs=inputs)
+def approve(server, *, inputs=(), direction=None):
+    document, preview = preview_run(server, inputs=inputs, direction=direction)
     assert preview["external"] is True
     response = _request(server, "POST", _ROUTE + "/approve", body=document)["run"]
     assert response["id"] == document["run_id"] and response["offer_id"] == document["offer_id"]
@@ -183,9 +186,23 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
         pin = {"reference_id": reference, "sha256": digest}
         observations = {"source_id": str(paths.workspace_id(workspace)), "revision": str(uuid4()),
                         "status": "available", "files": [{**pin, "status": "unchanged"}]}
+        with paths.use_workspace(workspace, strict=True):
+            claim_id, _ = _approved_statement(title="Claim linked to Squad Work")
+            other_id, _ = _approved_statement(title="Unrelated canvas claim", sensitivity="public")
+            with Store() as store:
+                graph = proof_graph.snapshot(store, UUID(claim_id), references=False)
+                node_id = next(node["id"] for node in graph["nodes"] if node["kind"] == "hypothesis")
+                claim, = store.query("human", "SELECT contract_sha256 FROM rm.claims WHERE id = %s", claim_id)
+        draft = {"claim_id": claim_id, "node_id": node_id, "expected_revision": None,
+                 "text": "Review this exact synthetic assumption."}
+        canvas_route = "/api/project-canvas"
         with fixture_workbench(workspace, roles, registry, after_execute=lambda: bool(requests),
                                observations=observations) as server:
-            document = approve(server, inputs=[pin])
+            saved = _request(server, "POST", "/api/proof-drafts", body=draft)["draft"]
+            note = {"claim_id": claim_id, "node_id": node_id, "draft_revision": saved["revision"]}
+            canvas = _request(server, "POST", canvas_route, body={"action": "move", "id": other_id, "x": 12, "y": 34})
+            document = approve(server, inputs=[pin], direction={"proof_note": note})
+            target_route = _PLACEMENT + document["run_id"]
             prior = wait_run(server, document["run_id"], lambda run: run["stage"] == "review")
             original_receipt = prior["steps"][0]["result_sha256"]
             assert original_receipt and len(requests) == 1
@@ -196,6 +213,9 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             assert pending["final_delivery"] is None and pending["accepting_review"] is None
             item, = pending["items"]
             assert item["delivery_sha256"] == original_receipt and item["squad_stage"] == "execute"
+            pending_placement = _request(server, "GET", target_route)
+            assert pending_placement["placement"] == {"status": "unresolved", "reason": "reviewed_delivery_unavailable"}
+            assert pending_placement["proposal"] is None
         with fixture_workbench(workspace, roles, registry, observations=observations) as reopened:
             # No read or mutation triggers the restarted worker.
             assert review_started.wait(10)
@@ -218,9 +238,49 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
                 assert later["predecessor"] == {key: earlier[key] for key in receipt_keys}
             assert new["review"] is None  # The Squad verdict is not a human adoption.
             assert _request(reopened, "GET", _RESULTS + document["run_id"]) == projection
+            placement = _request(reopened, "GET", target_route)
+            assert placement["placement"] == {"status": "candidate", "reason": "recorded_proof_note"}
+            assert placement["delivery"] == projection["final_delivery"]
+            assert placement["accepting_review"] == projection["accepting_review"]
+            assert placement["formal_verification"] == placement["adoption"] == "not_recorded"
+            assert placement["proposal"] == {
+                "kind": "contextual_attachment", "delivery": projection["final_delivery"],
+                "target": {"claim_id": claim_id, "node_id": node_id, **claim},
+                "basis": {"offer_id": document["offer_id"], "run_id": document["run_id"], "proof_note": note},
+            }
+            assert _request(reopened, "GET", target_route) == placement
+            assert _request(reopened, "GET", canvas_route) == canvas
+            observations["files"][0]["sha256"] = "0" * 64
+            changed = _request(reopened, "GET", target_route)
+            assert changed["placement"] == {"status": "needs_recheck", "reason": "input_changed"}
+            assert changed["proposal"] is None and changed["delivery"] == placement["delivery"]
+            observations["files"][0]["sha256"] = digest
+            assert _request(reopened, "GET", target_route) == placement
+            with paths.use_workspace(workspace, strict=True):
+                artifact = paths.object_store() / placement["delivery"]["delivery_sha256"]
+                saved_artifact = artifact.with_suffix(".held-by-test")
+                artifact.rename(saved_artifact)
+                try:
+                    missing = _request(reopened, "GET", target_route)
+                    assert missing["placement"] == {"status": "unresolved", "reason": "delivery_artifact_unavailable"}
+                    assert missing["delivery"] == placement["delivery"] and missing["proposal"] is None
+                finally:
+                    saved_artifact.rename(artifact)
 
         with fixture_workbench(workspace, roles, registry, observations=observations) as restarted:
             assert _request(restarted, "GET", _RESULTS + document["run_id"]) == projection
+            assert _request(restarted, "GET", target_route) == placement
+            _request(restarted, "POST", "/api/proof-drafts", body={
+                **draft, "expected_revision": saved["revision"], "text": "A later draft of the synthetic assumption.",
+            })
+            revised = _request(restarted, "GET", target_route)
+            assert revised["placement"] == {"status": "needs_recheck", "reason": "proof_note_changed"}
+            assert revised["proposal"] is None
+            with paths.use_workspace(workspace, strict=True), Store() as store:
+                store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s)", claim_id, ACTOR, REASON)
+            withdrawn = _request(restarted, "GET", target_route)
+            assert withdrawn["placement"] == {"status": "historical", "reason": "claim_archived"}
+            assert withdrawn["delivery"] == placement["delivery"] and withdrawn["proposal"] is None
 
         assert source.read_bytes() == original
         assert original.decode().strip() not in json.dumps(requests)
@@ -886,6 +946,7 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
         assert _request(server, "GET", _RESULTS + reply["run_id"], status=404) == {
             "error": "agentWork.missing",
         }
+        assert _request(server, "GET", _PLACEMENT + reply["run_id"], status=404) == {"error": "agentWork.missing"}
 
     _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply, final_tasks)
 
@@ -940,6 +1001,10 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
                 assert {item["archived_workspace_id"] for item in items} == {str(paths.workspace_id(workspace))}
                 assert all(item["placement"] == {"status": "historical", "reason": "archived_run"}
                            and item["squad"]["run_id"] == expected["run_id"] for item in items)
+                map_placement = _request(native, "GET", _PLACEMENT + expected["run_id"])
+                assert map_placement["placement"] == {"status": "historical", "reason": "archived_run"}
+                assert map_placement["proposal"] is None
+                assert map_placement["delivery"] == projection["final_delivery"]
 
 
 def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_project, monkeypatch):
