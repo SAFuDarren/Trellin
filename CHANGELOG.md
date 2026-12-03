@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.205
+
+- Parallelize PostgreSQL (2-shard in-repo + compatibility) and Lean (in-repo + `--workers 4` compatibility) release regressions in CI with SHA-pinned Lean 4.19.0 and Mathlib fixture caching and fail-closed Lean PR scope gating.
+
 ## 1.0.204
 
 - Cache Python `pip` and web `pnpm` dependencies in CI workflows, add `pnpm audit --prod` with `i18next` upgraded to `26.3.4`, and warn or fail on unused `pip-audit` exceptions.

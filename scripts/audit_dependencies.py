@@ -108,7 +108,15 @@ def verify_workflow_pins(workflows_dir: Path) -> list[str]:
     files = sorted(path for path in workflows_dir.iterdir() if path.suffix in {".yml", ".yaml"} and path.is_file())
     if not files:
         raise AuditPolicyError(f"No workflow files found under {workflows_dir}.")
+    actions_dir = workflows_dir.parent / "actions"
+    if actions_dir.is_dir():
+        files.extend(
+            sorted(path for path in actions_dir.rglob("*") if path.suffix in {".yml", ".yaml"} and path.is_file())
+        )
     for file in files:
+        label = str(file.relative_to(workflows_dir.parent)) if file.is_relative_to(workflows_dir.parent) else file.name
+        if file.parent == workflows_dir:
+            label = file.name
         for line_number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
             stripped = line.lstrip()
             if stripped.startswith("#"):
@@ -120,7 +128,7 @@ def verify_workflow_pins(workflows_dir: Path) -> list[str]:
             if target.startswith("./"):
                 continue
             if not _PINNED_ACTION.fullmatch(target):
-                violations.append(f"{file.name}:{line_number}: unpinned action reference {target!r}")
+                violations.append(f"{label}:{line_number}: unpinned action reference {target!r}")
     return violations
 
 

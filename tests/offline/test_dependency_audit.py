@@ -59,6 +59,16 @@ def test_workflow_pin_verifier_rejects_floating_tags_and_allows_shas_and_local_p
     assert "bad.yml:2" in violations[0]
     assert "bad.yml:3" in violations[1]
 
+    actions = tmp_path / "actions" / "demo"
+    actions.mkdir(parents=True)
+    (actions / "action.yml").write_text(
+        "runs:\n  using: composite\n  steps:\n    - uses: actions/cache@v6\n",
+        encoding="utf-8",
+    )
+    violations_with_actions = audit.verify_workflow_pins(workflows)
+    assert len(violations_with_actions) == 3
+    assert "actions/demo/action.yml:4" in violations_with_actions[2]
+
 
 def test_audit_cli_detects_synthetic_vulnerability_and_enforces_expiry(tmp_path, capsys):
     audit = _load_audit_module()
