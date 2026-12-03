@@ -191,14 +191,13 @@ def _stream_events(handler, path):
             return
         after = int(cursor)
     streaming = False
-    runtime_version = (
-        handler.server.runtime_updates.version
-        if handler.headers.get("X-RM-Workbench-Updates") == workspace_events.FULL_COVERAGE else None
-    )
+    workbench_updates = handler.headers.get("X-RM-Workbench-Updates") == workspace_events.FULL_COVERAGE
     try:
         with handler.server.open_store() as store:
             with workspace_events.subscribe(
-                store, workspace_id, after, closing=handler.server.closing, runtime_version=runtime_version,
+                store, workspace_id, after, closing=handler.server.closing,
+                runtime_version=handler.server.runtime_updates.version if workbench_updates else None,
+                source_generation=handler.server.source_generation if workbench_updates else None,
             ) as events:
                 handler.close_connection = True
                 streaming = True
@@ -210,6 +209,8 @@ def _stream_events(handler, path):
                         frame = b": heartbeat\n\n"
                     elif event is workspace_events.RUNTIME_CHANGED:
                         frame = b": workbench-runtime-changed\n\n"
+                    elif event is workspace_events.SOURCE_CHANGED:
+                        frame = b": workbench-source-changed\n\n"
                     else:
                         data = json.dumps(event, default=json_default, ensure_ascii=False, separators=(",", ":"))
                         frame = f"id: {event['id']}\nevent: {event['type']}\ndata: {data}\n\n".encode("utf-8")

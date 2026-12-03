@@ -174,9 +174,9 @@ describe("Workspace event frames", () => {
     const signal = vi.fn();
     await readWorkspaceEvents(
       source([
-        enc.encode(": connected\n\n: workbench-runtime-"),
+        enc.encode(": connected\n\n: workbench-source-"),
         enc.encode(
-          "changed\n\n: workbench-runtime-changed extra\n\n: heartbeat\n\n" +
+          "changed\n\n: workbench-source-changed extra\n\n: workbench-runtime-changed\n\n: heartbeat\n\n" +
             frame({ ...change, id: "3", subject: { ...change.subject, id: CLAIM } }) +
             frame({ ...change, id: "4", data: { ...change.data, claim_id: "bad" } }) +
             frame(change),
@@ -187,7 +187,7 @@ describe("Workspace event frames", () => {
       receive,
       signal,
     );
-    expect(signal.mock.calls).toEqual([["connected"], ["runtime-changed"], ["heartbeat"]]);
+    expect(signal.mock.calls).toEqual([["connected"], ["source-changed"], ["runtime-changed"], ["heartbeat"]]);
     expect(receive.mock.calls).toEqual([
       [[{ id: "2", refresh: { kind: "change", area: "activity", claimId: CLAIM } }]],
     ]);

@@ -115,8 +115,8 @@ export function WorkspaceEventFeed({
             },
             (kind) => {
               activity();
-              if (comprehensive && kind === "runtime-changed") {
-                refreshes.push({ kind: "runtime" });
+              if (comprehensive && (kind === "runtime-changed" || kind === "source-changed")) {
+                refreshes.push({ kind: kind === "source-changed" ? "source" : "runtime" });
                 refresh ??= setTimeout(apply, REFRESH_MS);
               }
             },

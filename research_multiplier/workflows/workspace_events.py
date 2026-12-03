@@ -13,6 +13,7 @@ _HEARTBEAT_SECONDS = 10
 _WAIT_SECONDS = 1
 FULL_COVERAGE = "workspace-writes-v1"
 RUNTIME_CHANGED = object()
+SOURCE_CHANGED = object()
 
 
 class WorkspaceEventError(ValueError):
@@ -90,8 +91,11 @@ def _envelope(row):
     }
 
 
-def _events(store, workspace_id, cursor, wait, closing, runtime_version):
+def _events(store, workspace_id, cursor, wait, closing, runtime_version, source_generation):
     last_runtime = None
+    # On each connection reconcile the first published observation, including
+    # a change missed while disconnected. Zero means no observation yet.
+    last_source = 0
     next_heartbeat = monotonic() + _HEARTBEAT_SECONDS
     while not closing.is_set():
         rows = store.query("human", "SELECT * FROM rm.read_workspace_events(%s,%s,%s)",
@@ -110,6 +114,12 @@ def _events(store, workspace_id, cursor, wait, closing, runtime_version):
                 last_runtime = observed
                 yield RUNTIME_CHANGED
                 next_heartbeat = monotonic() + _HEARTBEAT_SECONDS
+        if source_generation is not None and not closing.is_set():
+            generation = source_generation()
+            if generation != last_source:
+                last_source = generation
+                yield SOURCE_CHANGED
+                next_heartbeat = monotonic() + _HEARTBEAT_SECONDS
         remaining = next_heartbeat - monotonic()
         if remaining <= 0 and not closing.is_set():
             yield None
@@ -121,7 +131,7 @@ def _events(store, workspace_id, cursor, wait, closing, runtime_version):
 
 
 @contextmanager
-def subscribe(store, workspace_id, after, *, closing, runtime_version=None):
+def subscribe(store, workspace_id, after, *, closing, runtime_version=None, source_generation=None):
     """Validate the stream before headers, then replay in order and follow commits."""
     if store.workspace_id is None or workspace_id != store.workspace_id:
         raise WorkspaceEventError("events.not_found")
@@ -137,9 +147,9 @@ def subscribe(store, workspace_id, after, *, closing, runtime_version=None):
                 cursor = latest
             if cursor > latest:
                 raise WorkspaceEventError("events.invalid_cursor")
-            if runtime_version is not None and not _complete(store):
-                runtime_version = None
-            yield _events(store, workspace_id, cursor, wait, closing, runtime_version)
+            if (runtime_version is not None or source_generation is not None) and not _complete(store):
+                runtime_version = source_generation = None
+            yield _events(store, workspace_id, cursor, wait, closing, runtime_version, source_generation)
     except DatabaseOperationError as error:
         code = {"22023": "events.invalid_cursor", "42501": "events.identity_required"}.get(error.state)
         if code:

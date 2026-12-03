@@ -25,10 +25,10 @@ const CHANGED_AREAS = [
   "workspace",
 ] as const;
 type ChangedArea = (typeof CHANGED_AREAS)[number];
-export type WorkspaceStreamSignal = "connected" | "heartbeat" | "runtime-changed";
+export type WorkspaceStreamSignal = "connected" | "heartbeat" | "runtime-changed" | "source-changed";
 export type WorkspaceRefresh =
   | { kind: "claim" | "basis" | "proof" | "proof-result" | "job" | "evidence"; claimId: string }
-  | { kind: "library" | "basis-item" | "recheck" | "runtime" | "agent-work" }
+  | { kind: "library" | "basis-item" | "recheck" | "runtime" | "source" | "agent-work" }
   | { kind: "squad"; offerId: string; runId: string }
   | { kind: "change"; area: ChangedArea; claimId?: string };
 type WorkspaceEvent = { id: string; refresh?: WorkspaceRefresh };
@@ -86,6 +86,7 @@ function assembleFrames(onSignal?: (signal: WorkspaceStreamSignal) => void) {
       if (line === ": connected") onSignal?.("connected");
       else if (line === ": heartbeat") onSignal?.("heartbeat");
       else if (line === ": workbench-runtime-changed") onSignal?.("runtime-changed");
+      else if (line === ": workbench-source-changed") onSignal?.("source-changed");
       const colon = line.indexOf(":");
       if (colon <= 0) continue;
       const field = line.slice(0, colon);

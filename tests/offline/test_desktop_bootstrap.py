@@ -1,6 +1,7 @@
 """Verify Trellin's startup protocol and child-process lifetime."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import HTTPConnection
 from io import BytesIO, StringIO
@@ -19,9 +20,11 @@ import pytest
 from research_multiplier.storage import credentials, paths
 from research_multiplier.storage.postgres import DatabaseOperationError
 from research_multiplier.workbench import desktop
+from research_multiplier.workbench.runtime_updates import RuntimeUpdates
 from research_multiplier.workbench.server import _MissingSchema
-from research_multiplier.workflows import desktop_library, desktop_source, desktop_workspace
+from research_multiplier.workflows import desktop_library, desktop_source, desktop_workspace, workspace_events
 from research_multiplier.workflows.desktop_library import LibraryError
+from tests.offline.test_workspace_events import EventStore
 
 
 pytestmark = pytest.mark.offline
@@ -374,6 +377,117 @@ def test_linked_source_observation_tracks_native_session_and_recovers_closed_edi
     assert opened == {(approved_root_inode, paper.name)}
     assert observation_library.list_source_references(str(project))["references"] == [tracked]
     assert paper.read_bytes() == saved_offline and paper.stat().st_mode & 0o777 == 0o640
+
+
+def test_native_source_changes_refresh_only_pinned_offer_states(monkeypatch, observation_library, tmp_path):
+    source = tmp_path / "linked"
+    source.mkdir()
+    paper, other = source / "paper.md", source / "notes.md"
+    for path in (paper, other):
+        path.write_bytes(b"Accepted input")
+    project = paths.workspace_id(observation_library.open_folder(source))
+    revision = observation_library.source_info(str(project))["revision"]
+    offers = []
+    for path in (paper, other):
+        ref = observation_library.track_source_reference(str(project), path.name, expected_revision=revision)["reference"]
+        pin = {"reference_id": ref["id"], "sha256": ref["sha256"], "source_id": str(project)}
+        offers.append({"id": uuid4(), "inputs": [pin], "created_at": datetime.now(timezone.utc)})
+
+    # Only database rows and the unrelated runtime clock are fixtures. The native
+    # observer, authenticated stream and Work read projection run normally.
+    class OfferStore(EventStore):
+        workspace_id = project
+
+        def query(self, role, statement, *args):
+            if "rm.read_research_offers" in statement:
+                assert role == "human" and args == (project, None)
+                return offers
+            return super().query(role, statement, *args)
+
+    store = OfferStore(complete=True, wait=sleep)
+    monkeypatch.setattr(desktop.WorkbenchServer, "open_store", lambda self: nullcontext(store))
+    startup_read = desktop.WorkbenchServer.read
+
+    def read(server, action, *args):
+        if action is desktop._check_schema:
+            return startup_read(server, action)
+        return action(store, *args)
+
+    monkeypatch.setattr(desktop.WorkbenchServer, "read", read)
+    monkeypatch.setattr(RuntimeUpdates, "version", lambda *_: 1)
+    monkeypatch.setattr(workspace_events, "_HEARTBEAT_SECONDS", 0.2)
+
+    def states(port, session):
+        status, body = _request(port, f"/api/v1/workspaces/{project}/research-issues", session)
+        assert status == 200
+        return [(row["id"], row["input_status"]) for row in json.loads(body)["items"]]
+
+    pinned, unaffected = (str(row["id"]) for row in offers)
+    ready = [(pinned, "ready"), (unaffected, "ready")]
+    stale = [(pinned, "needs_recheck"), (unaffected, "ready")]
+
+    @contextmanager
+    def stream(port, session, *, private=True):
+        connection = HTTPConnection("127.0.0.1", port, timeout=5)
+        headers = {"X-RM-Session": session, "Last-Event-ID": "0"}
+        if private:
+            headers["X-RM-Workbench-Updates"] = workspace_events.FULL_COVERAGE
+        try:
+            connection.request("GET", f"/api/v1/workspaces/{project}/events", headers=headers)
+            with connection.getresponse() as response:
+                assert response.status == 200
+
+                def control():
+                    line = response.readline()
+                    assert response.readline() == b"\n"
+                    return line
+
+                assert control() == b": connected\n"
+                if private:
+                    assert control() == b": workbench-runtime-changed\n"
+                yield control
+        finally:
+            connection.close()
+
+    def next_source(control):
+        deadline = monotonic() + 5
+        while (line := control()) == b": heartbeat\n":
+            assert monotonic() < deadline, "No source change reached the Work stream"
+        assert line == b": workbench-source-changed\n"
+
+    with _desktop_http_session(project) as (port, session), stream(port, session) as control:
+        next_source(control)
+        assert states(port, session) == ready
+        assert control() == b": heartbeat\n"
+        staging = source / "save.tmp"
+        staging.write_bytes(b"Replaced atomically")
+        staging.replace(paper)
+        next_source(control)
+        assert states(port, session) == stale
+        assert control() == b": heartbeat\n"
+        with stream(port, session, private=False) as public:
+            assert public() == b": heartbeat\n"
+        with stream(port, session) as reconnected:
+            next_source(reconnected)
+            assert states(port, session) == stale
+
+    # The first Work read on reopen can finish before any observations exist.
+    staging.write_bytes(b"Accepted input")
+    staging.replace(paper)
+    start = Event()
+    observe = desktop.SourceObserver._run
+
+    def delayed_observe(observer):
+        if start.wait(5):
+            observe(observer)
+
+    monkeypatch.setattr(desktop.SourceObserver, "_run", delayed_observe)
+    with _desktop_http_session(project) as (port, new_session), stream(port, new_session) as control:
+        assert _request(port, f"/api/v1/workspaces/{project}/events", session)[0] == 401
+        assert states(port, new_session) == [(pinned, "source_unavailable"), (unaffected, "source_unavailable")]
+        start.set()
+        next_source(control)
+        assert states(port, new_session) == ready
 
 
 def test_unlinked_native_workbench_reports_inactive_source_observation(observation_library):
