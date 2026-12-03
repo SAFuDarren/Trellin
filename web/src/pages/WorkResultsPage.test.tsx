@@ -1,8 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { LEAN_TYPE, SEARCH_SCOPE, resultReviewMetadata } from "../../e2e/work-results-fixture";
-import type { EvidenceDetail, EvidenceReceipt } from "../api/workResults";
+import {
+  DELIVERY_PREVIEW,
+  LEAN_TYPE,
+  PIN,
+  PROPOSAL_DIGEST,
+  REVIEWED_DELIVERY,
+  RUN,
+  SEARCH_SCOPE,
+  TARGET_LINK,
+  WORKSPACE,
+  decidedPreview,
+  placedDelivery,
+  recordedPlacement,
+  resultReviewMetadata,
+} from "../../e2e/work-results-fixture";
+import type { DeliveryPlacementReceipt, DeliveryPreview, EvidenceDetail, EvidenceReceipt } from "../api/workResults";
 import "../i18n";
 import en from "../i18n/en.json";
 import { WorkResultsPage } from "./WorkResultsPage";
@@ -192,4 +206,178 @@ it.each([
   expect((await screen.findByRole("alert")).textContent).toBe(message);
   expect(screen.queryByText(LEAN_TYPE)).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+function openDeliveryLedger({
+  preview,
+  post,
+  saved = () => undefined,
+}: {
+  preview: (session: string | null) => DeliveryPreview;
+  post: (body: Parameters<typeof recordedPlacement>[0]) => Response | Promise<Response>;
+  saved?: () => DeliveryPlacementReceipt | undefined;
+}) {
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    const session = new Headers(init.headers).get("X-RM-Session");
+    const url = new URL(path, "https://fixture.example");
+    const decision = saved();
+    const item = decision ? placedDelivery(decision) : REVIEWED_DELIVERY;
+    if (url.pathname.endsWith("/delivery-placement-decision")) {
+      expect(init.method).toBe("POST");
+      return post(JSON.parse(String(init.body)));
+    }
+    expect(init.method).toBe("GET");
+    if (url.pathname.endsWith("/delivery-placement-preview")) {
+      expect(url.searchParams.get("run")).toBe(RUN);
+      return Response.json(preview(session));
+    }
+    if (url.pathname.endsWith("/detail")) return Response.json({ available: true, item });
+    expect(url.pathname).toBe("/api/work-results");
+    return Response.json({
+      available: true,
+      items: [item],
+      counts: { [item.placement.status]: 1 },
+      page: { limit: 25, has_more: false, next_cursor: null },
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const client = new QueryClient();
+  const view = (session: string, workspace: string) => (
+    <QueryClientProvider client={client}>
+      <WorkResultsPage session={session} workspace={workspace} sub="results" />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(view("first-session", WORKSPACE));
+  return { fetch, switchProject: () => rerender(view("second-session", "other-workspace")) };
+}
+
+async function previewDelivery() {
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+  fireEvent.click(await screen.findByRole("button", { name: labels.previewAction }));
+}
+
+it("shows the exact input and target before explicit attach, retries the same lost decision and rereads it on reopen", async () => {
+  let saved: DeliveryPlacementReceipt | undefined;
+  const post = vi.fn((action: Parameters<typeof recordedPlacement>[0]) => {
+    if (!saved) {
+      saved = recordedPlacement(action);
+      throw new TypeError("Lost response");
+    }
+    return Response.json({ decision: saved });
+  });
+  const { fetch } = openDeliveryLedger({
+    preview: () => (saved ? decidedPreview(saved) : DELIVERY_PREVIEW),
+    post,
+    saved: () => saved,
+  });
+
+  await previewDelivery();
+  const pins = within(await screen.findByRole("list", { name: labels.pins }));
+  expect(pins.getByText(PIN.source_id)).toBeTruthy();
+  expect(pins.getByText(PIN.reference_id)).toBeTruthy();
+  expect(pins.getByText(PIN.sha256)).toBeTruthy();
+  expect(screen.getByRole("link", { name: labels.openTarget }).getAttribute("href")).toBe(TARGET_LINK);
+  expect(post).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: labels.placementDecision.attach }));
+  expect((await screen.findByRole("alert")).textContent).toBe(labels.errors.decisionUnknown);
+  expect(screen.queryByRole("button", { name: labels.placementDecision.dismiss })).toBeNull();
+  const [request] = post.mock.calls[0]!;
+  expect(request).toEqual({
+    run_id: RUN,
+    action_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    decision: "attach",
+    proposal_sha256: PROPOSAL_DIGEST,
+  });
+  fireEvent.click(screen.getByRole("button", { name: labels.retry }));
+  const receipt = () => screen.findByRole("region", { name: labels.placementDecision.receipt });
+  expect(within(await receipt()).getByText(request.action_id)).toBeTruthy();
+  expect(post.mock.calls).toEqual([[request], [request]]);
+  expect(within(await receipt()).getByText(PROPOSAL_DIGEST)).toBeTruthy();
+
+  const previewReads = () => fetch.mock.calls.filter(([path]) => path.includes("/delivery-placement-preview"));
+  const readsBeforeReopen = previewReads().length;
+  fireEvent.click(screen.getByRole("button", { name: labels.closeDetail }));
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft.*Attached/ }));
+  expect(within(await receipt()).getByText(request.action_id)).toBeTruthy();
+  expect(previewReads().length).toBeGreaterThan(readsBeforeReopen);
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ["research_issue.input_changed", "input_changed"],
+  ["agentWork.stale", "proof_note_changed"],
+] as const)("requires a fresh preview after %s", async (error, reason) => {
+  let stale = false;
+  const post = vi.fn(() => {
+    stale = true;
+    return Response.json({ error }, { status: 409 });
+  });
+  openDeliveryLedger({
+    preview: () =>
+      stale
+        ? { ...DELIVERY_PREVIEW, placement: { status: "needs_recheck", reason }, proposal: null, proposal_sha256: null }
+        : DELIVERY_PREVIEW,
+    post,
+  });
+  await previewDelivery();
+  fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.dismiss }));
+  expect((await screen.findByRole("alert")).textContent).toBe(labels.errors[error]);
+  expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
+  expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: labels.previewAction }));
+  expect(await screen.findByText(labels.reasons[reason])).toBeTruthy();
+  expect(screen.queryByRole("button", { name: labels.placementDecision.dismiss })).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a candidate read-only when its exact signed inputs are unavailable", async () => {
+  const post = vi.fn();
+  openDeliveryLedger({ preview: () => ({ ...DELIVERY_PREVIEW, candidate_inputs: undefined }), post });
+  await previewDelivery();
+  expect(await screen.findByText(labels.placementDecision.unavailable)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
+  expect(screen.queryByRole("button", { name: labels.placementDecision.dismiss })).toBeNull();
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("rejects a changed proof node even when the run and delivery match", async () => {
+  const post = vi.fn();
+  openDeliveryLedger({
+    preview: () => ({
+      ...DELIVERY_PREVIEW,
+      proposal: {
+        ...DELIVERY_PREVIEW.proposal,
+        target: { ...DELIVERY_PREVIEW.proposal.target, node_id: "goal:other" },
+      },
+    }),
+    post,
+  });
+  await previewDelivery();
+  expect((await screen.findByRole("alert")).textContent).toBe(labels.errors["results.record_changed"]);
+  expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("does not carry decision controls or late receipts into a different Workspace session", async () => {
+  let finish: (value: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const post = vi.fn<(body: Parameters<typeof recordedPlacement>[0]) => Promise<Response>>(() => pending);
+  const { switchProject } = openDeliveryLedger({
+    preview: (session) =>
+      session === "first-session" ? DELIVERY_PREVIEW : { ...DELIVERY_PREVIEW, proposal_sha256: null },
+    post,
+  });
+  await previewDelivery();
+  fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.attach }));
+  expect(await screen.findByText(labels.placementDecision.recording)).toBeTruthy();
+  switchProject();
+  await previewDelivery();
+  expect(await screen.findByText(labels.placementDecision.unavailable)).toBeTruthy();
+  await act(async () => finish(Response.json({ decision: recordedPlacement(post.mock.calls[0]![0]) })));
+  expect(screen.queryByRole("region", { name: labels.placementDecision.receipt })).toBeNull();
+  expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
 });

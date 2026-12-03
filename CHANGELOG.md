@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.208
+
+- Attach or dismiss an exactly reviewed Squad delivery from its Work Results preview, with a durable placement receipt.
+
 ## 1.0.207
 
 - Explore frozen Lean statements, prerequisites and exact proof receipts in the read-only Learning view.

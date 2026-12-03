@@ -4,14 +4,18 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import {
   deliveryKey,
+  deliveryPlacementCandidate,
   evidenceKey,
   useDeliveries,
+  useDeliveryPlacementDecision,
   useDeliveryPlacementPreview,
   useDeliveryResult,
   useEvidencePlacementPreview,
   useEvidenceResult,
   useEvidenceResults,
   useWorkOffers,
+  type DeliveryPlacementChoice,
+  type DeliveryPreview as DeliveryPreviewResult,
   type DeliveryResult,
   type EvidenceReceipt,
   type Offer,
@@ -307,10 +311,10 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
   const record = query.data?.item ?? selected;
+  const recordedDecision = record.placement_decision ?? selected.placement_decision;
   const placement = record.placement_decision ? record.placement : selected.placement;
-  const target = (record.placement_decision ?? selected.placement_decision)?.target;
   const canPreview = Boolean(
-    selected.placement_decision || (selected.squad && ["execute", "rework"].includes(selected.squad.stage)),
+    recordedDecision || (selected.squad && ["execute", "rework"].includes(selected.squad.stage)),
   );
   const status = deliveryPlacement({ ...selected, placement });
   return (
@@ -330,7 +334,7 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
       />
       {query.isPending ? (
         <p role="status">{t("common.loading")}</p>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <Fault error={query.error} fallback="detail" retry={() => void query.refetch()} />
       ) : !query.data ? (
         <p>{t("workResults.unavailable")}</p>
@@ -349,20 +353,16 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
               ["predecessor", code((record.predecessor ?? selected.predecessor)?.task_id)],
               ["predecessorGeneration", (record.predecessor ?? selected.predecessor)?.generation],
               ["predecessorDigest", code((record.predecessor ?? selected.predecessor)?.delivery_sha256)],
-              ["targetClaim", code(target?.claim_id)],
-              ["targetNode", code(target?.node_id)],
-              ["claimDigest", code(target?.contract_sha256)],
             ]}
           />
           <div className="work-results-links">
             {query.data.taskAvailable && <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>}
-            {target && (status === "attached" || status === "dismissed") && (
-              <a href={workbenchHref({ claimId: target.claim_id, nodeId: target.node_id })}>
-                {t("workResults.openTarget")}
-              </a>
-            )}
           </div>
-          {canPreview ? <DeliveryPreview {...scope} selected={selected} /> : <p>{t("workResults.noRunContext")}</p>}
+          {canPreview ? (
+            <DeliveryPreview {...scope} selected={{ ...selected, placement_decision: recordedDecision }} />
+          ) : (
+            <p>{t("workResults.noRunContext")}</p>
+          )}
         </>
       )}
     </>
@@ -558,12 +558,12 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
   );
 }
 
-function PreviewFrame({ children }: { children: ReactNode }) {
+function PreviewFrame({ children, note = "workResults.previewNote" }: { children: ReactNode; note?: string }) {
   const { t } = useTranslation();
   return (
     <section className="work-results-subsection work-results-preview">
       <h5>{t("workResults.preview")}</h5>
-      <p className="work-results-muted">{t("workResults.previewNote")}</p>
+      <p className="work-results-muted">{t(note)}</p>
       {children}
     </section>
   );
@@ -596,38 +596,149 @@ function PreviewRead({
   );
 }
 
+function DeliveryPlacementContext({
+  proposal,
+  review,
+  run,
+  inputs,
+}: {
+  proposal: DeliveryPreviewResult["proposal"];
+  review: DeliveryPreviewResult["accepting_review"];
+  run?: DeliveryPreviewResult["run"];
+  inputs?: DeliveryPreviewResult["candidate_inputs"];
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Fields
+        rows={[
+          ["formalVerification", t("workResults.verificationUnrecorded")],
+          ["acceptingReview", code(review?.task_id)],
+          ["reviewDigest", code(review?.delivery_sha256)],
+          ["reviewGeneration", review?.generation],
+          ["offer", code(proposal?.basis.offer_id ?? run?.offer_id)],
+          ["squad", code(proposal?.basis.run_id ?? run?.id)],
+          ["noteRevision", code(proposal?.basis.proof_note?.draft_revision)],
+          ["noteNode", code(proposal?.basis.proof_note?.node_id)],
+          ["targetClaim", code(proposal?.target.claim_id)],
+          ["targetNode", code(proposal?.target.node_id)],
+          ["claimDigest", code(proposal?.target.contract_sha256)],
+        ]}
+      />
+      {inputs &&
+        (inputs.length === 0 ? (
+          <p className="work-results-muted">{t("workResults.placementDecision.noInputs")}</p>
+        ) : (
+          <ul className="work-results-pins" aria-label={t("workResults.pins")}>
+            {inputs.map((pin) => (
+              <li key={pin.reference_id}>
+                <Fields
+                  rows={[
+                    ["inputSource", code(pin.source_id)],
+                    ["inputReference", code(pin.reference_id)],
+                    ["inputDigest", code(pin.sha256)],
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
+        ))}
+      {proposal && (
+        <a href={workbenchHref({ claimId: proposal.target.claim_id, nodeId: proposal.target.node_id })}>
+          {t("workResults.openTarget")}
+        </a>
+      )}
+    </>
+  );
+}
+
 function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
   const query = useDeliveryPlacementPreview(scope, selected);
-  const { t } = useTranslation();
+  const decision = useDeliveryPlacementDecision(scope, selected);
+  const { t, i18n } = useTranslation();
   const result = query.data;
-  const proposal = result?.proposal;
+  const receipt = decision.data ?? result?.decision;
+  const candidate = deliveryPlacementCandidate(result);
+  const submitted = decision.variables;
+  const error = decision.error;
+  const rejected = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+  const retry = decision.isError && !rejected && submitted ? () => decision.mutate(submitted) : undefined;
+
+  function submit(choice: DeliveryPlacementChoice) {
+    if (!candidate || !decision.isIdle || query.isFetching || query.isError) return;
+    const { basis, proposal_sha256 } = candidate;
+    decision.mutate({
+      basis,
+      request: {
+        run_id: basis.proposal.basis.run_id,
+        action_id: crypto.randomUUID(),
+        decision: choice,
+        proposal_sha256,
+      },
+    });
+  }
+
+  function refresh() {
+    decision.reset();
+    return query.refetch();
+  }
+
+  if (receipt) {
+    const status = receipt.decision === "attach" ? "attached" : "dismissed";
+    return (
+      <section className="work-results-subsection" aria-label={t("workResults.placementDecision.receipt")}>
+        <h5>{t("workResults.placementDecision.receipt")}</h5>
+        {result?.decision && result.placement.status !== status && (
+          <PlacementState status={result.placement.status} reason={result.placement.reason} />
+        )}
+        <Fields
+          rows={[
+            ["placementDecision", placementLabel(t, status)],
+            ["placementAction", code(receipt.action_id)],
+            ["placementDigest", code(receipt.proposal_sha256)],
+            ["placementRecorded", timeText(i18n.language, receipt.recorded_at, true)],
+          ]}
+        />
+        <DeliveryPlacementContext
+          proposal={receipt.basis.proposal}
+          review={receipt.basis.accepting_review}
+          inputs={receipt.basis.inputs}
+        />
+      </section>
+    );
+  }
+
   return (
-    <PreviewFrame>
-      <PreviewRead query={query}>
-        {result && (
+    <PreviewFrame note="workResults.placementDecision.previewNote">
+      <PreviewRead query={{ ...query, refetch: refresh }} disabled={decision.isPending || Boolean(retry)}>
+        {result && !rejected && (
           <>
             <PlacementState status={result.placement.status} reason={result.placement.reason} />
-            <Fields
-              rows={[
-                ["formalVerification", t("workResults.verificationUnrecorded")],
-                ["acceptingReview", code(result.accepting_review?.task_id)],
-                ["reviewDigest", code(result.accepting_review?.delivery_sha256)],
-                ["reviewGeneration", result.accepting_review?.generation],
-                ["offer", code(proposal?.basis.offer_id ?? result.run?.offer_id)],
-                ["squad", code(proposal?.basis.run_id ?? result.run?.id)],
-                ["noteRevision", code(proposal?.basis.proof_note?.draft_revision)],
-                ["noteNode", code(proposal?.basis.proof_note?.node_id)],
-                ["targetClaim", code(proposal?.target.claim_id)],
-                ["targetNode", code(proposal?.target.node_id)],
-                ["claimDigest", code(proposal?.target.contract_sha256)],
-              ]}
+            <DeliveryPlacementContext
+              proposal={result.proposal}
+              review={result.accepting_review}
+              run={result.run}
+              inputs={candidate?.basis.inputs}
             />
-            {proposal && (
-              <a href={workbenchHref({ claimId: proposal.target.claim_id, nodeId: proposal.target.node_id })}>
-                {t("workResults.openTarget")}
-              </a>
+            {candidate && decision.isIdle && (
+              <div className="work-results-placement-actions">
+                <p className="work-results-muted">{t("workResults.placementDecision.explain")}</p>
+                <button type="button" className="button primary-button" onClick={() => submit("attach")}>
+                  {t("workResults.placementDecision.attach")}
+                </button>
+                <button type="button" className="button" onClick={() => submit("dismiss")}>
+                  {t("workResults.placementDecision.dismiss")}
+                </button>
+              </div>
+            )}
+            {result.proposal && !candidate && (
+              <p className="work-results-muted">{t("workResults.placementDecision.unavailable")}</p>
             )}
           </>
+        )}
+        {decision.isPending && <p role="status">{t("workResults.placementDecision.recording")}</p>}
+        {decision.isError && (
+          <Fault error={error} fallback={rejected ? "decisionRejected" : "decisionUnknown"} retry={retry} />
         )}
       </PreviewRead>
     </PreviewFrame>

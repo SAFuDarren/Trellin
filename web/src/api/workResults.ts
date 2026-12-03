@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./client";
 
 export type ResultsScope = { session: string; workspace?: string };
@@ -124,23 +124,51 @@ type EvidencePreview = {
   proposal: (Target & { offer_id: string; evidence_id: string }) | null;
 };
 
-type DeliveryPreview = {
+type DeliveryProposal = {
+  kind: "contextual_attachment";
+  target: Target;
+  delivery: DeliveryReceipt;
+  basis: { offer_id: string; run_id: string; proof_note: ProofNote | null };
+};
+
+type DeliveryPlacementBasis = {
+  proposal: DeliveryProposal;
+  accepting_review: DeliveryReceipt;
+  inputs: InputPin[];
+};
+
+export type DeliveryPlacementChoice = "attach" | "dismiss";
+
+type DeliveryPlacementAction = {
+  run_id: string;
+  action_id: string;
+  decision: DeliveryPlacementChoice;
+  proposal_sha256: string;
+};
+
+export type DeliveryPlacementReceipt = DeliveryPlacementAction & {
+  claim_id: string;
+  recorded_at: string;
+  basis: DeliveryPlacementBasis;
+};
+
+export type DeliveryPreview = {
   available: boolean;
   run: { id: string; offer_id: string } | null;
   delivery: DeliveryReceipt | null;
   accepting_review: DeliveryReceipt | null;
   placement: Placement;
-  proposal: {
-    target: Target;
-    delivery: DeliveryReceipt;
-    basis: { offer_id: string; run_id: string; proof_note: ProofNote | null };
-  } | null;
+  proposal: DeliveryProposal | null;
+  proposal_sha256?: string | null;
+  candidate_inputs?: InputPin[];
+  decision?: DeliveryPlacementReceipt | null;
   formal_verification: string;
   adoption: string;
 };
 
 const ROOT = "/api/work-results";
 const PAGE_SIZE = 25;
+const SHA256 = /^[0-9a-f]{64}$/;
 const queryScope = ({ session, workspace }: ResultsScope) => ["work-results", session, workspace];
 const params = (values: Record<string, string>) => "?" + new URLSearchParams(values).toString();
 const exact = () => new ApiError(409, "results.record_changed");
@@ -150,6 +178,80 @@ function sameDelivery(expected: DeliveryReceipt, received?: DeliveryReceipt | nu
     received?.task_id === expected.task_id &&
     received.generation === expected.generation &&
     received.delivery_sha256 === expected.delivery_sha256
+  );
+}
+
+function sameTarget(expected: Target, received: Target) {
+  return (
+    expected.node_id === received.node_id &&
+    expected.claim_id === received.claim_id &&
+    expected.contract_sha256 === received.contract_sha256
+  );
+}
+
+function sameProofNote(expected: ProofNote | null, received: ProofNote | null) {
+  if (!expected || !received) return expected === received;
+  return (
+    expected.claim_id === received.claim_id &&
+    expected.node_id === received.node_id &&
+    expected.draft_revision === received.draft_revision
+  );
+}
+
+function samePlacementBasis(expected: DeliveryPlacementBasis, received: DeliveryPlacementBasis) {
+  const { proposal, inputs, accepting_review } = received;
+  return (
+    proposal.kind === expected.proposal.kind &&
+    sameTarget(expected.proposal.target, proposal.target) &&
+    sameDelivery(expected.proposal.delivery, proposal.delivery) &&
+    proposal.basis.run_id === expected.proposal.basis.run_id &&
+    proposal.basis.offer_id === expected.proposal.basis.offer_id &&
+    sameProofNote(expected.proposal.basis.proof_note, proposal.basis.proof_note) &&
+    sameDelivery(expected.accepting_review, accepting_review) &&
+    inputs.length === expected.inputs.length &&
+    expected.inputs.every((pin, index) => {
+      const receivedPin = inputs[index];
+      return (
+        pin.reference_id === receivedPin?.reference_id &&
+        pin.source_id === receivedPin.source_id &&
+        pin.sha256 === receivedPin.sha256
+      );
+    })
+  );
+}
+
+function matchesDeliveryProposal(
+  proposal: DeliveryProposal,
+  selected: DeliveryResult,
+  run: NonNullable<DeliveryPreview["run"]>,
+) {
+  const note = proposal.basis.proof_note;
+  return (
+    proposal.kind === "contextual_attachment" &&
+    SHA256.test(proposal.target.contract_sha256) &&
+    sameDelivery(selected, proposal.delivery) &&
+    proposal.basis.run_id === run.id &&
+    proposal.basis.offer_id === run.offer_id &&
+    proposal.target.node_id === (note?.node_id ?? `goal:${proposal.target.claim_id}`) &&
+    (!note || note.claim_id === proposal.target.claim_id)
+  );
+}
+
+function matchesDeliveryPlacement(
+  receipt: DeliveryPlacementReceipt,
+  selected: DeliveryResult,
+  run: NonNullable<DeliveryPreview["run"]>,
+) {
+  const known = selected.placement_decision;
+  return (
+    receipt.run_id === run.id &&
+    receipt.claim_id === receipt.basis.proposal.target.claim_id &&
+    matchesDeliveryProposal(receipt.basis.proposal, selected, run) &&
+    (!known ||
+      (known.run_id === receipt.run_id &&
+        known.action_id === receipt.action_id &&
+        known.decision === receipt.decision &&
+        sameTarget(known.target, receipt.basis.proposal.target)))
   );
 }
 
@@ -260,7 +362,7 @@ export function useDeliveryPlacementPreview(scope: ResultsScope, selected: Deliv
   const run = selected.squad?.run_id ?? selected.placement_decision?.run_id;
   const offer = selected.squad?.offer_id;
   return useQuery({
-    queryKey: [...queryScope(scope), "delivery-preview", deliveryKey(selected), run],
+    queryKey: [...queryScope(scope), "delivery-preview", deliveryKey(selected), run, offer],
     queryFn: async ({ signal }) => {
       if (!run) throw exact();
       const preview = await api<DeliveryPreview>(
@@ -269,7 +371,7 @@ export function useDeliveryPlacementPreview(scope: ResultsScope, selected: Deliv
         { signal },
       );
       if (!preview.available) return preview;
-      const { delivery, proposal } = preview;
+      const { delivery, proposal, decision } = preview;
       if (
         preview.run?.id !== run ||
         (offer && preview.run.offer_id !== offer) ||
@@ -278,16 +380,67 @@ export function useDeliveryPlacementPreview(scope: ResultsScope, selected: Deliv
           (preview.placement.status !== "candidate" ||
             !preview.accepting_review ||
             !sameDelivery(selected, delivery) ||
-            !sameDelivery(selected, proposal.delivery) ||
-            proposal.basis.run_id !== run ||
-            proposal.basis.offer_id !== preview.run.offer_id))
+            !matchesDeliveryProposal(proposal, selected, preview.run))) ||
+        (selected.placement_decision && !decision) ||
+        (decision && !matchesDeliveryPlacement(decision, selected, preview.run))
       )
         throw exact();
       return preview;
     },
-    enabled: false,
+    enabled: Boolean(selected.placement_decision),
+    refetchOnMount: "always",
     retry: false,
     gcTime: 0,
+  });
+}
+
+export function deliveryPlacementCandidate(preview: DeliveryPreview | undefined) {
+  if (
+    !preview?.available ||
+    preview.placement.status !== "candidate" ||
+    !preview.proposal ||
+    !preview.accepting_review ||
+    preview.decision ||
+    !preview.proposal_sha256 ||
+    !SHA256.test(preview.proposal_sha256) ||
+    !Array.isArray(preview.candidate_inputs) ||
+    !preview.candidate_inputs.every((pin) => pin?.source_id && pin.reference_id && SHA256.test(pin.sha256))
+  )
+    return null;
+  return {
+    proposal_sha256: preview.proposal_sha256,
+    basis: { proposal: preview.proposal, accepting_review: preview.accepting_review, inputs: preview.candidate_inputs },
+  };
+}
+
+export function useDeliveryPlacementDecision(scope: ResultsScope, selected: DeliveryResult) {
+  const client = useQueryClient();
+  const run = selected.squad?.run_id ?? selected.placement_decision?.run_id;
+  return useMutation({
+    mutationFn: async ({ request, basis }: { request: DeliveryPlacementAction; basis: DeliveryPlacementBasis }) => {
+      const { decision } = await api<{ decision: DeliveryPlacementReceipt }>(
+        scope.session,
+        ROOT + "/delivery-placement-decision",
+        { data: request },
+      );
+      if (
+        decision.run_id !== request.run_id ||
+        decision.claim_id !== basis.proposal.target.claim_id ||
+        decision.action_id !== request.action_id ||
+        decision.decision !== request.decision ||
+        decision.proposal_sha256 !== request.proposal_sha256 ||
+        !samePlacementBasis(basis, decision.basis)
+      )
+        throw new ApiError(200, "results.record_changed");
+      return decision;
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: [...queryScope(scope), "", "pages"] });
+      void client.invalidateQueries({
+        queryKey: [...queryScope(scope), "delivery-detail", deliveryKey(selected), run],
+      });
+    },
+    retry: false,
   });
 }
 

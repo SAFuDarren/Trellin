@@ -315,6 +315,7 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             pending_placement = _request(server, "GET", target_route)
             assert pending_placement["placement"] == {"status": "unresolved", "reason": "reviewed_delivery_unavailable"}
             assert pending_placement["proposal"] is None
+            assert pending_placement["proposal_sha256"] is None and "candidate_inputs" not in pending_placement
         with fixture_workbench(workspace, roles, registry, observations=observations) as reopened:
             # No read or mutation triggers the restarted worker.
             assert review_started.wait(10)
@@ -347,12 +348,20 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
                 "target": {"claim_id": claim_id, "node_id": node_id, **claim},
                 "basis": {"offer_id": document["offer_id"], "run_id": document["run_id"], "proof_note": note},
             }
+            assert placement["candidate_inputs"] == [{**pin, "source_id": observations["source_id"]}]
+            assert placement["decision"] is None
             assert _request(reopened, "GET", target_route) == placement
             assert _request(reopened, "GET", canvas_route) == canvas
+            adoption = {
+                "run_id": document["run_id"], "action_id": str(uuid4()), "decision": "attach",
+                "proposal_sha256": placement["proposal_sha256"],
+            }
             observations["files"][0]["sha256"] = "0" * 64
             changed = _request(reopened, "GET", target_route)
             assert changed["placement"] == {"status": "needs_recheck", "reason": "input_changed"}
             assert changed["proposal"] is None and changed["delivery"] == placement["delivery"]
+            assert changed["proposal_sha256"] is None and "candidate_inputs" not in changed
+            assert _request(reopened, "POST", _DECISION, body=adoption, status=409)["error"] == "agentWork.stale"
             observations["files"][0]["sha256"] = digest
             assert _request(reopened, "GET", target_route) == placement
             with paths.use_workspace(workspace, strict=True):
@@ -363,13 +372,10 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
                     missing = _request(reopened, "GET", target_route)
                     assert missing["placement"] == {"status": "unresolved", "reason": "delivery_artifact_unavailable"}
                     assert missing["delivery"] == placement["delivery"] and missing["proposal"] is None
+                    assert missing["proposal_sha256"] is None and "candidate_inputs" not in missing
                 finally:
                     saved_artifact.rename(artifact)
 
-            adoption = {
-                "run_id": document["run_id"], "action_id": str(uuid4()), "decision": "attach",
-                "proposal_sha256": placement["proposal_sha256"],
-            }
             # A watcher snapshot can lag a save. Check the selected reference directly before signing.
             observer = reopened.source_observer
             observer.verified_inputs = lambda _: {**observations, "files": [{**pin, "status": "changed", "sha256": "0" * 64}]}
@@ -380,7 +386,7 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             accepted_placement = _request(reopened, "POST", _DECISION, body=adoption)["decision"]
             assert accepted_placement["basis"]["proposal"] == placement["proposal"]
             assert accepted_placement["basis"]["accepting_review"] == placement["accepting_review"]
-            assert accepted_placement["basis"]["inputs"] == [{**pin, "source_id": observations["source_id"]}]
+            assert accepted_placement["basis"]["inputs"] == placement["candidate_inputs"]
             assert _request(reopened, "POST", _DECISION, body=adoption)["decision"] == accepted_placement
             _request(reopened, "POST", _DECISION, body={**adoption, "decision": "dismiss"}, status=409)
             assert _request(reopened, "GET", canvas_route) == canvas
@@ -411,6 +417,7 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             assert attached["placement"] == {"status": "attached", "reason": "recorded_proof_note"}
             assert attached["decision"] == accepted_placement
             assert attached["proposal"] is None and attached["proposal_sha256"] is None
+            assert "candidate_inputs" not in attached
             assert attached["formal_verification"] == attached["adoption"] == "not_recorded"
             assert _request(restarted, "GET", _ATTACHMENTS + claim_id)["items"] == [accepted_placement]
             assert _request(restarted, "GET", _ATTACHMENTS + other_id)["items"] == []
@@ -425,6 +432,7 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             revised = _request(restarted, "GET", target_route)
             assert revised["placement"] == {"status": "needs_recheck", "reason": "proof_note_changed"}
             assert revised["proposal"] is None and revised["decision"] == accepted_placement
+            assert revised["proposal_sha256"] is None and "candidate_inputs" not in revised
             with paths.use_workspace(workspace, strict=True), Store() as store:
                 store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s)", claim_id, ACTOR, REASON)
             withdrawn = _request(restarted, "GET", target_route)
@@ -471,6 +479,7 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
             old_preview = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
             assert old_preview["placement"]["status"] == "candidate"
             assert "proposal_sha256" not in old_preview
+            assert "candidate_inputs" not in old_preview
             assert _request(server, "GET", _ATTACHMENTS + claim_id)["available"] is False
             initial = {"run_id": runs[0]["run_id"], "action_id": str(uuid4()), "decision": "attach",
                        "proposal_sha256": "0" * 64}
@@ -482,6 +491,7 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
         with fixture_workbench(workspace, roles, registry) as server:
             first = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
             assert first["proposal"] == old_preview["proposal"]
+            assert first["candidate_inputs"] == []
             assert first["proposal"]["target"]["node_id"] == "goal:" + claim_id
             assert _request(server, "POST", _DECISION, body=initial, status=409)["error"] == "agentWork.stale"
             first_body = {**initial, "proposal_sha256": first["proposal_sha256"]}
@@ -574,6 +584,22 @@ def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_pa
                 assert _request(other, "GET", _ATTACHMENTS + claim_id)["items"] == []
                 _request(other, "GET", _WORK_DETAIL + task_id, status=404)
                 assert _request(other, "GET", _WORK_HISTORY)["counts"] == {"unplaced": 0, "supporting": 0}
+
+        with fixture_workbench(workspace, roles, registry) as server:
+            run = approve(server, direction={"claim_id": other_id, "question": "Can the target be withdrawn?"})
+            wait_run(server, run["run_id"], lambda item: item["state"] == "completed")
+            route = _PLACEMENT + run["run_id"]
+            preview = _request(server, "GET", route)
+            assert preview["proposal"]["target"]["node_id"] == "goal:" + other_id
+            body = {"run_id": run["run_id"], "action_id": str(uuid4()), "decision": "dismiss",
+                    "proposal_sha256": preview["proposal_sha256"]}
+            with paths.use_workspace(workspace, strict=True), Store() as store:
+                store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s)", other_id, ACTOR, REASON)
+            stale = _request(server, "GET", route)
+            assert stale["placement"] == {"status": "historical", "reason": "claim_archived"}
+            assert stale["decision"] is stale["proposal_sha256"] is None
+            assert "candidate_inputs" not in stale
+            assert _request(server, "POST", _DECISION, body=body, status=409)["error"] == "agentWork.stale"
 
 
 def test_squad_stops_after_an_unconfirmed_provider_send(tmp_path, monkeypatch):
