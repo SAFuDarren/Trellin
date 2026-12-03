@@ -150,6 +150,43 @@ def _request(server, method, path, *, body=None, status=200, headers=None, respo
         connection.close()
 
 
+def test_on_device_route_settings_match_the_cli_policy_and_resume(workbench, monkeypatch, capsys):
+    server, claim, statement, _ = workbench
+    profile = "RESEARCH_MULTIPLIER_PRIVATE_LEAN_AUTHOR_"
+    for key, value in {"PROVIDER": "ollama-native", "MODEL": "fixture", "FAMILY": "fixture"}.items():
+        monkeypatch.setenv(profile + key, value)
+    with paths.use_workspace(server.workspace, strict=True), Store() as store:
+        [anchor] = store.query("human", "SELECT packet_id FROM rm.lean_statement_status WHERE id = %s", statement)
+    command = ["--workspace", str(server.workspace), "advance", "propose", "--for-packet", str(anchor["packet_id"]),
+               "--lean-model-rounds", "2", "--lean-route-parallelism", "2", "--lean-route-stall-limit", "1",
+               "--confirm-local"]
+    assert main(command) == 0
+    cli_policy = json.loads(capsys.readouterr().out)
+    [lean, _] = _request(server, "GET", "/api/automation")["templates"]
+    assert any(row["claim_id"] == claim and row.get("local_routes") for row in lean["claims"])
+    view = _request(server, "GET", "/api/proof-task?claim=" + claim)
+    assert view["policy"] is None
+    command = {"claim_id": claim, "token": view["scope"]["token"], "reason": REASON, "model_rounds": 2,
+               "route_parallelism": 2, "route_stall_limit": 1}
+    launches = []
+
+    def start_worker(identifier, connected_model=False, route_slots=1):
+        launches.append((identifier, connected_model, route_slots))
+        return True
+
+    monkeypatch.setattr(server, "_start_worker", start_worker)
+    for _ in range(2):
+        assert _request(server, "POST", "/api/proof-task/start", body=command) == {"policy_id": cli_policy["id"]}
+    persisted = _request(server, "GET", "/api/proof-task?claim=" + claim)["policy"]
+    assert persisted["fingerprint"] == cli_policy["policy_sha256"]
+    assert (persisted["model_rounds"], persisted["route_parallelism"], persisted["route_stall_limit"]) == (2, 2, 1)
+    approved = _request(server, "POST", "/api/automation/approve", body={
+        "policy_id": cli_policy["id"], "fingerprint": cli_policy["policy_sha256"], "reason": REASON,
+    })
+    assert approved["model_rounds"] == 2 and approved["route_parallelism"] == 2 and approved["route_stall_limit"] == 1
+    assert launches == [(cli_policy["id"], False, 2)] * 3
+
+
 def test_workbench_canvas_links_leave_recorded_proof_dependencies_intact(workbench, tmp_path, monkeypatch):
     server, claim, *_ = workbench
     monkeypatch.setattr(server, "project_canvas",

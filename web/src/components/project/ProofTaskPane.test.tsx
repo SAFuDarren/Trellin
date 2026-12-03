@@ -27,7 +27,7 @@ const MODELS = [
   },
 ];
 
-function openTask(external: boolean) {
+function openTask(external: boolean, local = false) {
   const fetch = vi.fn(async (path: string, options?: RequestInit) => {
     if (path === "/api/model-connections") return Response.json({ connections: MODELS });
     if (path === "/api/proof-task/start" && options?.method === "POST") return Response.json({ policy_id: "signed" });
@@ -39,7 +39,7 @@ function openTask(external: boolean) {
         blocker: null,
         can_start: true,
         can_stop: false,
-        local_model_allowed: false,
+        local_model_allowed: local,
         external_model_allowed: external,
         scope: { token: "scope-token", proposition: "True", basis: [], omitted_basis: 0 },
         decisions: [],
@@ -118,4 +118,27 @@ it("does not load or display external models for a private or legacy proof scope
   expect(await screen.findByText(en.proofTask.programOnly)).toBeTruthy();
   expect(screen.queryByRole("button", { name: en.proofTask.modelConnection })).toBeNull();
   expect(fetch).not.toHaveBeenCalledWith("/api/model-connections", expect.anything());
+});
+
+it("bounds on-device route choices by the shared budget and resets consent when settings change", async () => {
+  const { fetch } = openTask(false, true);
+  const rounds = await screen.findByRole("combobox", { name: en.proofTask.modelRounds });
+  const width = () => screen.queryByRole<HTMLSelectElement>("combobox", { name: en.proofTask.routeParallelism });
+  const stall = () => screen.queryByRole<HTMLSelectElement>("combobox", { name: en.proofTask.routeStallLimit });
+  expect(width()).toBeNull();
+  fireEvent.change(rounds, { target: { value: "2" } });
+  expect([...width()!.options].map(({ value }) => value)).toEqual(["1", "2"]);
+  expect(stall()).toBeNull();
+  fireEvent.change(width()!, { target: { value: "2" } });
+  expect(stall()!.value).toBe("3");
+  const consent = screen.getByRole<HTMLInputElement>("checkbox");
+  fireEvent.click(consent);
+  fireEvent.change(stall()!, { target: { value: "1" } });
+  expect(consent.checked).toBe(false);
+  fireEvent.change(rounds, { target: { value: "1" } });
+  expect(width()).toBeNull();
+  expect(stall()).toBeNull();
+  fireEvent.change(rounds, { target: { value: "2" } });
+  expect(width()!.value).toBe("1");
+  expect(fetch).not.toHaveBeenCalledWith("/api/proof-task/start", expect.anything());
 });

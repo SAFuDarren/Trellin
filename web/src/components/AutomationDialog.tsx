@@ -50,12 +50,14 @@ export function AutomationDialog({
   template: initialTemplate,
   proposal,
   onApproved,
+  onProofTask,
   onClose,
 }: {
   session: string;
   template?: AutomationTemplateId;
   proposal?: AutomationReview;
   onApproved: (result: AutomationApproval) => void;
+  onProofTask: (claim: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -155,6 +157,16 @@ export function AutomationDialog({
                       <strong>{claim.title || t("sidebar.untitled")}</strong>
                       {claim.missing && <span>{t(`automation.missing.${claim.missing}`)}</span>}
                     </button>
+                    {claim.local_routes && (
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy}
+                        onClick={() => onProofTask(claim.claim_id)}
+                      >
+                        {t("automation.configureLocalRoutes", { claim: claim.title || t("sidebar.untitled") })}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -168,15 +180,27 @@ export function AutomationDialog({
               <dt>{t("automation.fields.claim")}</dt>
               <dd>{review.claim_title || t("sidebar.untitled")}</dd>
               <dt>{t("automation.fields.what")}</dt>
-              <dd>{t(`automation.templates.${review.template}.summary`)}</dd>
+              <dd>
+                {t(
+                  review.route_parallelism
+                    ? "automation.localRouteName"
+                    : `automation.templates.${review.template}.summary`,
+                )}
+              </dd>
               <dt>{t("automation.fields.when")}</dt>
               <dd>{t(`automation.templates.${review.template}.when`)}</dd>
               <dt>{t("automation.fields.actions")}</dt>
-              <dd>{t(review.template === "lean-reuse" ? "automation.actionsLean" : "automation.actionsObserve")}</dd>
+              <dd>
+                {review.route_parallelism
+                  ? t("proofTask.routeSummary", { width: review.route_parallelism, stall: review.route_stall_limit })
+                  : t(review.template === "lean-reuse" ? "automation.actionsLean" : "automation.actionsObserve")}
+              </dd>
               <dt>{t("automation.fields.models")}</dt>
               <dd>
                 {review.model_rounds
-                  ? t("automation.modelRounds", { count: review.model_rounds })
+                  ? t(review.route_parallelism ? "automation.sharedCalls" : "automation.modelRounds", {
+                      count: review.model_rounds,
+                    })
                   : t("automation.modelsNone")}
               </dd>
               {(review.template === "observe" || Boolean(review.budget_seconds)) && (

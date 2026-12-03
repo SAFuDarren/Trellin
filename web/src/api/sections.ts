@@ -101,7 +101,7 @@ export type Policy = {
     max_rounds?: number;
     budget_seconds?: number;
     lean_model_rounds?: number;
-    lean?: { model_rounds?: number };
+    lean?: { model_rounds?: number; route_parallelism?: number; route_stall_limit?: number; private_model?: object };
   } | null;
   /** #94: the exact proposal fingerprint a researcher approves. */
   policy_sha256?: string;

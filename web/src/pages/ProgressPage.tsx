@@ -17,7 +17,13 @@ function bucket(policy: Policy): (typeof FILTERS)[number] {
   return "active";
 }
 
+function localRoutes(policy: Policy) {
+  const lean = policy.policy?.lean;
+  return lean?.private_model && (lean.route_parallelism ?? 1) > 1 ? lean : undefined;
+}
+
 function templateOf(policy: Policy): AutomationTemplateId {
+  if (localRoutes(policy)) return "lean-reuse";
   return policy.policy?.actions?.length ? "lean-reuse" : "observe";
 }
 
@@ -27,9 +33,11 @@ export function ProgressPage({
   session,
   sub,
   onOpen,
+  onProofTask,
 }: {
   session: string;
   sub: string;
+  onProofTask: (claim: string) => void;
   onOpen: (claimId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -45,6 +53,7 @@ export function ProgressPage({
     setNotice(t(`automation.run.${result.run}`));
   }
 
+  const routes = opened?.proposal && localRoutes(opened.proposal);
   const newButton = (
     <button type="button" className="button primary" onClick={() => setOpened({})}>
       {t("automation.new")}
@@ -135,12 +144,15 @@ export function ProgressPage({
               template: templateOf(opened.proposal),
               metric: opened.proposal.policy?.metric ?? null,
               actions: opened.proposal.policy?.actions ?? null,
-              model_rounds: opened.proposal.policy?.lean_model_rounds ?? 0,
+              model_rounds: routes?.model_rounds ?? opened.proposal.policy?.lean_model_rounds ?? 0,
+              route_parallelism: routes?.route_parallelism,
+              route_stall_limit: routes?.route_stall_limit,
               budget_seconds: opened.proposal.policy?.budget_seconds ?? null,
               max_rounds: opened.proposal.policy?.max_rounds ?? null,
             }
           }
           onApproved={approved}
+          onProofTask={onProofTask}
           onClose={() => setOpened(null)}
         />
       )}
@@ -185,7 +197,7 @@ function PolicyCard({
       <header>
         <div className="name">
           <strong>{policy.claim_title || t("sidebar.untitled")}</strong>
-          <span>{t(`automation.templates.${template}.name`)}</span>
+          <span>{t(localRoutes(policy) ? "automation.localRouteName" : `automation.templates.${template}.name`)}</span>
         </div>
         <span className="pill" data-tone={state === "proposed" ? "warn" : undefined}>
           <span className="status-dot" data-tone={state === "active" ? "ok" : state === "proposed" ? "warn" : "none"} />

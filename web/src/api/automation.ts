@@ -7,7 +7,7 @@ export type AutomationMissing = "basis" | "questions" | "lean_statement";
 export type AutomationTemplates = {
   templates: {
     id: AutomationTemplateId;
-    claims: { claim_id: string; title: string | null; missing: AutomationMissing | null }[];
+    claims: { claim_id: string; title: string | null; missing: AutomationMissing | null; local_routes?: boolean }[];
   }[];
 };
 export type AutomationReview = {
@@ -22,6 +22,8 @@ export type AutomationReview = {
   metric: string | null;
   actions: string[] | null;
   model_rounds: number;
+  route_parallelism?: number;
+  route_stall_limit?: number;
   budget_seconds: number | null;
   max_rounds: number | null;
 };

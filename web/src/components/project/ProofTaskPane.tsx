@@ -17,6 +17,8 @@ type AvailableConnection = ModelConnection & PublicModel;
 type StartDetails = {
   token: string;
   model_rounds: number;
+  route_parallelism?: number;
+  route_stall_limit?: number;
   reason: string;
   public_model?: Pick<PublicModel, "id" | "fingerprint">;
   confirm_external?: true;
@@ -59,13 +61,15 @@ function StartTaskForm({
 }) {
   const { t } = useTranslation();
   const [rounds, setRounds] = useState(policy?.model_rounds ?? 0);
+  const [width, setWidth] = useState(policy?.route_parallelism ?? 1);
+  const [stallLimit, setStallLimit] = useState(policy?.route_stall_limit ?? 3);
   const [approvedScope, setApprovedScope] = useState<string | null>(null);
   const [connectionId, setConnectionId] = useState("");
   const chosenConnection = connections.find(({ id }) => id === connectionId);
   const selected = policy?.public_model ?? chosenConnection;
   const model = selected && `${t(`team.providers.${selected.provider}`)} · ${connectionModelLabel(t, selected)}`;
   const blockedSelection = Boolean((requiresExternal || connectionId) && !selected);
-  const authorization = JSON.stringify([token, rounds, selected?.id, selected?.fingerprint]);
+  const authorization = JSON.stringify([token, rounds, width, stallLimit, selected?.id, selected?.fingerprint]);
   const approved = approvedScope === authorization;
 
   function start(event: FormEvent<HTMLFormElement>) {
@@ -78,6 +82,7 @@ function StartTaskForm({
       token,
       model_rounds: rounds,
       reason,
+      ...(width > 1 && { route_parallelism: width, route_stall_limit: stallLimit }),
       ...(selected && { public_model: { id: selected.id, fingerprint: selected.fingerprint }, confirm_external: true }),
     });
   }
@@ -114,6 +119,8 @@ function StartTaskForm({
               if (id === connectionId) return;
               setConnectionId(id);
               setRounds(id ? 1 : 0);
+              setWidth(1);
+              setStallLimit(3);
               setApprovedScope(null);
             }}
           />
@@ -127,13 +134,60 @@ function StartTaskForm({
             value={rounds}
             disabled={pending}
             onChange={(event) => {
-              setRounds(Number(event.target.value));
+              const next = Number(event.target.value);
+              setRounds(next);
+              if (next < width) {
+                setWidth(1);
+                setStallLimit(3);
+              }
               setApprovedScope(null);
             }}
           >
             {(selected ? [1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8]).map((count) => (
               <option key={count} value={count}>
                 {count}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {localModelAllowed && !selected && !requiresExternal && !policy && rounds >= 2 && (
+        <label>
+          {t("proofTask.routeParallelism")}
+          <select
+            value={width}
+            disabled={pending}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              setWidth(next);
+              if (next === 1) setStallLimit(3);
+              setApprovedScope(null);
+            }}
+          >
+            {[1, 2, 3]
+              .filter((value) => value <= rounds)
+              .map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {width > 1 && !policy && (
+        <label>
+          {t("proofTask.routeStallLimit")}
+          <select
+            value={stallLimit}
+            disabled={pending}
+            onChange={(event) => {
+              setStallLimit(Number(event.target.value));
+              setApprovedScope(null);
+            }}
+          >
+            {[1, 2, 3].map((value) => (
+              <option key={value} value={value}>
+                {value}
               </option>
             ))}
           </select>
@@ -222,6 +276,11 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
         {t(stateKey)}
       </p>
       {phaseText && <p className="project-entry-note">{phaseText}</p>}
+      {policy?.route_parallelism && policy.route_parallelism > 1 && (
+        <p className="project-entry-note">
+          {t("proofTask.routeSummary", { width: policy.route_parallelism, stall: policy.route_stall_limit })}
+        </p>
+      )}
       {model && (
         <p className="project-entry-note">
           {t("proofTask.selectedModel", {
