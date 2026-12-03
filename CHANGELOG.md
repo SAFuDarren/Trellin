@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.201
+
+- Open the exact recorded proof evidence directly from its verified project-map node.
+
 ## 1.0.200
 
 - Inspect the exact Lean check, source fidelity state and scoped literature comparison for a Work result.

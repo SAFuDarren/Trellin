@@ -223,18 +223,21 @@ export function useDeliveryResult(scope: ResultsScope, selected: DeliveryResult)
   });
 }
 
-export function useEvidenceResult(scope: ResultsScope, selected: EvidenceReceipt) {
+export function useEvidenceResult(scope: ResultsScope, selected: EvidenceReceipt | string) {
+  const expected = typeof selected === "string" ? null : selected;
+  const id = typeof selected === "string" ? selected : selected.evidence_id;
   return useQuery({
-    queryKey: [...queryScope(scope), "evidence-detail", evidenceKey(selected)],
+    queryKey: [...queryScope(scope), "evidence-detail", expected ? evidenceKey(expected) : id],
     queryFn: async ({ signal }) => {
-      const detail = await api<EvidenceDetail>(
-        scope.session,
-        ROOT + "/evidence/detail" + params({ evidence: selected.evidence_id }),
-        { signal },
-      );
+      const detail = await api<EvidenceDetail>(scope.session, ROOT + "/evidence/detail" + params({ evidence: id }), {
+        signal,
+      });
       if (!detail.available) return null;
-      if (!detail.receipt || !sameEvidence(selected, detail.receipt)) throw exact();
-      return { ...detail, receipt: detail.receipt };
+      const { receipt } = detail;
+      if (receipt?.evidence_id !== id || (expected && !sameEvidence(expected, receipt))) {
+        throw expected ? exact() : new ApiError(409, "results.evidence_link_mismatch");
+      }
+      return { ...detail, receipt };
     },
     retry: false,
   });

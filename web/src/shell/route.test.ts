@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseRoute, parseWorkbenchAddress, workbenchHref, workbenchSub } from "./route";
+import {
+  evidenceResultHref,
+  parseEvidenceResultId,
+  parseRoute,
+  parseWorkbenchAddress,
+  workbenchHref,
+  workbenchSub,
+} from "./route";
 
 const CLAIM = "11111111-1111-4111-8111-111111111111";
 const NODE = "obligation:55555555-5555-4555-8555-555555555555:2";
@@ -25,5 +32,29 @@ describe("workbench addresses (#274)", () => {
     }
     expect(parseWorkbenchAddress(`claim/${CLAIM}/node`)).toEqual({ claimId: CLAIM });
     expect(workbenchSub({ claimId: CLAIM, nodeId: NODE })).toBe(`claim/${CLAIM}/node/${NODE}`);
+  });
+});
+
+describe("recorded evidence addresses", () => {
+  const evidence = "12345678-abcd-4123-8678-000000000001";
+
+  it("round-trips a single canonical evidence UUID inside Results", () => {
+    const hash = evidenceResultHref(evidence.toUpperCase());
+    expect(hash).toBeDefined();
+    const route = parseRoute(hash!);
+    expect(route.section).toBe("agent-work");
+    expect(parseEvidenceResultId(route.sub)).toBe(evidence);
+  });
+
+  it("rejects empty, malformed, and extra path parts", () => {
+    for (const id of ["", "bad", `${evidence}/extra`, `${evidence}?extra`, evidence + "\n"]) {
+      expect(evidenceResultHref(id)).toBeUndefined();
+      expect(parseEvidenceResultId(`results/evidence/${id}`)).toBeNull();
+    }
+    expect(parseEvidenceResultId("results/evidence")).toBeNull();
+    expect(parseEvidenceResultId(`results/${evidence}`)).toBeNull();
+    const broken = parseRoute("#agent-work/results%2Fevidence%2F%E0");
+    expect(broken.sub).toBe("results/evidence/%E0");
+    expect(parseEvidenceResultId(broken.sub)).toBeNull();
   });
 });

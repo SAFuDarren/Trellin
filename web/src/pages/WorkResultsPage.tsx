@@ -20,7 +20,7 @@ import {
   type ResultsScope,
 } from "../api/workResults";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
-import { href, workbenchHref } from "../shell/route";
+import { EVIDENCE_RESULTS_PATH, href, parseEvidenceResultId, workbenchHref } from "../shell/route";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
 
@@ -84,7 +84,8 @@ function Unavailable() {
 export function WorkResultsPage({ session, sub, workspace }: ResultsScope & { sub: string }) {
   const { t } = useTranslation();
   const scopeKey = JSON.stringify([session, workspace]);
-  const showingEvidence = sub === `${ROOT}/evidence`;
+  const directEvidence = sub.startsWith(`${EVIDENCE_RESULTS_PATH}/`);
+  const showingEvidence = directEvidence || sub === EVIDENCE_RESULTS_PATH;
   return (
     <SectionLayout space="work" title={t("spaces.entries.results")} groups={[]}>
       <PageHead title={t("spaces.entries.results")} />
@@ -92,16 +93,41 @@ export function WorkResultsPage({ session, sub, workspace }: ResultsScope & { su
         <a href={href("agent-work", ROOT)} aria-current={!showingEvidence ? "page" : undefined}>
           {t("workResults.deliveries")}
         </a>
-        <a href={href("agent-work", `${ROOT}/evidence`)} aria-current={showingEvidence ? "page" : undefined}>
+        <a href={href("agent-work", EVIDENCE_RESULTS_PATH)} aria-current={showingEvidence ? "page" : undefined}>
           {t("workResults.evidence")}
         </a>
       </nav>
-      {showingEvidence ? (
+      {directEvidence ? (
+        <DirectEvidence
+          key={JSON.stringify([scopeKey, sub])}
+          session={session}
+          workspace={workspace}
+          evidenceId={parseEvidenceResultId(sub)}
+        />
+      ) : showingEvidence ? (
         <EvidenceResults key={scopeKey} session={session} workspace={workspace} />
       ) : (
         <DeliveryResults key={scopeKey} session={session} workspace={workspace} />
       )}
     </SectionLayout>
+  );
+}
+
+function DirectEvidence({ evidenceId, ...scope }: ResultsScope & { evidenceId: string | null }) {
+  const { t } = useTranslation();
+  const pane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    pane.current?.focus();
+  }, []);
+  return (
+    <section className="work-results-detail" ref={pane} tabIndex={-1} aria-labelledby="work-results-detail-title">
+      <h3 id="work-results-detail-title">{t("workResults.recordDetail")}</h3>
+      {evidenceId ? (
+        <EvidenceDetail {...scope} selected={evidenceId} />
+      ) : (
+        <p role="alert">{t("workResults.invalidEvidenceLink")}</p>
+      )}
+    </section>
   );
 }
 
@@ -410,10 +436,22 @@ function LiteratureComparison({ literature }: { literature?: ResultLiterature | 
   );
 }
 
-function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: EvidenceReceipt }) {
+function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: EvidenceReceipt | string }) {
   const query = useEvidenceResult(project, selected);
   const { t, i18n } = useTranslation();
-  const receipt = query.data?.receipt ?? selected;
+  const direct = typeof selected === "string";
+  const unavailable =
+    query.isPending || (direct && query.isFetching) ? (
+      <p role="status">{t("common.loading")}</p>
+    ) : query.isError ? (
+      <Fault error={query.error} fallback="detail" retry={() => void query.refetch()} />
+    ) : !query.data ? (
+      <p>{t("workResults.unavailable")}</p>
+    ) : null;
+  // A linked record must be read in this session before any cached detail can appear.
+  if (direct && unavailable) return unavailable;
+  const receipt = query.data?.receipt ?? (direct ? null : selected);
+  if (!receipt) return unavailable;
   const scope = query.data?.frozen_scope;
   const check = query.data?.check;
   const evidenceStatus = (key: string) =>
@@ -443,12 +481,8 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
           ]}
         />
       </section>
-      {query.isPending ? (
-        <p role="status">{t("common.loading")}</p>
-      ) : query.isError ? (
-        <Fault error={query.error} fallback="detail" retry={() => void query.refetch()} />
-      ) : !query.data ? (
-        <p>{t("workResults.unavailable")}</p>
+      {unavailable || !query.data ? (
+        unavailable
       ) : (
         <>
           {scope ? (
