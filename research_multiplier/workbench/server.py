@@ -357,16 +357,17 @@ class WorkbenchServer(ThreadingHTTPServer):
             if self._running_policy is not None:
                 raise workbench_proof_tasks.ProofTaskError("proof_task.busy")
             result = self.write(workbench_proof_tasks.start, document)
-            if not self._start_worker(str(result["policy_id"]), "public_model" in document):
+            if not self._start_worker(str(result["policy_id"]), "public_model" in document,
+                                      result.get("route_parallelism", 1)):
                 raise workbench_proof_tasks.ProofTaskError("proof_task.worker_failed")
-            return result
+            return {"policy_id": result["policy_id"]}
 
-    def _start_worker(self, identifier, connected_model=False):
+    def _start_worker(self, identifier, connected_model=False, route_slots=1):
         """Work on one approved policy in the background. The caller holds the proof task lock."""
         self._running_policy = identifier
         self._failed_policy = None
         try:
-            threading.Thread(target=self._work_on_proof, args=(identifier, connected_model), daemon=True).start()
+            threading.Thread(target=self._work_on_proof, args=(identifier, connected_model, route_slots), daemon=True).start()
         except RuntimeError:
             self._running_policy = None
             self._failed_policy = identifier
@@ -379,16 +380,17 @@ class WorkbenchServer(ThreadingHTTPServer):
             result = self.write(workbench_automation.approve, document)
             if self._running_policy is not None:
                 return {**result, "run": "waiting"}
-            return {**result, "run": "started" if self._start_worker(result["policy_id"]) else "failed"}
+            started = self._start_worker(result["policy_id"], route_slots=result.get("route_parallelism", 1))
+            return {**result, "run": "started" if started else "failed"}
 
-    def _work_on_proof(self, identifier, connected_model):
+    def _work_on_proof(self, identifier, connected_model, route_slots):
         failed = True
         try:
             with paths.use_workspace(self.workspace, strict=True):
                 lake_watch = LakeWatch()
                 failed = False
                 while not self.closing.is_set():
-                    cycle = research_progress.advance_cycle("combined", 1, [identifier], 1, lake_watch=lake_watch,
+                    cycle = research_progress.advance_cycle("combined", 1, [identifier], route_slots, lake_watch=lake_watch,
                                                            public_model_policies=connected_model)
                     failed = bool(cycle["errors"])
                     if failed or not cycle["lean_runs"] or cycle["lean_runs"][0]["status"] != "search_continues":

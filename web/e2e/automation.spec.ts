@@ -177,3 +177,65 @@ test("rules waiting for approval are reviewed in place, and a running rule is st
     body: { policy_id: "55555555-5555-4555-8555-555555555555", reason: "Enough for now." },
   });
 });
+
+test("Automation opens the exact on-device proof scope and submits its shared route limits", async ({ page }) => {
+  await page.route("**/api/progress", (route) => route.fulfill({ json: { policies: [] } }));
+  await page.route("**/api/automation", (route) =>
+    route.fulfill({
+      json: {
+        templates: [
+          { id: "lean-reuse", claims: [{ claim_id: READY, title: "Ready claim", missing: null, local_routes: true }] },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/proof-task?*", (route) =>
+    route.fulfill({
+      json: {
+        claim_id: READY,
+        title: "Ready claim",
+        state: "ready",
+        can_start: true,
+        can_stop: false,
+        blocker: null,
+        local_model_allowed: true,
+        external_model_allowed: false,
+        decisions: [],
+        scope: { token: FINGERPRINT, proposition: "True", basis: [], omitted_basis: 0 },
+        policy: null,
+        receipt: null,
+        adopted: false,
+      },
+    }),
+  );
+  const starts: unknown[] = [];
+  await page.route("**/api/proof-task/start", (route) => {
+    starts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { policy_id: POLICY } });
+  });
+  await openAutomation(page);
+  await page.getByRole("button", { name: /^Reuse and reduce Lean proofs/ }).click();
+  await page.getByRole("button", { name: "Configure on-device proof routes for Ready claim" }).click();
+  const form = page.getByRole("dialog");
+  await expect(form.getByRole("heading", { name: "Ready claim" })).toBeVisible();
+  await expect(form.getByRole("combobox", { name: "Maximum simultaneous proof routes" })).toHaveCount(0);
+  await form.getByRole("combobox", { name: "Maximum on-device model rounds" }).selectOption("2");
+  await form.getByRole("combobox", { name: "Maximum simultaneous proof routes" }).selectOption("2");
+  await form.getByRole("combobox", { name: "Stalled checkpoints before pausing a route" }).selectOption("1");
+  await form.getByRole("textbox").fill("Authorize two fixture routes.");
+  expect(starts).toEqual([]);
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Authorize and start" }).click();
+  await expect
+    .poll(() => starts)
+    .toEqual([
+      {
+        claim_id: READY,
+        token: FINGERPRINT,
+        model_rounds: 2,
+        route_parallelism: 2,
+        route_stall_limit: 1,
+        reason: "Authorize two fixture routes.",
+      },
+    ]);
+});

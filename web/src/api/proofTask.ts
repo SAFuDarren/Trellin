@@ -30,6 +30,8 @@ export type ProofTask = {
     id: string;
     fingerprint: string;
     model_rounds: number;
+    route_parallelism?: number;
+    route_stall_limit?: number;
     public_model?: PublicModel | null;
     model_usage?: ModelUsage[];
   } | null;

@@ -173,6 +173,9 @@ Trellin's **Proof task** panel shows the confirmed Lean proposition, basis and
 pending decisions. The researcher can authorize and stop the selected task
 there. Its default is a program-only pass. A restricted scope can use an exact
 configured on-machine model only within the allowance the researcher approves.
+From **Automation**, the researcher can open that scope in **Proof task** to set
+two or three parallel routes and the number of consecutive stalled checkpoints
+before a route pauses. All routes share the signed model allowance.
 For public intake or a released proof scope, the researcher can select a
 specific Codex or Claude Code model added under **Team → Runtimes**.
 

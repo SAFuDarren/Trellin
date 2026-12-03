@@ -19,6 +19,8 @@ class ProofTaskError(ValueError):
 _POLICY = f"""
 SELECT p.id, p.policy_sha256, p.state, p.stopped_at,
        (p.policy #>> '{{lean,model_rounds}}')::integer AS model_rounds,
+       coalesce((p.policy #>> '{{lean,route_parallelism}}')::integer, 1) AS route_parallelism,
+       coalesce((p.policy #>> '{{lean,route_stall_limit}}')::integer, 3) AS route_stall_limit,
        p.policy #> '{{lean,private_model}}' AS private_model,
        p.policy #> '{{lean,public_model}}' AS public_model,
        run.result ->> 'status' AS phase,
@@ -54,7 +56,7 @@ ORDER BY packet_label NULLS LAST, logical_key, item_version_id
 """
 
 
-def _local_model(sensitivity):
+def configured_local_model(sensitivity):
     if sensitivity != "restricted":
         return None
     from research_multiplier.model_adapters import ModelConfig
@@ -63,6 +65,14 @@ def _local_model(sensitivity):
         return ModelConfig.from_env("LEAN_AUTHOR", private=True).private_provenance()
     except ModelFailure:
         return None
+
+
+def signed_local_routes(policy):
+    """The parallel settings on a stored, identity-bound local Lean policy."""
+    lean = policy.get("lean", {})
+    if not lean.get("private_model") or lean.get("route_parallelism", 1) == 1:
+        return {}
+    return {"route_parallelism": lean["route_parallelism"], "route_stall_limit": lean["route_stall_limit"]}
 
 
 def _public_model_identity(connection_id):
@@ -132,7 +142,7 @@ def _read(store, claim_id):
     details = record["details"]
     lean, packet = details["lean"], details["packet"]
     sensitivity = details.get("sensitivity")
-    model = _local_model(sensitivity)
+    model = configured_local_model(sensitivity)
     receipt = policy = token = None
     basis = store.query("human", _BASIS, packet["id"]) if packet else []
     if lean and packet:
@@ -172,6 +182,7 @@ def _read(store, claim_id):
         "decisions": [{key: row[key] for key in ("kind", "question")} for row in record["decisions"]["items"]],
         "policy": {"id": str(policy["id"]), "fingerprint": policy["policy_sha256"],
                    "model_rounds": policy["model_rounds"], "public_model": public_model,
+                   "route_parallelism": policy["route_parallelism"], "route_stall_limit": policy["route_stall_limit"],
                    "model_usage": policy.get("model_usage") or []} if policy else None,
         "receipt": {**receipt, "id": str(receipt["id"])} if state == "verified" else None,
         "local_model_allowed": model is not None, "external_model_allowed": supports_external,
@@ -231,11 +242,21 @@ def start(store, document):
     """Record an exact bounded authorization within the caller's human transaction."""
     fields = {"claim_id", "token", "model_rounds", "reason"}
     external = isinstance(document, dict) and "public_model" in document
-    _validated(document, fields | {"public_model", "confirm_external"} if external else fields)
+    has_routes = isinstance(document, dict) and "route_parallelism" in document
+    if external:
+        fields |= {"public_model", "confirm_external"}
+    elif has_routes:
+        fields |= {"route_parallelism", "route_stall_limit"}
+    _validated(document, fields)
     claim_id = _uuid(document["claim_id"])
     token, rounds = document["token"], document["model_rounds"]
     if (not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{64}", token)
             or type(rounds) is not int or not 0 <= rounds <= 8):
+        raise ProofTaskError("invalid")
+    width = document.get("route_parallelism", 1)
+    stall = document.get("route_stall_limit", 3)
+    if has_routes and (type(width) is not int or not 2 <= width <= min(3, rounds)
+                       or type(stall) is not int or not 1 <= stall <= 3):
         raise ProofTaskError("invalid")
     reason = _text(document["reason"], 2000)
     store.query("human", "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", f"workbench-proof:{claim_id}")
@@ -251,7 +272,8 @@ def start(store, document):
             if public_model is None or (known["public_model"] == public_model and known["model_rounds"] == rounds):
                 raise ProofTaskError("stopped")
             known = None
-        elif known["model_rounds"] != rounds or known["public_model"] != public_model:
+        elif (known["model_rounds"] != rounds or known["public_model"] != public_model
+              or known["route_parallelism"] != width or known["route_stall_limit"] != stall):
             raise ProofTaskError("policy_conflict")
     if rounds and public_model is None and not view["local_model_allowed"]:
         raise ProofTaskError("local_unavailable")
@@ -272,6 +294,8 @@ def start(store, document):
     else:
         if rounds:
             specification["lean_model_scope"] = "local"
+        if has_routes:
+            specification.update(lean_route_parallelism=width, lean_route_stall_limit=stall)
         policy = research_progress.propose(specification, store=store)
     identifier = str(policy["id"])
     if known is None:
@@ -279,7 +303,7 @@ def start(store, document):
         research_progress.approve(policy["id"], policy["policy_sha256"], "Trellin local researcher", reason, store=store)
     elif known["id"] != identifier or known["fingerprint"] != policy["policy_sha256"]:
         raise ProofTaskError("policy_conflict")
-    return {"policy_id": identifier}
+    return {"policy_id": identifier, **signed_local_routes(policy["policy"])}
 
 
 def stop(store, document):

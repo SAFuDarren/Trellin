@@ -366,7 +366,12 @@ export function Shell({ session }: { session: string }) {
                 ) : section === "team" ? (
                   <TeamPage session={session} sub={sub} onOpen={open} />
                 ) : section === "progress" ? (
-                  <ProgressPage session={session} sub={sub} onOpen={open} />
+                  <ProgressPage
+                    session={session}
+                    sub={sub}
+                    onOpen={open}
+                    onProofTask={(claimId) => runProjectAction({ id: "proof-task", claimId })}
+                  />
                 ) : section === "settings" ? (
                   <SettingsPage
                     sub={sub}

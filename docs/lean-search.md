@@ -116,6 +116,8 @@ research-multiplier advance approve POLICY_ID --hash POLICY_SHA256 --actor RESEA
 research-multiplier advance worker --policy POLICY_ID --parallel 2
 ```
 
+For a restricted claim with a configured on-device Lean model, open **Automation → Reuse and reduce Lean proofs** and choose **Configure on-device proof routes** for that claim. Review the frozen statement and basis in **Proof task**, set the total model rounds, then choose the simultaneous routes and consecutive stalled checkpoints. Two routes require at least two rounds and three require at least three. Authorizing starts the signed task. A new task starts with zero model rounds and one route.
+
 The worker finishes available deterministic checks first. One pass can assign
 one unanswered proof obligation per verified route, up to the signed width and
 the worker's `--parallel` slots. The requests are recorded together before

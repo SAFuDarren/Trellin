@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.198
+
+- Choose bounded alternate Lean proof routes on an existing local model adapter, with the approved route policy fixed across restart.
+
 ## 1.0.197
 
 - Authorize an exact Squad run from Work and follow recorded execution, review, rework and reporting.

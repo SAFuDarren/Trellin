@@ -8,7 +8,7 @@ for review, and records approval and stopping with the same database functions a
 
 from uuid import UUID
 
-from research_multiplier.workflows import research_progress
+from research_multiplier.workflows import research_progress, workbench_proof_tasks
 from research_multiplier.workflows.proof_graph import _CLAIM_ORDER, _CLAIMS_FROM, _CLAIMS_VISIBLE
 
 # Deterministic Lean reuse and reductions with zero model rounds, and observation of verified evidence.
@@ -23,7 +23,7 @@ class AutomationError(ValueError):
 
 
 _CANDIDATES = """
-SELECT claim.id AS claim_id, claim.title, claim.domain, packet.id AS packet_id,
+SELECT claim.id AS claim_id, claim.title, claim.domain, claim.sensitivity, packet.id AS packet_id,
        coalesce(packet.proof_ready, false) AS proof_ready, lean.id AS lean_statement_id,
        coalesce(lean.check_ready, false) AS lean_ready
 """ + _CLAIMS_FROM + """
@@ -53,9 +53,13 @@ def _missing(template, row):
 def templates(store):
     """Each template with the claims it can run on now and the prerequisite missing for the others."""
     rows = store.query("human", _CANDIDATES + _CLAIM_ORDER + " LIMIT 100")
+    local_routes = (any(row["sensitivity"] == "restricted" and _missing("lean-reuse", row) is None for row in rows)
+                    and workbench_proof_tasks.configured_local_model("restricted") is not None)
     return {"templates": [
         {"id": template, "claims": [
-            {"claim_id": str(row["claim_id"]), "title": row["title"], "missing": _missing(template, row)}
+            {"claim_id": str(row["claim_id"]), "title": row["title"], "missing": _missing(template, row),
+             **({"local_routes": True} if local_routes and template == "lean-reuse" and row["sensitivity"] == "restricted"
+                and _missing(template, row) is None else {})}
             for row in rows
         ]}
         for template in TEMPLATES
@@ -119,13 +123,15 @@ def review(store, policy_id):
         raise AutomationError("missing")
     row = rows[0]
     policy = row["policy"]
+    routes = workbench_proof_tasks.signed_local_routes(policy)
     return {
+        **routes,
         "policy_id": str(row["id"]), "claim_id": str(row["claim_id"]), "claim_title": row["claim_title"],
         "fingerprint": row["policy_sha256"], "state": row["state"],
         "approved": row["approved_at"] is not None, "stopped": row["stopped_at"] is not None,
-        "template": "lean-reuse" if policy.get("actions") == ["lean"] else "observe",
+        "template": "lean-reuse" if routes or policy.get("actions") == ["lean"] else "observe",
         "metric": policy.get("metric"), "actions": policy.get("actions"),
-        "model_rounds": policy.get("lean_model_rounds", 0),
+        "model_rounds": policy["lean"]["model_rounds"] if routes else policy.get("lean_model_rounds", 0),
         "budget_seconds": policy.get("budget_seconds"), "max_rounds": policy.get("max_rounds"),
     }
 
@@ -141,7 +147,8 @@ def approve(store, document):
         raise AutomationError("stopped")
     try:
         # Rules run with the project's scheduler and verifier logins; check them before approving.
-        store.verify_runtime_roles(roles=("scheduler", "verifier"))
+        roles = ("scheduler", "verifier", "agent") if current.get("route_parallelism") else ("scheduler", "verifier")
+        store.verify_runtime_roles(roles=roles)
     except (ValueError, OSError):
         raise AutomationError("worker_unavailable") from None
     # The database also records the authenticated local researcher for this session.
