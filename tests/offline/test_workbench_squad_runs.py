@@ -94,6 +94,24 @@ def test_unknown_usage_and_unbound_submission_fail_closed(monkeypatch):
     assert project_budget.reserve(None, "agent_work", {}) is None
 
 
+@pytest.mark.parametrize(("cap", "reserved", "charge", "blocked"), [
+    (10, 6, 5, True), (10, 5, 5, False), (0, 0, 0, False), (0, 0, 1, True),
+    (5, 6, 0, True), (None, 12, 3, False), (0, 0, None, False),
+])
+def test_first_dispatch_budget_boundaries(cap, reserved, charge, blocked):
+    def query(role, statement, digest):
+        assert role == "human" and digest == "e" * 64
+        return [{"cap": cap, "reserved": reserved, "charge": charge}]
+
+    scopes = {name: {"billing_route_sha256": letter * 64} for name, letter in (("reviewer", "a"), ("executor", "e"))}
+    store = SimpleNamespace(query=query)
+    if blocked:
+        with pytest.raises(runs.work.AgentWorkError, match="agentWork.project_budget_exhausted"):
+            runs._check_first_dispatch_budget(store, scopes)
+    else:
+        runs._check_first_dispatch_budget(store, scopes)
+
+
 def test_restored_history_can_never_authorize_a_run(monkeypatch):
     workspace, run_id, squad_id, offer_id = (str(uuid4()) for _ in range(4))
     monkeypatch.setattr(runs, "_available", lambda store: None)

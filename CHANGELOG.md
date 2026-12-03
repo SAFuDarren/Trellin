@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.206
+
+- Reject a new Squad run before approval when the first executor is known to exceed the approved project model budget.
+
 ## 1.0.205
 
 - Parallelize PostgreSQL (2-shard in-repo + compatibility) and Lean (in-repo + `--workers 4` compatibility) release regressions in CI with SHA-pinned Lean 4.19.0 and Mathlib fixture caching and fail-closed Lean PR scope gating.

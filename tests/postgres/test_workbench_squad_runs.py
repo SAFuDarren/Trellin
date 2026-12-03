@@ -19,6 +19,8 @@ import pytest
 
 from research_multiplier.model_adapters import ModelConfig
 from research_multiplier.models import connections, local_ollama
+from research_multiplier.policy import project_budget
+from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage import credentials, paths, project_archive
 from research_multiplier.storage.postgres import Store, bind_workspace
 from research_multiplier.workbench.server import WorkbenchServer
@@ -179,6 +181,98 @@ def wait_run(server, identifier, predicate):
             return run
         sleep(.02)
     pytest.fail("The authorized run did not reach its expected state.")
+
+
+def _budget_limit(store, cap):
+    store.query("human", "SELECT rm.set_project_model_limit(%s,%s,%s)", cap, ACTOR, REASON)
+
+
+def _budget_tariff(store, config, charge):
+    route = project_budget.route(config)
+    digest = fingerprint(route)
+    store.query("human", "SELECT rm.set_project_model_tariff(%s,%s,%s,%s,%s,%s,%s)",
+                digest, store.json(route), charge, 16000000, 4200, ACTOR, REASON)
+    return digest
+
+
+def test_budget_preflight_uses_first_route_and_rechecks_before_approval(tmp_path, monkeypatch):
+    with project(tmp_path, monkeypatch) as (workspace, _), recorded_provider() as (endpoint, requests, _):
+        roles, registry = fixture_roles(endpoint)
+        executor, reviewer = [registry.resolve(role["connection_id"])[0] for role in roles.list()]
+        with fixture_workbench(workspace, roles, registry) as server, paths.use_workspace(workspace), Store() as store:
+            run = propose_run(server)
+            _budget_limit(store, 10)
+            _budget_tariff(store, reviewer, 100)
+            # No tariff for this executor yet. The reservation enforces the rate envelope at runtime.
+            assert _request(server, "POST", _ROUTE + "/preview", body=run)["token"]
+            digest = _budget_tariff(store, executor, 5)
+            reserve = "SELECT rm.reserve_project_model(%s,'fixture',1,1,true)"
+            store.query("human", reserve, digest)
+
+            def evidence():
+                row, = store.query("human", """
+                    SELECT rm.list_squad_runs(%s) AS runs, rm.list_agent_work() AS tasks,
+                           (SELECT count(*) FROM rm.read_workspace_events(%s,0,200)
+                            WHERE type = 'squad.changed') AS squad_events,
+                           (SELECT count(*) FROM rm.project_model_dispatches) AS dispatches,
+                           (SELECT sum(reserved_microusd) FROM rm.project_model_months) AS reserved
+                """, run["offer_id"], store.workspace_id)
+                return row
+
+            initial = evidence()
+            assert initial["dispatches"] == 1 and initial["reserved"] == 5
+            assert initial["runs"] == initial["tasks"] == []
+            _budget_limit(store, 9)
+            exhausted = {"error": "agentWork.project_budget_exhausted"}
+            assert _request(server, "POST", _ROUTE + "/preview", body=run, status=409) == exhausted
+            _budget_limit(store, 10)
+            preview = _request(server, "POST", _ROUTE + "/preview", body=run)
+            assert evidence() == initial
+            # Another reservation consumes the room that was available at preview time.
+            store.query("human", reserve, digest)
+            document = {**run, "token": preview["token"], "confirm_external": preview["external"]}
+            assert _request(server, "POST", _ROUTE + "/approve", body=document, status=409) == exhausted
+            _budget_tariff(store, executor, 0)
+            assert _request(server, "POST", _ROUTE + "/preview", body=run)["token"]
+            _budget_tariff(store, executor, 5)
+            _budget_limit(store, None)
+            assert _request(server, "POST", _ROUTE + "/preview", body=run)["token"]
+            assert evidence() == {**initial, "dispatches": 2, "reserved": 10}
+        assert requests == []
+
+
+def test_concurrent_approval_replays_after_budget_changes(tmp_path, monkeypatch):
+    with project(tmp_path, monkeypatch) as (workspace, _), recorded_provider() as (endpoint, requests, _):
+        roles, registry = fixture_roles(endpoint)
+        config, _ = registry.resolve(roles.list()[0]["connection_id"])
+        with fixture_workbench(workspace, roles, registry, after_execute=lambda: True) as server:
+            server.write(_budget_tariff, config, 5)
+            server.write(_budget_limit, 5)
+            document, _ = preview_run(server)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                def hold_approval(store):
+                    approved = server.squad_runs.approve(store, document)
+                    server.write(_budget_limit, 0)
+                    duplicate = pool.submit(_request, server, "POST", _ROUTE + "/approve", body=document)
+                    # Keep the first approval uncommitted until the HTTP request actually waits for it.
+                    deadline = monotonic() + 5
+                    while monotonic() < deadline and not duplicate.done():
+                        waiting, = store.query("human", """
+                            SELECT EXISTS (SELECT FROM pg_locks held JOIN pg_locks waiter
+                                USING (locktype, database, classid, objid, objsubid)
+                                WHERE held.locktype = 'advisory' AND held.pid = pg_backend_pid()
+                                AND held.granted AND NOT waiter.granted) AS waiting
+                        """)
+                        if waiting["waiting"]:
+                            return approved, duplicate
+                        sleep(.02)
+                    pytest.fail("Concurrent approval did not wait for the pending run")
+
+                approved, duplicate = server.write(hold_approval)
+                assert duplicate.result(timeout=10) == approved
+            assert _request(server, "POST", _ROUTE + "/approve", body=document) == approved
+            assert _request(server, "GET", _ROUTE + "?offer=" + document["offer_id"])["runs"] == [approved["run"]]
+        assert requests == []
 
 
 def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_path, monkeypatch):
