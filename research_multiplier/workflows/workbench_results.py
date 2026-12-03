@@ -344,29 +344,24 @@ LEFT JOIN LATERAL (
 
 
 _EVIDENCE_PAGE = """
-WITH base AS (
-    SELECT e.id, e.claim_id, e.contract_sha256, e.issued_at,
-           claim.status::text AS recorded_claim_status, claim.id AS matched_claim_id
+WITH totals AS (
+    SELECT
+        count(*) FILTER (WHERE claim.id IS NULL)::integer AS _total_unplaced,
+        count(*) FILTER (WHERE claim.id IS NOT NULL
+                         AND claim.status IN ('superseded', 'archived'))::integer AS _total_historical,
+        count(*) FILTER (WHERE claim.id IS NOT NULL
+                         AND claim.status NOT IN ('superseded', 'archived'))::integer AS _total_attached
     FROM rm.evidence e
     LEFT JOIN rm.claims claim ON (claim.id, claim.contract_sha256) = (e.claim_id, e.contract_sha256)
                             AND claim.kind = 'researcher_claim' AND claim.frozen_at IS NOT NULL
 ),
-totals AS (
-    SELECT
-        count(*) FILTER (WHERE matched_claim_id IS NULL)::integer AS _total_unplaced,
-        count(*) FILTER (WHERE matched_claim_id IS NOT NULL
-                         AND recorded_claim_status IN ('superseded', 'archived'))::integer AS _total_historical,
-        count(*) FILTER (WHERE matched_claim_id IS NOT NULL
-                         AND coalesce(recorded_claim_status, '') NOT IN ('superseded', 'archived'))::integer AS _total_attached
-    FROM base
-),
 page_ids AS (
-    SELECT b.id, b.issued_at
-    FROM base b
+    SELECT id, issued_at
+    FROM rm.evidence
     WHERE (%s::timestamptz IS NULL
-           OR b.issued_at < %s::timestamptz
-           OR (b.issued_at = %s::timestamptz AND b.id > %s::uuid))
-    ORDER BY b.issued_at DESC, b.id ASC
+           OR issued_at < %s::timestamptz
+           OR (issued_at = %s::timestamptz AND id > %s::uuid))
+    ORDER BY issued_at DESC, id ASC
     LIMIT %s
 ),
 page_rows AS (
@@ -380,7 +375,12 @@ page_rows AS (
                SELECT graph_packet.id FROM (""" + proof_graph._CURRENT_PACKET + """) graph_packet
            ) THEN checked.id END AS graph_check_id
     FROM page_ids page_entry
-    JOIN rm.evidence_foundation_status e ON e.id = page_entry.id
+    -- Keep the expensive review and staleness view keyed by the selected IDs.
+    JOIN LATERAL (
+        SELECT * FROM rm.evidence_foundation_status scoped
+        WHERE scoped.id = page_entry.id
+        OFFSET 0
+    ) e ON true
     LEFT JOIN rm.claims claim ON (claim.id, claim.contract_sha256) = (e.claim_id, e.contract_sha256)
                             AND claim.kind = 'researcher_claim' AND claim.frozen_at IS NOT NULL
     LEFT JOIN rm.lean_check_status checked ON checked.id = e.lean_check_id AND checked.evidence_id = e.id

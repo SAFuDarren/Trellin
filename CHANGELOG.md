@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.189
+
+- Read review and recheck details only for the evidence records in a requested page.
+- Add a repeatable scale comparison for workspace deliveries before and after the paged query migration.
+
 ## 1.0.188
 
 - Preview the exact proof-graph target of a reviewed Squad delivery with its recorded Work context.

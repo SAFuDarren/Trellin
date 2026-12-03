@@ -13,22 +13,26 @@ import os
 import platform
 from queue import SimpleQueue
 from time import perf_counter
+from uuid import UUID, uuid4
 
 import pytest
 
 from research_multiplier import production
 from research_multiplier.policy.contracts import validate
 from research_multiplier.storage import paths
-from research_multiplier.storage.migrate import migration_head
+from research_multiplier.storage.migrate import migration_head, upgrade
 from research_multiplier.storage.postgres import DatabaseOperationError, Store
 from research_multiplier.workbench.server import WorkbenchServer
 from research_multiplier.workflows import formalization, workbench_results
+from tests.postgres.test_agent_work import value
 from tests.postgres.test_workbench_batch_reads import project, running_server
+from tests.postgres.test_workbench_results_history import _deliver, _history
 from tests.postgres.test_workbench_routes import ACTOR, REASON, _pending_evidence
 
 
 pytestmark = pytest.mark.postgres
 ROUTE = "/api/work-results/evidence"
+WORK_ROUTE = "/api/work-results"
 FIXTURE_VERSION = 1
 BATCH_SIZE = 128
 COLD_SAMPLES = 24
@@ -156,7 +160,7 @@ def projection_queries(monkeypatch):
         return original_query(store, role, statement, *values)
 
     def read(server, action, *values):
-        if action is not workbench_results.list_evidence:
+        if action not in (workbench_results.list_evidence, workbench_results.list_results):
             return original_read(server, action, *values)
         commands = []
         token = active.set(commands)
@@ -316,6 +320,7 @@ def test_evidence_pagination_fixed_queries_replay_inserts_and_direct_detail(tmp_
                 assert len(q) == 2
                 parsed = json.loads(b)
                 assert len(parsed["items"]) == min(limit, 60)
+                assert len(b) <= 128 * 1024
                 payload_sizes[limit] = len(b)
             assert payload_sizes[10] < payload_sizes[50]
 
@@ -444,10 +449,48 @@ def _summarize(samples):
     }
 
 
-def _emit(pytestconfig, report):
+def _emit(pytestconfig, report, *, prefix="WORKBENCH_EVIDENCE_METRICS"):
     pytestconfig.pluginmanager.get_plugin("terminalreporter").write_line(
-        "WORKBENCH_EVIDENCE_METRICS " + json.dumps(report, sort_keys=True),
+        prefix + " " + json.dumps(report, sort_keys=True),
     )
+
+
+def _profile(workspace, queries, path, report, emit, *, cold_samples=COLD_SAMPLES, warm_samples=WARM_SAMPLES):
+    cold, warm = [], []
+    finished_warmups = 0
+    phase = "cold"
+    try:
+        for _ in range(cold_samples):
+            with running_server(workspace) as server:
+                elapsed, body, commands = _measure(server, queries, path)
+            cold.append((elapsed, len(body), len(commands)))
+        with running_server(workspace) as server:
+            phase = "warmup"
+            for _ in range(WARMUPS):
+                _measure(server, queries, path)
+                finished_warmups += 1
+            phase = "warm"
+            for _ in range(warm_samples):
+                elapsed, body, commands = _measure(server, queries, path)
+                warm.append((elapsed, len(body), len(commands)))
+    except _ReadFailure as failure:
+        report["failure"] = {"phase": phase, **failure.outcome}
+        report["successful_samples"] = {"cold": len(cold), "warmup": finished_warmups, "warm": len(warm)}
+        emit(report)
+        raise
+    report.update(
+        {
+            "cold_first_request_after_workbench_start": _summarize(cold),
+            "warm_workbench": _summarize(warm),
+        }
+    )
+    try:
+        report["projection_query_plans"] = _plans(workspace, commands)
+    except DatabaseOperationError as error:
+        report["plan_error"] = error.state
+        emit(report)
+        raise
+    return body
 
 
 @pytest.mark.skipif(
@@ -469,39 +512,56 @@ def test_evidence_list_scale(tmp_path, monkeypatch, projection_queries, pytestco
             "concurrency": 1,
             "warmups": WARMUPS,
         }
-        cold, warm = [], []
-        finished_warmups = 0
-        phase = "cold"
-        try:
-            for _ in range(COLD_SAMPLES):
-                with running_server(workspace) as server:
-                    elapsed, body, commands = _measure(server, projection_queries)
-                cold.append((elapsed, len(body), len(commands)))
-            with running_server(workspace) as server:
-                phase = "warmup"
-                for _ in range(WARMUPS):
-                    _measure(server, projection_queries)
-                    finished_warmups += 1
-                phase = "warm"
-                for _ in range(WARM_SAMPLES):
-                    elapsed, body, commands = _measure(server, projection_queries)
-                    warm.append((elapsed, len(body), len(commands)))
-        except _ReadFailure as failure:
-            report["failure"] = {"phase": phase, **failure.outcome}
-            report["successful_samples"] = {"cold": len(cold), "warmup": finished_warmups, "warm": len(warm)}
-            _emit(pytestconfig, report)
-            pytest.fail(f"Evidence list request failed during {phase}. See WORKBENCH_EVIDENCE_METRICS.", pytrace=False)
+        body = _profile(workspace, projection_queries, ROUTE, report, lambda data: _emit(pytestconfig, data),
+                        cold_samples=COLD_SAMPLES, warm_samples=WARM_SAMPLES)
         _check_scale_page(body, expected, report["fixture_mix"])
-        report.update(
-            {
-                "cold_first_request_after_workbench_start": _summarize(cold),
-                "warm_workbench": _summarize(warm),
-            }
-        )
-        try:
-            report["projection_query_plans"] = _plans(workspace, commands)
-        except DatabaseOperationError as error:
-            report["plan_error"] = error.state
-            _emit(pytestconfig, report)
-            raise
     _emit(pytestconfig, report)
+
+
+@pytest.mark.skipif(
+    os.environ.get("RM_WORKBENCH_EVIDENCE_BENCHMARK") != "1",
+    reason="set RM_WORKBENCH_EVIDENCE_BENCHMARK=1 for the scale benchmark",
+)
+@pytest.mark.parametrize("size", (1_000, 10_000, 100_000), ids=("1k", "10k", "100k"))
+def test_delivery_list_scale(tmp_path, monkeypatch, projection_queries, pytestconfig, size):
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+    from sqlalchemy.engine import make_url
+
+    squad_size = 105
+    with project(tmp_path, monkeypatch, revision="0087") as (workspace, logins):
+        workspace_id = paths.workspace_id(workspace)
+        database = conninfo_to_dict(logins["RM_HUMAN_DSN"])["dbname"]
+        dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
+        with (psycopg.connect(dsn, autocommit=True) as owner,
+              psycopg.connect(logins["RM_HUMAN_DSN"], autocommit=True) as human):
+            actor = value(human, "SELECT id FROM rm.current_local_user()")
+            database_id = value(human, "SELECT rm.current_database_id()")
+            _history(owner, workspace_id, database_id, actor, uuid4(),
+                     [uuid4() for _ in range(squad_size)], [UUID(int=i) for i in range(1, squad_size + 1)])
+            for offset in range(squad_size + 1, size + 1, 5_000):
+                _deliver(owner, workspace_id, actor, [UUID(int=i) for i in range(offset, min(size + 1, offset + 5_000))])
+            owner.execute("ANALYZE rm.agent_work_items")
+            owner.execute("ANALYZE rm.agent_work_attempts")
+
+        expected_ids = [str(UUID(int=i)) for i in range(1, workbench_results.DEFAULT_PAGE_SIZE + 1)]
+        for schema in ("0087", "0088"):
+            if schema == "0088":
+                upgrade(dsn, schema)
+            environment = _environment(workspace) | {"schema": schema}
+            report = {
+                "route": WORK_ROUTE, "fixture_version": 1, "delivery_rows": size,
+                "fixture_mix": {"squad": squad_size, "standalone": size - squad_size},
+                "environment": environment, "concurrency": 1, "warmups": WARMUPS,
+            }
+            def emit(data):
+                _emit(pytestconfig, data, prefix="WORKBENCH_DELIVERY_METRICS")
+            body = _profile(workspace, projection_queries, WORK_ROUTE, report, emit, cold_samples=12, warm_samples=30)
+            page = json.loads(body)
+            assert page["counts"] == {"unplaced": size, "supporting": 0}
+            assert [item["task_id"] for item in page["items"]] == expected_ids
+            assert page["page"]["has_more"] and page["page"]["next_cursor"]
+            assert all(("squad" in item) == (schema == "0088") for item in page["items"])
+            assert report["warm_workbench"]["projection_sql_round_trips"] == ([2] if schema == "0088" else [3])
+            assert report["warm_workbench"]["max_payload_bytes"] <= 128 * 1024
+            emit(report)
