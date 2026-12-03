@@ -5,6 +5,15 @@ import { api, type Claim } from "./client";
 type Point = { x: number; y: number };
 export type ResearchLink = { source: string; target: string; directed?: boolean };
 export type ProjectCanvasLayout = { positions: Record<string, Point>; links: ResearchLink[] };
+export type ProjectFoundation = {
+  id: string;
+  kind: "definition" | "hypothesis";
+  title: string;
+  status: "current" | "stale" | "retired";
+  reference: { basis_version_id: string; version: number; sha256: string };
+};
+export type ProjectBasisEdge = { source: string; target: string };
+export type ProjectCanvasFoundations = { nodes: ProjectFoundation[]; edges: ProjectBasisEdge[] };
 export type ObligationCount = { verified: number; total: number };
 /** #342: the decisive evidence kind and its review, and the kinds of other verified evidence, as recorded. */
 export type ClaimAssurance = { kind: string | null; review: string | null; supporting: string[] };
@@ -44,6 +53,15 @@ export function useProjectCanvasClaims(session: string, enabled: boolean) {
   return useQuery({
     queryKey: ["project-canvas-claims", session],
     queryFn: ({ signal }) => api<{ claims: ProjectClaim[] }>(session, `${PATH}/claims`, { signal }),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useProjectCanvasFoundations(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["project-canvas-foundations", session],
+    queryFn: ({ signal }) => api<ProjectCanvasFoundations>(session, `${PATH}/foundations`, { signal }),
     enabled,
     retry: false,
   });

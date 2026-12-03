@@ -777,6 +777,7 @@ export function Workbench({
                   </p>
                 )}
                 <ProjectCanvas
+                  session={session}
                   claims={mapClaims}
                   claimProgress={claimProgress}
                   status={workspaceState}

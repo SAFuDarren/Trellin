@@ -82,7 +82,9 @@ export async function layoutViolations(page: Page): Promise<Violation[]> {
       ].filter((overlay) => visible(overlay) && !stage.contains(overlay));
       // A map too large to show whole at a readable scale (60 %) may open cropped around its focus;
       // then only the selected card has to be in view. Otherwise every card does.
-      const cards = [...stage.querySelectorAll<HTMLElement>(".project-canvas-node, .graph-node")].filter(visible);
+      const cards = [
+        ...stage.querySelectorAll<HTMLElement>(".project-canvas-node, .project-canvas-foundation, .graph-node"),
+      ].filter(visible);
       const rects = cards.map((card) => card.getBoundingClientRect());
       // The camera scale: a card's size on screen over its layout size.
       const scale = cards[0]?.offsetWidth ? rects[0]!.width / cards[0].offsetWidth : 1;

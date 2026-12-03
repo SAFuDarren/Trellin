@@ -32,6 +32,16 @@ export type LibraryItem = {
   formula: string | null;
   used_by: { id: string; title: string | null }[];
 };
+export type LibraryVersion = {
+  id: string;
+  version: number;
+  sha256: string;
+  natural: string | null;
+  lean: string | null;
+  scope?: Record<string, unknown> | null;
+  mode: "basis" | "goal" | "successor" | "unsupported";
+  available: boolean;
+};
 export type Job = {
   id: string;
   claim_id: string | null;
@@ -196,6 +206,16 @@ export function useLibrary(session: string, enabled = true) {
     queryKey: ["library"],
     enabled,
     queryFn: ({ signal }) => api<{ items: LibraryItem[] }>(session, "/api/library", { signal }),
+  });
+}
+export function useLibraryVersion(session: string, id: string, enabled = true) {
+  return useQuery({
+    queryKey: ["library-revision-item", session, id],
+    queryFn: ({ signal }) =>
+      api<LibraryVersion>(session, "/api/library/item?" + new URLSearchParams({ version: id }), { signal }),
+    enabled,
+    retry: false,
+    gcTime: 0,
   });
 }
 export function useTeam(session: string, streamHealthy = false) {

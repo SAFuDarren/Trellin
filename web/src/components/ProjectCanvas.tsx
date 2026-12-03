@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import {
   isDirectedResearchLink,
   sameResearchLink,
+  useProjectCanvasFoundations,
   type ProjectCanvasLayout,
   type ProjectCanvasOperation,
   type ProjectClaim,
@@ -46,6 +47,8 @@ import {
 } from "./FloatingControls";
 import { Chevron, WorkbenchIcon } from "./Icons";
 import { IconHint } from "./IconHint";
+import { ProjectCanvasFoundationCard } from "./ProjectCanvasFoundationCard";
+import { placeProjectCanvasFoundations } from "./projectCanvasFoundationLayout";
 import "../styles/project-canvas.css";
 
 type Camera = Point & { k: number };
@@ -205,6 +208,7 @@ function MapViewToggle({
 }
 
 type Props = {
+  session: string;
   claims: ProjectClaim[];
   active?: boolean;
   claimProgress?: ReadonlyMap<string, ClaimProgress>;
@@ -231,6 +235,7 @@ type Props = {
 };
 
 export function ProjectCanvas({
+  session,
   claims,
   active = true,
   claimProgress,
@@ -281,6 +286,8 @@ export function ProjectCanvas({
   const [selectedLink, setSelectedLink] = useState<ResearchLink | null>(null);
   const [linkDetailDocked, setLinkDetailDocked] = useState(false);
   const [atlasOpeningBox, setAtlasOpeningBox] = useState<AtlasBox | null>(null);
+  const [foundationsOpen, setFoundationsOpen] = useState(false);
+  const foundationQuery = useProjectCanvasFoundations(session, active && foundationsOpen && claims.length > 0);
 
   const cards = useMemo(() => {
     // Titles may change. A stable claim identifier keeps the fallback placement deterministic.
@@ -298,6 +305,9 @@ export function ProjectCanvas({
     });
   }, [claims, layout.positions, t]);
   const byId = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
+  const foundationData = foundationsOpen && !foundationQuery.isError ? foundationQuery.data : undefined;
+  const foundations = useMemo(() => placeProjectCanvasFoundations(foundationData, byId), [foundationData, byId]);
+  const placedCards = useMemo(() => [...cards, ...foundations], [cards, foundations]);
   const visibleLinks = layout.links.filter((link) => byId.has(link.source) && byId.has(link.target));
   const activeSource = linkSource ? byId.get(linkSource) : undefined;
   const activeLink = visibleLinks.find((link) => sameResearchLink(selectedLink, link));
@@ -368,10 +378,10 @@ export function ProjectCanvas({
     (all: boolean): Camera | undefined => {
       const first = cards[0]?.point;
       if (!first || !viewportWidth || !viewportHeight) return;
-      const left = Math.min(...cards.map(({ point }) => point.x));
-      const top = Math.min(...cards.map(({ point }) => point.y));
-      const width = Math.max(...cards.map(({ point }) => point.x)) - left + WIDTH;
-      const height = Math.max(...cards.map(({ point }) => point.y)) - top + HEIGHT;
+      const left = Math.min(...placedCards.map(({ point }) => point.x));
+      const top = Math.min(...placedCards.map(({ point }) => point.y));
+      const width = Math.max(...placedCards.map(({ point }) => point.x)) - left + WIDTH;
+      const height = Math.max(...placedCards.map(({ point }) => point.y)) - top + HEIGHT;
       const k = Math.min(1.15, Math.max(8, viewportWidth - 40) / width, Math.max(8, viewportHeight - 72) / height);
       if (!all && k < 0.6) {
         // Open at a readable scale on extensive maps; Fit to window can zoom out to the whole layout.
@@ -388,7 +398,7 @@ export function ProjectCanvas({
       setCamera(next);
       return next;
     },
-    [cards, viewportWidth, viewportHeight],
+    [cards, placedCards, viewportWidth, viewportHeight],
   );
 
   const lastAutomaticFit = useRef<typeof fit | null>(null);
@@ -425,16 +435,16 @@ export function ProjectCanvas({
       atlasOpening(
         size.width,
         size.height,
-        cards.map(({ id, point }) => ({
+        placedCards.map(({ point, ...card }) => ({
           x: camera.x + point.x * camera.k,
           y: camera.y + point.y * camera.k,
           w: WIDTH * camera.k,
           h: HEIGHT * camera.k,
-          selected: id === selected,
+          selected: "id" in card && card.id === selected,
         })),
       ),
     );
-  }, [atlasBox, atlasOpen, atlasOpeningBox, camera, cards, selected, size.height, size.width]);
+  }, [atlasBox, atlasOpen, atlasOpeningBox, camera, cards.length, placedCards, selected, size.height, size.width]);
 
   useEffect(() => {
     if (!active) return;
@@ -908,7 +918,7 @@ export function ProjectCanvas({
       ? placeLinkDetail(
           midpoint,
           size,
-          cards.map((card) => position(card.id)),
+          [...cards.map((card) => position(card.id)), ...foundations.map(({ point }) => point)],
           camera,
         )
       : null;
@@ -970,6 +980,17 @@ export function ProjectCanvas({
     : activeSource &&
       linkEnd &&
       linkPreview({ x: activeSource.point.x + WIDTH / 2, y: activeSource.point.y + HEIGHT }, linkEnd);
+  const foundationsLabel = t("projectCanvas.foundations.label");
+  const foundationNotice =
+    foundationsOpen && claims.length > 0 && !foundations.length
+      ? t(
+          foundationQuery.isError
+            ? "projectCanvas.foundations.unavailable"
+            : foundationQuery.isPending
+              ? "common.loading"
+              : "projectCanvas.foundations.empty",
+        )
+      : null;
 
   return (
     <div className="project-canvas" onKeyDown={onCanvasKey}>
@@ -1034,6 +1055,22 @@ export function ProjectCanvas({
           />
         )}
         <div className="map-view-toggles">
+          <IconHint label={foundationsLabel}>
+            <button
+              type="button"
+              className="button map-view-toggle"
+              aria-pressed={foundationsOpen}
+              aria-label={foundationsLabel}
+              disabled={!cards.length || Boolean(activeSource)}
+              onClick={() => setFoundationsOpen((open) => !open)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3.5" y="4" width="7" height="5" rx="1.5" />
+                <rect x="13.5" y="4" width="7" height="5" rx="1.5" />
+                <path d="M7 9v3l5 3 5-3V9m-5 6v5m-3-3 3 3 3-3" />
+              </svg>
+            </button>
+          </IconHint>
           <MapViewToggle
             label={t("canvasShell.details")}
             shortcut={SHORTCUTS.details}
@@ -1071,7 +1108,11 @@ export function ProjectCanvas({
         data-panning={panning ? "true" : undefined}
         data-linking={activeSource ? "true" : undefined}
         onPointerDown={(event) => {
-          if (!(event.target as Element).closest("button, .atlas, .project-canvas-link, .project-canvas-link-detail")) {
+          if (
+            !(event.target as Element).closest(
+              "button, .atlas, .project-canvas-link, .project-canvas-link-detail, .project-canvas-foundation",
+            )
+          ) {
             setSelectedLink(null);
             startGesture(event);
           }
@@ -1137,6 +1178,25 @@ export function ProjectCanvas({
                 <path className="project-canvas-arrow-accent" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
               </marker>
             </defs>
+            {foundations.flatMap(({ node, point, targets }) =>
+              targets.map((target) => {
+                const fromX = point.x + WIDTH / 2;
+                const fromY = point.y + HEIGHT;
+                const at = position(target);
+                const toX = at.x + WIDTH / 2;
+                const middle = (fromY + at.y) / 2;
+                return (
+                  <path
+                    key={`${node.id}:${target}`}
+                    data-basis-edge=""
+                    data-source={node.id}
+                    data-target={target}
+                    d={`M ${fromX} ${fromY} C ${fromX} ${middle}, ${toX} ${middle}, ${toX} ${at.y}`}
+                    aria-hidden="true"
+                  />
+                );
+              }),
+            )}
             {visibleLinks.map((link) => {
               const { source, target } = link;
               const directed = isDirectedResearchLink(link);
@@ -1181,6 +1241,23 @@ export function ProjectCanvas({
             })}
             {previewPath && <path className="project-canvas-link-preview" d={previewPath} aria-hidden="true" />}
           </svg>
+          {foundations.map(({ node, point, targets }) => (
+            <ProjectCanvasFoundationCard
+              key={node.id}
+              node={node}
+              point={point}
+              targets={targets.map((target) => byId.get(target)!.title)}
+              disabled={Boolean(activeSource)}
+              onFocus={() => {
+                movedCamera.current = true;
+                setCamera((view) => ({
+                  ...view,
+                  x: visibleOffset(view.x, point.x * view.k, WIDTH * view.k, size.width),
+                  y: visibleOffset(view.y, point.y * view.k, HEIGHT * view.k, size.height),
+                }));
+              }}
+            />
+          ))}
           {cards.map((card) => {
             const at = position(card.id);
             const menu = contextMenuProps((anchor) => openContextMenu(card.id, anchor));
@@ -1323,7 +1400,7 @@ export function ProjectCanvas({
       </div>
       <div className="canvas-footer">
         <span className="canvas-status" role="status">
-          {status}
+          {foundationNotice ?? status}
         </span>
         <CanvasZoom scale={camera.k} onZoom={zoom} onFit={() => fit(true)} />
       </div>
