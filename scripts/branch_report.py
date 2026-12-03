@@ -95,6 +95,8 @@ def main() -> None:
     result = json.load(sys.stdin)
     body = render_report(result)
     if args.publish:
+        if os.environ.get("GITHUB_ACTIONS") != "true":
+            raise SystemExit("Publishing the weekly report requires GitHub Actions.")
         if os.environ.get("GITHUB_REPOSITORY") != TRACKER or result["repository"] != TRACKER:
             raise SystemExit("The weekly report can only publish Trellin's upstream inventory.")
         publish_report(body)

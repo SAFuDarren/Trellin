@@ -2,12 +2,13 @@
 """The weekly report keeps its scope remote and edits only its own comment."""
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from tests._offline_cli import install_fake_gh
 
 pytestmark = pytest.mark.offline
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "branch_report.py"
@@ -60,13 +61,13 @@ def test_report_lists_remote_review_states_with_exact_commit_evidence():
 
 
 def test_publishing_reuses_the_bot_comment_and_ignores_other_authors(tmp_path, monkeypatch):
-    commands = tmp_path / "commands"
-    commands.mkdir()
+    interpreter = tmp_path / "fixture's Python with spaces"
+    interpreter.symlink_to(sys.executable)
+    monkeypatch.setattr(sys, "executable", str(interpreter))
     log = tmp_path / "requests.jsonl"
     comments = tmp_path / "comments.json"
     comments.write_text(json.dumps([{"id": 12, "user": {"login": "someone"}, "body": MARKER + "\nspoof"}]))
-    fake_gh = commands / "gh"
-    fake_gh.write_text(f"""#!{sys.executable}
+    install_fake_gh(tmp_path, monkeypatch, f"""
 import json
 import sys
 from pathlib import Path
@@ -86,8 +87,7 @@ else:
     records[1]["body"] = body
 comments.write_text(json.dumps(records))
 """)
-    fake_gh.chmod(0o755)
-    monkeypatch.setenv("PATH", str(commands) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
     monkeypatch.setenv("GITHUB_REPOSITORY", "SAFuDarren/Trellin")
     data = snapshot()
     invoke(data, "--publish")
@@ -98,3 +98,34 @@ comments.write_text(json.dumps(records))
         ["api", "--method", "POST", "repos/SAFuDarren/Trellin/issues/205/comments"],
         ["api", "--method", "PATCH", "repos/SAFuDarren/Trellin/issues/comments/27"],
     ]
+
+
+@pytest.mark.parametrize("actions", [None, "false"])
+def test_local_repository_cannot_publish(tmp_path, monkeypatch, actions):
+    marker = tmp_path / "unexpected-gh-call"
+    install_fake_gh(tmp_path, monkeypatch, f"from pathlib import Path\nPath({str(marker)!r}).touch()")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "SAFuDarren/Trellin")
+    if actions is None:
+        monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_ACTIONS", actions)
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        invoke(snapshot(), "--publish")
+    assert "requires GitHub Actions" in error.value.stderr
+    assert not marker.exists()
+
+
+def test_broken_gh_cannot_fall_back_to_the_callers_path(tmp_path, monkeypatch):
+    caller = tmp_path / "caller"
+    caller.mkdir()
+    sentinel = caller / "gh"
+    sentinel.write_text('#!/bin/sh\n: > "$GH_SENTINEL_LOG"\n')
+    sentinel.chmod(0o755)
+    marker = tmp_path / "fallback"
+    monkeypatch.setenv("GH_SENTINEL_LOG", str(marker))
+    monkeypatch.setenv("PATH", str(caller))
+    gh = install_fake_gh(tmp_path, monkeypatch, "")
+    gh.write_text("#!/missing-fixture-interpreter\n")
+    with pytest.raises(FileNotFoundError):
+        subprocess.run(["gh", "--version"], check=True)
+    assert not marker.exists()
