@@ -1,7 +1,7 @@
 -- The disposition names the exact delivered version. Live source and proof
 -- fidelity are checked by the exact-run view, independently of this history.
 CREATE VIEW rm.visible_work_result_placements AS
-    SELECT task.id AS task_id, state.status,
+    SELECT delivery.task_id, state.status,
            jsonb_build_object(
                'placement', jsonb_build_object('status', state.status, 'reason', state.reason),
                'placement_decision', jsonb_build_object(
@@ -11,10 +11,18 @@ CREATE VIEW rm.visible_work_result_placements AS
     FROM rm.work_result_placement_decisions placement
     JOIN rm.visible_squad_runs visible ON visible.id = placement.run_id
     JOIN rm.squad_runs run ON run.id = visible.id
-    JOIN rm.visible_agent_work task ON task.id = (placement.basis #>> '{proposal,delivery,task_id}')::uuid
-        AND (task.workspace_id, task.user_id) = (run.workspace_id, run.user_id)
-        AND task.generation = (placement.basis #>> '{proposal,delivery,generation}')::integer
-        AND task.result_sha256 = (placement.basis #>> '{proposal,delivery,delivery_sha256}')::rm.sha256_hex
+    JOIN rm.squad_run_steps delivery ON delivery.run_id = placement.run_id
+        AND delivery.task_id = (placement.basis #>> '{proposal,delivery,task_id}')::uuid
+        AND delivery.generation = (placement.basis #>> '{proposal,delivery,generation}')::integer
+        AND delivery.result_sha256 = (placement.basis #>> '{proposal,delivery,delivery_sha256}')::rm.sha256_hex
+    -- Verify visibility by the indexed signed task. Keep this lookup tied
+    -- to that task so global counts need only walk the recorded decisions.
+    JOIN LATERAL (
+        SELECT work.archived FROM rm.visible_agent_work work
+        WHERE (work.id, work.workspace_id, work.user_id, work.generation, work.result_sha256) =
+              (delivery.task_id, run.workspace_id, run.user_id, delivery.generation, delivery.result_sha256)
+        OFFSET 0
+    ) task ON true
     CROSS JOIN LATERAL (
         SELECT CASE WHEN task.archived THEN 'historical'
                     WHEN placement.decision = 'attach' THEN 'attached' ELSE 'dismissed' END AS status,
