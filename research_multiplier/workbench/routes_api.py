@@ -207,10 +207,13 @@ def _get_research_or_review(handler, route):
         )
     if path == "/api/work-results/delivery-placement-preview":
         return handler.server.read(
-            workbench_results.delivery_placement_preview,
+            workbench_results.delivery_placement,
             *uuid_parameters(route.query, "run"),
             handler.server.current_source_observations,
         )
+    if path == "/api/work-results/delivery-attachments":
+        limit, cursor, claim_id = results_page_parameters(route.query, reference="claim")
+        return handler.server.read(workbench_results.list_delivery_attachments, claim_id, limit, cursor)
     if path in _SECTIONS:
         _no_query(route)
         return handler.server.read(_SECTIONS[path])
@@ -278,6 +281,11 @@ def _proof_draft_write(handler):
 
 def _post_proof_or_review(handler):
     path = handler.path
+    if path == "/api/work-results/delivery-placement-decision":
+        return handler.server.write(
+            workbench_results.decide_delivery_placement, handler._body(1024),
+            handler.server.current_source_observations, handler.server._offer_source_inputs,
+        )
     if path == "/api/guidance":
         return handler.server.add_guidance(*parse_guidance_body(handler._body()))
     if path in {PROOF_DRAFT_ROUTE, PROOF_DRAFT_DISCARD}:

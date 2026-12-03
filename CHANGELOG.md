@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.190
+
+- Confirm or dismiss a reviewed Squad delivery's contextual attachment and read the decision after reopening.
+
 ## 1.0.189
 
 - Read review and recheck details only for the evidence records in a requested page.
