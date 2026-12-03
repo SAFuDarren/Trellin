@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.197
+
+- Authorize an exact Squad run from Work and follow recorded execution, review, rework and reporting.
+
 ## 1.0.196
 
 - Reject unsupported fixed Squad capabilities in the plan preview before researchers authorize a run.

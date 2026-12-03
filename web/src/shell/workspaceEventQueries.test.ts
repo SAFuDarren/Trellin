@@ -34,7 +34,14 @@ describe("Workspace event read models", () => {
   it("limits clock and liveness updates to runtime views and drops covered narrow keys", () => {
     expect(
       workspaceEventQueries([{ kind: "change", area: "activity", claimId: "claim" }, { kind: "runtime" }], "session"),
-    ).toEqual([["conversations", "session"], ["threads"], ["team"], ["activity"], ["proof-task", "session"]]);
+    ).toEqual([
+      ["conversations", "session"],
+      ["threads"],
+      ["team"],
+      ["activity"],
+      ["proof-task", "session"],
+      ["squad-runs", "session"],
+    ]);
   });
 
   it("refreshes project foundations when current scopes or Library basis states change", () => {
@@ -64,6 +71,21 @@ describe("Workspace event read models", () => {
 
   it("refreshes agent work without treating a delivery as proof evidence", () => {
     expect(workspaceEventQueries([{ kind: "agent-work" }], "session")).toEqual([["agent-work", "session"]]);
+  });
+
+  it("refreshes only the affected run and offer history on repeated Squad hints", () => {
+    const hint = { kind: "squad", offerId: "offer", runId: "run" } as const;
+    expect(workspaceEventQueries([hint, hint], "session")).toEqual([
+      ["squad-runs", "session", "run", "run"],
+      ["squad-runs", "session", "offer", "offer"],
+    ]);
+  });
+
+  it("reloads offered issues when the workspace records unscoped activity", () => {
+    expect(workspaceEventQueries([{ kind: "change", area: "activity" }], "session")).toContainEqual([
+      "research-issues",
+      "session",
+    ]);
   });
 
   it("refreshes intake-review only for intake, library, basis-item, recheck, and workspace events", () => {

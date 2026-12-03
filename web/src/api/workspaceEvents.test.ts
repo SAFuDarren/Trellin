@@ -28,6 +28,47 @@ function source(chunks: Uint8Array[]) {
 }
 
 describe("Workspace event frames", () => {
+  it("refreshes an exact Squad run and offer from authenticated stage and acknowledgement events", async () => {
+    const runId = "87538703-49a3-4b90-bd81-523a6463b4d8";
+    const stage = {
+      ...REVIEW,
+      id: "10",
+      type: "squad.changed",
+      actor: { kind: "system", id: null },
+      subject: { kind: "research_issue", id: CLAIM },
+      data: { run_id: runId, stage: "rework", state: "ready", outcome: null },
+    };
+    const ack = {
+      ...stage,
+      id: "12",
+      type: "squad.reconciled",
+      actor: REVIEW.actor,
+      data: { run_id: runId, call_id: REVIEW.subject.id },
+    };
+    const events = [
+      stage,
+      { ...stage, id: "11", data: { ...stage.data, run_id: "invalid" } },
+      ack,
+      { ...ack, id: "13", subject: REVIEW.subject },
+      { ...ack, id: "14", workspace_id: CLAIM },
+    ];
+    const receive = vi.fn();
+    await readWorkspaceEvents(
+      source([new TextEncoder().encode(events.map((event) => frame(event)).join(""))]),
+      WORKSPACE,
+      new AbortController().signal,
+      receive,
+    );
+    const refresh = { kind: "squad", offerId: CLAIM, runId };
+    expect(receive.mock.calls).toEqual([
+      [
+        [
+          { id: "10", refresh },
+          { id: "12", refresh },
+        ],
+      ],
+    ]);
+  });
   it("parses split UTF-8, CRLF and multiline data without treating comments as events", async () => {
     const event = JSON.stringify({ ...REVIEW, note: "审阅" }, null, 2);
     const text = [

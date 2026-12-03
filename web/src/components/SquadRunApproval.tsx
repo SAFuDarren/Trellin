@@ -1,0 +1,303 @@
+import { useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { ApiError } from "../api/client";
+import {
+  approveSquadRun,
+  previewSquadRun,
+  type InputPin,
+  type ResearchDirection,
+  type SquadRun,
+  type SquadRunPreview,
+  type SquadRunRequest,
+} from "../api/squadRuns";
+import { SQUAD_ROLES, useTeamSquads } from "../api/teamSquads";
+import { href } from "../shell/route";
+
+export function squadRunError(t: TFunction, error: unknown, fallback: string) {
+  const code = error instanceof ApiError ? (error.code ?? error.message) : typeof error === "string" ? error : "";
+  const fallbackText = t(`squadRun.errors.${fallback}`);
+  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    return t("squadRun.errors.identity");
+  }
+  if (code.startsWith("team_squads.")) return t(`teamSquads.errors.${code.slice(12)}`, { defaultValue: fallbackText });
+  if (code.startsWith("connection.")) return t(`errors.${code}`, { defaultValue: fallbackText });
+  return t(`squadRun.errors.${code.split(".").at(-1)}`, { defaultValue: fallbackText });
+}
+
+export function OfferDirection({ direction }: { direction: ResearchDirection }) {
+  const { t } = useTranslation();
+  return (
+    <dl className="squad-facts">
+      <dt>{t("squadRun.question")}</dt>
+      <dd>{direction.question}</dd>
+      <dt>{t("squadRun.deliverable")}</dt>
+      <dd>{direction.deliverable}</dd>
+      <dt>{t("squadRun.criteria")}</dt>
+      <dd>{direction.acceptance_criteria}</dd>
+      <dt>{t("squadRun.capabilities")}</dt>
+      <dd>
+        {direction.required_capabilities.length ? direction.required_capabilities.join(", ") : t("squadRun.none")}
+      </dd>
+      {direction.claim_id && (
+        <>
+          <dt>{t("team.claim")}</dt>
+          <dd className="mono">{direction.claim_id}</dd>
+        </>
+      )}
+      {direction.proof_note && (
+        <>
+          <dt>{t("squadRun.proofNote")}</dt>
+          <dd className="mono">
+            {direction.proof_note.node_id} · {direction.proof_note.draft_revision}
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+export function InputPins({ pins }: { pins: InputPin[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="squad-pins">
+      <h4>{t("squadRun.inputs")}</h4>
+      {pins.length ? (
+        <ul>
+          {pins.map((pin) => (
+            <li key={pin.reference_id}>
+              <dl className="squad-facts">
+                <dt>{t("squadRun.reference")}</dt>
+                <dd className="mono">{pin.reference_id}</dd>
+                <dt>{t("squadRun.source")}</dt>
+                <dd className="mono">{pin.source_id}</dd>
+                <dt>{t("squadRun.digest")}</dt>
+                <dd className="mono">{pin.sha256}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t("squadRun.noInputs")}</p>
+      )}
+    </div>
+  );
+}
+
+function PreviewScope({ preview }: { preview: SquadRunPreview }) {
+  const { t } = useTranslation();
+  const snapshot = preview.outgoing.source_snapshot;
+  return (
+    <div className="squad-stack">
+      <header>
+        <h4>{preview.plan.squad.name}</h4>
+        <p>{t("squadRun.runLimits", { calls: preview.max_calls, rework: preview.max_rework })}</p>
+        <p>{t("squadRun.projectBudget")}</p>
+      </header>
+      <div className="squad-roles">
+        {SQUAD_ROLES.map((role) => {
+          const scope = preview.scopes[role];
+          return (
+            <section key={role}>
+              <h4>
+                {t(`teamSquads.roles.${role}`)} · {scope.agent_name}
+              </h4>
+              <p>
+                {scope.connection.model} ·{" "}
+                {t(
+                  `team.providers.${scope.connection.provider === "ollama-native" ? "ollama" : scope.connection.provider}`,
+                  {
+                    defaultValue: scope.connection.provider,
+                  },
+                )}
+              </p>
+              <p>{t(scope.external ? "squadRun.externalRole" : "squadRun.localRole")}</p>
+              <p>
+                {t("squadRun.callLimits", {
+                  seconds: scope.limits.wall_seconds,
+                  tokens: scope.limits.max_output_tokens,
+                })}
+              </p>
+              <details>
+                <summary>{t("squadRun.roleScope")}</summary>
+                <dl className="squad-facts">
+                  <dt>{t("squadRun.agentRevision")}</dt>
+                  <dd>{scope.agent_revision}</dd>
+                  <dt>{t("squadRun.connectionDigest")}</dt>
+                  <dd className="mono">{scope.connection.fingerprint}</dd>
+                  <dt>{t("squadRun.tools")}</dt>
+                  <dd>{scope.tools.join(", ")}</dd>
+                  <dt>{t("teamAgents.instructions")}</dt>
+                  <dd>{preview.outgoing.role_instructions[role] || t("teamAgents.instructionsEmpty")}</dd>
+                </dl>
+              </details>
+            </section>
+          );
+        })}
+      </div>
+      <OfferDirection direction={preview.outgoing.direction} />
+      <InputPins pins={preview.outgoing.input_pins} />
+      {snapshot && (
+        <section>
+          <h4>{t("squadRun.snapshot")}</h4>
+          <p>{t("squadRun.snapshotSize", { files: snapshot.file_count, bytes: snapshot.byte_count })}</p>
+          <p className="mono">{snapshot.sha256}</p>
+        </section>
+      )}
+      {preview.outgoing.prior_run_deliveries && <p>{t("squadRun.handoffScope")}</p>}
+    </div>
+  );
+}
+
+export function SquadRunApproval({
+  session,
+  offer,
+  onApproved,
+}: {
+  session: string;
+  offer: string;
+  onApproved: (run: SquadRun) => void;
+}) {
+  const { t } = useTranslation();
+  const squads = useTeamSquads(session);
+  const heading = useId();
+  const [request, setRequest] = useState<SquadRunRequest>();
+  const [preview, setPreview] = useState<SquadRunPreview>();
+  const [confirmed, setConfirmed] = useState(false);
+  const [pending, setPending] = useState<"preview" | "approve">();
+  const [failure, setFailure] = useState<{ stage: "preview" | "approve"; error: unknown }>();
+  const [uncertain, setUncertain] = useState(false);
+  const busy = useRef(false);
+
+  async function prepare() {
+    if (!request || busy.current) return;
+    busy.current = true;
+    setPending("preview");
+    setConfirmed(false);
+    setPreview(undefined);
+    setFailure(undefined);
+    try {
+      setPreview(await previewSquadRun(session, request));
+    } catch (error) {
+      setFailure({ stage: "preview", error });
+    } finally {
+      busy.current = false;
+      setPending(undefined);
+    }
+  }
+
+  async function authorize() {
+    if (!request || !preview || busy.current || (preview.external && !confirmed)) return;
+    busy.current = true;
+    setPending("approve");
+    setFailure(undefined);
+    try {
+      onApproved(
+        await approveSquadRun(session, { ...request, token: preview.token, confirm_external: preview.external }),
+      );
+    } catch (error) {
+      const ambiguous = error instanceof ApiError && error.message === "squadRun.approval_unknown";
+      setUncertain(ambiguous);
+      setFailure({ stage: "approve", error });
+      if (!ambiguous) {
+        setConfirmed(false);
+        setPreview(undefined);
+      }
+    } finally {
+      busy.current = false;
+      setPending(undefined);
+    }
+  }
+
+  const saved = squads.data?.squads ?? [];
+  return (
+    <section className="agent-work-section squad-stack" aria-labelledby={heading}>
+      <h3 id={heading}>{t("squadRun.assign")}</h3>
+      {squads.isPending ? (
+        <p role="status">{t("common.loading")}</p>
+      ) : squads.isError ? (
+        <div className="project-entry-buttons">
+          <p role="alert">{t("teamSquads.listFailed")}</p>
+          <button type="button" className="button" onClick={() => void squads.refetch()}>
+            {t("teamAgents.retry")}
+          </button>
+        </div>
+      ) : !saved.length ? (
+        <p>
+          {t("teamSquads.empty")} <a href={href("team", "squads")}>{t("squadRun.configure")}</a>
+        </p>
+      ) : (
+        <>
+          <div className="project-entry-form">
+            <label>
+              {t("squadRun.squad")}
+              <select
+                value={request?.squad_id ?? ""}
+                disabled={Boolean(pending) || uncertain}
+                onChange={({ target }) => {
+                  setRequest(
+                    target.value ? { run_id: crypto.randomUUID(), offer_id: offer, squad_id: target.value } : undefined,
+                  );
+                  setPreview(undefined);
+                  setConfirmed(false);
+                  setFailure(undefined);
+                }}
+              >
+                <option value="">{t("squadRun.choose")}</option>
+                {saved.map((squad) => (
+                  <option key={squad.id} value={squad.id}>
+                    {squad.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!uncertain && (
+            <div className="project-entry-buttons">
+              <button
+                type="button"
+                className="button"
+                disabled={!request || Boolean(pending)}
+                onClick={() => void prepare()}
+              >
+                {t("squadRun.preview")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {pending && <p role="status">{t(pending === "preview" ? "squadRun.preparing" : "squadRun.authorizing")}</p>}
+      {failure && (
+        <p className="project-entry-status" role="alert">
+          {squadRunError(t, failure.error, failure.stage === "preview" ? "preview_failed" : "approve_failed")}
+        </p>
+      )}
+      {preview && (
+        <section aria-label={t("squadRun.preview")} className="squad-stack squad-preview">
+          <PreviewScope preview={preview} />
+          {preview.external && (
+            <label className="squad-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={Boolean(pending) || uncertain}
+                onChange={({ target }) => setConfirmed(target.checked)}
+              />
+              {t("squadRun.confirmExternal")}
+            </label>
+          )}
+          <div className="project-entry-buttons">
+            <button
+              type="button"
+              className="button primary"
+              disabled={Boolean(pending) || (preview.external && !confirmed)}
+              onClick={() => void authorize()}
+            >
+              {t(uncertain ? "squadRun.retryApproval" : "squadRun.approve")}
+            </button>
+          </div>
+        </section>
+      )}
+    </section>
+  );
+}

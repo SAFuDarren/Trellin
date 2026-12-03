@@ -34,6 +34,7 @@ import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "
 import { href } from "../shell/route";
 import { desktopProjectUpgrade } from "../workbench/desktop";
 import { harnessName, timeText } from "../workbench/text";
+import { ResearchIssuesPage } from "./ResearchIssuesPage";
 import "../styles/project-entry.css";
 import "../styles/agent-work.css";
 
@@ -58,7 +59,14 @@ function workError(t: TFunction, error: unknown, fallback: string) {
   return t(key, { defaultValue: t(`agentWork.errors.${fallback}`) });
 }
 
-export function AgentWorkPage({ session, sub, activity }: { session: string; sub: string; activity: ReactNode }) {
+export function AgentWorkPage(props: { session: string; sub: string; activity: ReactNode }) {
+  if (props.sub.split("/")[0] === "research-issues") {
+    return <ResearchIssuesPage session={props.session} sub={props.sub} />;
+  }
+  return <AgentTasksPage {...props} />;
+}
+
+function AgentTasksPage({ session, sub, activity }: { session: string; sub: string; activity: ReactNode }) {
   const { t } = useTranslation();
   const [layout, setLayout] = useWorkLayout("agent-work", "list");
   const work = useAgentWork(session);

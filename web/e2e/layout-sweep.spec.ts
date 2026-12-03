@@ -4,6 +4,7 @@ import { formatViolations, layoutViolations } from "./layout-invariants";
 import { FIXTURE_CLAIM_TITLE, mapClaim, openProof } from "./project-map";
 import { openDestination, railSpace } from "./navigation";
 import { mockSquadReads, sampleSquad } from "./squad-fixture";
+import { mockResearchOffers, researchIssue } from "./squad-run-fixture";
 
 // #283: every destination, plus the screens that open from it, keeps the layout invariants
 // at three window sizes and in both themes. A new destination is covered by adding it to
@@ -50,6 +51,14 @@ const SCREENS: Screen[] = [
       await mockSquadReads(page, () => [sampleSquad]);
       await page.goto("/#team/squads");
       await expect(page.getByRole("button", { name: "Edit Squad Proof readers" })).toBeVisible();
+    },
+  },
+  {
+    name: "Research issues",
+    open: async (page) => {
+      await mockResearchOffers(page);
+      await page.goto("/#agent-work/research-issues");
+      await expect(page.getByRole("link", { name: new RegExp(researchIssue.direction.title) })).toBeVisible();
     },
   },
 ];
@@ -157,6 +166,7 @@ test("spaces share panel and header geometry and Home gives the map the full wid
   // #326: Work opens on the claims board; its panel's records lead to the other Work pages.
   await expect(panel.locator(".space-entries .label")).toHaveText([
     "Decision records",
+    "Research issues",
     "Agent tasks",
     "Results",
     "Library",

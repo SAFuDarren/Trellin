@@ -20,6 +20,7 @@ const SPACE_OF = {
   "Project map": "Home",
   Claims: "Work",
   Review: "Work",
+  "Research issues": "Work",
   "Agent tasks": "Work",
   Results: "Work",
   Library: "Work",

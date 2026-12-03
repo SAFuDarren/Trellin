@@ -46,7 +46,13 @@ test("the Work panel lists waiting items, views with counts and records", async 
   await expect(views.getByRole("link", { name: /^Running work/ })).toHaveAttribute("aria-current", "page");
 
   const records = panel(page).locator(".work-records");
-  await expect(records.getByRole("link")).toHaveText([/^Decision records/, /^Agent tasks/, /^Results/, /^Library/]);
+  await expect(records.getByRole("link")).toHaveText([
+    /^Decision records/,
+    /^Research issues/,
+    /^Agent tasks/,
+    /^Results/,
+    /^Library/,
+  ]);
   await records.getByRole("link", { name: /^Decision records/ }).click();
   await expect(page).toHaveURL(/#review/);
   await expect(panel(page).getByText("Needs you · 2")).toBeVisible();
