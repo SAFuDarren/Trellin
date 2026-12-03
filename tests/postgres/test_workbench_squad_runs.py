@@ -146,13 +146,17 @@ def propose_run(server, *, inputs=(), capabilities=("work.read",), direction=Non
                         "deliverable": "A small comparison.", "acceptance_criteria": "Check the recorded version.",
                         "required_capabilities": list(capabilities),
                     }, "inputs": list(inputs)})["issue"]["id"]
+    return {"run_id": str(uuid4()), "offer_id": work, "squad_id": save_fixture_squad(server)}
+
+
+def save_fixture_squad(server):
     squad_id = str(uuid4())
     executor, reviewer = server.team_agents.list()
     _request(server, "POST", "/api/team-squads/save", body={
         "id": squad_id, "revision": 0, "name": "Fixture team", "template_id": "execute-and-review",
         "template_version": 1, "executor_id": executor["id"], "reviewer_id": reviewer["id"],
     })
-    return {"run_id": str(uuid4()), "offer_id": work, "squad_id": squad_id}
+    return squad_id
 
 
 def preview_run(server, *, inputs=(), capabilities=("work.read",), output=None, direction=None):
@@ -633,7 +637,7 @@ def test_squad_stops_after_an_unconfirmed_provider_send(tmp_path, monkeypatch):
 
 
 @contextmanager
-def recorded_local_ollama(monkeypatch, *, deliveries=None):
+def recorded_local_ollama(monkeypatch, *, deliveries=None, probes=None):
     requests = []
     deliveries = {} if deliveries is None else deliveries
 
@@ -645,6 +649,8 @@ def recorded_local_ollama(monkeypatch, *, deliveries=None):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             assert body["model"] in {"fixture-executor:local", "fixture-reviewer:local"}
             if self.path == "/api/show":
+                if probes is not None:
+                    probes.append(body)
                 reply = {"capabilities": ["completion"], "details": {"family": "fixture"}}
             else:
                 assert self.path == "/api/chat"
@@ -761,6 +767,115 @@ def assert_source_metadata_only(value, source):
     assert _CHANGED.strip() not in serialized
     assert _UNSELECTED not in serialized
     assert str(source.parent) not in serialized
+
+
+def test_tracked_proof_note_offer_reopens_for_the_same_squad_preview(linked_source_project, monkeypatch):
+    workspace, library, source, pin = linked_source_project
+    workspace_id = str(paths.workspace_id(workspace))
+    binding = library.source_info(workspace_id)["revision"]
+    other = source.with_name("other.txt")
+    other.write_text("Synthetic second tracked file.", encoding="utf-8")
+    other_ref = library.track_source_reference(workspace_id, other.name, expected_revision=binding)["reference"]
+    inventory_route = "/api/source-observations?view=work-inputs"
+    issue_route = f"/api/v1/workspaces/{workspace_id}/research-issues"
+    denied = {"X-RM-Session": "different-session"}
+    probes = []
+
+    def ready_inventory(server):
+        deadline = monotonic() + 5
+        while monotonic() < deadline:
+            report = _request(server, "GET", inventory_route)
+            if report["status"] == "available":
+                return report
+            sleep(.02)
+        pytest.fail("The tracked-file inventory did not become available.")
+
+    with recorded_local_ollama(monkeypatch, probes=probes) as completions:
+        with linked_workbench(linked_source_project) as server:
+            _request(server, "GET", inventory_route, status=403, headers=denied)
+            _request(server, "GET", inventory_route + "&workspace=" + str(uuid4()), status=400)
+            with monkeypatch.context() as temporary:
+                # A valid HTTP session still cannot read another observer's catalog.
+                wrong_observer = SimpleNamespace(project_id=str(uuid4()))
+                temporary.setattr(server, "source_observer", wrong_observer)
+                _request(server, "GET", inventory_route, status=409)
+            report = ready_inventory(server)
+            assert report == {"source_id": workspace_id, "revision": binding, "status": "available", "files": [
+                {**pin, "path": source.name, "status": "unchanged"},
+                {"reference_id": other_ref["id"], "path": other.name, "status": "unchanged",
+                 "sha256": other_ref["sha256"]},
+            ]}
+            assert_source_metadata_only(report, source)
+            assert not probes and not completions
+
+            claim = _request(server, "POST", "/api/theorems", body={
+                "kind": "goal", "title": "Pinned source fixture", "wording": "Truth holds.", "lean": "True",
+                "confirmed": True, "actor": ACTOR, "reason": REASON,
+            })["claim_id"]
+            note = {"claim_id": claim, "node_id": "goal:" + claim}
+            saved = _request(server, "POST", "/api/proof-drafts", body={
+                **note, "expected_revision": None, "text": "Check the exact selected text.",
+            })["draft"]
+            direction = {
+                "title": "Synthetic linked Work",
+                "deliverable": "A source comparison.",
+                "acceptance_criteria": "Review this source version.",
+                "required_capabilities": ["work.read", "input-content.read"],
+                "proof_note": {**note, "draft_revision": saved["revision"]},
+            }
+            document = {"direction": direction, "inputs": [pin]}
+            identifier = str(uuid4())
+            headers = {"Idempotency-Key": identifier}
+            draft = _request(server, "POST", issue_route + "/preview", body=direction)["draft"]
+            assert draft["question"] == saved["text"] and draft["proof_note"] == direction["proof_note"]
+            assert _request(server, "GET", issue_route)["items"] == []
+            assert _request(server, "GET", _ROUTE + "?offer=" + identifier)["runs"] == []
+            _request(server, "POST", issue_route, body=document, status=401, headers=headers | denied)
+            _request(server, "POST", issue_route.replace(workspace_id, str(uuid4())),
+                     body=document, status=404, headers=headers)
+            issued = _request(server, "POST", issue_route, body=document, status=201, headers=headers)["issue"]
+            assert issued["id"] == identifier and issued["direction"] == draft
+            assert issued["inputs"] == [{**pin, "source_id": workspace_id}]
+            assert not probes and not completions
+            connect_local_agents(server)
+            squad_id = save_fixture_squad(server)
+
+        with linked_workbench(linked_source_project) as reopened:
+            assert ready_inventory(reopened) == report
+            [item] = _request(reopened, "GET", issue_route)["items"]
+            assert item == {**issued, "input_status": "ready"}
+            request = {"run_id": str(uuid4()), "offer_id": identifier, "squad_id": squad_id}
+            before_preview = len(probes)
+            preview = _request(reopened, "POST", _ROUTE + "/preview", body=request)
+            assert preview["plan"]["offer"]["id"] == identifier
+            assert preview["outgoing"]["input_pins"] == issued["inputs"]
+            assert preview["outgoing"]["source_snapshot"]["file_count"] == 1
+            assert preview["outgoing"]["source_snapshot"]["byte_count"] == len(_ORIGINAL.encode("utf-8"))
+            assert sorted(probe["model"] for probe in probes[before_preview:]) == [
+                "fixture-executor:local", "fixture-reviewer:local",
+            ]
+            assert all(set(probe) == {"model"} for probe in probes[before_preview:])
+            assert not preview["external"] and not completions
+            assert _request(reopened, "GET", _ROUTE + "?offer=" + identifier)["runs"] == []
+            assert_source_metadata_only(preview, source)
+
+            replace_source(source)
+            stale_approval = _request(reopened, "POST", _ROUTE + "/approve", status=409,
+                                      body={**request, "token": preview["token"], "confirm_external": False})
+            assert stale_approval["error"] == "research_issue.input_changed"
+            assert _request(reopened, "GET", _ROUTE + "?offer=" + identifier)["runs"] == []
+            changed = _request(reopened, "POST", issue_route, body=document, status=409,
+                               headers={"Idempotency-Key": str(uuid4())})
+            assert changed["error"]["code"] == "research_issue.input_changed"
+            _request(reopened, "POST", "/api/proof-drafts", body={
+                **note, "expected_revision": saved["revision"], "text": "A separate new note revision.",
+            })
+            replay = _request(reopened, "POST", issue_route, body=document, status=201, headers=headers)
+            assert replay["issue"] == issued
+            conflict = _request(reopened, "POST", issue_route, body={"direction": direction},
+                                status=409, headers=headers)
+            assert conflict["error"]["code"] == "idempotency.conflict"
+            assert len(_request(reopened, "GET", issue_route)["items"]) == 1 and not completions
 
 
 def test_local_squad_reviews_frozen_source_after_reopen(linked_source_project, monkeypatch):

@@ -22,6 +22,7 @@ from research_multiplier.workflows import (
     workbench_proof_drafts,
     workbench_proof_note_pins,
     workbench_proof_tasks,
+    workbench_research_issues,
     workbench_results,
     workbench_sections,
     workbench_squad_runs,
@@ -107,8 +108,10 @@ def _no_query(route, message="This endpoint does not take parameters."):
 def _get_system_or_team(handler, route):
     path = route.path
     if path == "/api/source-observations":
-        _no_query(route)
         observer = handler.server.source_observer
+        if route.query == "view=work-inputs":
+            return handler.server.read(workbench_research_issues.read_work_inputs, observer)
+        _no_query(route)
         if observer is None:
             return {"source_id": None, "revision": None, "status": "inactive", "files": [], "generation": 0}
         return observer.snapshot()

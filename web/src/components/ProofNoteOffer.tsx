@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
+import type { InputPin } from "../api/squadRuns";
 import { workspaceId as isUuid } from "../api/workspaceEvents";
 
 type ProofNote = { claim_id: string; node_id: string; draft_revision: string };
@@ -11,11 +12,34 @@ type Direction = {
   required_capabilities: string[];
   proof_note: ProofNote;
 };
-type Preview = { direction: Direction; question: string; offerId: string };
+type SelectedFile = Pick<InputPin, "reference_id" | "sha256"> & { path: string };
+type SourceObservations = {
+  source_id: string | null;
+  revision: string | null;
+  status: "inactive" | "unavailable" | "available";
+  files: (Omit<SelectedFile, "sha256"> & { status: string; sha256: string | null })[];
+};
+type Preview = { direction: Direction; question: string; offerId: string; files: SelectedFile[] };
 
 type PendingOffer = { id: string; expires: number };
 const PENDING_CHANGED = "trellin-pending-offers-changed";
 const RETENTION_MS = 24 * 60 * 60 * 1000;
+const MAX_FILES = 16;
+const SOURCE_OBSERVATIONS = "/api/source-observations?view=work-inputs";
+
+function pinnableFiles(observations: SourceObservations | undefined, workspace: string) {
+  if (observations?.status !== "available" || observations.source_id !== workspace || !isUuid(observations.revision)) {
+    return undefined;
+  }
+  return observations.files.flatMap(({ reference_id, path, status, sha256 }): SelectedFile[] =>
+    isUuid(reference_id) &&
+    ["available", "unchanged", "changed"].includes(status) &&
+    typeof sha256 === "string" &&
+    /^[0-9a-f]{64}$/u.test(sha256)
+      ? [{ reference_id, path, sha256 }]
+      : [],
+  );
+}
 
 function pendingOffers(workspace: string): PendingOffer[] {
   try {
@@ -151,6 +175,10 @@ function errorLabel(error: unknown) {
       return "reload";
     case "research_issue.storage_unavailable":
       return "upgrade";
+    case "research_issue.input_changed":
+      return "inputChanged";
+    case "research_issue.input_unavailable":
+      return "inputUnavailable";
     case "research_issue.invalid":
       return "invalid";
     case "idempotency.conflict":
@@ -175,18 +203,47 @@ export function ProofNoteOffer({
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const [receipt, setReceipt] = useState<string>();
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<ReturnType<typeof errorLabel>>();
   const [busy, setBusy] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [requireFileSelection, setRequireFileSelection] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
+  const [observations, setObservations] = useState<SourceObservations | null>();
+  const [filesRefresh, setFilesRefresh] = useState(0);
   const pending = useRef(false);
   const ambiguous = useRef(false);
   const endpoint = endpointFor(workspace);
+  const files = pinnableFiles(observations ?? undefined, workspace);
+  const options = files?.filter(
+    (file) => !selectedFiles.some((selected) => selected.reference_id === file.reference_id),
+  );
+  const needsReselection =
+    failure === "inputChanged" ||
+    failure === "inputUnavailable" ||
+    (failure === "denied" && Boolean(preview?.files.length));
+  const waitingForSelection = requireFileSelection && selectedFiles.length === 0;
   useEffect(() => {
     if (receipt) forgetPending(workspace, [receipt]);
   }, [receipt, workspace]);
+  useEffect(() => {
+    if (!open || !filesOpen || preview || receipt || !isUuid(workspace)) return;
+    const controller = new AbortController();
+    setObservations(undefined);
+    void api<SourceObservations>(session, SOURCE_OBSERVATIONS, { signal: controller.signal }).then(
+      (latest) => {
+        if (!controller.signal.aborted) setObservations(latest);
+      },
+      () => {
+        if (!controller.signal.aborted) setObservations(null);
+      },
+    );
+    return () => controller.abort();
+  }, [open, filesOpen, filesRefresh, preview, receipt, session, workspace]);
 
   async function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || preview || receipt || failure === "reload") return;
+    if (pending.current || preview || receipt || failure === "reload" || needsReselection || waitingForSelection)
+      return;
     const fields = new FormData(event.currentTarget);
     const field = (name: string) => String(fields.get(name) ?? "").trim();
     const direction: Direction = {
@@ -203,6 +260,22 @@ export function ProofNoteOffer({
     setBusy(true);
     setFailure(undefined);
     try {
+      if (selectedFiles.length > 0) {
+        const latest = await api<SourceObservations>(session, SOURCE_OBSERVATIONS).catch(() => undefined);
+        const current = pinnableFiles(latest, workspace);
+        if (!current) {
+          setFailure("inputUnavailable");
+          return;
+        }
+        if (
+          !selectedFiles.every(({ reference_id, path, sha256 }) =>
+            current.some((file) => file.reference_id === reference_id && file.path === path && file.sha256 === sha256),
+          )
+        ) {
+          setFailure("inputChanged");
+          return;
+        }
+      }
       const { draft } = await api<{ draft: Direction & { question: string } }>(session, endpoint + "/preview", {
         data: direction,
       });
@@ -215,7 +288,8 @@ export function ProofNoteOffer({
         return;
       }
       ambiguous.current = false;
-      setPreview({ direction, question: draft.question, offerId: crypto.randomUUID() });
+      setRequireFileSelection(false);
+      setPreview({ direction, question: draft.question, offerId: crypto.randomUUID(), files: selectedFiles });
     } catch (error) {
       setFailure(errorLabel(error));
     } finally {
@@ -225,14 +299,15 @@ export function ProofNoteOffer({
   }
 
   async function offer() {
-    if (pending.current || !preview || receipt) return;
+    if (pending.current || !preview || receipt || needsReselection) return;
     pending.current = true;
     setBusy(true);
     setFailure(undefined);
     try {
       rememberPending(workspace, preview.offerId);
+      const inputs = preview.files.map(({ reference_id, sha256 }) => ({ reference_id, sha256 }));
       const { issue } = await api<{ issue: { id: string } }>(session, endpoint, {
-        data: { direction: preview.direction },
+        data: { direction: preview.direction, ...(inputs.length ? { inputs } : {}) },
         idempotencyKey: preview.offerId,
       });
       if (issue.id !== preview.offerId) throw new Error();
@@ -252,7 +327,24 @@ export function ProofNoteOffer({
     setPreview(undefined);
     setFailure(undefined);
     setReceipt(undefined);
+    setFilesOpen(false);
+    setRequireFileSelection(false);
+    setSelectedFiles([]);
     setOpen(false);
+  }
+
+  function reselectFiles() {
+    setPreview(undefined);
+    setFailure(undefined);
+    setSelectedFiles([]);
+    setFilesOpen(true);
+    setRequireFileSelection(true);
+    setFilesRefresh((count) => count + 1);
+  }
+
+  function selectFile(id: string) {
+    const file = options?.find(({ reference_id }) => reference_id === id);
+    if (file && selectedFiles.length < MAX_FILES && !pending.current) setSelectedFiles([...selectedFiles, file]);
   }
 
   const uncertain = Boolean(preview && failure === "failed");
@@ -277,6 +369,8 @@ export function ProofNoteOffer({
             setReceipt(undefined);
             setPreview(undefined);
             setFailure(undefined);
+            setFilesOpen(false);
+            setSelectedFiles([]);
           }}
         >
           {t("proofOffer.another")}
@@ -308,11 +402,96 @@ export function ProofNoteOffer({
         </label>
         <span className="inline-note">{t("proofOffer.capabilityHint")}</span>
       </fieldset>
+      {!preview && !stale && (
+        <fieldset className="stack" aria-label={t("proofOffer.files.label")} disabled={busy || needsReselection}>
+          <button type="button" className="button" aria-expanded={filesOpen} onClick={() => setFilesOpen(!filesOpen)}>
+            {t(filesOpen ? "proofOffer.files.hide" : "proofOffer.files.open")}
+          </button>
+          {filesOpen && (
+            <>
+              <p className="inline-note">{t("proofOffer.files.hint")}</p>
+              {waitingForSelection && <p className="inline-note">{t("proofOffer.files.selectionRequired")}</p>}
+              {observations === undefined ? (
+                <p className="inline-note" role="status">
+                  {t("proofOffer.files.loading")}
+                </p>
+              ) : files === undefined ? (
+                <p className="inline-note" role="status">
+                  {t(
+                    observations?.status === "inactive" ? "proofOffer.files.inactive" : "proofOffer.files.unavailable",
+                  )}
+                </p>
+              ) : files.length === 0 ? (
+                <p className="inline-note" role="status">
+                  {t("proofOffer.files.empty")}
+                </p>
+              ) : (
+                <label>
+                  {t("proofOffer.files.add")}
+                  <select
+                    value=""
+                    disabled={!options?.length || selectedFiles.length >= MAX_FILES}
+                    onChange={({ currentTarget }) => selectFile(currentTarget.value)}
+                  >
+                    <option value="">{t("proofOffer.files.placeholder")}</option>
+                    {options?.map(({ reference_id, path }) => (
+                      <option key={reference_id} value={reference_id}>
+                        {path}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {selectedFiles.length >= MAX_FILES && <p className="inline-note">{t("proofOffer.files.limit")}</p>}
+              {selectedFiles.length > 0 && (
+                <ul className="stack">
+                  {selectedFiles.map(({ reference_id, path }) => (
+                    <li key={reference_id} className="row">
+                      <span>{path}</span>
+                      <button
+                        type="button"
+                        className="button"
+                        aria-label={t("proofOffer.files.removeFile", { path })}
+                        onClick={() =>
+                          setSelectedFiles((previous) => previous.filter((file) => file.reference_id !== reference_id))
+                        }
+                      >
+                        {t("proofOffer.files.remove")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {observations !== undefined && (
+                <button type="button" className="button" onClick={() => setFilesRefresh((count) => count + 1)}>
+                  {t("proofOffer.files.refresh")}
+                </button>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
       {preview && (
         <section className="stack" aria-label={t("proofOffer.preview")}>
           <h3>{t("proofOffer.question")}</h3>
           <p className="inline-note">{preview.question}</p>
           <p className="inline-note">{t("proofOffer.effect")}</p>
+          {preview.files.length > 0 && (
+            <div className="stack">
+              <h4>{t("proofOffer.files.preview")}</h4>
+              <ul className="stack">
+                {preview.files.map(({ reference_id, path, sha256 }) => (
+                  <li className="stack" key={reference_id}>
+                    <p>{path}</p>
+                    <dl className="facts">
+                      <dt>{t("proofOffer.files.sha256")}</dt>
+                      <dd className="mono">{sha256}</dd>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {otherPending && <p className="inline-note">{t("proofOffer.recovery.separate")}</p>}
         </section>
       )}
@@ -323,17 +502,22 @@ export function ProofNoteOffer({
             {t("proofOffer.reload")}
           </button>
         )}
-        {!preview && !stale && (
-          <button type="submit" className="button primary" disabled={busy}>
+        {needsReselection && (
+          <button type="button" className="button" disabled={busy} onClick={reselectFiles}>
+            {t("proofOffer.files.reselect")}
+          </button>
+        )}
+        {!preview && !stale && !needsReselection && (
+          <button type="submit" className="button primary" disabled={busy || waitingForSelection}>
             {t("proofOffer.preview")}
           </button>
         )}
-        {preview && !stale && failure !== "conflict" && (
+        {preview && !stale && !needsReselection && failure !== "conflict" && (
           <button type="button" className="button primary" disabled={busy} onClick={() => void offer()}>
             {t(uncertain ? "proofOffer.retry" : otherPending ? "proofOffer.recovery.new" : "proofOffer.offer")}
           </button>
         )}
-        {preview && !stale && !uncertain && (
+        {preview && !stale && !uncertain && !needsReselection && (
           <button
             type="button"
             className="button"

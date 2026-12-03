@@ -50,6 +50,10 @@ class SourceObserver:
         with self._lock:
             return deepcopy(self._snapshot)
 
+    @property
+    def project_id(self):
+        return self._project
+
     def verified_inputs(self, reference_ids):
         """Independently check file digests when explicitly pinning work inputs."""
         return self._library.check_source_references(self._project, reference_ids)
@@ -63,6 +67,23 @@ class SourceObserver:
 
     def current_snapshot(self):
         """Use only observations for the currently registered source and locators."""
+        current = self._current_observation()
+        return current[0] if current is not None else None
+
+    def work_inputs(self):
+        """List relative names and observed versions from one checked locator catalog."""
+        current = self._current_observation()
+        if current is None:
+            return self._result("unavailable", None, [])
+        observed, records = current
+        paths = {record["id"]: record["path"] for record in records}
+        return self._result("available", observed["revision"], [
+            {"reference_id": row["reference_id"], "path": paths[row["reference_id"]],
+             "status": row["status"], "sha256": row.get("sha256")}
+            for row in observed["files"]
+        ])
+
+    def _current_observation(self):
         current = None
 
         def compare(revision, binding, records):
@@ -75,7 +96,7 @@ class SourceObserver:
                     return
                 observed = deepcopy(self._snapshot)
             if source_status(binding["source_root"], binding["source_identity"]) == "available":
-                current = observed
+                current = observed, records
 
         try:
             self._library.observe_source_references(self._project, compare)
