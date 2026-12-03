@@ -1,4 +1,4 @@
-"""Expose exact Lean scope and authorized proof policies to the local workbench."""
+"""Expose exact Lean scope, proof policies and recorded model usage to the local workbench."""
 
 import re
 from uuid import UUID
@@ -54,6 +54,69 @@ FROM rm.get_packet_basis(%s)
 WHERE body ->> 'kind' IS DISTINCT FROM 'goal'
 ORDER BY packet_label NULLS LAST, logical_key, item_version_id
 """
+
+
+# Start from the claim-indexed jobs and include every saved generation for each job.
+# The grouping returns one total and at most one row per role, plus the mapped proving role.
+_RECORDED_MODEL_USAGE = """
+WITH scoped_jobs AS MATERIALIZED (
+    SELECT id, claim_id, contract_sha256, payload -> 'lean_author' = 'true'::jsonb AS lean_author
+    FROM rm.jobs WHERE claim_id = %s AND contract_sha256 = %s
+),
+model_attempts AS (
+    SELECT a.role::text AS role, (a.role = 'prove' AND j.lean_author IS TRUE) AS proving,
+           a.input_tokens, a.output_tokens, a.cost_usd,
+           CASE
+               WHEN a.model_parameters -> 'model_id_reported' = 'true'::jsonb THEN 'reported'
+               WHEN a.model_parameters -> 'model_id_reported' = 'false'::jsonb
+                   AND a.model_parameters -> 'requested_model' = to_jsonb(a.model_id) THEN 'requested_fallback'
+               ELSE 'unknown'
+           END AS model_identity
+    FROM scoped_jobs j
+    JOIN rm.attempts a ON (a.job_id, a.claim_id, a.contract_sha256) = (j.id, j.claim_id, j.contract_sha256)
+    WHERE a.model_provider IS NOT NULL
+)
+SELECT role, proving, count(*) AS recorded_attempts,
+       sum(input_tokens) AS input_tokens, count(input_tokens) AS input_tokens_count,
+       sum(output_tokens) AS output_tokens, count(output_tokens) AS output_tokens_count,
+       sum(cost_usd)::text AS cost_usd, count(cost_usd) AS cost_usd_count,
+       count(*) FILTER (WHERE model_identity = 'reported') AS reported,
+       count(*) FILTER (WHERE model_identity = 'requested_fallback') AS requested_fallback,
+       count(*) FILTER (WHERE model_identity = 'unknown') AS unknown
+FROM model_attempts
+GROUP BY GROUPING SETS ((), (role, proving))
+ORDER BY GROUPING(role) DESC, role, proving DESC
+"""
+
+
+def _usage_totals(row):
+    attempts = row.get("recorded_attempts", 0)
+    summary = {
+        "recorded_attempts": attempts,
+        "model_identity": {source: row.get(source, 0) for source in ("reported", "requested_fallback", "unknown")},
+    }
+    for field in ("input_tokens", "output_tokens", "cost_usd"):
+        total, count = row.get(field), row.get(f"{field}_count", 0)
+        summary[field] = {
+            "reported_total": int(total) if total is not None and field != "cost_usd" else total,
+            "reported_attempts": count,
+            "unknown_attempts": attempts - count,
+        }
+    return summary
+
+
+def _recorded_model_usage(store, claim_id, contract_sha256):
+    if contract_sha256 is None:
+        return None
+    total, *by_role = store.query("human", _RECORDED_MODEL_USAGE, claim_id, contract_sha256)
+    summary = {"contract_sha256": contract_sha256, "total": _usage_totals(total),
+               "proving": _usage_totals({}), "other_roles": {}}
+    for row in by_role:
+        if row["proving"]:
+            summary["proving"] = _usage_totals(row)
+        else:
+            summary["other_roles"][row["role"]] = _usage_totals(row)
+    return summary
 
 
 def configured_local_model(sensitivity):
@@ -192,12 +255,15 @@ def _read(store, claim_id):
         "adopted": bool(state == "verified" and record["conclusion"]
                         and str(record["conclusion"]["reference"]["evidence_id"]) == str(receipt["id"])),
     }
-    return result, packet, lean
+    return result, record
 
 
 def snapshot(store, claim_id):
-    """Read proof state and its review basis from the selected workspace."""
-    return _read(store, claim_id)[0]
+    """Read proof state, its review basis and recorded model usage from the selected workspace."""
+    task, record = _read(store, claim_id)
+    contract_sha256 = record["details"].get("contract_sha256")
+    return {**task, "recorded_model_usage": _recorded_model_usage(store, claim_id, contract_sha256),
+            "search_budget": record.get("search_budget")}
 
 
 def _validated(document, fields):
@@ -260,7 +326,7 @@ def start(store, document):
         raise ProofTaskError("invalid")
     reason = _text(document["reason"], 2000)
     store.query("human", "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", f"workbench-proof:{claim_id}")
-    view, packet, lean = _read(store, claim_id)
+    view, record = _read(store, claim_id)
     if view["scope"]["token"] != token:
         raise ProofTaskError("stale")
     if not view["can_start"]:
@@ -282,7 +348,8 @@ def start(store, document):
         store.verify_runtime_roles(roles=roles)
     except (ValueError, OSError):
         raise ProofTaskError("worker_unavailable") from None
-    specification = {"packet_id": str(packet["id"]), "lean_statement_id": str(lean["id"]),
+    details = record["details"]
+    specification = {"packet_id": str(details["packet"]["id"]), "lean_statement_id": str(details["lean"]["id"]),
                      "metric": "exact-closure", "actions": ["lean"], "lean_model_rounds": rounds}
     if public_model is not None:
         try:
@@ -312,7 +379,7 @@ def stop(store, document):
     claim_id, policy_id = _uuid(document["claim_id"]), _uuid(document["policy_id"])
     reason = _text(document["reason"], 2000)
     store.query("human", "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", f"workbench-proof:{claim_id}")
-    view = snapshot(store, claim_id)
+    view, _ = _read(store, claim_id)
     policy = view["policy"]
     if policy is None or policy["id"] != str(policy_id) or not (view["can_stop"] or view["state"] == "stopped"):
         raise ProofTaskError("stale")
