@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { ResearchOffer } from "../src/api/squadRuns";
 import { openProof } from "./project-map";
 
 async function selectNote(page: Page) {
@@ -25,7 +26,7 @@ test("a saved proof note can offer independent Work directions after reopening t
   let saved = initial;
   let source: { node_id: string; claim_id: string } | undefined;
   const previews: string[] = [];
-  const offers = new Map<string, string>();
+  const offers = new Map<string, ResearchOffer>();
   let recoveryReads = 0;
   let postCount = 0;
   const executionRequests: string[] = [];
@@ -64,7 +65,7 @@ test("a saved proof note can offer independent Work directions after reopening t
     if (route.request().method() === "GET") {
       expect(route.request().headers()["x-rm-session"]).toBe("fixture-rotated");
       recoveryReads++;
-      await route.fulfill({ json: { items: [...offers.keys()].map((id) => ({ id })), next_cursor: null } });
+      await route.fulfill({ json: { items: [...offers.values()], next_cursor: null } });
       return;
     }
     postCount++;
@@ -73,16 +74,24 @@ test("a saved proof note can offer independent Work directions after reopening t
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     expect(body.direction.proof_note).toEqual({ ...source, draft_revision: saved.revision });
     expect(body.direction).not.toHaveProperty("question");
-    offers.set(id, body.direction.title);
+    const issue: ResearchOffer = {
+      id,
+      created_at: initial.updated_at,
+      inputs: [],
+      input_status: "ready",
+      direction: { ...body.direction, question: saved.text, claim_id: source!.claim_id },
+    };
+    offers.set(id, issue);
     if (postCount === 2) {
       await route.abort("connectionreset");
       return;
     }
     await route.fulfill({
       status: 201,
-      json: { issue: { id, direction: { ...body.direction, question: saved.text } } },
+      json: { issue },
     });
   });
+  await page.route("**/api/squad-runs?offer=*", (route) => route.fulfill({ json: { available: false, runs: [] } }));
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
     if (request.method() === "POST" && /^\/api\/(guidance|agent-work|squad-runs|conversations)(?:\/|$)/.test(path)) {
@@ -129,10 +138,21 @@ test("a saved proof note can offer independent Work directions after reopening t
     await expect(receipt).toBeVisible();
     const id = [...offers.keys()][index]!;
     await expect(receipt).toContainText(id);
+    const link = receipt.getByRole("link", { name: "Open Work issue " + id });
+    const target = "#agent-work/research-issues/offer/" + id;
+    await expect(link).toHaveAttribute("href", target);
+    if (index === 1) {
+      expect(recoveryReads).toBe(1);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(target + "$"));
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect(page.getByText(offers.get(id)!.direction.question, { exact: true })).toBeVisible();
+      await expect(page.getByText(saved.text, { exact: true })).toHaveCount(0);
+    }
   }
-  expect(recoveryReads).toBe(1);
+  expect(recoveryReads).toBeGreaterThanOrEqual(2);
   expect(postCount).toBe(2);
   expect(previews).toEqual(directions);
-  expect([...offers.values()]).toEqual(directions);
+  expect([...offers.values()].map((offer) => offer.direction.title)).toEqual(directions);
   expect(executionRequests).toEqual([]);
 });

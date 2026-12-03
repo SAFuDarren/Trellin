@@ -637,6 +637,7 @@
     "retry": "Retry the same offer",
     "edit": "Edit direction",
     "another": "Prepare another direction",
+    "openWork": "Open Work issue {{id}}",
     "saved": "Work issue recorded · {{id}}",
     "reload": "Reload saved note",
     "recovery": {

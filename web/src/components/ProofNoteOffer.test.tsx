@@ -69,6 +69,9 @@ it("previews exact saved notes, retries the same offer, and gives a second direc
   await screen.findByText(labels.errors.failed);
   fireEvent.click(byButton(labels.retry));
   await screen.findByText("Work issue recorded · " + keys[0]);
+  expect(screen.getByRole("link", { name: "Open Work issue " + keys[0] }).getAttribute("href")).toBe(
+    "#agent-work/research-issues/offer/" + keys[0],
+  );
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);
   fireEvent.click(byButton(labels.another));
@@ -197,15 +200,47 @@ it("offers a distinct creation action when another receipt is unconfirmed", asyn
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-it("directs unavailable proof-note storage back to the saved note", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({ error: { code: "research_issue.source_unavailable" } }, { status: 503 })),
-  );
+it.each(["preview", "offer"])("reloads the note when its source becomes unavailable during %s", async (phase) => {
+  const fetch = vi.fn<typeof window.fetch>(async (url) => {
+    if (phase === "offer" && url === endpoint + "/preview") return Response.json({ draft: { ...direction, question } });
+    return Response.json({ error: { code: "research_issue.source_unavailable" } }, { status: 503 });
+  });
+  vi.stubGlobal("fetch", fetch);
   const reload = vi.fn();
   start(reload);
   fireEvent.click(byButton(labels.preview));
+  if (phase === "offer") {
+    await screen.findByText(question);
+    fireEvent.click(byButton(labels.offer));
+  }
   await screen.findByText(labels.errors.reload);
+  expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
   fireEvent.click(byButton(labels.reload));
   expect(reload).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledTimes(phase === "offer" ? 2 : 1);
+});
+
+it("keeps earlier confirmed Work links when further receipt checks recover other issues", async () => {
+  const ids = [claim, note.draft_revision];
+  const key = "trellin-pending-offers-" + workspace;
+  window.sessionStorage.setItem(key, JSON.stringify(ids.map((id) => ({ id, expires: Date.now() + 60_000 }))));
+  const fetch = vi
+    .fn<typeof window.fetch>()
+    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[0] }] }))
+    .mockResolvedValueOnce(Response.json({ items: [] }))
+    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[1] }] }));
+  vi.stubGlobal("fetch", fetch);
+  render(<OfferRecovery session="fixture" workspace={workspace} />);
+  fireEvent.click(byButton(labels.recovery.check));
+  const first = await screen.findByRole("link", { name: "Open Work issue " + ids[0] });
+  expect(first.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[0]);
+  expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]);
+  fireEvent.click(byButton(labels.recovery.check));
+  await screen.findByText(labels.recovery.missing);
+  expect(first.isConnected).toBe(true);
+  fireEvent.click(byButton(labels.recovery.check));
+  const second = await screen.findByRole("link", { name: "Open Work issue " + ids[1] });
+  expect(second.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[1]);
+  expect(first.isConnected).toBe(true);
+  expect(window.sessionStorage.getItem(key)).toBeNull();
 });

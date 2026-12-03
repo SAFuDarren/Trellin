@@ -62,6 +62,20 @@ function forgetPending(workspace: string, ids: string[]) {
 
 const endpointFor = (workspace: string) => `/api/v1/workspaces/${encodeURIComponent(workspace)}/research-issues`;
 
+function OfferReceipt({ id }: { id: string }) {
+  const { t } = useTranslation();
+  return (
+    <p role="status">
+      <a
+        href={`#agent-work/research-issues/offer/${encodeURIComponent(id)}`}
+        aria-label={t("proofOffer.openWork", { id })}
+      >
+        {t("proofOffer.saved", { id })}
+      </a>
+    </p>
+  );
+}
+
 export function OfferRecovery({ session, workspace }: { session: string; workspace: string }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState(() => pendingOffers(workspace));
@@ -96,7 +110,7 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
       const { items } = await api<{ items: { id: string }[] }>(session, endpointFor(workspace));
       const visible = new Set(items.map((item) => item.id));
       const matches = expected.map((row) => row.id).filter((id) => visible.has(id));
-      setFound(matches);
+      if (matches.length) setFound((previous) => [...new Set([...previous, ...matches])]);
       if (matches.length < expected.length) setOutcome("missing");
     } catch {
       setOutcome("unavailable");
@@ -121,9 +135,7 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
         </button>
       )}
       {found.map((id) => (
-        <p role="status" key={id}>
-          {t("proofOffer.saved", { id })}
-        </p>
+        <OfferReceipt key={id} id={id} />
       ))}
       {rows.length > 0 && outcome && <p role="status">{t(`proofOffer.recovery.${outcome}`)}</p>}
     </section>
@@ -257,7 +269,7 @@ export function ProofNoteOffer({
   if (receipt) {
     return (
       <div className="stack">
-        <p role="status">{t("proofOffer.saved", { id: receipt })}</p>
+        <OfferReceipt id={receipt} />
         <button
           type="button"
           className="button"
