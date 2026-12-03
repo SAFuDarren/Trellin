@@ -917,6 +917,39 @@
     "evidenceRecord": "证据记录",
     "frozenScope": "冻结的声明范围",
     "provenance": "已记录的来源",
+    "machineVerification": "机器核验",
+    "sourceFidelity": {
+      "title": "原文忠实度",
+      "notRecorded": "尚无已记录的原文忠实度评审。",
+      "unavailable": "原文忠实度评审状态不可用。"
+    },
+    "literature": {
+      "title": "文献比较",
+      "unavailable": "此结果的文献比较记录不可用。",
+      "empty": "此结果尚无已记录的文献比较。",
+      "scope": {
+        "claim": "声明",
+        "evidence": "所选证据"
+      },
+      "assessment": {
+        "not_found": "在记录的检索范围内未发现匹配",
+        "known": "与已有研究匹配",
+        "distinct": "已记录与所比较来源的差异"
+      },
+      "status": {
+        "possibly_known": "可能已有",
+        "known": "在所比较文献中已有",
+        "human_cleared": "已记录人工比较",
+        "needs_review": "需要复核",
+        "superseded": "已被取代"
+      },
+      "source": {
+        "unavailable": "不可用",
+        "withdrawn": "已撤回",
+        "confirmed": "已确认",
+        "pending": "待确认"
+      }
+    },
     "preview": "放置预览",
     "previewAction": "预览放置",
     "previewNote": "只读查看拟放置的图谱位置。",
@@ -1017,7 +1050,7 @@
       "issuanceDigest": "证据签发 SHA-256",
       "artifactDigest": "产物 SHA-256",
       "verdict": "记录中的判定",
-      "scopeMatch": "范围匹配",
+      "scopeMatch": "与冻结声明的匹配",
       "humanReview": "人工评审",
       "conclusion": "冻结的结论",
       "attempt": "原始尝试 ID",
@@ -1036,7 +1069,27 @@
       "reviewDigest": "通过评审的 SHA-256",
       "reviewGeneration": "通过评审的代次",
       "noteRevision": "证明笔记修订版本",
-      "noteNode": "证明笔记节点 ID"
+      "noteNode": "证明笔记节点 ID",
+      "checkedType": "核验器记录的 Lean 类型",
+      "statementType": "Lean 命题类型",
+      "checkRecordedAt": "核验记录时间",
+      "literatureScope": "适用对象",
+      "assessment": "记录中的评估",
+      "literatureStatus": "复核状态",
+      "searchScope": "检索范围",
+      "comparison": "比较",
+      "searches": "检索记录 ID",
+      "literatureSource": "比较的来源",
+      "sourceRecord": "来源记录 ID",
+      "sourceStatus": "来源状态",
+      "sourceIdentifier": "来源标识",
+      "sourceLocator": "原文位置",
+      "sourceExcerpt": "原文摘录",
+      "sourceDigest": "来源记录 SHA-256",
+      "sourceArchive": "归档原文 SHA-256",
+      "sourceRecordedAt": "来源记录时间",
+      "sourceConfirmedBy": "来源确认人",
+      "sourceConfirmedAt": "来源确认时间"
     },
     "errors": {
       "load": "无法加载项目成果。",
