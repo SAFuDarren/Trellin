@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.203
+
+- Read recorded proof model usage and cost coverage for the exact frozen claim through the proof-task snapshot.
+
 ## 1.0.202
 
 - Preview two separate on-device readings of an exact pending Lean intake item through the workbench review backend.

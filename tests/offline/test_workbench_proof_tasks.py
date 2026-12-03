@@ -1,6 +1,7 @@
 """Exercise the workbench's signed proof policy boundary without network calls."""
 
 from contextlib import contextmanager
+from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -24,6 +25,8 @@ class ProofStore:
         self.receipt = None
         self.roles = None
         self.external_schema = True
+        self.usage_rows = [{}]
+        self.usage_reads = []
 
     def query(self, role, sql, *values):
         assert role == "human"
@@ -38,6 +41,9 @@ class ProofStore:
             return [self.policy] if self.policy else []
         if "evidence_foundation_status" in sql:
             return [self.receipt] if self.receipt else []
+        if "GROUPING SETS" in sql:
+            self.usage_reads.append(values)
+            return self.usage_rows
         if "to_regprocedure" in sql:
             return [{"available": self.external_schema}]
         raise AssertionError(sql)
@@ -66,6 +72,62 @@ def proof_context(monkeypatch):
 def _policy(rounds=0):
     return {"id": POLICY, "policy": {}, "policy_sha256": DIGEST, "state": "awaiting_evidence",
             "stopped_at": None, "model_rounds": rounds, "route_parallelism": 1, "route_stall_limit": 3, "private_model": None, "phase": None}
+
+
+def test_snapshot_reads_exact_recorded_usage_and_keeps_the_signed_policy_summary(proof_context):
+    store, record, _ = proof_context
+    store.usage_reads.clear()
+    contract = "c" * 64
+    record["details"]["contract_sha256"] = contract
+    record["search_budget"] = {"call_limit": 8, "reserved_calls": 3, "remaining_calls": 5}
+    ranked_usage = [{"input_tokens": 9}]
+    store.policy = {**_policy(), "model_usage": ranked_usage}
+    store.usage_rows = [
+        {"recorded_attempts": 2, "input_tokens": Decimal(9), "input_tokens_count": 2,
+         "output_tokens": Decimal(0), "output_tokens_count": 1, "cost_usd": "0.012345678901",
+         "cost_usd_count": 1, "reported": 1, "unknown": 1},
+        {"role": "prove", "proving": True, "recorded_attempts": 1, "input_tokens": Decimal(9), "input_tokens_count": 1,
+         "output_tokens": Decimal(0), "output_tokens_count": 1, "cost_usd": "0.012345678901",
+         "cost_usd_count": 1, "reported": 1},
+        {"role": "prove", "proving": False, "recorded_attempts": 1, "input_tokens": Decimal(0),
+         "input_tokens_count": 1, "unknown": 1},
+    ]
+
+    task = tasks.snapshot(store, CLAIM)
+    assert store.usage_reads == [(CLAIM, contract)]
+    assert task["search_budget"] == record["search_budget"]
+    assert task["policy"]["model_usage"] == ranked_usage
+
+    usage = task["recorded_model_usage"]
+    assert usage["contract_sha256"] == contract
+    assert usage["total"] == {
+        "recorded_attempts": 2,
+        "input_tokens": {"reported_total": 9, "reported_attempts": 2, "unknown_attempts": 0},
+        "output_tokens": {"reported_total": 0, "reported_attempts": 1, "unknown_attempts": 1},
+        "cost_usd": {"reported_total": "0.012345678901", "reported_attempts": 1, "unknown_attempts": 1},
+        "model_identity": {"reported": 1, "requested_fallback": 0, "unknown": 1},
+    }
+    assert usage["proving"]["recorded_attempts"] == 1
+    other, = usage["other_roles"].values()
+    assert other["recorded_attempts"] == 1
+    assert other["input_tokens"]["reported_total"] == 0
+    assert other["cost_usd"] == {"reported_total": None, "reported_attempts": 0, "unknown_attempts": 1}
+
+
+def test_empty_and_unfrozen_usage_are_distinct(proof_context):
+    store, record, _ = proof_context
+    empty = tasks.snapshot(store, CLAIM)
+    assert empty["search_budget"] is None
+    usage = empty["recorded_model_usage"]
+    assert usage["total"] == usage["proving"]
+    assert usage["total"]["recorded_attempts"] == 0 and usage["other_roles"] == {}
+    assert usage["total"]["input_tokens"] == {"reported_total": None, "reported_attempts": 0, "unknown_attempts": 0}
+
+    del record["details"]["contract_sha256"]
+    record["scope"]["proof_ready"] = False
+    store.usage_reads.clear()
+    assert tasks.snapshot(store, CLAIM)["recorded_model_usage"] is None
+    assert store.usage_reads == []
 
 
 def test_proof_task_displays_the_durable_worker_lease(proof_context):
@@ -100,6 +162,7 @@ def test_start_signs_only_the_shown_scope_and_reuses_the_recorded_approval(monke
     assert tasks.start(store, document) == {"policy_id": str(POLICY)}
     assert [item[0] for item in changes] == ["proposal", "approval", "proposal"]
     assert store.roles == ("scheduler", "verifier")
+    assert store.usage_reads == [(CLAIM, DIGEST)]
 
 
 def test_invalid_or_changed_scope_and_public_model_are_rejected(proof_context):
@@ -178,6 +241,7 @@ def test_stop_checks_claim_policy_and_never_confuses_verified_with_adopted(monke
         tasks.stop(store, {**command, "policy_id": str(PACKET)})
     assert tasks.stop(store, command) == {"policy_id": str(POLICY)}
     assert stops == [((POLICY, command["reason"]), {"store": store})]
+    assert store.usage_reads == [(CLAIM, DIGEST)]
 
     store.receipt = {"id": ITEM, "review_status": "pending", "kind": "lean"}
     assert tasks.snapshot(store, CLAIM)["state"] == "verified"
