@@ -168,7 +168,7 @@ it("recovers a lost receipt only from an authorized exact match, after rotating 
   }
   fireEvent.click(byButton(labels.recovery.check));
   await screen.findByText("Work issue recorded · " + issueId);
-  expect(window.sessionStorage.getItem(key)).toBeNull();
+  await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());
   expect(posts).toBe(1);
 });
 
@@ -405,7 +405,9 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   fireEvent.click(byButton(labels.recovery.check));
   const first = await screen.findByRole("link", { name: "Open Work issue " + ids[0] });
   expect(first.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[0]);
-  expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]);
+  await waitFor(() =>
+    expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]),
+  );
   fireEvent.click(byButton(labels.recovery.check));
   await screen.findByText(labels.recovery.missing);
   expect(first.isConnected).toBe(true);
@@ -413,5 +415,5 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   const second = await screen.findByRole("link", { name: "Open Work issue " + ids[1] });
   expect(second.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[1]);
   expect(first.isConnected).toBe(true);
-  expect(window.sessionStorage.getItem(key)).toBeNull();
+  await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());
 });
