@@ -75,8 +75,10 @@ def test_source_pins_and_proof_note_are_verified_at_dispatch(monkeypatch):
         runs.issues.verified_offer(store, identifier, lambda refs: None)
 
 
-def test_unavailable_capability_cannot_be_dispatched(monkeypatch):
-    monkeypatch.setattr(runs.issues, "read_offer_direction", lambda *args: {"direction": {"required_capabilities": ["file.read"]}})
+@pytest.mark.parametrize("capabilities", [["work.read", "file.read"], ["input-content.read"]])
+def test_unavailable_capability_cannot_be_dispatched(monkeypatch, capabilities):
+    offer = {"direction": {"required_capabilities": capabilities}, "inputs": []}
+    monkeypatch.setattr(runs.issues, "read_offer_direction", lambda *args: offer)
     squads = SimpleNamespace(resolve_offer=lambda *args: {"plan": {}})
     engine = runs.SquadRuns(squads, SimpleNamespace(agents=None, registry=None), None)
     with pytest.raises(runs.work.AgentWorkError, match="capabilityUnavailable"):

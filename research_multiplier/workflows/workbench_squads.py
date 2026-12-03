@@ -9,6 +9,7 @@ from research_multiplier.storage.local_settings import has_table, private_databa
 from research_multiplier.storage.managed_workspaces import LibraryError, uuid_text
 
 from . import workbench_research_issues
+from .workbench_agent_work import AgentWorkError
 
 
 MAX_REQUEST_BYTES = 4096
@@ -16,6 +17,9 @@ _MAX_SQUADS = 100
 _MAX_REVISION = 2**53 - 1
 _TEMPLATE_ID = "execute-and-review"
 _ROLES = ("executor", "reviewer")
+_CAPABILITIES = {
+    "work.read", "input-pin.read", "delivery.read", "research.draft", "delivery.review", "input-content.read",
+}
 _SCHEMA = """
     CREATE TABLE IF NOT EXISTS team_squads (
         workspace_id TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -73,6 +77,15 @@ def _role_profiles(squad, profiles):
             raise SquadError(f"team_squads.{role}_missing")
         bindings[role] = agent
     return bindings
+
+
+def require_template_capabilities(offer):
+    """Check the fixed workflow's capabilities. Role bindings do not grant tool or source access."""
+    required = offer["direction"].get("required_capabilities")
+    if (not isinstance(required, list) or not required
+            or any(not isinstance(item, str) or item not in _CAPABILITIES for item in required)
+            or ("input-content.read" in required and not offer["inputs"])):
+        raise AgentWorkError("capabilityUnavailable")
 
 
 def _resolve(workspace_id, squad, offer, profiles, connections):
@@ -177,6 +190,7 @@ class TeamSquads:
     def preview(self, store, squad_id, offer_id, profiles, registry, current_observations):
         squad = self._selected(store, squad_id)
         offer = workbench_research_issues.read_offer(store, offer_id, current_observations)
+        require_template_capabilities(offer)
         return _resolve(self.workspace_id, squad, offer, profiles.list(), registry.list())
 
     def resolve_offer(self, store, squad_id, offer, profiles, registry):
