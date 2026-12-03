@@ -25,6 +25,8 @@ def uuid_parameters(query, *fields):
 
 
 def results_page_parameters(query, *, reference=None):
+    if not query and reference is None:
+        return None, None
     allowed = {"limit", "cursor"}
     if reference is not None:
         allowed.add(reference)
