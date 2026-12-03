@@ -20,6 +20,7 @@ import { ReleaseUpdateNotice } from "./components/ReleaseUpdateNotice";
 import { ShortcutSheet } from "./components/ShortcutSheet";
 import { WorkspaceActivityList } from "./components/WorkspaceActivity";
 import { AgentWorkPage } from "./pages/AgentWorkPage";
+import { WorkResultsPage } from "./pages/WorkResultsPage";
 import { ClaimsPage } from "./pages/ClaimsPage";
 import { ConversationsPage } from "./pages/ConversationsPage";
 import { HelpPage } from "./pages/HelpPage";
@@ -313,6 +314,16 @@ export function Shell({ session }: { session: string }) {
               <SpaceCounts.Provider value={{}}>
                 {section === "review" ? (
                   <ReviewPage session={session} sub={sub} onOpen={open} />
+                ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
+                  <WorkResultsPage
+                    session={session}
+                    sub={sub}
+                    workspace={
+                      workspace ??
+                      inbox.data?.review_identity?.workspace_id ??
+                      inbox.data?.clarification_review?.workspace_id
+                    }
+                  />
                 ) : section === "agent-work" ? (
                   <AgentWorkPage
                     session={session}

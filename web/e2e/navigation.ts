@@ -21,6 +21,7 @@ const SPACE_OF = {
   Claims: "Work",
   Review: "Work",
   "Agent tasks": "Work",
+  Results: "Work",
   Library: "Work",
 } as const;
 

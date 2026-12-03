@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.194
+
+- Browse recorded Work deliveries and evidence by exact version, and preview their authorized placement on the project map.
+
 ## 1.0.193
 
 - Configure named Squads in Team with distinct executor and reviewer bindings, a versioned workflow preset, and revision-aware editing.
