@@ -1496,6 +1496,68 @@ def test_intake_review_routes_enforce_session_origin_params_and_error_mapping(se
     assert response.status == 503 and json.loads(content) == {"error": "intakeReview.unavailable"}
 
 
+
+def test_intake_fidelity_is_an_explicit_private_post_with_sanitized_errors(server, monkeypatch):
+    from research_multiplier.workflows import intake_fidelity
+
+    route = "/api/intake-review/fidelity"
+    document = {"id": str(uuid4()), "sha256": "a" * 64, "item_id": "i1",
+                "model": "synthetic:latest", "definition_ids": []}
+    calls = []
+    scope = []
+    outcome = {"kind": "suggestion", "item_id": "i1"}
+
+    @contextmanager
+    def workspace(location, *, strict):
+        assert location == server.workspace and strict
+        scope.append(location)
+        try:
+            yield
+        finally:
+            scope.pop()
+
+    def review(read, body):
+        assert read == server.read and scope == [server.workspace]
+        calls.append(body)
+        return outcome
+
+    monkeypatch.setattr(paths, "use_workspace", workspace)
+    monkeypatch.setattr(intake_fidelity, "review", review)
+    monkeypatch.setattr(server, "write", lambda *_: pytest.fail("Fidelity must not record an approval."))
+
+    assert request(server, "POST", route, body=document, session=False)[0].status == 403
+    assert request(server, "POST", route, body=document, origin=False)[0].status == 403
+    assert request(server, "POST", route, body=document, headers={"Origin": "https://foreign.test"})[0].status == 403
+    assert request(server, "GET", route)[0].status == 404
+    assert request(server, "POST", f"{route}?unexpected=1", body=document)[0].status == 404
+    assert request(server, "POST", route, body=b" " * (intake_fidelity.MAX_REQUEST_BYTES + 1))[0].status == 400
+    with server._intake_lock:
+        response, content = request(server, "POST", route, body=document)
+        assert response.status == 409 and json.loads(content) == {"error": "intakeFidelity.busy"}
+    assert not calls
+
+    response, content = request(server, "POST", route, body=document)
+    assert response.status == 200 and json.loads(content) == outcome
+    assert response.getheader("Cache-Control") == "no-store"
+    assert not scope and calls == [document]
+
+    for error, expected in (
+        (intake_fidelity.FidelityError("intakeFidelity.invalid"), (400, "intakeFidelity.invalid")),
+        (intake_fidelity.FidelityError("intakeFidelity.identity"), (403, "intakeFidelity.identity")),
+        (intake_fidelity.FidelityError("intakeFidelity.stale"), (409, "intakeFidelity.stale")),
+        (intake_fidelity.FidelityError("intakeFidelity.model_output"), (502, "intakeFidelity.model_output")),
+        (DatabaseOperationError("human", "08006", "Synthetic database detail."),
+         (503, "intakeFidelity.unavailable")),
+    ):
+        def fail(*args):
+            raise error
+
+        monkeypatch.setattr(intake_fidelity, "review", fail)
+        response, content = request(server, "POST", route, body=document)
+        assert (response.status, json.loads(content)["error"]) == expected
+        assert not scope
+
+
 def test_intake_grants_require_the_project_session(server, monkeypatch):
     # #355: listing, granting and withdrawing import permission go through the local session only.
     calls = []

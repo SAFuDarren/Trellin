@@ -23,6 +23,7 @@ from research_multiplier.storage.postgres import DatabaseOperationError, Store
 from research_multiplier.workbench.runtime_updates import RuntimeUpdates
 from research_multiplier.workflows import (
     doctor,
+    intake_fidelity,
     proof_graph,
     release_updates,
     research_progress,
@@ -221,6 +222,16 @@ class WorkbenchServer(ThreadingHTTPServer):
         # The existing workflow locks the request and commits only after the model returns.
         with paths.use_workspace(self.workspace, strict=True), Store() as store:
             return workbench_clarification.prepare(store, workspace_id, identifier, document)
+
+    def review_intake_fidelity(self, document):
+        if self.closing.is_set() or not self._intake_lock.acquire(blocking=False):
+            raise intake_fidelity.FidelityError("intakeFidelity.busy")
+        try:
+            # Keep the workspace bound for adapter accounting. Each snapshot gets a fresh read transaction.
+            with paths.use_workspace(self.workspace, strict=True):
+                return intake_fidelity.review(self.read, document)
+        finally:
+            self._intake_lock.release()
 
     def write_project(self, action, document):
         if action not in (workbench_intake.draft, self.public_intake.draft):

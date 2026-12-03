@@ -5,6 +5,7 @@ from typing import NamedTuple
 
 from research_multiplier.workflows import (
     claim_references,
+    intake_fidelity,
     proof_graph,
     release_updates,
     workbench_agent_work,
@@ -37,6 +38,7 @@ from .errors import (
     GOAL_SELECT_ROUTE,
     INTAKE_GRANTS,
     INTAKE_REVIEW_CONFIRM_ROUTE,
+    INTAKE_REVIEW_FIDELITY_ROUTE,
     INTAKE_REVIEW_ROUTE,
     LEMMA_PLAN_ROUTE,
     PREMISE_WRITES,
@@ -316,6 +318,8 @@ def _post_proof_or_review(handler):
         return handler.server.read(workbench_goal_review.related, handler._body(6000))
     if path == INTAKE_REVIEW_CONFIRM_ROUTE:
         return handler.server.write(workbench_intake.review_confirm, handler._body(MAX_PROJECT_BYTES))
+    if path == INTAKE_REVIEW_FIDELITY_ROUTE:
+        return handler.server.review_intake_fidelity(handler._body(intake_fidelity.MAX_REQUEST_BYTES))
     if path == "/api/claim-code":
         return handler.server.write(claim_references.rename, handler._body())
     if path == PROJECT_CANVAS_ROUTE:
