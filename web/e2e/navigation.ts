@@ -24,6 +24,7 @@ const SPACE_OF = {
   "Agent tasks": "Work",
   Results: "Work",
   Library: "Work",
+  Learning: "Work",
 } as const;
 
 export type Destination = keyof typeof SPACE_OF;

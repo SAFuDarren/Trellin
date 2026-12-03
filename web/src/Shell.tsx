@@ -24,6 +24,7 @@ import { WorkResultsPage } from "./pages/WorkResultsPage";
 import { ClaimsPage } from "./pages/ClaimsPage";
 import { ConversationsPage } from "./pages/ConversationsPage";
 import { HelpPage } from "./pages/HelpPage";
+import { LearningPage } from "./pages/LearningPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { ProgressPage } from "./pages/ProgressPage";
 import { ReviewPage } from "./pages/ReviewPage";
@@ -347,6 +348,13 @@ export function Shell({ session }: { session: string }) {
                     atlasClaims={atlas.data?.claims}
                     running={activity.runningByClaim}
                     onNewClaim={() => runProjectAction({ id: "add-theorem" })}
+                  />
+                ) : section === "learning" ? (
+                  <LearningPage
+                    session={session}
+                    workspace={inbox.isError ? undefined : workWorkspace}
+                    workspaceLoading={inbox.isPending}
+                    sub={sub}
                   />
                 ) : section === "library" ? (
                   <LibraryPage session={session} sub={sub} onOpen={open} />

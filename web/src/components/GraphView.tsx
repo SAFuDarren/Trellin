@@ -60,15 +60,20 @@ type Props = {
   running: number;
   queued: number;
   cardSizes: CardSizes;
-  onResizeCard: (id: string, size: CardSize) => void;
   onSelect: (id: string) => void;
-  nodeActions: (id: string) => FloatingGroup[];
-};
+} & (
+  | { readOnly: true; onResizeCard?: never; nodeActions?: never }
+  | {
+      readOnly?: false;
+      onResizeCard: (id: string, size: CardSize) => void;
+      nodeActions: (id: string) => FloatingGroup[];
+    }
+);
 
 export function GraphView(props: Props) {
   const { t } = useTranslation();
   const resizeHelp = t("stage.resizeHelp", { shortcut: formatShortcut("Shift") });
-  const { graph, view, selected, assumption, impact, work } = props;
+  const { graph, view, selected, assumption, impact, work, readOnly } = props;
   const stage = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<string, HTMLButtonElement>());
   const [heights, setHeights] = useState(new Map<string, number>());
@@ -92,9 +97,21 @@ export function GraphView(props: Props) {
     () => impactItems(graph, view === "impact" ? impact : undefined, assumption),
     [graph, view, impact, assumption],
   );
+  const provenance = useMemo(() => {
+    if (!readOnly) return graph;
+    const actual = (edges: Edge[]) => edges.filter((edge) => edge.kind === "actual");
+    const actualIndex = (index: Map<string, Edge[]>) =>
+      new Map(Array.from(index, ([id, edges]) => [id, actual(edges)] as const));
+    return {
+      ...graph,
+      edges: actual(graph.edges),
+      incoming: actualIndex(graph.incoming),
+      outgoing: actualIndex(graph.outgoing),
+    };
+  }, [graph, readOnly]);
   const lit = useMemo(
-    () => highlights(graph, view, selected, assumption, affected),
-    [graph, view, selected, assumption, affected],
+    () => highlights(provenance, view, selected, assumption, affected),
+    [provenance, view, selected, assumption, affected],
   );
   const areaWidth = Math.max(1, stageSize.width - STAGE_INSET * 2);
   const areaHeight = Math.max(1, stageSize.height - STAGE_INSET * 2);
@@ -234,26 +251,33 @@ export function GraphView(props: Props) {
     return () => element.removeEventListener("wheel", onWheel);
   }, [minimumScale]);
 
+  const revealCard = useCallback(
+    (id: string) => {
+      if (!stageSize.width || !stageSize.height) return;
+      const point = layout.points.get(id);
+      const size = sizes.get(id);
+      if (!point || !size) return;
+      setCamera((current) => {
+        const k = Math.min(current.k, areaWidth / size.width, areaHeight / size.height);
+        const left = current.x + point.x * current.k;
+        const top = current.y + point.y * current.k;
+        const right = left + size.width * current.k;
+        const bottom = top + size.height * current.k;
+        if (left >= 0 && top >= 0 && right <= stageSize.width && bottom <= stageSize.height) return current;
+        return {
+          k,
+          x: STAGE_INSET + (areaWidth - size.width * k) / 2 - point.x * k,
+          y: STAGE_INSET + (areaHeight - size.height * k) / 2 - point.y * k,
+        };
+      });
+    },
+    [layout.points, sizes, stageSize, areaWidth, areaHeight],
+  );
+
   // Refitting after a panel or window resize must also keep the current selection visible.
   useLayoutEffect(() => {
-    if (!selected || currentMenu?.id === selected || !stageSize.width || !stageSize.height) return;
-    const point = layout.points.get(selected);
-    const size = sizes.get(selected);
-    if (!point || !size) return;
-    setCamera((current) => {
-      const k = Math.min(current.k, areaWidth / size.width, areaHeight / size.height);
-      const left = current.x + point.x * current.k;
-      const top = current.y + point.y * current.k;
-      const right = left + size.width * current.k;
-      const bottom = top + size.height * current.k;
-      if (left >= 0 && top >= 0 && right <= stageSize.width && bottom <= stageSize.height) return current;
-      return {
-        k,
-        x: STAGE_INSET + (areaWidth - size.width * k) / 2 - point.x * k,
-        y: STAGE_INSET + (areaHeight - size.height * k) / 2 - point.y * k,
-      };
-    });
-  }, [selected, currentMenu, layout.points, sizes, stageSize, areaWidth, areaHeight]);
+    if (selected && currentMenu?.id !== selected) revealCard(selected);
+  }, [selected, currentMenu, revealCard]);
 
   const openNodeMenu = (id: string, anchor: ContextMenuAnchor) => {
     if (drag.current || panning) return;
@@ -268,7 +292,7 @@ export function GraphView(props: Props) {
     const next = layoutGraph(graph, new Map(sizes).set(id, size));
     cameraMode.current = "manual";
     setCamera((current) => anchoredCamera(current, next, id, anchor));
-    props.onResizeCard(id, size);
+    props.onResizeCard?.(id, size);
   };
   const startResize = (event: React.PointerEvent<HTMLButtonElement>, id: string) => {
     if (event.button !== 0 || drag.current) return;
@@ -362,7 +386,7 @@ export function GraphView(props: Props) {
         tabIndex={0}
         role="application"
         aria-roledescription={t("stage.roleDescription")}
-        aria-label={t("stage.label", { shortcut: formatShortcut("Primary") })}
+        aria-label={readOnly ? t("learning.graphKeyboard") : t("stage.label", { shortcut: formatShortcut("Primary") })}
         data-proof-view={view}
         data-panning={panning ? "true" : undefined}
         onPointerDown={startPan}
@@ -382,6 +406,8 @@ export function GraphView(props: Props) {
                 key={edge.key}
                 className="graph-edge"
                 data-kind={edge.drawKind}
+                data-edge-kind={readOnly ? edge.kind : undefined}
+                data-relation={readOnly ? edge.relation : undefined}
                 data-emphasis={lit.edges.has(edge) ? "strong" : "dim"}
                 d={layout.paths.get(edge.key) ?? ""}
               />
@@ -436,11 +462,12 @@ export function GraphView(props: Props) {
                     title={title}
                     data-sized={customSize ? "true" : undefined}
                     style={{ height: customSize?.height, "--title-lines": titleLines } as React.CSSProperties}
-                    aria-expanded={currentMenu?.id === id}
+                    aria-expanded={readOnly ? undefined : currentMenu?.id === id}
+                    onFocus={readOnly ? () => revealCard(id) : undefined}
                     onClick={(event) => {
                       if (!event.ctrlKey) props.onSelect(id);
                     }}
-                    {...contextMenuProps((anchor) => openNodeMenu(id, anchor))}
+                    {...(!readOnly && contextMenuProps((anchor) => openNodeMenu(id, anchor)))}
                   >
                     <span className="node-head">
                       <Mark tone={nodeTone(node, blocked)} shape={node.kind === "hypothesis" ? "square" : undefined} />
@@ -456,31 +483,33 @@ export function GraphView(props: Props) {
                       )}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    className="graph-node-resize"
-                    aria-label={t("stage.resizeNode", { title })}
-                    aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
-                    aria-description={resizeHelp}
-                    title={resizeHelp}
-                    onPointerDown={(event) => startResize(event, id)}
-                    onPointerMove={moveResize}
-                    onPointerUp={(event) => finishResize(event, true)}
-                    onPointerCancel={(event) => finishResize(event, false)}
-                    onLostPointerCapture={(event) => finishResize(event, false)}
-                    onKeyDown={(event) => resizeByKey(event, id)}
-                  >
-                    <svg viewBox="0 0 12 12" aria-hidden="true">
-                      <path d="M2 10 10 2M6 10l4-4" />
-                    </svg>
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="graph-node-resize"
+                      aria-label={t("stage.resizeNode", { title })}
+                      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+                      aria-description={resizeHelp}
+                      title={resizeHelp}
+                      onPointerDown={(event) => startResize(event, id)}
+                      onPointerMove={moveResize}
+                      onPointerUp={(event) => finishResize(event, true)}
+                      onPointerCancel={(event) => finishResize(event, false)}
+                      onLostPointerCapture={(event) => finishResize(event, false)}
+                      onKeyDown={(event) => resizeByKey(event, id)}
+                    >
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
+                        <path d="M2 10 10 2M6 10l4-4" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
         </div>
       </div>
-      {currentMenu && menuNode && (
+      {!readOnly && currentMenu && menuNode && (
         <ContextMenu
           key={currentMenu.id}
           anchor={currentMenu.anchor}
@@ -493,7 +522,7 @@ export function GraphView(props: Props) {
         <Legend
           graph={graph}
           view={view}
-          edges={legendEdges}
+          edges={readOnly ? [] : legendEdges}
           affectedCount={view === "impact" && impact && assumption ? affected.size : undefined}
           running={props.running}
           queued={props.queued}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evidenceResultHref,
+  learningHref,
   parseEvidenceResultId,
   parseRoute,
   parseWorkbenchAddress,
@@ -32,6 +33,15 @@ describe("workbench addresses (#274)", () => {
     }
     expect(parseWorkbenchAddress(`claim/${CLAIM}/node`)).toEqual({ claimId: CLAIM });
     expect(workbenchSub({ claimId: CLAIM, nodeId: NODE })).toBe(`claim/${CLAIM}/node/${NODE}`);
+  });
+});
+
+describe("Learning addresses", () => {
+  it("preserves the selected claim and graph node in the Learning hash", () => {
+    const address = { claimId: CLAIM, nodeId: "lemma:/a#b % c" };
+    const route = parseRoute(learningHref(address));
+    expect(route.section).toBe("learning");
+    expect(parseWorkbenchAddress(route.sub)).toEqual(address);
   });
 });
 

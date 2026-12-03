@@ -25,7 +25,7 @@ export type GraphNode = {
   reference?: Reference;
 };
 
-export type GraphEdge = { source: string; target: string; kind: string };
+export type GraphEdge = { source: string; target: string; kind: string; relation?: string };
 export type Blocker = { node_id: string; kind?: string; reason?: string; detail?: string; status?: string };
 
 export type ProposedPremise = {

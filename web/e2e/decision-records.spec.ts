@@ -84,6 +84,7 @@ test("Inbox is retired: Records lists Decision records, and its old address open
     /^Agent tasks/,
     /^Results/,
     /^Library/,
+    /^Learning/,
   ]);
   await page.evaluate(() => (location.hash = "agent-work/inbox"));
   await expect(page).toHaveURL(/#claims$/);

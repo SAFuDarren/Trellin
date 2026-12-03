@@ -32,6 +32,7 @@ describe("navigation spaces (#289)", () => {
       "agent-tasks",
       "results",
       "library",
+      "learning",
     ]);
     expect(entryHref(spaceOf("claims")!.entries[0]!)).toBe("#claims");
   });
@@ -50,6 +51,7 @@ describe("navigation spaces (#289)", () => {
     expect(entry("#claims/agent-work/waiting")).toBe("agent-tasks");
     expect(entry("#review/some-item")).toBe("review");
     expect(entry("#library")).toBe("library");
+    expect(entry("#learning/claim/test/node/example")).toBe("learning");
     expect(spaceOf("progress")?.id).toBe("automation");
   });
 
