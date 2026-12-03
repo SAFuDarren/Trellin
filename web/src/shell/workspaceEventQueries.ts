@@ -111,6 +111,9 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "runtime":
         runtime();
         break;
+      case "source":
+        add(...researchIssuesKey(session));
+        break;
       case "agent-work":
         add("agent-work", session);
         break;

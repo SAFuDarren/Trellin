@@ -160,6 +160,29 @@ def test_idle_subscriber_yields_heartbeats_only_after_ten_seconds(monkeypatch):
         assert clock[0] == 20.0
 
 
+@pytest.mark.parametrize("complete", [True, False])
+def test_source_generation_only_wakes_an_eligible_stream_on_publication(monkeypatch, complete):
+    clock = [0.0]
+    observed_at = []
+
+    def wait(timeout):
+        clock[0] += timeout
+
+    def source_generation():
+        observed_at.append(clock[0])
+        return 1 if clock[0] < 3 else 2
+
+    monkeypatch.setattr(events, "monotonic", lambda: clock[0])
+    store = EventStore(7, complete=complete, wait=wait)
+    with events.subscribe(store, WORKSPACE, "7", closing=Event(), source_generation=source_generation) as stream:
+        if complete:
+            assert next(stream) is events.SOURCE_CHANGED and clock[0] == 0
+            assert next(stream) is events.SOURCE_CHANGED and clock[0] == 3
+        assert next(stream) is None
+    assert bool(observed_at) == complete
+    assert all(call[1] == 7 for call in store.calls if isinstance(call, tuple))
+
+
 def test_database_connection_failure_is_distinct_from_missing_event_support():
     def disconnect(_timeout):
         raise DatabaseOperationError("human", "08006", retryable=True)

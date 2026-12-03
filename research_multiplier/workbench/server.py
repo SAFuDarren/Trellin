@@ -201,6 +201,9 @@ class WorkbenchServer(ThreadingHTTPServer):
             pass
         return "unavailable", [{"reason": "source_unavailable"}]
 
+    def source_generation(self):
+        return self.source_observer.generation if self.source_observer is not None else 0
+
     def current_source_observations(self):
         return self.source_observer.current_snapshot() if self.source_observer is not None else None
 

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.209
+
+- Refresh Work input status when a tracked local source changes or its first reopened observation becomes available.
+
 ## 1.0.208
 
 - Attach or dismiss an exactly reviewed Squad delivery from its Work Results preview, with a durable placement receipt.

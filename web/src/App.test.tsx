@@ -1055,6 +1055,43 @@ describe("App", () => {
     expect(feeds[0]?.[1]?.signal?.aborted).toBe(true);
   });
 
+  it("refreshes only this session's Work offers when its native source changes", async () => {
+    window.history.replaceState(null, "", "#agent-work/research-issues");
+    const offers = `/api/v1/workspaces/${WORKSPACE}/research-issues`;
+    let status = "ready";
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const fetch = vi.fn(async (path: string) => {
+      if (path === "/api/inbox") {
+        return Response.json({
+          items: [],
+          workspace_events: { workspace_id: WORKSPACE, cursor: "7", coverage: "workspace-writes-v1" },
+        });
+      }
+      if (path === EVENT_PATH) {
+        return new Response(new ReadableStream<Uint8Array>({ start: (controller) => (stream = controller) }), {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }
+      if (path === offers) {
+        return Response.json({ items: [{ id: CLAIM, direction: { title: "Tracked offer" }, input_status: status }] });
+      }
+      return Response.json(responses[path.split("?")[0]!] ?? {});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderApp("active", client);
+    await screen.findByText(en.squadRun.inputStatus.ready);
+    const emit = (control: string) => stream.enqueue(new TextEncoder().encode(`: ${control}\n\n`));
+    emit("connected");
+    await waitFor(() => expect(fetch.mock.calls.filter(([path]) => path === offers)).toHaveLength(2));
+    invalidate.mockClear();
+    status = "needs_recheck";
+    emit("workbench-source-changed");
+    await screen.findByText(en.squadRun.inputStatus.needs_recheck);
+    expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([["research-issues", "active"]]);
+  });
+
   it("stops online polling, handles durable and runtime changes, and resumes fallback for a stalled stream", async () => {
     vi.useFakeTimers();
     const advance = (ms: number) =>

@@ -41,6 +41,11 @@ class SourceObserver:
         # The worker cannot publish after stop and exits with the process.
         self._worker.join(timeout=self._interval)
 
+    @property
+    def generation(self):
+        with self._lock:
+            return self._snapshot["generation"]
+
     def snapshot(self):
         with self._lock:
             return deepcopy(self._snapshot)
