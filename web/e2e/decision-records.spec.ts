@@ -78,7 +78,13 @@ test("Return asks for a reason and records the return", async ({ page }) => {
 test("Inbox is retired: Records lists Decision records, and its old address opens Work", async ({ page }) => {
   await go(page, "claims");
   const entries = panel(page).locator(".work-records");
-  await expect(entries.getByRole("link")).toHaveText([/^Decision records/, /^Agent tasks/, /^Results/, /^Library/]);
+  await expect(entries.getByRole("link")).toHaveText([
+    /^Decision records/,
+    /^Research issues/,
+    /^Agent tasks/,
+    /^Results/,
+    /^Library/,
+  ]);
   await page.evaluate(() => (location.hash = "agent-work/inbox"));
   await expect(page).toHaveURL(/#claims$/);
 });

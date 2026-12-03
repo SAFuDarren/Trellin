@@ -1,3 +1,5 @@
+import { RUN_STAGES, RUN_STATES } from "./squadRuns";
+
 const MAX_CURSOR = 9223372036854775807n;
 const MAX_FRAME_LENGTH = 64 * 1024;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -27,6 +29,7 @@ export type WorkspaceStreamSignal = "connected" | "heartbeat" | "runtime-changed
 export type WorkspaceRefresh =
   | { kind: "claim" | "basis" | "proof" | "proof-result" | "job" | "evidence"; claimId: string }
   | { kind: "library" | "basis-item" | "recheck" | "runtime" | "agent-work" }
+  | { kind: "squad"; offerId: string; runId: string }
   | { kind: "change"; area: ChangedArea; claimId?: string };
 type WorkspaceEvent = { id: string; refresh?: WorkspaceRefresh };
 
@@ -45,6 +48,8 @@ const SUBJECT: Readonly<Record<string, string | undefined>> = {
   "proof_task.updated": "proof_task",
   "job.status_changed": "job",
   "agent_work.changed": "agent_work",
+  "squad.changed": "research_issue",
+  "squad.reconciled": "research_issue",
   "evidence.recorded": "evidence",
   "evidence.reviewed": "evidence",
   "workspace.changed": "workspace",
@@ -133,6 +138,19 @@ function refreshHint(
     return validState && typeof data.generation === "number" && Number.isInteger(data.generation) && data.generation > 0
       ? { kind: "agent-work" }
       : null;
+  }
+  if (type === "squad.changed" || type === "squad.reconciled") {
+    if (!workspaceId(data.run_id)) return null;
+    if (type === "squad.reconciled") {
+      if (actor.kind !== "user" || !workspaceId(data.call_id)) return null;
+    } else if (
+      !RUN_STAGES.some((stage) => stage === data.stage) ||
+      !RUN_STATES.some((state) => state === data.state) ||
+      (data.stage === "report" ? typeof data.outcome !== "string" : data.outcome !== null)
+    ) {
+      return null;
+    }
+    return { kind: "squad", offerId: subject.id, runId: data.run_id };
   }
   if (type === "workspace.changed") {
     const area = CHANGED_AREAS.find((candidate) => candidate === data.area);

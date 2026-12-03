@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { offerRunsKey, researchIssuesKey, squadRunKey, squadRunsKey } from "../api/squadRuns";
 import type { WorkspaceRefresh } from "../api/workspaceEvents";
 
 export function refreshWorkspaceQuery(queries: QueryClient, queryKey: readonly string[]) {
@@ -36,6 +37,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
     add("threads");
     add("activity");
     add("proof-task", session);
+    add(...squadRunsKey(session));
   };
 
   for (const event of events) {
@@ -112,6 +114,10 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "agent-work":
         add("agent-work", session);
         break;
+      case "squad":
+        add(...squadRunKey(session, event.runId));
+        add(...offerRunsKey(session, event.offerId));
+        break;
       case "change": {
         const claim = event.claimId ? [event.claimId] : [];
         const proofTask = () => add("proof-task", session, ...claim);
@@ -129,7 +135,10 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
         };
         switch (event.area) {
           case "activity":
-            if (!event.claimId) goals();
+            if (!event.claimId) {
+              goals();
+              add(...researchIssuesKey(session));
+            }
             add("conversations", session);
             add("activity", ...claim);
             add("threads");
@@ -172,6 +181,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
           case "workspace":
             add("conversations", session);
             add("agent-work", session);
+            add(...researchIssuesKey(session));
             goals();
             clarifications();
             intake();

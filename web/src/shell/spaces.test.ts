@@ -28,6 +28,7 @@ describe("navigation spaces (#289)", () => {
     expect(spaceOf("claims")?.entries.map((entry) => entry.key)).toEqual([
       "claims",
       "review",
+      "research-issues",
       "agent-tasks",
       "results",
       "library",
@@ -42,6 +43,8 @@ describe("navigation spaces (#289)", () => {
     expect(entry("#claims/board")).toBe("claims");
     expect(entry("#agent-work")).toBe("agent-tasks");
     expect(entry("#agent-work/activity")).toBe("agent-tasks");
+    expect(entry("#agent-work/research-issues")).toBe("research-issues");
+    expect(entry("#agent-work/research-issues/run/example")).toBe("research-issues");
     expect(entry("#agent-work/results")).toBe("results");
     expect(entry("#agent-work/results/evidence")).toBe("results");
     expect(entry("#claims/agent-work/waiting")).toBe("agent-tasks");
