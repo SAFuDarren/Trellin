@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.193
+
+- Configure named Squads in Team with distinct executor and reviewer bindings, a versioned workflow preset, and revision-aware editing.
+
 ## 1.0.192
 
 - Show frozen definitions and assumptions above their claims on the project map, with exact Library versions and their recorded uses.

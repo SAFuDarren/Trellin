@@ -1139,6 +1139,7 @@
     "pages": {
       "runtimes": "运行环境",
       "agents": "执行者",
+      "squads": "小队",
       "usage": "用量",
       "jobs": "任务队列",
       "models": "模型"
@@ -1146,6 +1147,7 @@
     "notes": {
       "runtimes": "本机和环境检查",
       "agents": "当前项目的员工资料与运行记录",
+      "squads": "为当前项目的小队指定执行者和独立审阅者",
       "usage": "模型费用与额度",
       "jobs": "这个项目中正在运行、等待或最近完成的任务",
       "models": "这台电脑上已保存的模型连接"
@@ -1329,6 +1331,57 @@
       "conflict": "保存的资料已有更新。请取消并从员工列表重新打开。",
       "unavailable": "无法访问本机的员工设置。请重试。",
       "limit": "当前项目已达到 100 名员工的保存上限。"
+    }
+  },
+  "teamSquads": {
+    "add": "添加小队",
+    "edit": "编辑小队",
+    "editNamed": "编辑小队 {{name}}",
+    "name": "小队名称",
+    "roles": {
+      "executor": "执行者",
+      "reviewer": "审阅者"
+    },
+    "chooseAgent": "选择执行者资料",
+    "unavailableAgent": "{{name}}（连接不可用）",
+    "missingAgent": "执行者资料已不可用",
+    "needTwoAgents": "保存小队前，请配置两位具有可用模型连接的执行者。",
+    "preset": "执行与审阅",
+    "presetVersion": "执行与审阅（版本 {{version}}）",
+    "stages": {
+      "execute": "执行已授权的工作。",
+      "review": "审阅交付成果。",
+      "rework": "审阅者退回时，修改交付成果。",
+      "review-rework": "审阅修改后的成果。",
+      "report": "报告最终结果。"
+    },
+    "maxRework_one": "最多返工 {{count}} 轮。",
+    "maxRework_other": "最多返工 {{count}} 轮。",
+    "empty": "当前项目还没有保存的小队。",
+    "listFailed": "无法加载当前项目的小队，请重试。",
+    "save": "保存小队",
+    "saving": "正在保存…",
+    "saved": "已保存 {{name}}。",
+    "loadLatest": "用最新保存的版本替换草稿",
+    "reloadFailed": "无法加载最新保存的版本，草稿仍保留在此。",
+    "errors": {
+      "invalid": "请检查小队名称和角色选择，然后重试。",
+      "invalid_name": "请输入由 1 到 80 个可显示字符组成的小队名称。",
+      "executor_required": "请选择执行者。",
+      "reviewer_required": "请选择审阅者。",
+      "distinct_roles_required": "请选择不同的人员担任执行者和审阅者。",
+      "executor_missing": "当前项目已无法使用这位执行者，请另选一位。",
+      "reviewer_missing": "当前项目已无法使用这位审阅者，请另选一位。",
+      "executor_connection_unavailable": "执行者的模型连接不可用。请选择其他人员，或在「团队 → 模型」中恢复连接。",
+      "reviewer_connection_unavailable": "审阅者的模型连接不可用。请选择其他人员，或在「团队 → 模型」中恢复连接。",
+      "conflict": "此小队在打开后已被修改。请载入最新保存的版本，再继续编辑。",
+      "not_authorized": "此会话无法访问小队设置。请从 Trellin 启动器重新打开项目。",
+      "not_found": "当前项目已无法使用此小队。",
+      "roster_unavailable": "无法核对执行者资料和模型连接，请重试。",
+      "template_unavailable": "此版本的「执行与审阅」预设不可用。请重新加载小队后重试。",
+      "limit": "当前项目已达到 100 个小队的上限。",
+      "unavailable": "无法访问本机的小队设置，请重试。",
+      "save_failed": "无法保存小队，草稿仍保留在此，请重试。"
     }
   },
   "progressPage": {
