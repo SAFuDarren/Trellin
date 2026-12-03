@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useLibrary, type LibraryItem } from "../api/sections";
 import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDialog";
+import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { href } from "../shell/route";
 import { summarize, timeText } from "../workbench/text";
@@ -54,7 +55,9 @@ export function LibraryPage({
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const items = library.data?.items ?? [];
-  const [filterKey = "", selectedId = ""] = sub.split("~");
+  const [scope = "", selectedId = ""] = sub.split("~");
+  const isFoundation = scope === "foundation" && Boolean(selectedId);
+  const filterKey = isFoundation ? "" : scope;
   const kinds = [...new Set(items.map((item) => item.kind ?? "item"))].sort();
   const origins = [...new Set(items.map((item) => item.origin))].sort();
   const matchesFilter = (item: LibraryItem) => {
@@ -75,7 +78,8 @@ export function LibraryPage({
           value?.toLowerCase().includes(needle),
         )),
   );
-  const selected = items.find((item) => item.id === selectedId && matchesFilter(item)) ?? shown[0];
+  const selected =
+    items.find((item) => item.id === selectedId && matchesFilter(item)) ?? (isFoundation ? undefined : shown[0]);
   const selectedName = selected && itemName(t, selected);
   const link = (filter: string) => href("library", filter);
   const choose = (id: string) => (window.location.hash = link(filterKey + "~" + id));
@@ -216,47 +220,51 @@ export function LibraryPage({
             </div>
           )}
         </div>
-        {selected && (
-          <aside className="aside" aria-label={selectedName}>
-            <span className="field-label">
-              {[
-                t(`library.kinds.${selected.kind ?? "item"}`, { defaultValue: selected.kind ?? "" }),
-                t(`library.origins.${selected.origin}`, { defaultValue: selected.origin }),
-              ].join(" · ")}
-            </span>
-            <div className="title-row">
-              <h3 className={selected.declaration ? "mono" : undefined}>{selectedName}</h3>
-              <button className="button" type="button" onClick={() => edit(selected.id)}>
-                {t("libraryEdit.edit")}
-              </button>
-            </div>
-            {selected.natural && selected.natural.trim() !== selectedName && <p>{selected.natural}</p>}
-            {selected.formula && <p className="formula">{selected.formula}</p>}
-            {selected.lean && <pre className="code-block">{selected.lean}</pre>}
-            <dl className="facts">
-              <dt>{t("library.version")}</dt>
-              <dd>
-                {"v" +
-                  (selected.statement_revision ?? selected.version) +
-                  " · " +
-                  timeText(i18n.language, selected.created_at, true)}
-              </dd>
-              <dt>{t("library.state")}</dt>
-              <dd>
-                <LibraryItemState t={t} item={selected} />
-              </dd>
-              <dt>{t("library.usedBy")}</dt>
-              <dd>
-                {selected.used_by.length === 0
-                  ? t("library.unused")
-                  : selected.used_by.map((use) => (
-                      <button type="button" className="relation" key={use.id} onClick={() => onOpen(use.id)}>
-                        {use.title || t("sidebar.untitled")}
-                      </button>
-                    ))}
-              </dd>
-            </dl>
-          </aside>
+        {isFoundation ? (
+          <ProjectFoundationInspector session={session} id={selectedId} onOpen={onOpen} />
+        ) : (
+          selected && (
+            <aside className="aside" aria-label={selectedName}>
+              <span className="field-label">
+                {[
+                  t(`library.kinds.${selected.kind ?? "item"}`, { defaultValue: selected.kind ?? "" }),
+                  t(`library.origins.${selected.origin}`, { defaultValue: selected.origin }),
+                ].join(" · ")}
+              </span>
+              <div className="title-row">
+                <h3 className={selected.declaration ? "mono" : undefined}>{selectedName}</h3>
+                <button className="button" type="button" onClick={() => edit(selected.id)}>
+                  {t("libraryEdit.edit")}
+                </button>
+              </div>
+              {selected.natural && selected.natural.trim() !== selectedName && <p>{selected.natural}</p>}
+              {selected.formula && <p className="formula">{selected.formula}</p>}
+              {selected.lean && <pre className="code-block">{selected.lean}</pre>}
+              <dl className="facts">
+                <dt>{t("library.version")}</dt>
+                <dd>
+                  {"v" +
+                    (selected.statement_revision ?? selected.version) +
+                    " · " +
+                    timeText(i18n.language, selected.created_at, true)}
+                </dd>
+                <dt>{t("library.state")}</dt>
+                <dd>
+                  <LibraryItemState t={t} item={selected} />
+                </dd>
+                <dt>{t("library.usedBy")}</dt>
+                <dd>
+                  {selected.used_by.length === 0
+                    ? t("library.unused")
+                    : selected.used_by.map((use) => (
+                        <button type="button" className="relation" key={use.id} onClick={() => onOpen(use.id)}>
+                          {use.title || t("sidebar.untitled")}
+                        </button>
+                      ))}
+                </dd>
+              </dl>
+            </aside>
+          )
         )}
       </div>
       {editing && (

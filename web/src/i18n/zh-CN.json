@@ -237,7 +237,18 @@
     "undo": "撤销",
     "removeLink": "移除「{{source}}」与「{{target}}」的关联",
     "removeDirectedLink": "移除从「{{source}}」指向「{{target}}」的关联",
-    "remove": "移除"
+    "remove": "移除",
+    "foundations": {
+      "label": "研究基础",
+      "empty": "这些课题尚无已冻结的定义或假设。",
+      "unavailable": "无法加载项目的研究基础。",
+      "current": "当前版本",
+      "retired": "已停用",
+      "version": "v{{version}}",
+      "usedBy": "被以下课题引用：{{claims}}",
+      "separator": "、",
+      "itemUnavailable": "无法读取此已冻结的基础条目版本。"
+    }
   },
   "canvasShell": {
     "map": "项目图谱",

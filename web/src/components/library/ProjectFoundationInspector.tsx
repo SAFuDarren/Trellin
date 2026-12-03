@@ -1,0 +1,71 @@
+import { useTranslation } from "react-i18next";
+import { useProjectCanvasClaims, useProjectCanvasFoundations } from "../../api/projectCanvas";
+import { useLibraryVersion } from "../../api/sections";
+import { ProjectFoundationState } from "../ProjectCanvasFoundationCard";
+
+export function ProjectFoundationInspector({
+  session,
+  id,
+  onOpen,
+}: {
+  session: string;
+  id: string;
+  onOpen: (claimId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const foundations = useProjectCanvasFoundations(session, true);
+  const claims = useProjectCanvasClaims(session, true);
+  const node = foundations.data?.nodes.find(({ reference }) => reference.basis_version_id === id);
+  const version = useLibraryVersion(session, id, Boolean(node));
+  const item = version.data;
+  if (
+    foundations.isError ||
+    (foundations.isSuccess && !node) ||
+    version.isError ||
+    (item && node && (item.id !== id || item.sha256 !== node.reference.sha256))
+  ) {
+    return (
+      <aside className="aside" aria-label={t("projectCanvas.foundations.label")}>
+        <p role="alert">{t("projectCanvas.foundations.itemUnavailable")}</p>
+      </aside>
+    );
+  }
+  if (!node || !item) {
+    return (
+      <aside className="aside" aria-label={t("projectCanvas.foundations.label")}>
+        <p role="status">{t("common.loading")}</p>
+      </aside>
+    );
+  }
+
+  const usedBy = [
+    ...new Set(foundations.data?.edges.filter(({ source }) => source === node.id).map(({ target }) => target)),
+  ];
+  const titles = new Map(claims.data?.claims.map((claim) => [claim.id, claim.title]));
+  return (
+    <aside className="aside" aria-label={node.title}>
+      <span className="field-label">{t(`library.kinds.${node.kind}`)}</span>
+      <h3>{node.title}</h3>
+      {item.natural && item.natural.trim() !== node.title && <p>{item.natural}</p>}
+      {item.lean && <pre className="code-block">{item.lean}</pre>}
+      <dl className="facts">
+        <dt>{t("library.version")}</dt>
+        <dd>{t("projectCanvas.foundations.version", { version: node.reference.version })}</dd>
+        <dt>{t("library.state")}</dt>
+        <dd>
+          <ProjectFoundationState status={node.status} />
+        </dd>
+        <dt>{t("reference.sha256")}</dt>
+        <dd className="mono">{node.reference.sha256}</dd>
+        <dt>{t("library.usedBy")}</dt>
+        <dd>
+          {usedBy.map((target) => (
+            <button type="button" className="relation" key={target} onClick={() => onOpen(target)}>
+              {titles.get(target) || t("sidebar.untitled")}
+            </button>
+          ))}
+        </dd>
+      </dl>
+    </aside>
+  );
+}

@@ -16,9 +16,11 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
   const keys = new Map<string, string[]>();
   const add = (...key: string[]) => keys.set(JSON.stringify(key), key);
   const inbox = () => add("inbox", session);
+  const foundations = () => add("project-canvas-foundations", session);
   const claimIndexes = () => {
     add("claims");
     add("project-canvas-claims", session);
+    foundations();
   };
   const clarifications = () => add("clarification", session);
   const goals = () => add("goal-review", session);
@@ -45,6 +47,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
         intakeReview();
         decisionRecords();
         add("library");
+        foundations();
         if (event.kind === "basis-item") {
           add("atlas");
           add("graph");

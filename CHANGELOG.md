@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.192
+
+- Show frozen definitions and assumptions above their claims on the project map, with exact Library versions and their recorded uses.
+
 ## 1.0.191
 
 - Show recorded delivery placement decisions consistently in Work history, totals, and delivery detail.

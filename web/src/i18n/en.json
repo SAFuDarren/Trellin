@@ -237,7 +237,18 @@
     "undo": "Undo",
     "removeLink": "Remove link between {{source}} and {{target}}",
     "removeDirectedLink": "Remove link from {{source}} to {{target}}",
-    "remove": "Remove"
+    "remove": "Remove",
+    "foundations": {
+      "label": "Foundations",
+      "empty": "No frozen definitions or assumptions are recorded for these claims.",
+      "unavailable": "Could not load project foundations.",
+      "current": "Current",
+      "retired": "Retired",
+      "version": "v{{version}}",
+      "usedBy": "Used by {{claims}}",
+      "separator": ", ",
+      "itemUnavailable": "This frozen foundation version is unavailable."
+    }
   },
   "canvasShell": {
     "map": "Project map",

@@ -1,0 +1,44 @@
+.project-canvas-foundation {
+  position: absolute;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2px;
+  align-items: center;
+  padding: 6px 10px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--main);
+  color: var(--sub);
+  text-align: start;
+  text-decoration: none;
+}
+
+.project-canvas-foundation[data-kind="hypothesis"] {
+  border-style: dashed;
+}
+
+.project-canvas-foundation[href]:is(:hover, :focus-visible) {
+  z-index: 1;
+  border-color: var(--accent);
+  background: var(--state-selected);
+  text-decoration: none;
+}
+
+.project-canvas-foundation-meta,
+.project-canvas-foundation-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-meta-size);
+  line-height: 1.15;
+}
+
+.project-canvas-foundation-meta {
+  justify-content: space-between;
+}
+
+.project-canvas-paths path[data-basis-edge] {
+  marker-end: var(--link-arrow);
+  stroke-dasharray: 2px 4px;
+}

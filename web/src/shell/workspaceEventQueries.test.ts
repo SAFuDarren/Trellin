@@ -20,6 +20,7 @@ describe("Workspace event read models", () => {
       ["library"],
       ["claims"],
       ["project-canvas-claims", "session"],
+      ["project-canvas-foundations", "session"],
       ["atlas"],
       ["inbox", "session"],
       ["graph", "claim"],
@@ -34,6 +35,22 @@ describe("Workspace event read models", () => {
     expect(
       workspaceEventQueries([{ kind: "change", area: "activity", claimId: "claim" }, { kind: "runtime" }], "session"),
     ).toEqual([["conversations", "session"], ["threads"], ["team"], ["activity"], ["proof-task", "session"]]);
+  });
+
+  it("refreshes project foundations when current scopes or Library basis states change", () => {
+    const refreshEvents: WorkspaceRefresh[] = [
+      { kind: "library" },
+      { kind: "basis-item" },
+      { kind: "recheck" },
+      { kind: "basis", claimId: "claim" },
+      { kind: "claim", claimId: "claim" },
+      { kind: "change", area: "claim", claimId: "claim" },
+      { kind: "change", area: "library" },
+      { kind: "change", area: "workspace" },
+    ];
+    for (const event of refreshEvents) {
+      expect(workspaceEventQueries([event], "session")).toContainEqual(["project-canvas-foundations", "session"]);
+    }
   });
 
   it("refreshes conversations for recorded proof passes, job changes, and graph changes", () => {

@@ -1,21 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
+import { useLibraryVersion, type LibraryVersion } from "../../api/sections";
 
 type Text = { natural: string; lean: string };
-type LibraryRevisionItem = {
-  id: string;
-  version: number;
-  sha256: string;
-  natural: string | null;
-  lean: string | null;
-  scope?: Record<string, unknown> | null;
-  mode: "basis" | "goal" | "successor" | "unsupported";
-  available: boolean;
-};
 type Preview = {
-  base: LibraryRevisionItem;
+  base: LibraryVersion;
   after: Text;
   affected: { checks: number; receipts: number; claims: number };
   token: string;
@@ -30,7 +21,7 @@ function RevisionEditor({
   onPending,
 }: {
   session: string;
-  item: LibraryRevisionItem;
+  item: LibraryVersion;
   onCancel: () => void;
   onSaved: (revision: Revision) => Promise<void>;
   onPending: (pending: boolean) => void;
@@ -171,13 +162,7 @@ export function LibraryRevisionDialog({
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState(false);
-  const item = useQuery({
-    queryKey: ["library-revision-item", session, id],
-    queryFn: ({ signal }) =>
-      api<LibraryRevisionItem>(session, "/api/library/item?" + new URLSearchParams({ version: id }), { signal }),
-    retry: false,
-    gcTime: 0,
-  });
+  const item = useLibraryVersion(session, id);
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
