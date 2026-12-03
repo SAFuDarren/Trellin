@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.202
+
+- Preview two separate on-device readings of an exact pending Lean intake item through the workbench review backend.
+
 ## 1.0.201
 
 - Open the exact recorded proof evidence directly from its verified project-map node.

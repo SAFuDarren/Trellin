@@ -6,6 +6,7 @@ from research_multiplier.models import connections
 from research_multiplier.storage.postgres import DatabaseOperationError
 from research_multiplier.workflows import (
     claim_references,
+    intake_fidelity,
     workbench_agent_work,
     workbench_agents,
     workbench_automation,
@@ -53,6 +54,7 @@ GOAL_SELECT_ROUTE = "/api/goal-review/select"
 GOAL_RELATED_ROUTE = "/api/goal-review/related"
 INTAKE_REVIEW_ROUTE = "/api/intake-review"
 INTAKE_REVIEW_CONFIRM_ROUTE = "/api/intake-review/confirm"
+INTAKE_REVIEW_FIDELITY_ROUTE = "/api/intake-review/fidelity"
 CONVERSATION_CREATE = "/api/conversations/create"
 CONVERSATION_ARCHIVE = "/api/conversations/archive"
 CONVERSATION_WRITES = {CONVERSATION_CREATE, CONVERSATION_ARCHIVE}
@@ -141,6 +143,19 @@ INTAKE_REVIEW_ERRORS = {
     "intakeReview.missing": HTTPStatus.NOT_FOUND,
     "intakeReview.stale": HTTPStatus.CONFLICT,
     "intakeReview.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+}
+INTAKE_FIDELITY_ERRORS = {
+    "intakeFidelity.invalid": HTTPStatus.BAD_REQUEST,
+    "intakeFidelity.identity": HTTPStatus.FORBIDDEN,
+    "intakeFidelity.missing": HTTPStatus.NOT_FOUND,
+    "intakeFidelity.stale": HTTPStatus.CONFLICT,
+    "intakeFidelity.unsupported": HTTPStatus.CONFLICT,
+    "intakeFidelity.source_unavailable": HTTPStatus.CONFLICT,
+    "intakeFidelity.busy": HTTPStatus.CONFLICT,
+    "intakeFidelity.model_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+    "intakeFidelity.budget_exhausted": HTTPStatus.CONFLICT,
+    "intakeFidelity.model_failed": HTTPStatus.BAD_GATEWAY,
+    "intakeFidelity.model_output": HTTPStatus.BAD_GATEWAY,
 }
 LIBRARY_ERRORS = {
     "libraryEdit.invalid": HTTPStatus.BAD_REQUEST,
@@ -256,6 +271,7 @@ _SHARED_ERROR_RESOLVERS = (
 )
 
 _POST_ONLY_ERROR_RESOLVERS = (
+    (intake_fidelity.FidelityError, lambda err, _method: (INTAKE_FIDELITY_ERRORS[str(err)], str(err))),
     (workbench_review.ReviewError, lambda err, _method: _review_error(err)),
     (workbench_guidance.GuidanceError, lambda err, _method: (HTTPStatus.CONFLICT, str(err))),
     (
@@ -294,6 +310,7 @@ _POST_UNEXPECTED_EXACT = {
     GOAL_SELECT_ROUTE: "goalReview.unavailable",
     GOAL_RELATED_ROUTE: "goalReview.unavailable",
     INTAKE_REVIEW_CONFIRM_ROUTE: "intakeReview.unavailable",
+    INTAKE_REVIEW_FIDELITY_ROUTE: "intakeFidelity.unavailable",
     PROJECT_CANVAS_ROUTE: "project_canvas.unavailable",
     "/api/claim-code": "claim_code.save_failed",
     **{path: "proof_task.unavailable" for path in PROOF_WRITES},
@@ -354,6 +371,8 @@ def resolve_db_error(error: DatabaseOperationError, path: str, *, method: str):
         return HTTPStatus.SERVICE_UNAVAILABLE, "goalReview.unavailable"
     if path == INTAKE_REVIEW_CONFIRM_ROUTE:
         return HTTPStatus.SERVICE_UNAVAILABLE, "intakeReview.unavailable"
+    if path == INTAKE_REVIEW_FIDELITY_ROUTE:
+        return HTTPStatus.SERVICE_UNAVAILABLE, "intakeFidelity.unavailable"
     if path == PROJECT_CANVAS_ROUTE:
         return HTTPStatus.SERVICE_UNAVAILABLE, "project_canvas.unavailable"
     if path == "/api/claim-code":
