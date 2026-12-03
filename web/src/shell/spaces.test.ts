@@ -29,6 +29,7 @@ describe("navigation spaces (#289)", () => {
       "claims",
       "review",
       "agent-tasks",
+      "results",
       "library",
     ]);
     expect(entryHref(spaceOf("claims")!.entries[0]!)).toBe("#claims");
@@ -41,6 +42,8 @@ describe("navigation spaces (#289)", () => {
     expect(entry("#claims/board")).toBe("claims");
     expect(entry("#agent-work")).toBe("agent-tasks");
     expect(entry("#agent-work/activity")).toBe("agent-tasks");
+    expect(entry("#agent-work/results")).toBe("results");
+    expect(entry("#agent-work/results/evidence")).toBe("results");
     expect(entry("#claims/agent-work/waiting")).toBe("agent-tasks");
     expect(entry("#review/some-item")).toBe("review");
     expect(entry("#library")).toBe("library");

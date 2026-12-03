@@ -1,0 +1,599 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { ApiError } from "../api/client";
+import {
+  deliveryKey,
+  evidenceKey,
+  useDeliveries,
+  useDeliveryPlacementPreview,
+  useDeliveryResult,
+  useEvidencePlacementPreview,
+  useEvidenceResult,
+  useEvidenceResults,
+  useWorkOffers,
+  type DeliveryResult,
+  type EvidenceReceipt,
+  type Offer,
+  type Page,
+  type ResultsScope,
+} from "../api/workResults";
+import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
+import { href, workbenchHref } from "../shell/route";
+import { timeText } from "../workbench/text";
+import "../shell/work-results.css";
+
+const ROOT = "results";
+
+const TONES: Record<string, string> = { attached: "ok", candidate: "live", needs_recheck: "warn", unresolved: "warn" };
+
+function placementLabel(t: TFunction, status: string) {
+  return t(`workResults.placement.${status}`, { defaultValue: t("workResults.unknown") });
+}
+
+function reasonLabel(t: TFunction, reason: string) {
+  return t(`workResults.reasons.${reason}`, { defaultValue: t("workResults.reasons.unknown") });
+}
+
+function deliveryPlacement(item: DeliveryResult) {
+  if (item.placement.status !== "unplaced") return item.placement.status;
+  if (item.placement.reason !== "claim_binding_unavailable") return "unresolved";
+  return item.squad || item.placement_decision ? "unplaced" : "untargeted";
+}
+
+function evidencePlacement(receipt: EvidenceReceipt) {
+  return receipt.placement.status === "unplaced" ? "unresolved" : receipt.placement.status;
+}
+
+function PlacementState({ status, reason }: { status: string; reason?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="work-results-placement">
+      <span>
+        <span className="status-dot" data-tone={TONES[status] ?? "none"} aria-hidden="true" />
+        {placementLabel(t, status)}
+      </span>
+      {reason && <span className="work-results-muted">{reasonLabel(t, reason)}</span>}
+    </div>
+  );
+}
+
+function Fault({ error, retry, fallback }: { error: unknown; retry?: () => void; fallback: string }) {
+  const { t } = useTranslation();
+  const apiError = error instanceof ApiError ? error : null;
+  const code = apiError?.code ?? apiError?.message;
+  const fallbackKey = `workResults.errors.${apiError?.status === 404 ? "missing" : apiError?.status === 403 ? "forbidden" : fallback}`;
+  return (
+    <div className="work-results-fault">
+      <p role="alert">{code ? t(`workResults.errors.${code}`, { defaultValue: t(fallbackKey) }) : t(fallbackKey)}</p>
+      {retry && (
+        <button type="button" className="button" onClick={retry}>
+          {t("workResults.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Unavailable() {
+  const { t } = useTranslation();
+  return <Empty>{t("workResults.unavailable")}</Empty>;
+}
+
+export function WorkResultsPage({ session, sub, workspace }: ResultsScope & { sub: string }) {
+  const { t } = useTranslation();
+  const scopeKey = JSON.stringify([session, workspace]);
+  const showingEvidence = sub === `${ROOT}/evidence`;
+  return (
+    <SectionLayout space="work" title={t("spaces.entries.results")} groups={[]}>
+      <PageHead title={t("spaces.entries.results")} />
+      <nav className="work-results-tabs" aria-label={t("workResults.views")}>
+        <a href={href("agent-work", ROOT)} aria-current={!showingEvidence ? "page" : undefined}>
+          {t("workResults.deliveries")}
+        </a>
+        <a href={href("agent-work", `${ROOT}/evidence`)} aria-current={showingEvidence ? "page" : undefined}>
+          {t("workResults.evidence")}
+        </a>
+      </nav>
+      {showingEvidence ? (
+        <EvidenceResults key={scopeKey} session={session} workspace={workspace} />
+      ) : (
+        <DeliveryResults key={scopeKey} session={session} workspace={workspace} />
+      )}
+    </SectionLayout>
+  );
+}
+
+function DeliveryResults(scope: ResultsScope) {
+  const query = useDeliveries(scope);
+  const { t, i18n } = useTranslation();
+  return (
+    <Ledger
+      query={query}
+      identifier={deliveryKey}
+      empty={t("workResults.deliveriesEmpty")}
+      renderRow={(item) => (
+        <>
+          <div>
+            <strong>{item.title}</strong>
+            <small>
+              {item.agent_name} · {timeText(i18n.language, item.delivered_at, true)}
+            </small>
+          </div>
+          <PlacementState status={deliveryPlacement(item)} />
+        </>
+      )}
+      renderDetail={(item) => <DeliveryDetail {...scope} selected={item} />}
+    />
+  );
+}
+
+function EvidenceResults(scope: ResultsScope) {
+  const query = useEvidenceResults(scope);
+  const { t, i18n } = useTranslation();
+  return (
+    <Ledger
+      query={query}
+      identifier={evidenceKey}
+      empty={t("workResults.evidenceEmpty")}
+      renderRow={(receipt) => (
+        <>
+          <div>
+            <strong>{t(`workResults.kinds.${receipt.kind}`, { defaultValue: t("workResults.evidenceRecord") })}</strong>
+            <small>
+              {receipt.evidence_id.slice(0, 8)} · {timeText(i18n.language, receipt.issued_at, true)}
+            </small>
+          </div>
+          <PlacementState status={evidencePlacement(receipt)} />
+        </>
+      )}
+      renderDetail={(receipt) => <EvidenceDetail {...scope} selected={receipt} />}
+    />
+  );
+}
+
+type LedgerQuery<T> = {
+  data?: { pages: Page<T>[] };
+  error: unknown;
+  isPending: boolean;
+  isFetchNextPageError: boolean;
+  hasNextPage: boolean;
+  isFetching: boolean;
+  isFetchingNextPage: boolean;
+  refetch: () => Promise<unknown>;
+  fetchNextPage: () => Promise<unknown>;
+};
+
+function Ledger<T>({
+  query,
+  identifier,
+  empty,
+  renderRow,
+  renderDetail,
+}: {
+  query: LedgerQuery<T>;
+  identifier: (item: T) => string;
+  empty: string;
+  renderRow: (item: T) => ReactNode;
+  renderDetail: (item: T) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [selected, setSelected] = useState<T>();
+  const detail = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const first = query.data?.pages[0];
+  const items = [
+    ...new Map(
+      query.data?.pages.flatMap((page) => page.items.map((item) => [identifier(item), item] as const)),
+    ).values(),
+  ];
+  const selectedKey = selected && identifier(selected);
+
+  useEffect(() => {
+    if (selectedKey) detail.current?.focus();
+  }, [selectedKey]);
+
+  if (query.isPending) return <Empty>{t("common.loading")}</Empty>;
+  if (!first) return <Fault error={query.error} fallback="load" retry={() => void query.refetch()} />;
+  if (!first.available) return <Unavailable />;
+  if (items.length === 0) return <Empty>{empty}</Empty>;
+
+  const total = Object.values(first.counts).reduce((sum, count) => sum + count, 0);
+  return (
+    <div className="work-results-ledger">
+      <div className="work-results-list">
+        <p className="work-results-count">{t("workResults.loaded", { total, count: items.length })}</p>
+        <ul>
+          {items.map((item) => {
+            const key = identifier(item);
+            return (
+              <li key={key}>
+                <button
+                  type="button"
+                  aria-pressed={key === selectedKey}
+                  onClick={(event) => {
+                    trigger.current = event.currentTarget;
+                    setSelected(item);
+                  }}
+                >
+                  {renderRow(item)}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {query.isFetchNextPageError && <Fault error={query.error} fallback="page" />}
+        {query.hasNextPage && (
+          <button
+            type="button"
+            className="button"
+            disabled={query.isFetching}
+            onClick={() => void query.fetchNextPage()}
+          >
+            {t(query.isFetchingNextPage ? "common.loading" : "workResults.more")}
+          </button>
+        )}
+      </div>
+      {selected && (
+        <section className="work-results-detail" ref={detail} tabIndex={-1} aria-labelledby="work-results-detail-title">
+          <header>
+            <h3 id="work-results-detail-title">{t("workResults.recordDetail")}</h3>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                trigger.current?.focus();
+                setSelected(undefined);
+              }}
+            >
+              {t("workResults.closeDetail")}
+            </button>
+          </header>
+          <div key={selectedKey}>{renderDetail(selected)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+type Field = [string, ReactNode];
+
+const code = (value: string | null | undefined) => (value ? <code>{value}</code> : null);
+
+function Fields({ rows }: { rows: Field[] }) {
+  const { t } = useTranslation();
+  return (
+    <dl className="work-results-fields">
+      {rows
+        .filter(([, value]) => value != null && value !== "")
+        .map(([label, value]) => (
+          <div key={label}>
+            <dt>{t(`workResults.fields.${label}`)}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
+  const query = useDeliveryResult(scope, selected);
+  const { t, i18n } = useTranslation();
+  const record = query.data?.item ?? selected;
+  const placement = record.placement_decision ? record.placement : selected.placement;
+  const target = (record.placement_decision ?? selected.placement_decision)?.target;
+  const canPreview = Boolean(
+    selected.placement_decision || (selected.squad && ["execute", "rework"].includes(selected.squad.stage)),
+  );
+  const status = deliveryPlacement({ ...selected, placement });
+  return (
+    <>
+      <h4>{selected.title}</h4>
+      <PlacementState status={status} reason={placement.reason} />
+      <Fields
+        rows={[
+          ["task", code(selected.task_id)],
+          ["generation", selected.generation],
+          ["deliveryDigest", code(selected.delivery_sha256)],
+          ["agent", selected.agent_name],
+          ["issued", timeText(i18n.language, selected.delivered_at, true)],
+          ["squad", code(selected.squad?.run_id ?? selected.placement_decision?.run_id)],
+          ["offer", code(selected.squad?.offer_id)],
+        ]}
+      />
+      {query.isPending ? (
+        <p role="status">{t("common.loading")}</p>
+      ) : query.isError ? (
+        <Fault error={query.error} fallback="detail" retry={() => void query.refetch()} />
+      ) : !query.data ? (
+        <p>{t("workResults.unavailable")}</p>
+      ) : (
+        <>
+          <Fields
+            rows={[
+              ["review", code(record.review?.id)],
+              [
+                "reviewDecision",
+                record.review
+                  ? t(`agentWork.decision.${record.review.decision}`, { defaultValue: t("workResults.unknown") })
+                  : null,
+              ],
+              ["reviewedAt", timeText(i18n.language, record.review?.reviewed_at, true)],
+              ["predecessor", code((record.predecessor ?? selected.predecessor)?.task_id)],
+              ["predecessorGeneration", (record.predecessor ?? selected.predecessor)?.generation],
+              ["predecessorDigest", code((record.predecessor ?? selected.predecessor)?.delivery_sha256)],
+              ["targetClaim", code(target?.claim_id)],
+              ["targetNode", code(target?.node_id)],
+              ["claimDigest", code(target?.contract_sha256)],
+            ]}
+          />
+          <div className="work-results-links">
+            {query.data.taskAvailable && <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>}
+            {target && (status === "attached" || status === "dismissed") && (
+              <a href={workbenchHref({ claimId: target.claim_id, nodeId: target.node_id })}>
+                {t("workResults.openTarget")}
+              </a>
+            )}
+          </div>
+          {canPreview ? <DeliveryPreview {...scope} selected={selected} /> : <p>{t("workResults.noRunContext")}</p>}
+        </>
+      )}
+    </>
+  );
+}
+
+function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: EvidenceReceipt }) {
+  const query = useEvidenceResult(project, selected);
+  const { t, i18n } = useTranslation();
+  const receipt = query.data?.receipt ?? selected;
+  const scope = query.data?.frozen_scope;
+  const check = query.data?.check;
+  const evidenceStatus = (key: string) =>
+    t(`workResults.evidenceStatus.${key}`, {
+      defaultValue: t(`status.${key}`, { defaultValue: t("workResults.unknown") }),
+    });
+  return (
+    <>
+      <h4>{scope?.title || t("workResults.evidenceRecord")}</h4>
+      <PlacementState status={evidencePlacement(receipt)} reason={receipt.placement.reason} />
+      {receipt.needs_recheck && <p role="status">{t("workResults.reasons.evidence_needs_recheck")}</p>}
+      <Fields
+        rows={[
+          ["evidence", code(receipt.evidence_id)],
+          ["issuanceDigest", code(receipt.issuance_sha256)],
+          ["artifactDigest", code(receipt.artifact_sha256)],
+          ["claim", code(receipt.claim_id)],
+          ["claimDigest", code(receipt.contract_sha256)],
+          ["issued", timeText(i18n.language, receipt.issued_at, true)],
+          ["verdict", evidenceStatus(receipt.verdict)],
+          ["scopeMatch", evidenceStatus(receipt.diff_status)],
+          ["humanReview", evidenceStatus(receipt.review_status)],
+        ]}
+      />
+      {query.isPending ? (
+        <p role="status">{t("common.loading")}</p>
+      ) : query.isError ? (
+        <Fault error={query.error} fallback="detail" retry={() => void query.refetch()} />
+      ) : !query.data ? (
+        <p>{t("workResults.unavailable")}</p>
+      ) : (
+        <>
+          {scope ? (
+            <section className="work-results-subsection">
+              <h5>{t("workResults.frozenScope")}</h5>
+              {scope.statement && <p className="work-results-statement">{scope.statement}</p>}
+              {scope.hypotheses && scope.hypotheses.length > 0 && (
+                <dl className="work-results-fields">
+                  {scope.hypotheses.map((item) => (
+                    <div key={item.label}>
+                      <dt>{item.label}</dt>
+                      <dd>{item.statement}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {scope.conclusion && scope.conclusion.statement !== scope.statement && (
+                <Fields rows={[["conclusion", scope.conclusion.statement]]} />
+              )}
+              <div className="work-results-links">
+                <a href={workbenchHref({ claimId: receipt.claim_id })}>{t("workResults.openClaim")}</a>
+                {receipt.placement.node_id && receipt.placement.node_id !== `goal:${receipt.claim_id}` && (
+                  <a href={workbenchHref({ claimId: receipt.claim_id, nodeId: receipt.placement.node_id })}>
+                    {t("workResults.openTarget")}
+                  </a>
+                )}
+              </div>
+            </section>
+          ) : (
+            <p>{t("workResults.reasons.frozen_claim_unavailable")}</p>
+          )}
+          <section className="work-results-subsection">
+            <h5>{t("workResults.provenance")}</h5>
+            <Fields
+              rows={[
+                ["attempt", code(receipt.attempt_id)],
+                ["auditAttempt", code(receipt.audit_attempt_id)],
+                ["verificationAttempt", code(receipt.verification_attempt_id)],
+                ["verifier", receipt.verifier_name],
+                ["verifierVersion", receipt.verifier_version],
+                ["review", code(receipt.review_id)],
+                ["reviewedBy", receipt.reviewed_by],
+                ["reviewedAt", timeText(i18n.language, receipt.reviewed_at, true)],
+                ["check", code(check?.id ?? receipt.lean_check_id)],
+                ["checkDigest", code(check?.sha256)],
+                ["checkTarget", check?.target],
+                ["statement", code(check?.statement_id)],
+                ["statementVersion", check?.statement_version],
+                ["statementDigest", code(check?.statement_sha256)],
+              ]}
+            />
+          </section>
+          {scope && receipt.placement.status === "attached" ? (
+            <EvidencePreview {...project} selected={receipt} />
+          ) : (
+            <p>{t("workResults.noEvidenceContext")}</p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function PreviewFrame({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <section className="work-results-subsection work-results-preview">
+      <h5>{t("workResults.preview")}</h5>
+      <p className="work-results-muted">{t("workResults.previewNote")}</p>
+      {children}
+    </section>
+  );
+}
+
+function PreviewRead({
+  query,
+  disabled,
+  children,
+}: {
+  query: { isFetching: boolean; isError: boolean; error: unknown; refetch: () => Promise<unknown> };
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <button
+        type="button"
+        className="button"
+        disabled={disabled || query.isFetching}
+        onClick={() => void query.refetch()}
+      >
+        {t(query.isFetching ? "common.loading" : "workResults.previewAction")}
+      </button>
+      <div aria-live="polite" className="work-results-preview-output">
+        {!query.isFetching && (query.isError ? <Fault error={query.error} fallback="preview" /> : children)}
+      </div>
+    </>
+  );
+}
+
+function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
+  const query = useDeliveryPlacementPreview(scope, selected);
+  const { t } = useTranslation();
+  const result = query.data;
+  const proposal = result?.proposal;
+  return (
+    <PreviewFrame>
+      <PreviewRead query={query}>
+        {result && (
+          <>
+            <PlacementState status={result.placement.status} reason={result.placement.reason} />
+            <Fields
+              rows={[
+                ["formalVerification", t("workResults.verificationUnrecorded")],
+                ["acceptingReview", code(result.accepting_review?.task_id)],
+                ["reviewDigest", code(result.accepting_review?.delivery_sha256)],
+                ["reviewGeneration", result.accepting_review?.generation],
+                ["offer", code(proposal?.basis.offer_id ?? result.run?.offer_id)],
+                ["squad", code(proposal?.basis.run_id ?? result.run?.id)],
+                ["noteRevision", code(proposal?.basis.proof_note?.draft_revision)],
+                ["noteNode", code(proposal?.basis.proof_note?.node_id)],
+                ["targetClaim", code(proposal?.target.claim_id)],
+                ["targetNode", code(proposal?.target.node_id)],
+                ["claimDigest", code(proposal?.target.contract_sha256)],
+              ]}
+            />
+            {proposal && (
+              <a href={workbenchHref({ claimId: proposal.target.claim_id, nodeId: proposal.target.node_id })}>
+                {t("workResults.openTarget")}
+              </a>
+            )}
+          </>
+        )}
+      </PreviewRead>
+    </PreviewFrame>
+  );
+}
+
+function EvidencePreview({ selected, ...scope }: ResultsScope & { selected: EvidenceReceipt }) {
+  const { t } = useTranslation();
+  const offers = useWorkOffers(scope);
+  const [offerId, setOfferId] = useState("");
+  const options = offers.data?.items.filter((offer) => offer.direction.claim_id === selected.claim_id) ?? [];
+  const offer = options.find((item) => item.id === offerId);
+  return (
+    <PreviewFrame>
+      {!scope.workspace ? (
+        <p>{t("workResults.noWorkspace")}</p>
+      ) : offers.isPending ? (
+        <p role="status">{t("common.loading")}</p>
+      ) : offers.isError ? (
+        <Fault error={offers.error} fallback="offers" retry={() => void offers.refetch()} />
+      ) : options.length === 0 ? (
+        <p>{t("workResults.noOffers")}</p>
+      ) : (
+        <>
+          <label className="work-results-picker">
+            <span>{t("workResults.pickOffer")}</span>
+            <select value={offer?.id ?? ""} onChange={(event) => setOfferId(event.target.value)}>
+              <option value="">{t("workResults.chooseOffer")}</option>
+              {options.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {t("workResults.offerOption", { title: item.direction.title, id: item.id })}
+                </option>
+              ))}
+            </select>
+          </label>
+          {options.length > 1 && <p className="work-results-muted">{t("workResults.severalOffers")}</p>}
+          <EvidencePreviewRead key={offer?.id ?? ""} {...scope} selected={selected} offer={offer} />
+        </>
+      )}
+    </PreviewFrame>
+  );
+}
+
+function EvidencePreviewRead({
+  selected,
+  offer,
+  ...scope
+}: ResultsScope & { selected: EvidenceReceipt; offer?: Offer }) {
+  const query = useEvidencePlacementPreview(scope, selected, offer);
+  const { t } = useTranslation();
+  const result = query.data;
+  const proposal = result?.proposal;
+  return (
+    <PreviewRead query={query} disabled={!offer}>
+      {result && (
+        <>
+          <PlacementState status={result.placement.status} reason={result.placement.reason} />
+          <Fields
+            rows={[
+              ["offer", code(result.offer.id)],
+              ["evidence", code(result.evidence_id)],
+              ["offerClaim", code(result.offer.claim_id)],
+              ["noteRevision", code(result.offer.proof_note?.draft_revision)],
+              ["noteNode", code(result.offer.proof_note?.node_id)],
+              ["targetClaim", code(proposal?.claim_id)],
+              ["targetNode", code(proposal?.node_id)],
+              ["claimDigest", code(proposal?.contract_sha256)],
+            ]}
+          />
+          {result.offer.inputs.length > 0 && (
+            <ul className="work-results-pins" aria-label={t("workResults.pins")}>
+              {result.offer.inputs.map((pin) => (
+                <li key={pin.reference_id}>
+                  <code>{pin.reference_id}</code> <code>{pin.sha256}</code>
+                </li>
+              ))}
+            </ul>
+          )}
+          {proposal && (
+            <a href={workbenchHref({ claimId: proposal.claim_id, nodeId: proposal.node_id })}>
+              {t("workResults.openTarget")}
+            </a>
+          )}
+        </>
+      )}
+    </PreviewRead>
+  );
+}

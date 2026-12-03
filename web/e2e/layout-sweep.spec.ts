@@ -155,7 +155,12 @@ test("spaces share panel and header geometry and Home gives the map the full wid
   await railSpace(page, "Work").click();
   await expect(panel).toHaveAccessibleName("Work");
   // #326: Work opens on the claims board; its panel's records lead to the other Work pages.
-  await expect(panel.locator(".space-entries .label")).toHaveText(["Decision records", "Agent tasks", "Library"]);
+  await expect(panel.locator(".space-entries .label")).toHaveText([
+    "Decision records",
+    "Agent tasks",
+    "Results",
+    "Library",
+  ]);
   const workPanel = await panelGeometry(panel);
   expect(workPanel.panel.left).toBeCloseTo(railBox.x + railBox.width, 0);
   expect(await titleFont(heading)).toEqual(pageFont);
