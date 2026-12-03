@@ -160,6 +160,85 @@ describe("App", () => {
     expect(screen.getByText(en.session.missing)).toBeTruthy();
   });
 
+  it("pins only the unchanged saved proof note and opens its exact node from a zoom-independent map list", async () => {
+    vi.stubGlobal("CSS", { escape: (value: string) => value });
+    const labels = en.proofNotePins;
+    const revision = "55555555-5555-4555-8555-555555555555";
+    const text = "A saved private proof idea.";
+    const ref = { claim_id: CLAIM, node_id: LEMMA, revision };
+    const note = { ...ref, claim_title: "Left zero", node_title: "A helper lemma", text };
+    const pin = { ...ref, claim_title: note.claim_title, node_title: note.node_title, status: "current" };
+    const actions: unknown[] = [];
+    const graphSource = responses["/api/graph"] as GraphSnapshot;
+    let hasPin = false;
+    let visible = true;
+    let nodeExists = true;
+    window.history.replaceState(null, "", "#workbench/claim/" + CLAIM + "/node/" + encodeURIComponent(LEMMA));
+    const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+      const pathname = path.split("?")[0]!;
+      if (path === "/api/inbox") return Response.json({ items: [], review_identity: { workspace_id: WORKSPACE } });
+      if (pathname === "/api/graph") {
+        return Response.json({ ...graphSource, nodes: nodeExists ? graphSource.nodes : graphSource.nodes.slice(0, 1) });
+      }
+      if (pathname === "/api/activity")
+        return Response.json({ claim_id: CLAIM, activity: [], guidance_channels: [], proof_draft_available: true });
+      if (pathname === "/api/proof-drafts") {
+        return Response.json({ draft: { revision, text, updated_at: "2026-01-10T00:00:00Z" } });
+      }
+      if (path === "/api/proof-note-pins") {
+        if (init?.method === "POST") {
+          const body = JSON.parse(String(init.body));
+          actions.push(body);
+          if (body.action === "pin") hasPin = true;
+          if (body.action === "visibility") visible = body.visible;
+        }
+        return Response.json({ available: true, visible, pins: hasPin ? [pin] : [] });
+      }
+      if (path === "/api/proof-note-pins/note?" + new URLSearchParams(ref)) return Response.json({ note });
+      return Response.json(responses[pathname] ?? {});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { container } = renderApp("token");
+    await screen.findByRole("region", { name: en.graph.label });
+    fireEvent.click(screen.getByText(en.conversations.proofActivity, { selector: "summary" }));
+    await screen.findByRole("button", { name: labels.pin });
+    const input = screen.getByRole("textbox", { name: en.composer.label });
+    fireEvent.change(input, { target: { value: "unsaved edit" } });
+    expect(screen.queryByRole("button", { name: labels.pin })).toBeNull();
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.click(screen.getByRole("button", { name: labels.pin }));
+    await screen.findByText(labels.pinned);
+    expect(actions).toEqual([{ action: "pin", ...ref }]);
+    fireEvent.click(screen.getByRole("button", { name: en.canvasShell.map }));
+    const layer = within(await screen.findByRole("region", { name: labels.layer }));
+    const card = () => container.querySelector(`[data-claim-id="${CLAIM}"]`);
+    expect(card()?.getAttribute("aria-label")).toBe("Left zero");
+    expect(card()?.getAttribute("data-pinned-note-count")).toBe("1");
+    fireEvent.click(layer.getByRole("button", { name: labels.hide }));
+    await layer.findByRole("button", { name: labels.show });
+    expect(card()?.hasAttribute("data-pinned-note-count")).toBe(false);
+    expect(layer.queryByRole("button", { name: labels.browse })).toBeNull();
+    fireEvent.click(layer.getByRole("button", { name: labels.show }));
+    fireEvent.click(await layer.findByRole("button", { name: labels.browse }));
+    expect(screen.getByRole("combobox", { name: labels.search })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("option", { name: "Open pinned note for Left zero · A helper lemma" }));
+    const dialog = within(await screen.findByRole("dialog", { name: labels.note }));
+    expect(await dialog.findByText(text)).toBeTruthy();
+    expect(actions).toEqual([
+      { action: "pin", ...ref },
+      { action: "visibility", visible: false },
+      { action: "visibility", visible: true },
+    ]);
+    nodeExists = false;
+    fireEvent.click(dialog.getByRole("button", { name: labels.viewNode }));
+    expect(await dialog.findByRole("alert")).toHaveProperty("textContent", labels.nodeUnavailable);
+    expect(screen.getByRole("region", { name: labels.layer })).toBeTruthy();
+    nodeExists = true;
+    fireEvent.click(dialog.getByRole("button", { name: labels.viewNode }));
+    await waitFor(() => expect(decodeURIComponent(window.location.hash)).toContain("/node/" + LEMMA));
+    expect(screen.queryByRole("dialog", { name: labels.note })).toBeNull();
+  });
+
   it("compares prepared conjectures with the full basis and confirms only the explicit choice", async () => {
     const goal = "55555555-5555-4555-8555-555555555555";
     const first = "66666666-6666-4666-8666-666666666666";

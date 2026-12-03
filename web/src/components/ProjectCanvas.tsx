@@ -212,6 +212,7 @@ type Props = {
   claims: ProjectClaim[];
   active?: boolean;
   claimProgress?: ReadonlyMap<string, ClaimProgress>;
+  pinCounts?: ReadonlyMap<string, number>;
   selected: string | null;
   onSelect: (id: string, openDetails?: boolean) => void;
   onOpenProof?: (id: string) => void;
@@ -239,6 +240,7 @@ export function ProjectCanvas({
   claims,
   active = true,
   claimProgress,
+  pinCounts,
   selected,
   onSelect,
   onOpenProof,
@@ -1266,6 +1268,9 @@ export function ProjectCanvas({
               ? ` ${[...SHORTCUTS.arrows, SHORTCUTS.enter, SHORTCUTS.escape].join(" ")}`
               : "";
             const progress = claimProgressText(t, claimProgress?.get(card.id), card.status);
+            const pinned = pinCounts?.get(card.id);
+            const pinLabel = pinned ? t("proofNotePins.count", { count: pinned }) : undefined;
+            const progressSummary = <ClaimProgressSummary {...progress} detail={card.domain} />;
             return (
               <div className="project-canvas-card" key={card.id}>
                 <button
@@ -1277,6 +1282,7 @@ export function ProjectCanvas({
                   type="button"
                   className="project-canvas-node"
                   data-claim-id={card.id}
+                  data-pinned-note-count={pinned}
                   data-link-source={activeSource?.id === card.id ? "true" : undefined}
                   data-link-target={validTarget === card.id ? "true" : undefined}
                   data-moving={keyboardMoving || preview?.id === card.id ? "true" : undefined}
@@ -1287,6 +1293,7 @@ export function ProjectCanvas({
                     progress.count ?? progress.emptyCountLabel,
                     progress.emptyCountHint,
                     card.domain,
+                    pinLabel,
                     keyboardMoving && moveHint,
                   ]
                     .filter(Boolean)
@@ -1348,7 +1355,16 @@ export function ProjectCanvas({
                   }}
                 >
                   <span className="project-canvas-title">{card.title}</span>
-                  <ClaimProgressSummary {...progress} detail={card.domain} />
+                  {pinned ? (
+                    <span className="claim-progress">
+                      {progressSummary}
+                      <span className="claim-progress-count" title={pinLabel}>
+                        {t("proofNotePins.shortCount", { count: pinned })}
+                      </span>
+                    </span>
+                  ) : (
+                    progressSummary
+                  )}
                 </button>
                 {!editingDisabled && !moving && cards.length > 1 && (!activeSource || activeSource.id === card.id) && (
                   <button

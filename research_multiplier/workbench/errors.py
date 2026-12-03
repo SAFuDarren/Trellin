@@ -20,6 +20,7 @@ from research_multiplier.workflows import (
     workbench_premises,
     workbench_project_canvas,
     workbench_proof_drafts,
+    workbench_proof_note_pins,
     workbench_proof_tasks,
     workbench_research_issues,
     workbench_results,
@@ -43,6 +44,7 @@ INTAKE_GRANTS = "/api/project-intake/grants"
 PROOF_WRITES = {"/api/proof-task/start", "/api/proof-task/stop"}
 AUTOMATION_ROUTE = "/api/automation"
 AUTOMATION_WRITES = {AUTOMATION_ROUTE + "/propose", AUTOMATION_ROUTE + "/approve", AUTOMATION_ROUTE + "/stop"}
+PROOF_NOTE_PINS = "/api/proof-note-pins"
 PROOF_DRAFT_ROUTE = "/api/proof-drafts"
 PROOF_DRAFT_DISCARD = "/api/proof-drafts/discard"
 LEMMA_PLAN_ROUTE = "/api/lemma-plans"
@@ -111,6 +113,12 @@ PROJECT_CANVAS_ERRORS = {
     "project_canvas.invalid": HTTPStatus.BAD_REQUEST,
     "project_canvas.missing": HTTPStatus.CONFLICT,
     "project_canvas.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+}
+NOTE_PIN_ERRORS = {
+    "proof_note_pins.invalid": HTTPStatus.BAD_REQUEST,
+    "proof_note_pins.missing": HTTPStatus.NOT_FOUND,
+    "proof_note_pins.stale": HTTPStatus.CONFLICT,
+    "proof_note_pins.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 PROOF_DRAFT_ERRORS = {
     "proof_draft_invalid": HTTPStatus.BAD_REQUEST,
@@ -256,6 +264,7 @@ _SHARED_ERROR_RESOLVERS = (
             str(err),
         ),
     ),
+    (workbench_proof_note_pins.NotePinError, lambda err, _method: (NOTE_PIN_ERRORS[str(err)], str(err))),
     (workbench_proof_drafts.ProofDraftError, lambda err, _method: (PROOF_DRAFT_ERRORS[str(err)], str(err))),
     (
         workbench_proof_tasks.ProofTaskError,
@@ -309,6 +318,7 @@ def resolve_api_error(error, *, method):
 
 
 _GET_DB_PREFIX_ERRORS = (
+    (PROOF_NOTE_PINS, "proof_note_pins.unavailable"),
     (TEAM_SQUADS_ROUTE + "?", "team_squads.unavailable"),
     (PROOF_DRAFT_ROUTE + "?", "proof_draft_unavailable"),
     (GOAL_REVIEW_ROUTE, "goalReview.unavailable"),
@@ -316,6 +326,7 @@ _GET_DB_PREFIX_ERRORS = (
 )
 
 _POST_UNEXPECTED_EXACT = {
+    PROOF_NOTE_PINS: "proof_note_pins.unavailable",
     PROOF_DRAFT_ROUTE: "proof_draft_unavailable",
     PROOF_DRAFT_DISCARD: "proof_draft_unavailable",
     LEMMA_PLAN_ROUTE: "lemmaPlan.unavailable",
@@ -356,6 +367,8 @@ def resolve_db_error(error: DatabaseOperationError, path: str, *, method: str):
             "23505": "stale",
         }.get(error.state, "unavailable")
         return _conversation_error(f"conversation.{code}")
+    if path == PROOF_NOTE_PINS:
+        return HTTPStatus.SERVICE_UNAVAILABLE, "proof_note_pins.unavailable"
     if path in {PROOF_DRAFT_ROUTE, PROOF_DRAFT_DISCARD}:
         return HTTPStatus.SERVICE_UNAVAILABLE, "proof_draft_unavailable"
     if path in PROOF_WRITES:
