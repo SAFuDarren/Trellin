@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._offline_cli import install_fake_gh
+
 pytestmark = pytest.mark.offline
 
 COMMAND = Path(__file__).resolve().parents[2] / "scripts" / "tasks.py"
@@ -32,6 +34,23 @@ def commit(path, title, days_ago=0):
 
 @pytest.fixture
 def repository(tmp_path, monkeypatch):
+    responses = tmp_path / "responses.json"
+    install_fake_gh(tmp_path, monkeypatch, f"""
+import json
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if args[:2] == ["repo", "view"]:
+    print(json.dumps({{"nameWithOwner": "fixture/sample", "defaultBranchRef": {{"name": "main"}}}}))
+elif args[:2] == ["issue", "list"]:
+    assert args[-1] == "number,comments", args
+    print(json.dumps(json.loads(Path({str(responses)!r}).read_text())["issues"]))
+else:
+    assert args[:5] == ["api", "--method", "GET", "--paginate", "--slurp"], args
+    endpoint = args[-1].removeprefix("repos/fixture/sample/").split("?")[0]
+    print(json.dumps(json.loads(Path({str(responses)!r}).read_text())[endpoint]))
+""", with_git=True)
     root = tmp_path / "checkout"
     root.mkdir()
     github = tmp_path / "fixture" / "sample.git"
@@ -84,29 +103,7 @@ def repository(tmp_path, monkeypatch):
         "issues": [{"number": 8, "comments": [claim("claimed", 0.5)]},
                    {"number": 9, "comments": [claim("expired", 4)]}],
     }
-    responses = tmp_path / "responses.json"
     responses.write_text(json.dumps(payload))
-    commands = tmp_path / "bin"
-    commands.mkdir()
-    fake_gh = commands / "gh"
-    fake_gh.write_text(f"""#!{sys.executable}
-import json
-import sys
-from pathlib import Path
-
-args = sys.argv[1:]
-if args[:2] == ["repo", "view"]:
-    print(json.dumps({{"nameWithOwner": "fixture/sample", "defaultBranchRef": {{"name": "main"}}}}))
-elif args[:2] == ["issue", "list"]:
-    assert args[-1] == "number,comments", args
-    print(json.dumps(json.loads(Path({str(responses)!r}).read_text())["issues"]))
-else:
-    assert args[:5] == ["api", "--method", "GET", "--paginate", "--slurp"], args
-    endpoint = args[-1].removeprefix("repos/fixture/sample/").split("?")[0]
-    print(json.dumps(json.loads(Path({str(responses)!r}).read_text())[endpoint]))
-""")
-    fake_gh.chmod(0o755)
-    monkeypatch.setenv("PATH", str(commands) + os.pathsep + os.environ["PATH"])
     return root, github, squashed, tips, moved, local, worktree
 
 

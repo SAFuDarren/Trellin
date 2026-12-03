@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.195
+
+- Isolate the GitHub CLI used by offline branch inventory tests and restrict weekly report publication to GitHub Actions.
+
 ## 1.0.194
 
 - Browse recorded Work deliveries and evidence by exact version, and preview their authorized placement on the project map.
