@@ -49,8 +49,8 @@ export function connectionChoiceLabel(t: TFunction, connection: ModelConnection)
   return `${provider} · ${label === provider ? connectionModelLabel(t, connection) : label}`;
 }
 
-export function dispatchableConnection(
-  connection: ModelConnection,
-): connection is ModelConnection & { fingerprint: string } {
+export function dispatchableConnection<T extends Pick<ModelConnection, "fingerprint" | "status">>(
+  connection: T,
+): connection is T & { fingerprint: string } {
   return Boolean(connection.fingerprint && ["connected", "untested"].includes(connection.status));
 }

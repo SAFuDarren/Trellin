@@ -3,6 +3,7 @@ import { SECTIONS } from "../src/shell/route";
 import { formatViolations, layoutViolations } from "./layout-invariants";
 import { FIXTURE_CLAIM_TITLE, mapClaim, openProof } from "./project-map";
 import { openDestination, railSpace } from "./navigation";
+import { mockSquadReads, sampleSquad } from "./squad-fixture";
 
 // #283: every destination, plus the screens that open from it, keeps the layout invariants
 // at three window sizes and in both themes. A new destination is covered by adding it to
@@ -41,6 +42,14 @@ const SCREENS: Screen[] = [
       await page.goto("/#workbench");
       await openProof(page);
       await expect(page.locator(".main-proof-graph .graph-node").first()).toBeVisible();
+    },
+  },
+  {
+    name: "Team Squads",
+    open: async (page) => {
+      await mockSquadReads(page, () => [sampleSquad]);
+      await page.goto("/#team/squads");
+      await expect(page.getByRole("button", { name: "Edit Squad Proof readers" })).toBeVisible();
     },
   },
 ];

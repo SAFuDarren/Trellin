@@ -32,7 +32,12 @@ test("Team groups real data views and keeps both model connection entries", asyn
   const main = page.locator(".section-main");
   await expect(main.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Agents", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.locator(".nav-group").nth(0).getByRole("link")).toHaveText(["Agents", "Models", /Jobs/]);
+  await expect(sidebar.locator(".nav-group").nth(0).getByRole("link")).toHaveText([
+    "Agents",
+    "Squads",
+    "Models",
+    /Jobs/,
+  ]);
   await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText(["Runtimes", "Usage"]);
   await sidebar.getByRole("link", { name: "Runtimes", exact: true }).click();
   await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeVisible();

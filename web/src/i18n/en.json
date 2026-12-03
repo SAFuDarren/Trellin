@@ -1139,6 +1139,7 @@
     "pages": {
       "runtimes": "Runtimes",
       "agents": "Agents",
+      "squads": "Squads",
       "usage": "Usage",
       "jobs": "Jobs",
       "models": "Models"
@@ -1146,6 +1147,7 @@
     "notes": {
       "runtimes": "This computer and its environment checks",
       "agents": "Saved profiles and recorded activity in this project",
+      "squads": "Pair an executor with an independent reviewer in this project",
       "usage": "Model spending and allowance",
       "jobs": "Running, waiting and recent jobs in this project",
       "models": "Saved connections on this computer"
@@ -1329,6 +1331,57 @@
       "conflict": "The saved profile changed. Cancel and reopen it from Saved agents.",
       "unavailable": "Could not reach the local agent settings. Try again.",
       "limit": "This project has reached the limit of 100 saved agents."
+    }
+  },
+  "teamSquads": {
+    "add": "Add Squad",
+    "edit": "Edit Squad",
+    "editNamed": "Edit Squad {{name}}",
+    "name": "Squad name",
+    "roles": {
+      "executor": "Executor",
+      "reviewer": "Reviewer"
+    },
+    "chooseAgent": "Choose an Agent",
+    "unavailableAgent": "{{name}} (connection unavailable)",
+    "missingAgent": "Agent no longer available",
+    "needTwoAgents": "Set up two Agents with available model connections to save a Squad.",
+    "preset": "Execute and review",
+    "presetVersion": "Execute and review (version {{version}})",
+    "stages": {
+      "execute": "Execute the authorized work.",
+      "review": "Review the delivery.",
+      "rework": "Revise the work if the reviewer returns it.",
+      "review-rework": "Review the revised delivery.",
+      "report": "Report the final outcome."
+    },
+    "maxRework_one": "Up to {{count}} round of rework.",
+    "maxRework_other": "Up to {{count}} rounds of rework.",
+    "empty": "No Squads saved for this project.",
+    "listFailed": "Could not load Squads for this project. Try again.",
+    "save": "Save Squad",
+    "saving": "Saving…",
+    "saved": "{{name}} was saved.",
+    "loadLatest": "Replace draft with latest saved version",
+    "reloadFailed": "Could not load the latest saved version. Your draft is still here.",
+    "errors": {
+      "invalid": "Check the Squad name and role selections, then try again.",
+      "invalid_name": "Enter a Squad name of 1 to 80 printable characters.",
+      "executor_required": "Choose an executor.",
+      "reviewer_required": "Choose a reviewer.",
+      "distinct_roles_required": "Choose different Agents for executor and reviewer.",
+      "executor_missing": "This executor is no longer available in this project. Choose another Agent.",
+      "reviewer_missing": "This reviewer is no longer available in this project. Choose another Agent.",
+      "executor_connection_unavailable": "The executor's model connection is unavailable. Choose another Agent or restore the connection in Team → Models.",
+      "reviewer_connection_unavailable": "The reviewer's model connection is unavailable. Choose another Agent or restore the connection in Team → Models.",
+      "conflict": "This Squad changed after you opened it. Load the latest saved version to continue editing.",
+      "not_authorized": "This session cannot access Squad settings. Reopen the project from the Trellin launcher.",
+      "not_found": "This Squad is no longer available in this project.",
+      "roster_unavailable": "Could not verify Agents and model connections. Try again.",
+      "template_unavailable": "The Execute and review preset version is unavailable. Reload Squads and try again.",
+      "limit": "This project has reached the limit of 100 saved Squads.",
+      "unavailable": "Could not reach the local Squad settings. Try again.",
+      "save_failed": "Could not save the Squad. Your draft is still here. Try again."
     }
   },
   "progressPage": {

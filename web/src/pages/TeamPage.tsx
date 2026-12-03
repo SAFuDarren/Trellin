@@ -9,11 +9,12 @@ import { ModelConnections } from "../components/ModelConnections";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { TeamAgentDetail } from "../components/TeamAgentDetail";
 import { TeamAgentProfiles } from "../components/TeamAgentProfiles";
+import { TeamSquads } from "../components/TeamSquads";
 import { href } from "../shell/route";
 import { harnessName, modelName, prettyModel, timeText } from "../workbench/text";
 import "../styles/team.css";
 
-const PAGES = ["runtimes", "agents", "models", "usage", "jobs"] as const;
+const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs"] as const;
 type Page = (typeof PAGES)[number];
 type Option = { value: string; label: string };
 const WAITING = new Set(["queued", "waiting_retry"]);
@@ -131,7 +132,7 @@ export function TeamPage({
       groups={[
         {
           name: t("team.groups.agents"),
-          entries: [entry("agents"), entry("models"), entry("jobs", running || undefined)],
+          entries: [entry("agents"), entry("squads"), entry("models"), entry("jobs", running || undefined)],
         },
         { name: t("team.groups.resources"), entries: [entry("runtimes"), entry("usage")] },
       ]}
@@ -143,6 +144,8 @@ export function TeamPage({
         </div>
       ) : agentId ? (
         <TeamAgentDetail key={`${session}/${agentId}`} session={session} id={agentId} onOpenProof={onOpen} />
+      ) : page === "squads" ? (
+        <TeamSquads key={session} session={session} />
       ) : page === "agents" ? (
         <>
           <TeamAgentProfiles key={session} session={session} />
