@@ -2160,7 +2160,28 @@
       "agentTasks": "Agent 任务",
       "researchIssues": "科研议题",
       "results": "成果",
-      "library": "定理库"
+      "library": "定理库",
+      "learning": "学习"
+    }
+  },
+  "learning": {
+    "proof": "冻结证明",
+    "chooseProof": "选择证明",
+    "overview": "证明总览",
+    "empty": "此项目暂无可选的冻结 Lean 证明。",
+    "unavailable": "当前项目无法读取此证明或选中的节点。",
+    "graphKeyboard": "冻结证明图。按 Tab 移至节点，按 Enter 查看。在画布上用方向键平移，用加号或减号缩放。",
+    "relationships": "图谱关系",
+    "incoming": "指向此节点的关系",
+    "outgoing": "从此节点出发的关系",
+    "refutation": "已记录的反证",
+    "relation": {
+      "actual": "已记录的证明依赖",
+      "scope": "冻结范围",
+      "planned": "计划路线",
+      "stale": "待复核候选",
+      "manual": "手动地图连线",
+      "other": "其他已记录连线"
     }
   },
   "automation": {

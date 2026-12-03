@@ -36,6 +36,7 @@ export const SPACES: Space[] = [
       { key: "agent-tasks", section: "agent-work", labelKey: "spaces.entries.agentTasks" },
       { key: "results", section: "agent-work", sub: "results", labelKey: "spaces.entries.results" },
       { key: "library", section: "library", labelKey: "spaces.entries.library" },
+      { key: "learning", section: "learning", labelKey: "spaces.entries.learning" },
     ],
   },
   { id: "chat", labelKey: "spaces.chat", entries: [{ key: "chat", section: "chat", labelKey: "spaces.chat" }] },

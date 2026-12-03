@@ -2160,7 +2160,28 @@
       "agentTasks": "Agent tasks",
       "researchIssues": "Research issues",
       "results": "Results",
-      "library": "Library"
+      "library": "Library",
+      "learning": "Learning"
+    }
+  },
+  "learning": {
+    "proof": "Frozen proof",
+    "chooseProof": "Choose a proof",
+    "overview": "Proof overview",
+    "empty": "No frozen Lean proofs are listed in this project.",
+    "unavailable": "This proof or selection is unavailable in the current project.",
+    "graphKeyboard": "Frozen proof graph. Tab to a node and press Enter to inspect it. Use the arrow keys to pan and plus or minus to zoom from the canvas.",
+    "relationships": "Graph relationships",
+    "incoming": "Links into this node",
+    "outgoing": "Links from this node",
+    "refutation": "Recorded refutation",
+    "relation": {
+      "actual": "Recorded proof dependency",
+      "scope": "Frozen scope",
+      "planned": "Planned route",
+      "stale": "Stale candidate",
+      "manual": "Manual map link",
+      "other": "Other recorded link"
     }
   },
   "automation": {

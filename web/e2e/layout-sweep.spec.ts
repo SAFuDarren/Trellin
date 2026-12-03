@@ -170,6 +170,7 @@ test("spaces share panel and header geometry and Home gives the map the full wid
     "Agent tasks",
     "Results",
     "Library",
+    "Learning",
   ]);
   const workPanel = await panelGeometry(panel);
   expect(workPanel.panel.left).toBeCloseTo(railBox.x + railBox.width, 0);

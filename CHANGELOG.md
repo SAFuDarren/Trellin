@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.207
+
+- Explore frozen Lean statements, prerequisites and exact proof receipts in the read-only Learning view.
+
 ## 1.0.206
 
 - Reject a new Squad run before approval when the first executor is known to exceed the approved project model budget.

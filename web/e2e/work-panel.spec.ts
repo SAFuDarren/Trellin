@@ -52,6 +52,7 @@ test("the Work panel lists waiting items, views with counts and records", async 
     /^Agent tasks/,
     /^Results/,
     /^Library/,
+    /^Learning/,
   ]);
   await records.getByRole("link", { name: /^Decision records/ }).click();
   await expect(page).toHaveURL(/#review/);

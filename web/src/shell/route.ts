@@ -7,6 +7,7 @@ export const SECTIONS = [
   "claims",
   "agent-work",
   "library",
+  "learning",
   "chat",
   "team",
   "progress",
@@ -72,6 +73,10 @@ export function workbenchSub(address: WorkbenchAddress | null): string {
 export function workbenchHref(address: WorkbenchAddress | null): string {
   const sub = workbenchSub(address);
   return "#workbench" + (sub ? "/" + sub.split("/").map(encodeURIComponent).join("/") : "");
+}
+
+export function learningHref(address: WorkbenchAddress): string {
+  return href("learning", workbenchSub(address));
 }
 
 export type AddressMode = "push" | "replace";

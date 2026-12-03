@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import { useFallbackInterval } from "./liveUpdates";
 import type { ActivityRecord, Atlas, GraphNode, GraphSnapshot } from "../workbench/types";
-import type { ClaimsResponse } from "./client";
+import type { Claim, ClaimsResponse } from "./client";
 
 export type InboxItem = {
   kind: string;
@@ -161,6 +161,33 @@ export function useClaimGraph(session: string, claimId: string | null, enabled: 
     enabled: Boolean(claimId) && enabled,
   });
 }
+function workspaceClaimsPath(workspace: string) {
+  return `/api/v1/workspaces/${encodeURIComponent(workspace)}/claims`;
+}
+
+export function useLearningClaims(session: string, workspace: string) {
+  return useQuery({
+    queryKey: ["claims", session, workspace, "learning"],
+    // The workspace claims snapshot is limited to recent claims; the project canvas indexes all visible claims.
+    queryFn: ({ signal }) => api<{ claims: Claim[] }>(session, "/api/project-canvas/claims", { signal }),
+    retry: false,
+    gcTime: 0,
+  });
+}
+
+export function useLearningGraph(session: string, workspace: string, claimId: string | null) {
+  return useQuery({
+    queryKey: ["graph", claimId, session, workspace],
+    queryFn: ({ signal }) =>
+      api<GraphSnapshot>(session, `${workspaceClaimsPath(workspace)}/${encodeURIComponent(claimId!)}/graph`, {
+        signal,
+      }),
+    enabled: Boolean(claimId),
+    retry: false,
+    gcTime: 0,
+  });
+}
+
 /** #345: a decision a person recorded, newest first. */
 export type DecisionRecord = {
   source: "claim" | "intake";
