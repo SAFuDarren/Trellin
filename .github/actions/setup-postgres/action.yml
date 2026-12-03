@@ -1,0 +1,42 @@
+name: Start disposable PostgreSQL 18 with pgvector
+description: Install verified PGDG PostgreSQL 18 + pgvector and start an isolated cluster exporting RM_TEST_DSN.
+runs:
+  using: composite
+  steps:
+    - name: Install native PostgreSQL 18 and pgvector
+      shell: bash
+      run: |
+        pgdg_key="$RUNNER_TEMP/postgresql-pgdg.asc"
+        curl --fail --location --retry 3 --output "$pgdg_key" \
+          https://www.postgresql.org/media/keys/ACCC4CF8.asc
+        primary_fingerprint=$(gpg --batch --show-keys --with-colons "$pgdg_key" |
+          awk -F: '$1 == "pub" { primary = 1; next } $1 == "fpr" && primary { print $10; primary = 0 }')
+        test "$primary_fingerprint" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+        sudo install -m 0644 "$pgdg_key" /usr/share/keyrings/research-multiplier-pgdg.asc
+        sudo tee /etc/apt/sources.list.d/research-multiplier-pgdg.sources >/dev/null <<'APT'
+        Types: deb
+        URIs: https://apt.postgresql.org/pub/repos/apt
+        Suites: noble-pgdg
+        Components: main
+        Signed-By: /usr/share/keyrings/research-multiplier-pgdg.asc
+        APT
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends postgresql-18 postgresql-18-pgvector
+    - name: Start a disposable PostgreSQL cluster
+      shell: bash
+      run: |
+        pg_bin=/usr/lib/postgresql/18/bin
+        echo "$pg_bin" >> "$GITHUB_PATH"
+        pg_data="$RUNNER_TEMP/rm-postgres-data"
+        pg_socket="$RUNNER_TEMP/rm-postgres-socket"
+        pg_port=55439
+        mkdir -m 0700 "$pg_socket"
+        "$pg_bin/initdb" -D "$pg_data" -U postgres --locale=C --encoding=UTF8 \
+          --auth-local=trust --auth-host=scram-sha-256
+        "$pg_bin/pg_ctl" -D "$pg_data" -l "$RUNNER_TEMP/rm-postgres.log" \
+          -o "-c listen_addresses='' -k '$pg_socket' -p $pg_port" -w start
+        "$pg_bin/createdb" -h "$pg_socket" -p "$pg_port" -U postgres research_multiplier_test
+        "$pg_bin/psql" -h "$pg_socket" -p "$pg_port" -U postgres -d research_multiplier_test \
+          --no-psqlrc --set ON_ERROR_STOP=1 --command 'CREATE EXTENSION vector;' \
+          --command "SELECT version(), extversion FROM pg_extension WHERE extname = 'vector';"
+        echo "RM_TEST_DSN=postgresql:///research_multiplier_test?user=postgres&host=$pg_socket&port=$pg_port" >> "$GITHUB_ENV"
