@@ -89,7 +89,7 @@ def _decode_cursor(cursor, expected_kind, expected_scope):
             raise ValueError
         record_id = UUID(id_text)
         timestamp_text = payload["t"]
-        if expected_kind == "evidence":
+        if expected_kind in ("evidence", "delivery_attachment"):
             if not isinstance(timestamp_text, str) or not timestamp_text:
                 raise ValueError
             timestamp = _parse_iso_datetime(timestamp_text, require_tz=True)
@@ -668,4 +668,95 @@ def delivery_placement_preview(store, run_id, current_observations):
         "available": projection["available"], "run": run, "delivery": projection["final_delivery"],
         "accepting_review": projection["accepting_review"], "placement": {"status": status, "reason": reason},
         "proposal": proposal, "formal_verification": "not_recorded", "adoption": "not_recorded",
+    }
+
+
+def _placement_installed(store):
+    return store.query("human", """
+        SELECT to_regprocedure('rm.read_work_result_placement(uuid,boolean)') IS NOT NULL AS installed
+    """)[0]["installed"]
+
+
+def _read_placement(store, run_id, *, candidate=False):
+    return workbench_agent_work._query(
+        store, "human", "SELECT rm.read_work_result_placement(%s,%s) AS result", run_id, candidate,
+    )
+
+
+def _matches_placement_basis(preview, basis):
+    return basis is not None and (
+        preview["proposal"], preview["accepting_review"]
+    ) == (basis["proposal"], basis["accepting_review"])
+
+
+def delivery_placement(store, run_id, current_observations):
+    """Return the live placement status together with any immutable prior decision."""
+    preview = delivery_placement_preview(store, run_id, current_observations)
+    if not preview["available"] or not _placement_installed(store):
+        return preview
+    candidate = preview["proposal"] is not None
+    record = _read_placement(store, run_id, candidate=candidate)
+    if record is None:
+        raise AgentWorkError("missing")
+    decision = record["decision"]
+    if decision is not None and candidate and _matches_placement_basis(preview, decision["basis"]):
+        preview["placement"]["status"] = "attached" if decision["decision"] == "attach" else "dismissed"
+        preview["proposal"] = None
+    token = record["proposal_sha256"] if candidate and _matches_placement_basis(preview, record["candidate"]) else None
+    return {**preview, "decision": decision, "proposal_sha256": token}
+
+
+def decide_delivery_placement(store, document, current_observations, verify_sources):
+    """Sign or dismiss the exact offer, delivery, review and graph target previewed by the researcher."""
+    fields = {"run_id", "action_id", "decision", "proposal_sha256"}
+    if not isinstance(document, dict) or document.keys() != fields:
+        raise AgentWorkError("invalid")
+    run_id = UUID(workbench_agent_work._uuid(document["run_id"]))
+    action_id = UUID(workbench_agent_work._uuid(document["action_id"]))
+    decision, digest = document["decision"], document["proposal_sha256"]
+    if decision not in ("attach", "dismiss") or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise AgentWorkError("invalid")
+    if not _placement_installed(store):
+        raise AgentWorkError("upgrade")
+
+    record = _read_placement(store, run_id, candidate=True)
+    if record is None:
+        raise AgentWorkError("missing")
+    if "archived_workspace_id" in record:
+        raise AgentWorkError("stale")
+    prior = record["decision"]
+    if prior is not None:
+        if (prior["action_id"], prior["decision"], prior["proposal_sha256"]) == (str(action_id), decision, digest):
+            return {"decision": prior}
+        raise AgentWorkError("stale")
+    if digest != record["proposal_sha256"]:
+        raise AgentWorkError("stale")
+
+    preview = delivery_placement_preview(store, run_id, current_observations)
+    basis = record["candidate"]
+    if not _matches_placement_basis(preview, basis):
+        raise AgentWorkError("stale")
+    if basis["inputs"]:
+        workbench_research_issues.verify_inputs(store.workspace_id, basis["inputs"], verify_sources)
+    recorded = workbench_agent_work._query(
+        store, "human", "SELECT rm.record_work_result_placement(%s,%s,%s,%s::rm.sha256_hex) AS result",
+        run_id, action_id, decision, digest,
+    )
+    return {"decision": recorded}
+
+
+def list_delivery_attachments(store, claim_id, limit=None, cursor=None):
+    """Page recorded contextual attachments. The exact-run view reports their live fidelity."""
+    limit = parse_page_limit(limit)
+    kind, scope = "delivery_attachment", f"{_workspace_scope(store)}:{claim_id}"
+    after_time, after_id = _decode_cursor(cursor, kind, scope) if cursor is not None else (None, None)
+    installed = _placement_installed(store)
+    rows = store.query("human", "SELECT * FROM rm.list_work_result_attachments(%s,%s,%s,%s)",
+                       claim_id, after_time, after_id, limit + 1) if installed else []
+    items = [row["result"] for row in rows[:limit]]
+    has_more = len(rows) > limit
+    next_cursor = _encode_cursor(kind, scope, items[-1]["recorded_at"], items[-1]["run_id"]) if has_more else None
+    return {
+        "available": installed, "items": items,
+        "page": {"limit": limit, "has_more": has_more, "next_cursor": next_cursor},
     }

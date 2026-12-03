@@ -24,14 +24,15 @@ def uuid_parameters(query, *fields):
         raise BadRequest("Supply one valid UUID for each requested reference.") from None
 
 
-def results_page_parameters(query):
-    if not query:
-        return None, None
+def results_page_parameters(query, *, reference=None):
+    allowed = {"limit", "cursor"}
+    if reference is not None:
+        allowed.add(reference)
     try:
-        values = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+        values = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=len(allowed))
     except ValueError:
         raise BadRequest("results.invalid_limit") from None
-    if not values.keys() <= {"limit", "cursor"}:
+    if not values.keys() <= allowed:
         raise BadRequest("results.invalid_limit")
     limit = None
     if "limit" in values:
@@ -46,6 +47,12 @@ def results_page_parameters(query):
         if len(values["cursor"]) != 1 or not values["cursor"][0]:
             raise BadRequest("results.invalid_cursor")
         cursor = values["cursor"][0]
+    if reference is not None:
+        try:
+            value, = values[reference]
+            return limit, cursor, UUID(value)
+        except (KeyError, ValueError):
+            raise BadRequest("Supply one valid UUID for each requested reference.") from None
     return limit, cursor
 
 

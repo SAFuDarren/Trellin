@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise authorized Squad dispatch through the Workbench and a local HTTP model."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 from http.client import HTTPConnection
@@ -35,10 +36,12 @@ pytestmark = pytest.mark.postgres
 _ROUTE = "/api/squad-runs"
 _RESULTS = "/api/work-results/squad-run?run="
 _PLACEMENT = "/api/work-results/delivery-placement-preview?run="
+_DECISION = "/api/work-results/delivery-placement-decision"
+_ATTACHMENTS = "/api/work-results/delivery-attachments?claim="
 
 
 @contextmanager
-def recorded_provider(*, disconnect=False):
+def recorded_provider(*, disconnect=False, return_first=True):
     requests = []
     next_review = Event()
 
@@ -59,7 +62,7 @@ def recorded_provider(*, disconnect=False):
                 return
             delivery = {"summary": "A synthetic " + stage, "body": "Recorded response."}
             if stage in {"review", "review-rework"}:
-                delivery["decision"] = "return" if stage == "review" else "accept"
+                delivery["decision"] = "return" if return_first and stage == "review" else "accept"
             response = json.dumps({
                 "id": "fixture-" + stage, "model": body["model"],
                 "choices": [{"message": {"content": json.dumps(delivery)}, "finish_reason": "stop"}],
@@ -267,20 +270,55 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
                 finally:
                     saved_artifact.rename(artifact)
 
+            adoption = {
+                "run_id": document["run_id"], "action_id": str(uuid4()), "decision": "attach",
+                "proposal_sha256": placement["proposal_sha256"],
+            }
+            # A watcher snapshot can lag a save. Check the selected reference directly before signing.
+            observer = reopened.source_observer
+            observer.verified_inputs = lambda _: {**observations, "files": [{**pin, "status": "changed", "sha256": "0" * 64}]}
+            assert _request(reopened, "POST", _DECISION, body=adoption, status=409)["error"] == "research_issue.input_changed"
+            assert _request(reopened, "GET", target_route) == placement
+            observer.verified_inputs = lambda _: observations
+            _request(reopened, "POST", _DECISION, body=adoption, status=403, headers={"X-RM-Session": "invalid"})
+            accepted_placement = _request(reopened, "POST", _DECISION, body=adoption)["decision"]
+            assert accepted_placement["basis"]["proposal"] == placement["proposal"]
+            assert accepted_placement["basis"]["accepting_review"] == placement["accepting_review"]
+            assert accepted_placement["basis"]["inputs"] == [{**pin, "source_id": observations["source_id"]}]
+            assert _request(reopened, "POST", _DECISION, body=adoption)["decision"] == accepted_placement
+            _request(reopened, "POST", _DECISION, body={**adoption, "decision": "dismiss"}, status=409)
+            assert _request(reopened, "GET", canvas_route) == canvas
+
         with fixture_workbench(workspace, roles, registry, observations=observations) as restarted:
             assert _request(restarted, "GET", _RESULTS + document["run_id"]) == projection
-            assert _request(restarted, "GET", target_route) == placement
+
+            attached = _request(restarted, "GET", target_route)
+            assert attached["placement"] == {"status": "attached", "reason": "recorded_proof_note"}
+            assert attached["decision"] == accepted_placement
+            assert attached["proposal"] is None and attached["proposal_sha256"] is None
+            assert attached["formal_verification"] == attached["adoption"] == "not_recorded"
+            assert _request(restarted, "GET", _ATTACHMENTS + claim_id)["items"] == [accepted_placement]
+            assert _request(restarted, "GET", _ATTACHMENTS + other_id)["items"] == []
+            observations["files"][0]["sha256"] = "0" * 64
+            changed = _request(restarted, "GET", target_route)
+            assert changed["placement"] == {"status": "needs_recheck", "reason": "input_changed"}
+            assert changed["decision"] == accepted_placement
+            observations["files"][0]["sha256"] = digest
             _request(restarted, "POST", "/api/proof-drafts", body={
                 **draft, "expected_revision": saved["revision"], "text": "A later draft of the synthetic assumption.",
             })
             revised = _request(restarted, "GET", target_route)
             assert revised["placement"] == {"status": "needs_recheck", "reason": "proof_note_changed"}
-            assert revised["proposal"] is None
+            assert revised["proposal"] is None and revised["decision"] == accepted_placement
             with paths.use_workspace(workspace, strict=True), Store() as store:
                 store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s)", claim_id, ACTOR, REASON)
             withdrawn = _request(restarted, "GET", target_route)
             assert withdrawn["placement"] == {"status": "historical", "reason": "claim_archived"}
             assert withdrawn["delivery"] == placement["delivery"] and withdrawn["proposal"] is None
+
+            assert withdrawn["decision"] == accepted_placement
+            assert _request(restarted, "POST", _DECISION, body=adoption)["decision"] == accepted_placement
+            assert _request(restarted, "GET", _ATTACHMENTS + claim_id)["items"] == [accepted_placement]
 
         assert source.read_bytes() == original
         assert original.decode().strip() not in json.dumps(requests)
@@ -295,6 +333,102 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             assert step["predecessor_id"] == previous["task_id"]
             assert step["predecessor_sha256"] == previous["result_sha256"] == task["deliveries"][-1]["receipt_sha256"]
             assert step["usage"]["request_id"] == "fixture-" + step["stage"]
+
+
+def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_path, monkeypatch):
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+    from sqlalchemy.engine import make_url
+
+    from research_multiplier.storage.migrate import upgrade
+
+    with (project(tmp_path, monkeypatch, revision="0088") as (workspace, logins),
+          recorded_provider(return_first=False) as (endpoint, requests, _)):
+        roles, registry = fixture_roles(endpoint)
+        with paths.use_workspace(workspace, strict=True):
+            claim_id, _ = _approved_statement(title="Frozen statement for several deliveries")
+            other_id, _ = _approved_statement(title="Another frozen statement", sensitivity="public")
+        with fixture_workbench(workspace, roles, registry) as server:
+            runs = [approve(server, direction={"claim_id": claim_id, "question": f"Research context {index}"})
+                    for index in range(3)]
+            for row in runs:
+                wait_run(server, row["run_id"], lambda run: run["state"] == "completed")
+            old_preview = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
+            assert old_preview["placement"]["status"] == "candidate"
+            assert "proposal_sha256" not in old_preview
+            assert _request(server, "GET", _ATTACHMENTS + claim_id)["available"] is False
+            initial = {"run_id": runs[0]["run_id"], "action_id": str(uuid4()), "decision": "attach",
+                       "proposal_sha256": "0" * 64}
+            assert _request(server, "POST", _DECISION, body=initial, status=409)["error"] == "agentWork.upgrade"
+
+        database = conninfo_to_dict(logins["RM_HUMAN_DSN"])["dbname"]
+        dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
+        upgrade(dsn)
+        with fixture_workbench(workspace, roles, registry) as server:
+            first = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
+            assert first["proposal"] == old_preview["proposal"]
+            assert first["proposal"]["target"]["node_id"] == "goal:" + claim_id
+            assert _request(server, "POST", _DECISION, body=initial, status=409)["error"] == "agentWork.stale"
+            first_body = {**initial, "proposal_sha256": first["proposal_sha256"]}
+            for role in ("AGENT", "SCHEDULER", "VERIFIER"):
+                with psycopg.connect(logins[f"RM_{role}_DSN"], autocommit=True) as connection:
+                    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                        connection.execute("SELECT rm.record_work_result_placement(%s,%s,%s,%s)", (
+                            first_body["run_id"], first_body["action_id"], "attach", first["proposal_sha256"],
+                        ))
+                    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                        connection.execute("SELECT * FROM rm.list_work_result_attachments(%s,NULL,NULL,1)", (claim_id,))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replayed = list(pool.map(lambda _: _request(server, "POST", _DECISION, body=first_body), range(2)))
+            assert replayed[0] == replayed[1]
+
+            later = []
+            for row, disposition in zip(runs[1:], ("attach", "dismiss"), strict=True):
+                route = _PLACEMENT + row["run_id"]
+                preview = _request(server, "GET", route)
+                body = {"run_id": row["run_id"], "action_id": str(uuid4()), "decision": disposition,
+                        "proposal_sha256": preview["proposal_sha256"]}
+                result = _request(server, "POST", _DECISION, body=body)["decision"]
+                assert _request(server, "GET", route)["decision"] == result
+                assert _request(server, "GET", route)["placement"]["status"] == (
+                    "attached" if disposition == "attach" else "dismissed"
+                )
+                later.append(result)
+            page = _request(server, "GET", _ATTACHMENTS + claim_id + "&limit=1")
+            assert page["items"] == [later[0]]
+            cursor = page["page"]["next_cursor"]
+            second = _request(server, "GET", _ATTACHMENTS + claim_id + "&limit=1&cursor=" + cursor)
+            assert second["items"] == [replayed[0]["decision"]]
+            assert second["page"] == {"limit": 1, "has_more": False, "next_cursor": None}
+            _request(server, "GET", _ATTACHMENTS + other_id + "&cursor=" + cursor, status=400)
+            assert len(requests) == 6
+
+        archive, restored = tmp_path / "archive", tmp_path / "restored"
+        with monkeypatch.context() as env, paths.use_workspace(workspace, strict=True):
+            env.setenv("RM_MIGRATION_DSN", dsn)
+            project_archive.backup(archive)
+        with disposable_database() as destination, monkeypatch.context() as env:
+            env.setenv("RM_MIGRATION_DSN", destination)
+            project_archive.restore(archive, restored)
+            with project_logins(destination) as restored_logins:
+                for key, value in restored_logins.items():
+                    env.setenv(key, value)
+                with fixture_workbench(restored) as server:
+                    lookup = _request(server, "GET", _PLACEMENT + runs[0]["run_id"])
+                    assert lookup["placement"] == {"status": "historical", "reason": "archived_run"}
+                    assert lookup["decision"] == replayed[0]["decision"]
+                    archived = _request(server, "GET", _ATTACHMENTS + claim_id)["items"]
+                    assert archived == [
+                        row | {"archived_workspace_id": str(paths.workspace_id(workspace))}
+                        for row in (later[0], replayed[0]["decision"])
+                    ]
+                    assert _request(server, "POST", _DECISION, body=first_body, status=409)["error"] == "agentWork.stale"
+
+        with project(tmp_path / "other", monkeypatch) as (other_workspace, _):
+            with fixture_workbench(other_workspace) as other:
+                _request(other, "GET", _PLACEMENT + runs[0]["run_id"], status=404)
+                _request(other, "POST", _DECISION, body=first_body, status=404)
+                assert _request(other, "GET", _ATTACHMENTS + claim_id)["items"] == []
 
 
 def test_squad_stops_after_an_unconfirmed_provider_send(tmp_path, monkeypatch):
