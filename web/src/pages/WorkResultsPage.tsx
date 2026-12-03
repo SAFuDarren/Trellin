@@ -16,6 +16,7 @@ import {
   type EvidenceReceipt,
   type Offer,
   type Page,
+  type ResultLiterature,
   type ResultsScope,
 } from "../api/workResults";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
@@ -342,6 +343,73 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
   );
 }
 
+function LiteratureComparison({ literature }: { literature?: ResultLiterature | null }) {
+  const { t, i18n } = useTranslation();
+  const label = (group: string, value: string) =>
+    t(`workResults.literature.${group}.${value}`, { defaultValue: t("workResults.unknown") });
+  const title = t("workResults.literature.title");
+  const sources = new Map(literature?.claim_sources.map((source) => [source.id, source]));
+
+  return (
+    <section className="work-results-subsection" aria-label={title}>
+      <h5>{title}</h5>
+      {!literature?.available ? (
+        <p>{t("workResults.literature.unavailable")}</p>
+      ) : literature.reviews.length === 0 ? (
+        <p>{t("workResults.literature.empty")}</p>
+      ) : (
+        <ul className="work-results-pins">
+          {literature.reviews.map((review) => (
+            <li key={review.id}>
+              <Fields
+                rows={[
+                  ["literatureScope", label("scope", review.scope)],
+                  ["assessment", label("assessment", review.assessment)],
+                  ["literatureStatus", label("status", review.status)],
+                  ["searchScope", review.search_scope],
+                  ["comparison", review.comparison],
+                  ["reviewedBy", review.actor_ref],
+                  ["reviewedAt", timeText(i18n.language, review.recorded_at, true)],
+                  ["review", code(review.id)],
+                  ["searches", code(review.search_ids.join(", "))],
+                ]}
+              />
+              {review.source_ids.map((id) => {
+                const source = sources.get(id);
+                const status = !source
+                  ? "unavailable"
+                  : source.retired
+                    ? "withdrawn"
+                    : source.confirmed_at
+                      ? "confirmed"
+                      : "pending";
+                return (
+                  <Fields
+                    key={id}
+                    rows={[
+                      ["literatureSource", source?.title],
+                      ["sourceRecord", code(id)],
+                      ["sourceStatus", label("source", status)],
+                      ["sourceIdentifier", code(source?.identifier)],
+                      ["sourceLocator", source?.locator],
+                      ["sourceExcerpt", source?.excerpt],
+                      ["sourceDigest", code(source?.source_sha256)],
+                      ["sourceArchive", code(source?.archive_sha256)],
+                      ["sourceRecordedAt", timeText(i18n.language, source?.recorded_at, true)],
+                      ["sourceConfirmedBy", source?.confirmed_by],
+                      ["sourceConfirmedAt", timeText(i18n.language, source?.confirmed_at, true)],
+                    ]}
+                  />
+                );
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: EvidenceReceipt }) {
   const query = useEvidenceResult(project, selected);
   const { t, i18n } = useTranslation();
@@ -356,20 +424,25 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
     <>
       <h4>{scope?.title || t("workResults.evidenceRecord")}</h4>
       <PlacementState status={evidencePlacement(receipt)} reason={receipt.placement.reason} />
-      {receipt.needs_recheck && <p role="status">{t("workResults.reasons.evidence_needs_recheck")}</p>}
-      <Fields
-        rows={[
-          ["evidence", code(receipt.evidence_id)],
-          ["issuanceDigest", code(receipt.issuance_sha256)],
-          ["artifactDigest", code(receipt.artifact_sha256)],
-          ["claim", code(receipt.claim_id)],
-          ["claimDigest", code(receipt.contract_sha256)],
-          ["issued", timeText(i18n.language, receipt.issued_at, true)],
-          ["verdict", evidenceStatus(receipt.verdict)],
-          ["scopeMatch", evidenceStatus(receipt.diff_status)],
-          ["humanReview", evidenceStatus(receipt.review_status)],
-        ]}
-      />
+      <section className="work-results-subsection" aria-label={t("workResults.machineVerification")}>
+        <h5>{t("workResults.machineVerification")}</h5>
+        {receipt.needs_recheck && <p role="status">{t("workResults.reasons.evidence_needs_recheck")}</p>}
+        <Fields
+          rows={[
+            ["verdict", evidenceStatus(receipt.verdict)],
+            ["scopeMatch", evidenceStatus(receipt.diff_status)],
+            ["checkedType", code(check?.actual_type)],
+            ["statementType", check?.statement_type !== check?.actual_type ? code(check?.statement_type) : null],
+            ["checkRecordedAt", timeText(i18n.language, check?.recorded_at, true)],
+            ["evidence", code(receipt.evidence_id)],
+            ["issuanceDigest", code(receipt.issuance_sha256)],
+            ["artifactDigest", code(receipt.artifact_sha256)],
+            ["claim", code(receipt.claim_id)],
+            ["claimDigest", code(receipt.contract_sha256)],
+            ["issued", timeText(i18n.language, receipt.issued_at, true)],
+          ]}
+        />
+      </section>
       {query.isPending ? (
         <p role="status">{t("common.loading")}</p>
       ) : query.isError ? (
@@ -416,6 +489,7 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
                 ["verificationAttempt", code(receipt.verification_attempt_id)],
                 ["verifier", receipt.verifier_name],
                 ["verifierVersion", receipt.verifier_version],
+                ["humanReview", evidenceStatus(receipt.review_status)],
                 ["review", code(receipt.review_id)],
                 ["reviewedBy", receipt.reviewed_by],
                 ["reviewedAt", timeText(i18n.language, receipt.reviewed_at, true)],
@@ -428,6 +502,17 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
               ]}
             />
           </section>
+          <section className="work-results-subsection" aria-label={t("workResults.sourceFidelity.title")}>
+            <h5>{t("workResults.sourceFidelity.title")}</h5>
+            <p>
+              {t(
+                query.data.source_fidelity?.status === "not_recorded"
+                  ? "workResults.sourceFidelity.notRecorded"
+                  : "workResults.sourceFidelity.unavailable",
+              )}
+            </p>
+          </section>
+          <LiteratureComparison literature={query.data.literature} />
           {scope && receipt.placement.status === "attached" ? (
             <EvidencePreview {...project} selected={receipt} />
           ) : (

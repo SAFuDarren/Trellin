@@ -54,7 +54,39 @@ export type EvidenceReceipt = {
   placement: Placement & { node_id: string | null };
 };
 
-type EvidenceDetail = {
+type LiteratureReview = {
+  id: string;
+  evidence_id: string | null;
+  assessment: string;
+  recorded_at: string;
+  actor_ref: string;
+  scope: string;
+  status: string;
+  search_scope: string | null;
+  comparison: string | null;
+  source_ids: string[];
+  search_ids: string[];
+};
+
+export type ResultLiterature = {
+  available: boolean;
+  reviews: LiteratureReview[];
+  claim_sources: {
+    id: string;
+    source_sha256: string;
+    archive_sha256: string | null;
+    recorded_at: string;
+    identifier: string | null;
+    title: string | null;
+    locator: string | null;
+    excerpt: string | null;
+    confirmed_by: string | null;
+    confirmed_at: string | null;
+    retired: boolean;
+  }[];
+};
+
+export type EvidenceDetail = {
   available: boolean;
   receipt: EvidenceReceipt | null;
   frozen_scope?: {
@@ -71,7 +103,12 @@ type EvidenceDetail = {
     statement_sha256: string;
     statement_version: number;
     target: string | null;
+    recorded_at: string | null;
+    statement_type: string | null;
+    actual_type: string | null;
   } | null;
+  source_fidelity?: { status: string } | null;
+  literature?: ResultLiterature | null;
 };
 
 export type Offer = {

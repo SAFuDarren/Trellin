@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DeliveryResult, EvidenceReceipt, Page as ResultPage } from "../src/api/workResults";
 import { openDestination } from "./navigation";
+import { LEAN_TYPE, SEARCH_SCOPE, resultReviewMetadata } from "./work-results-fixture";
 
 const WORKSPACE = "10000000-0000-4000-8000-000000000001";
 const TASK = "20000000-0000-4000-8000-000000000001";
@@ -192,14 +193,19 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
                 statement: "A fixed statement.",
                 hypotheses: [],
                 conclusion: null,
+                effective_status: "proved",
               },
+              ...resultReviewMetadata(EVIDENCE, DATE),
               check: {
                 id: CHECK,
                 sha256: review.delivery_sha256,
                 statement_id: CLAIM,
                 statement_sha256: DIGEST,
                 statement_version: 4,
-                target: "fixture",
+                target: "goal",
+                recorded_at: DATE,
+                actual_type: LEAN_TYPE,
+                statement_type: LEAN_TYPE,
               },
             }
           : { available: true, receipt: missing, frozen_scope: null };
@@ -246,7 +252,17 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   await expect(preview).toHaveCount(0);
   await page.getByRole("button", { name: /Lean evidence.*Attached/ }).click();
   await expect(detail.getByText("A fixed statement.")).toBeVisible();
-  await expect(detail.getByText(ISSUANCE_DIGEST, { exact: true })).toBeVisible();
+  const machine = detail.getByRole("region", { name: "Machine verification" });
+  await expect(machine.getByText(LEAN_TYPE)).toBeVisible();
+  await expect(machine.getByText("Verified", { exact: true })).toBeVisible();
+  await expect(machine.getByText(ISSUANCE_DIGEST, { exact: true })).toBeVisible();
+  const fidelity = detail.getByRole("region", { name: "Source fidelity" });
+  await expect(fidelity.getByText("No source-fidelity review is recorded.")).toBeVisible();
+  const literature = detail.getByRole("region", { name: "Literature comparison" });
+  await expect(literature.getByText("No match found in the recorded search")).toBeVisible();
+  await expect(literature.getByText(SEARCH_SCOPE).first()).toBeVisible();
+  await expect(literature.getByText("Withdrawn", { exact: true })).toBeVisible();
+  await expect(literature.getByText("Uncompared fixture source")).toHaveCount(0);
   await expect(detail.getByRole("link", { name: "Open recorded claim" })).toHaveAttribute(
     "href",
     `#workbench/claim/${CLAIM}`,

@@ -917,6 +917,39 @@
     "evidenceRecord": "Evidence record",
     "frozenScope": "Frozen claim scope",
     "provenance": "Recorded provenance",
+    "machineVerification": "Machine verification",
+    "sourceFidelity": {
+      "title": "Source fidelity",
+      "notRecorded": "No source-fidelity review is recorded.",
+      "unavailable": "The source-fidelity status is unavailable."
+    },
+    "literature": {
+      "title": "Literature comparison",
+      "unavailable": "Literature comparison records are unavailable for this result.",
+      "empty": "No literature comparison is recorded for this result.",
+      "scope": {
+        "claim": "Claim",
+        "evidence": "Selected evidence"
+      },
+      "assessment": {
+        "not_found": "No match found in the recorded search",
+        "known": "Matched prior work",
+        "distinct": "Difference recorded against compared sources"
+      },
+      "status": {
+        "possibly_known": "Possibly known",
+        "known": "Known in the compared literature",
+        "human_cleared": "Human comparison recorded",
+        "needs_review": "Needs review",
+        "superseded": "Superseded"
+      },
+      "source": {
+        "unavailable": "Unavailable",
+        "withdrawn": "Withdrawn",
+        "confirmed": "Confirmed",
+        "pending": "Awaiting confirmation"
+      }
+    },
     "preview": "Placement preview",
     "previewAction": "Preview placement",
     "previewNote": "Read-only preview of the proposed map placement.",
@@ -1017,7 +1050,7 @@
       "issuanceDigest": "Evidence issuance SHA-256",
       "artifactDigest": "Artifact SHA-256",
       "verdict": "Recorded verdict",
-      "scopeMatch": "Scope match",
+      "scopeMatch": "Match to frozen claim",
       "humanReview": "Human review",
       "conclusion": "Frozen conclusion",
       "attempt": "Originating attempt ID",
@@ -1036,7 +1069,27 @@
       "reviewDigest": "Passing review SHA-256",
       "reviewGeneration": "Passing review generation",
       "noteRevision": "Proof note revision",
-      "noteNode": "Proof note node ID"
+      "noteNode": "Proof note node ID",
+      "checkedType": "Lean type recorded by verifier",
+      "statementType": "Lean statement type",
+      "checkRecordedAt": "Check recorded at",
+      "literatureScope": "Applies to",
+      "assessment": "Recorded assessment",
+      "literatureStatus": "Review status",
+      "searchScope": "Search scope",
+      "comparison": "Comparison",
+      "searches": "Search record IDs",
+      "literatureSource": "Compared source",
+      "sourceRecord": "Source record ID",
+      "sourceStatus": "Source status",
+      "sourceIdentifier": "Source identifier",
+      "sourceLocator": "Location in source",
+      "sourceExcerpt": "Source excerpt",
+      "sourceDigest": "Source record SHA-256",
+      "sourceArchive": "Archived original SHA-256",
+      "sourceRecordedAt": "Source recorded at",
+      "sourceConfirmedBy": "Source confirmed by",
+      "sourceConfirmedAt": "Source confirmed at"
     },
     "errors": {
       "load": "Could not load project results.",

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.200
+
+- Inspect the exact Lean check, source fidelity state and scoped literature comparison for a Work result.
+
 ## 1.0.199
 
 - Offer an exact saved proof note as a Work direction and recover a lost issue receipt from the project map.
