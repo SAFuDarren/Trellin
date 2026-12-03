@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.196
+
+- Reject unsupported fixed Squad capabilities in the plan preview before researchers authorize a run.
+
 ## 1.0.195
 
 - Isolate the GitHub CLI used by offline branch inventory tests and restrict weekly report publication to GitHub Actions.

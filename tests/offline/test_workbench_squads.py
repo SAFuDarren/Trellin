@@ -10,6 +10,7 @@ import pytest
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage import paths
 from research_multiplier.workflows import workbench_agents, workbench_research_issues, workbench_squads
+from research_multiplier.workflows.workbench_agent_work import AgentWorkError
 
 pytestmark = pytest.mark.offline
 
@@ -40,7 +41,8 @@ class AuthorStore:
         self.workspace_id = paths.workspace_id(workspace)
         self.author = {"id": uuid4()}
         self.installed = True
-        self.row = {"id": uuid4(), "created_at": datetime.now(timezone.utc), "direction": {"title": "private title"},
+        self.row = {"id": uuid4(), "created_at": datetime.now(timezone.utc),
+                    "direction": {"title": "private title", "required_capabilities": ["research.draft"]},
                     "inputs": [{"source_id": str(self.workspace_id), "reference_id": str(uuid4()), "sha256": "c" * 64}]}
         self.queries = []
 
@@ -138,7 +140,33 @@ def test_resolved_plan_pins_work_agents_connections_and_bounded_rework(team):
     team.connection["status"] = "failed"
     with pytest.raises(workbench_squads.SquadError, match="executor_connection_unavailable"):
         preview()
-    assert store.row["direction"] == {"title": "private title"}
+    assert store.row["direction"] == {"title": "private title", "required_capabilities": ["research.draft"]}
+
+
+def test_fixed_squad_preview_checks_required_capabilities_on_each_offer(team):
+    store = AuthorStore(team.workspace)
+    squad = team.squads.save(team.document, team.profiles)
+    for agent in team.agents:
+        team.profiles.save({**agent, "name": "Shared model", "instructions": "file.read"}, team.registry)
+
+    def preview():
+        return team.squads.preview(store, UUID(squad["id"]), store.row["id"], team.profiles, team.registry,
+                                   store.observations)
+
+    plan = preview()
+    assert plan["execution_authorized"] is False
+    assert plan["plan"]["roles"]["executor"]["agent_id"] == squad["executor_id"]
+    assert plan["plan"]["roles"]["reviewer"]["agent_id"] == squad["reviewer_id"]
+    for capabilities, pins in [
+        (["research.draft", "file.read"], store.row["inputs"]),
+        (["input-content.read"], []),
+    ]:
+        store.row["id"] = uuid4()
+        store.row["direction"]["required_capabilities"] = capabilities
+        store.row["inputs"] = pins
+        with pytest.raises(AgentWorkError) as error:
+            preview()
+        assert error.value.code == "agentWork.capabilityUnavailable"
 
 
 def test_preview_requires_same_workspace_author_visible_work_and_both_roles(team):

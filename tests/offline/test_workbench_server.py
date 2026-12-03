@@ -295,14 +295,20 @@ def test_squad_routes_bind_session_origin_workspace_and_read_only_offer(tmp_path
         return action()
 
     pins = []
+    unsupported = uuid4()
+    directions = {
+        offer: {"title": "Test", "required_capabilities": ["work.read"]},
+        unsupported: {"title": "Private direction", "required_capabilities": ["work.read", "file.read"]},
+    }
 
     def read_offer(role, sql, *values):
         assert role == "human"
         if "to_regprocedure" in sql:
             return [{"installed": True}]
         assert sql == "SELECT * FROM rm.read_research_offers(%s,%s)" and values[0] == workspace_id
-        return ([{"id": offer, "direction": {"title": "Test"}, "inputs": pins,
-                  "created_at": datetime.now(timezone.utc)}] if values[1] == offer else [])
+        identifier = values[1]
+        return ([{"id": identifier, "direction": directions[identifier], "inputs": pins,
+                  "created_at": datetime.now(timezone.utc)}] if identifier in directions else [])
 
     store = SimpleNamespace(workspace_id=workspace_id, local_user=lambda: {"id": uuid4()},
                             transaction=read_only, query=read_offer)
@@ -321,6 +327,8 @@ def test_squad_routes_bind_session_origin_workspace_and_read_only_offer(tmp_path
         response, content = request(instance, "GET", query)
         assert response.status == 200 and json.loads(content)["execution_authorized"] is False
         assert json.loads(content)["plan"]["offer"]["id"] == str(offer)
+        response, content = request(instance, "GET", query.replace(str(offer), str(unsupported)))
+        assert response.status == 409 and json.loads(content) == {"error": "agentWork.capabilityUnavailable"}
         pin = {"source_id": str(workspace_id), "reference_id": str(uuid4()), "sha256": "a" * 64}
         pins.append(pin)
         response, content = request(instance, "GET", query)
