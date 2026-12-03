@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.204
+
+- Cache Python `pip` and web `pnpm` dependencies in CI workflows, add `pnpm audit --prod` with `i18next` upgraded to `26.3.4`, and warn or fail on unused `pip-audit` exceptions.
+
 ## 1.0.203
 
 - Read recorded proof model usage and cost coverage for the exact frozen claim through the proof-task snapshot.
