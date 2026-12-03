@@ -123,8 +123,13 @@ def test_workspace_history_pages_all_deliveries_with_forward_upgrade(tmp_path, m
                 first = _request(server, "GET", _ROUTE + "?limit=50")
                 second = _request(server, "GET", _ROUTE + "?limit=50&cursor=" + old_cursor)
                 last = _request(server, "GET", _ROUTE + "?limit=50&cursor=" + second["page"]["next_cursor"])
-            assert len(queries) == 6
-            assert queries.count(_PAGE) == 3
+                headers = {}
+                maximum = _request(server, "GET", _ROUTE + "?limit=100", response_headers=headers)
+                assert len(maximum["items"]) == 100
+                assert int(headers["Content-Length"]) <= 128 * 1024
+                _request(server, "GET", _ROUTE + "?limit=101", status=400)
+            assert len(queries) == 8
+            assert queries.count(_PAGE) == 4
             items = [item for page in (first, second, last) for item in page["items"]]
             assert [item["task_id"] for item in items] == list(map(str, [*task_ids, standalone]))
             assert all(page["counts"] == {"unplaced": _HISTORIES + 1, "supporting": 0}
