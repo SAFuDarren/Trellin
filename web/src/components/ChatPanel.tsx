@@ -10,6 +10,8 @@ import type { ActivityRecord, ActivitySnapshot, ProofDraft } from "../workbench/
 import { Picker } from "./FloatingControls";
 import { FeedEntry } from "./FeedEntry";
 import { Spin } from "./Icons";
+import { ProofNoteOffer } from "./ProofNoteOffer";
+import { workspaceId } from "../api/workspaceEvents";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
 
 type DraftOperation = "loading" | "saving" | "discarding";
@@ -48,6 +50,7 @@ function guidanceBlockerText(t: TFunction, activity: ActivitySnapshot, fallback:
 
 export function ProofActivity({
   session,
+  workspace,
   graph,
   claimId,
   selected,
@@ -62,6 +65,7 @@ export function ProofActivity({
   onSent,
 }: {
   session: string;
+  workspace?: string;
   graph: Graph;
   claimId: string;
   selected: string | null;
@@ -168,6 +172,7 @@ export function ProofActivity({
           )}
         </ol>
         <Composer
+          workspace={workspace}
           session={session}
           graph={graph}
           claimId={claimId}
@@ -188,6 +193,7 @@ export function ProofActivity({
 
 function Composer({
   session,
+  workspace,
   graph,
   claimId,
   selected,
@@ -199,6 +205,7 @@ function Composer({
   onSent,
 }: {
   session: string;
+  workspace?: string;
   graph: Graph | null;
   claimId: string | null;
   selected: string | null;
@@ -218,7 +225,7 @@ function Composer({
   const node = candidate?.kind === "proposed_premise" ? undefined : candidate;
   const nodeId = node?.id;
   const statement = graph?.statementId ?? null;
-  const key = claimId && nodeId ? JSON.stringify([session, claimId, nodeId]) : null;
+  const key = claimId && nodeId ? JSON.stringify([session, workspace, claimId, nodeId]) : null;
   const draft: Draft | null = key ? (drafts.current.get(key) ?? drafts.current.set(key, { text: "" }).get(key)!) : null;
 
   const currentActivity = activity?.claim_id === claimId ? activity : undefined;
@@ -412,7 +419,7 @@ function Composer({
   };
   const recipient = (channel: string) =>
     [code, t(`audience.${channel}`), agentFor(channel)].filter(Boolean).join(" · ");
-  return (
+  const guidanceForm = (
     <form id="guidance-form" className="composer" onSubmit={send}>
       {allNodes && node && (
         <p id="guidance-target" className="composer-status">
@@ -554,5 +561,25 @@ function Composer({
         {draftStatus}
       </p>
     </form>
+  );
+  return (
+    <>
+      {guidanceForm}
+      {workspaceId(workspace) &&
+        claimId &&
+        nodeId &&
+        matchesSaved &&
+        draft?.saved &&
+        canWriteDraft &&
+        !activityError && (
+          <ProofNoteOffer
+            key={JSON.stringify([key, draft.saved.revision])}
+            session={session}
+            workspace={workspace}
+            note={{ claim_id: claimId, node_id: nodeId, draft_revision: draft.saved.revision }}
+            onReload={() => void loadDraft(true)}
+          />
+        )}
+    </>
   );
 }

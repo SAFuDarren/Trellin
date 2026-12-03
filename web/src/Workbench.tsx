@@ -1,3 +1,5 @@
+import { OfferRecovery } from "./components/ProofNoteOffer";
+import { workspaceId as isWorkspaceId } from "./api/workspaceEvents";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -69,6 +71,7 @@ export type WorkbenchPosition = DesktopPosition & {
 
 export function Workbench({
   session,
+  workspace,
   claimProgress,
   claimReviews,
   focus,
@@ -83,6 +86,7 @@ export function Workbench({
   onAddress,
 }: {
   session: string;
+  workspace?: string;
   claimProgress: ReadonlyMap<string, ClaimProgress>;
   claimReviews: ReadonlyMap<string, readonly InboxItem[]>;
   focus?: Focus | null;
@@ -722,6 +726,9 @@ export function Workbench({
             />
           }
         />
+        {isWorkspaceId(workspace) && (
+          <OfferRecovery key={JSON.stringify([session, workspace])} session={session} workspace={workspace} />
+        )}
         {notice && (
           <p className="notice" role="status" data-error={String(claims.isError)}>
             {notice}
@@ -986,6 +993,7 @@ export function Workbench({
               >
                 <summary>{t("conversations.proofActivity")}</summary>
                 <ProofActivity
+                  workspace={workspace}
                   session={session}
                   graph={graph}
                   claimId={claimId}

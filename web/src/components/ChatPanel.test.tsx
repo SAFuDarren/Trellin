@@ -32,8 +32,10 @@ const panel = (
   guidance: GuidanceNote[] = [],
   draftAvailable?: boolean,
   proofSelected: string | null = selected,
+  workspace?: string,
 ) => (
   <ProofActivity
+    workspace={workspace}
     session="test"
     graph={graph}
     claimId={claim}
@@ -309,4 +311,35 @@ it("submits once while queueing and retries a failed receipt with the same note 
   expect(requests[0]).toEqual(requests[1]);
   expect(requests[0]).toMatchObject({ text: note, node_id: node, statement_id: statement, confirm_release: true });
   expect(opinion().value).toBe("");
+});
+
+it("exposes a direction only for the active workspace's clean, saved proof note", async () => {
+  const workspace = "77777777-7777-4777-8777-777777777777";
+  const saved = { revision: oldRevision, text: "Which premise needs checking?", updated_at: updatedAt };
+  const fetch = vi.fn<typeof window.fetch>(async (url) => {
+    const params = new URL(String(url), "http://localhost");
+    expect(params.pathname).toBe(draftPath);
+    return Response.json({ draft: params.searchParams.get("node_id") === node ? saved : null });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const action = () => screen.queryByRole("button", { name: en.proofOffer.open });
+  const { rerender } = render(panel(node, false, "scope", [], true, node));
+  await screen.findByText(en.composer.draft.saved);
+  expect(action()).toBeNull();
+
+  rerender(panel(node, false, "scope", [], true, node, workspace));
+  await screen.findByRole("button", { name: en.proofOffer.open });
+  expect(screen.queryByRole("button", { name: en.composer.send })).toBeNull();
+  fireEvent.click(action()!);
+  expect(screen.getByRole("form", { name: en.proofOffer.open }).closest("#guidance-form")).toBeNull();
+  fireEvent.change(opinion(), { target: { value: "Unsaved change" } });
+  expect(action()).toBeNull();
+  expect(screen.queryByRole("form", { name: en.proofOffer.open })).toBeNull();
+  fireEvent.change(opinion(), { target: { value: saved.text } });
+  await screen.findByRole("button", { name: en.proofOffer.open });
+  rerender(panel(other, false, "scope", [], true, other, workspace));
+  await waitFor(() =>
+    expect(fetch.mock.calls.some(([url]) => String(url).includes(encodeURIComponent(other)))).toBe(true),
+  );
+  expect(action()).toBeNull();
 });

@@ -75,6 +75,8 @@ export function Shell({ session }: { session: string }) {
   const inbox = useInbox(session, sessionConnection?.live);
   const eventFeed = inbox.data?.workspace_events;
   const workspace = eventFeed?.workspace_id;
+  const workWorkspace =
+    workspace ?? inbox.data?.review_identity?.workspace_id ?? inbox.data?.clarification_review?.workspace_id;
   const head = eventFeed?.cursor;
   const comprehensive = eventFeed?.coverage === WORKSPACE_WRITES;
   const live = comprehensive && sessionConnection?.workspace === workspace && Boolean(sessionConnection?.live);
@@ -315,15 +317,7 @@ export function Shell({ session }: { session: string }) {
                 {section === "review" ? (
                   <ReviewPage session={session} sub={sub} onOpen={open} />
                 ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
-                  <WorkResultsPage
-                    session={session}
-                    sub={sub}
-                    workspace={
-                      workspace ??
-                      inbox.data?.review_identity?.workspace_id ??
-                      inbox.data?.clarification_review?.workspace_id
-                    }
-                  />
+                  <WorkResultsPage session={session} sub={sub} workspace={workWorkspace} />
                 ) : section === "agent-work" ? (
                   <AgentWorkPage
                     session={session}
@@ -383,6 +377,7 @@ export function Shell({ session }: { session: string }) {
                   <HelpPage sub={sub} onShowShortcuts={() => setShortcutSheetOpen(true)} />
                 ) : (
                   <Workbench
+                    workspace={workWorkspace}
                     key={session}
                     session={session}
                     claimProgress={claimProgress}

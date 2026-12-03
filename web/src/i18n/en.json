@@ -622,6 +622,40 @@
     "local": "Local",
     "codex": "Codex"
   },
+  "proofOffer": {
+    "open": "Offer a research direction",
+    "direction": "Research direction",
+    "title": "Direction title",
+    "deliverable": "Expected deliverable",
+    "acceptance": "Acceptance criteria",
+    "capabilities": "Required capability IDs",
+    "capabilityHint": "Separate IDs with commas or spaces, for example work.read.",
+    "question": "Question from the saved note",
+    "effect": "Offering records a Work issue in this project. Assigning an Agent is a separate action.",
+    "preview": "Preview direction",
+    "offer": "Offer this direction",
+    "retry": "Retry the same offer",
+    "edit": "Edit direction",
+    "another": "Prepare another direction",
+    "saved": "Work issue recorded · {{id}}",
+    "reload": "Reload saved note",
+    "recovery": {
+      "title": "Unconfirmed Work offers",
+      "check": "Check pending Work offers",
+      "missing": "Some offers could not be confirmed from the latest 100 visible issues. You can check again.",
+      "unavailable": "Could not read offers for this workspace. You can check again.",
+      "separate": "Another Work offer has an unconfirmed receipt. Check pending Work offers before creating a separate issue.",
+      "new": "Offer as a separate issue"
+    },
+    "errors": {
+      "reload": "The saved note changed or is unavailable. Reload it before preparing a direction.",
+      "upgrade": "Use Back up and upgrade for this project to enable Work offers.",
+      "invalid": "Check the direction fields and enter up to 16 distinct capability IDs.",
+      "conflict": "This offer ID already belongs to a different direction. Edit and preview a new direction.",
+      "denied": "The current session cannot offer this note in this project.",
+      "failed": "Could not verify the response. Retry this request."
+    }
+  },
   "composer": {
     "label": "Proof opinion",
     "placeholder": "Suggest an approach for a later proof attempt",
