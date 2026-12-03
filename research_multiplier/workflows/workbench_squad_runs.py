@@ -171,6 +171,11 @@ def _usage(metadata):
             "reservation_id": details.get("project_budget_reservation")}
 
 
+def _check_first_dispatch_budget(store, scopes):
+    if project_budget.would_exceed_monthly_limit(store, scopes["executor"]["billing_route_sha256"]):
+        raise work.AgentWorkError("project_budget_exhausted")
+
+
 def _delivery(mode, output):
     verdict = None
     if mode == "review":
@@ -456,6 +461,7 @@ class SquadRuns:
         work._require_runtime()
         request = _request(document)
         plan, scopes, direction, instructions, _ = self._resolve(store, request)
+        _check_first_dispatch_budget(store, scopes)
         external = any(scope["external"] for scope in scopes.values())
         approval = {**request, "plan": plan, "scopes": scopes, "external": external}
         expiry = int(time()) + work._TOKEN_SECONDS
@@ -470,6 +476,10 @@ class SquadRuns:
         _available(store)
         request = _request(document, approve=True)
         identifier = UUID(request["run_id"])
+        # Match approve_squad_run's per-ID lock. A separate read then sees a
+        # concurrently committed approval before reconsidering its budget.
+        work._query(store, "human", "SELECT pg_advisory_xact_lock(hashtextextended(%s::text, 9086)) AS result",
+                    identifier)
         existing = work._query(store, "human", "SELECT rm.read_squad_run(%s) AS result", identifier)
         if existing:
             if existing["workspace_id"] != str(store.workspace_id):
@@ -484,6 +494,7 @@ class SquadRuns:
         plan, scopes, _, _, envelope = self._resolve(store, request)
         approval = {**request, "plan": plan, "scopes": scopes, "external": any(s["external"] for s in scopes.values())}
         self.agents._verify_approval(store, document, approval)
+        _check_first_dispatch_budget(store, scopes)
         run = work._query(store, "human", "SELECT rm.approve_squad_run(%s,%s,%s) AS result",
                           identifier, store.json(plan), store.json(scopes))
         if envelope is not None:

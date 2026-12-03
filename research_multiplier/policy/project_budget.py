@@ -82,6 +82,20 @@ def _usd_fields(row):
     return row
 
 
+def would_exceed_monthly_limit(store, route_sha256):
+    """Read the cost of one dispatch against the same UTC period as reserve()."""
+    row, = store.query("human", """
+        SELECT (SELECT monthly_microusd FROM rm.project_model_limits
+                ORDER BY sequence_no DESC LIMIT 1) AS cap,
+               (SELECT maximum_microusd FROM rm.project_model_tariffs
+                WHERE route_sha256 = %s ORDER BY sequence_no DESC LIMIT 1) AS charge,
+               coalesce((SELECT reserved_microusd FROM rm.project_model_months
+                         WHERE period = date_trunc('month', statement_timestamp() AT TIME ZONE 'UTC')::date), 0)
+                   AS reserved
+    """, route_sha256)
+    return row["cap"] is not None and row["charge"] is not None and row["reserved"] + row["charge"] > row["cap"]
+
+
 def command(args, store):
     if args.budget_action == "limit":
         row, = store.query("human", "SELECT * FROM rm.set_project_model_limit(%s,%s,%s)",
