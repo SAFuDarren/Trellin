@@ -150,3 +150,47 @@ def test_unexpected_skipped_dependency_fails_audit():
     }
     outcome = audit.evaluate_report(report, ())
     assert outcome.skipped == (("mystery-pkg", "could not be audited"),)
+
+
+def test_unused_exception_warns_by_default_and_fails_with_strict_unused(tmp_path, capsys):
+    audit = _load_audit_module()
+    report_path = tmp_path / "report.json"
+    policy_path = tmp_path / "policy.json"
+    report_path.write_text(
+        json.dumps({"dependencies": [{"name": "clean-pkg", "version": "2.0.0", "vulns": []}]}),
+        encoding="utf-8",
+    )
+    policy_path.write_text(
+        json.dumps({
+            "exceptions": [
+                {
+                    "id": "CVE-2099-9999",
+                    "package": "clean-pkg",
+                    "reason": "Fixed upstream in 2.0.0.",
+                    "expires": "2026-12-31",
+                    "owner": "@SAFuDarren",
+                }
+            ]
+        }),
+        encoding="utf-8",
+    )
+
+    assert audit.main(["audit", "--policy", str(policy_path), "--input", str(report_path), "--today", "2026-12-03"]) == 0
+    captured = capsys.readouterr()
+    assert "Warning: unused dependency audit exception: CVE-2099-9999 (clean-pkg" in captured.err
+    assert "0 exception(s) applied" in captured.out
+
+    assert (
+        audit.main([
+            "audit",
+            "--policy",
+            str(policy_path),
+            "--input",
+            str(report_path),
+            "--today",
+            "2026-12-03",
+            "--strict-unused",
+        ])
+        == 1
+    )
+    assert "Warning: unused dependency audit exception: CVE-2099-9999" in capsys.readouterr().err

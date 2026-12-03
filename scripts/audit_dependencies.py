@@ -211,6 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     audit_cmd.add_argument("--policy", type=Path, default=_DEFAULT_POLICY)
     audit_cmd.add_argument("--input", type=Path, help="Evaluate a saved pip-audit JSON report instead of running pip-audit.")
     audit_cmd.add_argument("--today", help="Override date (YYYY-MM-DD) for deterministic exception expiry checks.")
+    audit_cmd.add_argument(
+        "--strict-unused",
+        action="store_true",
+        help="Fail when the exception policy contains entries that did not match any vulnerability.",
+    )
 
     args = parser.parse_args(argv)
     try:
@@ -238,10 +243,19 @@ def main(argv: list[str] | None = None) -> int:
         for package, reason in outcome.skipped:
             print(f"Unexpected skipped dependency: {package} ({reason})", file=sys.stderr)
         return 1
+    if outcome.unused_exceptions:
+        for entry in outcome.unused_exceptions:
+            print(
+                f"Warning: unused dependency audit exception: {entry.id} "
+                f"({entry.package}, expires {entry.expires.isoformat()}, owner {entry.owner})",
+                file=sys.stderr,
+            )
     if outcome.findings:
         for finding in outcome.findings:
             fixes = ", ".join(finding.fix_versions) if finding.fix_versions else "none"
             print(f"Vulnerability: {finding.package}=={finding.version} {finding.id} (fix: {fixes})", file=sys.stderr)
+        return 1
+    if outcome.unused_exceptions and args.strict_unused:
         return 1
     print(
         f"Dependency audit passed: {outcome.audited_packages} packages audited, "
