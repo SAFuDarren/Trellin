@@ -2513,6 +2513,50 @@
       "stale": "它复用的定理库条目在起草后有了变更。请在项目图谱里重新整理笔记，按最新版本审阅。"
     }
   },
+  "intakeFidelity": {
+    "title": "检查与原文是否一致",
+    "model": "本机模型",
+    "definitions": "本次允许模型读取的辅助定义（最多 {{count}} 项）",
+    "run": "运行本地检查",
+    "running": "正在读取 Lean 命题，随后与原文比对…",
+    "noModels": "请启动 Ollama 并使用受支持的本机模型，再运行检查。",
+    "refresh": "刷新本机模型",
+    "suggestion": "{{model}} 的建议 · 请另行审查并决定",
+    "source": "准确原文引句",
+    "readBack": "Lean 命题的独立复述",
+    "none": "未报告",
+    "readBackParts": {
+      "premises": "前提",
+      "quantifiers": "量词",
+      "definitions": "定义",
+      "conclusion": "结论"
+    },
+    "comparison": {
+      "difference_found": "原文比对 · 发现差异",
+      "no_difference_found": "原文比对 · 未发现差异",
+      "uncertain": "原文比对 · 尚不确定"
+    },
+    "categories": {
+      "assumptions": "假设",
+      "quantifiers": "量词",
+      "definitions": "定义",
+      "conclusion": "结论"
+    },
+    "errors": {
+      "invalid": "请选择 Lean 命题或其他所选定义用到的定义。若为间接依赖，请同时选择依赖链上的定义。",
+      "identity": "请使用本机研究者身份打开课题，再运行检查。",
+      "missing": "这项导入条目已不可用。",
+      "stale": "检查期间导入草稿已变化，请审查当前版本。",
+      "unsupported": "已保存的命题或所选定义超出此检查的适用范围。",
+      "source_unavailable": "无法在已保存的材料中核对该原文引句。",
+      "busy": "另一项本地检查仍在运行。",
+      "model_unavailable": "所选本机模型不可用，请刷新本机模型。",
+      "budget_exhausted": "已达到课题的模型调用预算。",
+      "model_failed": "本机模型未完成本次检查。",
+      "model_output": "本机模型未返回可用的复述和比对。",
+      "unavailable": "本地原文检查暂时不可用。"
+    }
+  },
   "decisionRecords": {
     "title": "判断记录",
     "count_one": "{{count}} 条判断",

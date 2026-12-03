@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
+import { useLocalTextModels } from "../api/localModels";
 import type { InboxItem } from "../api/sections";
 import { reviewItemKindLabel } from "../shell/reviewItems";
 import { formatShortcut } from "../shortcuts";
@@ -25,6 +26,24 @@ type IntakeItem = {
   requires_decision: boolean;
   matched_item?: { version: number; natural: string; formal: Formal; stale: boolean };
 };
+type DefinitionOption = { id: string; declaration: string };
+type FidelityRequest = {
+  id: string;
+  sha256: string;
+  item_id: string;
+  model: string;
+  definition_ids: string[];
+};
+type FidelitySuggestion = FidelityRequest & {
+  kind: "suggestion";
+  source_quote: string;
+  read_back: { premises: string[]; quantifiers: string[]; definitions: string[]; conclusion: string };
+  comparison: {
+    status: "difference_found" | "no_difference_found" | "uncertain";
+    reason: string;
+    findings: { category: "assumptions" | "quantifiers" | "definitions" | "conclusion"; description: string }[];
+  };
+};
 export type IntakeDetail = {
   id: string;
   sha256: string;
@@ -38,6 +57,7 @@ export type IntakeDetail = {
   items: IntakeItem[];
   outstanding_count: number;
   reused_count: number;
+  source_fidelity?: { max_definitions: number; items: Record<string, DefinitionOption[]> };
 };
 type Choice = "accept" | "omit";
 type Decision = { action: Choice; reason: string; formal?: { lean: { proposition: string } } };
@@ -53,34 +73,22 @@ function errorText(t: (key: string, options?: Record<string, unknown>) => string
   return key.startsWith("intakeReview.") ? t(`errors.${key}`) : t("errors.intakeReview.unavailable");
 }
 
-export function IntakeReview({
-  session,
-  item,
-  signer,
-  onOpen,
-  onDecided,
-}: {
+type IntakeReviewProps = {
   session: string;
   item: InboxItem;
   signer?: string;
   onOpen: (claimId: string) => void;
   onDecided: (message: string) => void;
-}) {
+};
+
+export function IntakeReview({ session, item, signer, onOpen, onDecided }: IntakeReviewProps) {
   const { t, i18n } = useTranslation();
-  const queries = useQueryClient();
   const detail = useQuery({
     queryKey: ["intake-review", session, item.item_id],
     queryFn: ({ signal }) =>
       api<IntakeDetail>(session, "/api/intake-review?intake=" + encodeURIComponent(item.item_id), { signal }),
     retry: false,
   });
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [lean, setLean] = useState<Record<string, string>>({});
-  const [reviewer, setReviewer] = useState(() => (signer ? "" : savedReviewer()));
-  const [reason, setReason] = useState("");
-  const [state, setState] = useState<{ sending?: boolean; message?: string; error?: boolean }>({});
-  const sending = useRef(false);
-
   const intake = detail.data;
   const title = intake?.title || (typeof item.detail?.title === "string" ? item.detail.title : "");
   const head = (
@@ -111,9 +119,49 @@ export function IntakeReview({
       </>
     );
 
+  return (
+    <IntakeReviewBody
+      key={JSON.stringify([session, intake.id, intake.sha256])}
+      session={session}
+      signer={signer}
+      intake={intake}
+      head={head}
+      detailCurrent={!detail.isError}
+      onDecided={onDecided}
+    />
+  );
+}
+
+function IntakeReviewBody({
+  session,
+  signer,
+  intake,
+  head,
+  detailCurrent,
+  onDecided,
+}: Pick<IntakeReviewProps, "session" | "signer" | "onDecided"> & {
+  intake: IntakeDetail;
+  head: ReactElement;
+  detailCurrent: boolean;
+}) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const [lean, setLean] = useState<Record<string, string>>({});
+  const [reviewer, setReviewer] = useState(() => (signer ? "" : savedReviewer()));
+  const [reason, setReason] = useState("");
+  const [state, setState] = useState<{ sending?: boolean; message?: string; error?: boolean }>({});
+  const [suggestions, setSuggestions] = useState<Partial<Record<string, FidelitySuggestion>>>({});
+  const sending = useRef(false);
+
   const outstanding = intake.items.filter((entry) => entry.requires_decision);
   const reused = intake.items.filter((entry) => !entry.requires_decision);
   const open = intake.status === "pending";
+  const fidelity = open && detailCurrent ? intake.source_fidelity : undefined;
+  const suggestionFor = (id: string) => (fidelity?.items[id] ? suggestions[id] : undefined);
+  const hasFindings = (id: string) => Boolean(suggestionFor(id)?.comparison.findings.length);
+  outstanding.sort((left, right) => Number(hasFindings(right.id)) - Number(hasFindings(left.id)));
+  const reload = () => void queries.invalidateQueries({ queryKey: ["intake-review", session, intake.id] });
 
   const confirm = async () => {
     if (sending.current) return;
@@ -157,8 +205,7 @@ export function IntakeReview({
         void queries.invalidateQueries({ queryKey: [key] });
     } catch (error) {
       setState({ message: errorText(t, error), error: true });
-      if (errorKey(error) === "intakeReview.stale")
-        void queries.invalidateQueries({ queryKey: ["intake-review", session, item.item_id] });
+      if (errorKey(error) === "intakeReview.stale") reload();
     } finally {
       sending.current = false;
     }
@@ -195,6 +242,8 @@ export function IntakeReview({
             <ol className="intake-items">
               {outstanding.map((entry, index) => {
                 const statement = formalText(entry.formal);
+                const definitionOptions = fidelity?.items[entry.id];
+                const suggestion = suggestionFor(entry.id);
                 const label = t("intakeReview.itemLabel", {
                   index: index + 1,
                   kind: t(`projectEntry.intake.kinds.${entry.kind}`, { defaultValue: entry.kind }),
@@ -207,9 +256,28 @@ export function IntakeReview({
                         {t(`intakeReview.status.${entry.status}`, { defaultValue: "" })}
                       </span>
                     </header>
-                    <blockquote>{entry.natural}</blockquote>
+                    {suggestion && <strong>{t("intakeFidelity.source")}</strong>}
+                    <blockquote>{suggestion?.source_quote ?? entry.natural}</blockquote>
                     {entry.question && <p className="intake-question">{entry.question}</p>}
                     {statement && <pre className="code-block">{statement}</pre>}
+                    {fidelity && definitionOptions && (
+                      <SourceFidelity
+                        key={JSON.stringify(definitionOptions)}
+                        session={session}
+                        id={intake.id}
+                        sha256={intake.sha256}
+                        itemId={entry.id}
+                        options={definitionOptions}
+                        draftItems={intake.items}
+                        maximum={fidelity.max_definitions}
+                        suggestion={suggestion}
+                        onSuggestion={(next) => setSuggestions((current) => ({ ...current, [entry.id]: next }))}
+                        onStale={() => {
+                          setSuggestions({});
+                          reload();
+                        }}
+                      />
+                    )}
                     {open && (
                       <>
                         <fieldset className="evidence-decision-choice" disabled={state.sending}>
@@ -327,5 +395,216 @@ export function IntakeReview({
         )}
       </div>
     </>
+  );
+}
+
+function SourceFidelity({
+  session,
+  id,
+  sha256,
+  itemId,
+  options,
+  draftItems,
+  maximum,
+  suggestion,
+  onSuggestion,
+  onStale,
+}: {
+  session: string;
+  id: string;
+  sha256: string;
+  itemId: string;
+  options: DefinitionOption[];
+  draftItems: IntakeItem[];
+  maximum: number;
+  suggestion?: FidelitySuggestion;
+  onSuggestion: (result?: FidelitySuggestion) => void;
+  onStale: () => void;
+}) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const models = useLocalTextModels(session, expanded);
+  const choices = models.data?.models ?? [];
+  const [selected, setSelected] = useState("");
+  const [definitions, setDefinitions] = useState<string[]>([]);
+  const [checking, setChecking] = useState(false);
+  const [failure, setFailure] = useState("");
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+
+  const model = choices.includes(selected) ? selected : (choices[0] ?? "");
+  const changeSelection = () => {
+    setFailure("");
+    onSuggestion();
+  };
+  const run = async () => {
+    if (!model || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setChecking(true);
+    changeSelection();
+    const data: FidelityRequest = {
+      id,
+      sha256,
+      item_id: itemId,
+      model,
+      definition_ids: options.map((option) => option.id).filter((definition) => definitions.includes(definition)),
+    };
+    try {
+      const response = await api<FidelitySuggestion>(session, "/api/intake-review/fidelity", {
+        data,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (
+        !response ||
+        response.kind !== "suggestion" ||
+        response.id !== id ||
+        response.sha256 !== sha256 ||
+        response.item_id !== itemId ||
+        response.model !== model ||
+        JSON.stringify(response.definition_ids) !== JSON.stringify(data.definition_ids)
+      )
+        throw new Error("intakeFidelity.stale");
+      onSuggestion(response);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const key = errorKey(error);
+      setFailure(key.startsWith("intakeFidelity.") ? key.slice("intakeFidelity.".length) : "unavailable");
+      if (key === "intakeFidelity.stale" || key === "intakeFidelity.missing") onStale();
+      if (key === "intakeFidelity.model_unavailable") void models.refetch();
+    } finally {
+      if (!controller.signal.aborted) {
+        active.current = null;
+        setChecking(false);
+      }
+    }
+  };
+
+  return (
+    <details className="intake-fidelity" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary>{t("intakeFidelity.title")}</summary>
+      <div className="intake-fidelity-body">
+        {suggestion && <FidelityResults suggestion={suggestion} />}
+        {models.isFetching && !model && <p role="status">{t("common.loading")}</p>}
+        {expanded && !models.isFetching && !model && (
+          <div className="intake-fidelity-controls">
+            <p role="status">{t("intakeFidelity.noModels")}</p>
+            <button type="button" className="button" onClick={() => void models.refetch()}>
+              {t("intakeFidelity.refresh")}
+            </button>
+          </div>
+        )}
+        {model && (
+          <div className="intake-fidelity-controls">
+            <label>
+              {t("intakeFidelity.model")}
+              <select
+                value={model}
+                disabled={checking}
+                onChange={(event) => {
+                  setSelected(event.target.value);
+                  changeSelection();
+                }}
+              >
+                {choices.map((name) => (
+                  <option value={name} key={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {options.length > 0 && (
+              <fieldset disabled={checking}>
+                <legend>{t("intakeFidelity.definitions", { count: maximum })}</legend>
+                {options.map(({ id: definition, declaration }) => {
+                  const included = definitions.includes(definition);
+                  return (
+                    <label key={definition}>
+                      <input
+                        type="checkbox"
+                        checked={included}
+                        disabled={!included && definitions.length >= maximum}
+                        onChange={() => {
+                          setDefinitions(
+                            included ? definitions.filter((id) => id !== definition) : [...definitions, definition],
+                          );
+                          changeSelection();
+                        }}
+                      />
+                      <span>
+                        <code>{declaration}</code>
+                        <code className="intake-fidelity-definition">
+                          {formalText(draftItems.find(({ id }) => id === definition)?.formal ?? null)}
+                        </code>
+                      </span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
+            <button type="button" className="button" disabled={checking} onClick={() => void run()}>
+              {t("intakeFidelity.run")}
+            </button>
+          </div>
+        )}
+        {checking && <p role="status">{t("intakeFidelity.running")}</p>}
+        {failure && (
+          <p role="alert">
+            {t(`intakeFidelity.errors.${failure}`, { defaultValue: t("intakeFidelity.errors.unavailable") })}
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function FidelityResults({ suggestion }: { suggestion: FidelitySuggestion }) {
+  const { t } = useTranslation();
+  const { comparison, read_back } = suggestion;
+  return (
+    <div className="intake-fidelity-results">
+      <p>{t("intakeFidelity.suggestion", { model: suggestion.model })}</p>
+      <div className="intake-fidelity-comparison" data-findings={comparison.findings.length > 0}>
+        <h4>{t(`intakeFidelity.comparison.${comparison.status}`)}</h4>
+        <p>{comparison.reason}</p>
+        {comparison.findings.length > 0 && (
+          <ul>
+            {comparison.findings.map(({ category, description }, index) => (
+              <li key={index}>
+                <strong>{t(`intakeFidelity.categories.${category}`)}</strong>
+                <p>{description}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div>
+        <h4>{t("intakeFidelity.readBack")}</h4>
+        <dl>
+          {(["premises", "quantifiers", "definitions", "conclusion"] as const).map((part) => {
+            const content = read_back[part];
+            return (
+              <div key={part}>
+                <dt>{t(`intakeFidelity.readBackParts.${part}`)}</dt>
+                <dd>
+                  {typeof content === "string" ? (
+                    content
+                  ) : content.length > 0 ? (
+                    <ul>
+                      {content.map((text, index) => (
+                        <li key={index}>{text}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    t("intakeFidelity.none")
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </div>
+    </div>
   );
 }

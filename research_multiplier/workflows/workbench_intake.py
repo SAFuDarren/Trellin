@@ -16,7 +16,7 @@ from research_multiplier.storage import paths
 from research_multiplier.storage.artifacts import Artifacts
 from research_multiplier.storage.postgres import DatabaseOperationError
 
-from . import intake
+from . import intake, intake_fidelity
 
 
 _OLLAMA_HOST = local_ollama.HOST
@@ -543,6 +543,10 @@ def review_detail(store, intake_id):
             "confirmed_at": _iso(row.get("confirmed_at")),
         }
 
+    fidelity = intake_fidelity.review_options(
+        store, body, (entry["id"] for entry in items if entry["requires_decision"])
+    ) if status == "pending" else None
+
     return {
         "id": str(row["id"]),
         "sha256": row["intake_sha256"],
@@ -560,6 +564,7 @@ def review_detail(store, intake_id):
         "outstanding_count": outstanding_count,
         "reused_count": reused_count,
         "confirmation": confirmation,
+        **({"source_fidelity": fidelity} if fidelity else {}),
     }
 
 
