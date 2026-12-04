@@ -175,7 +175,12 @@ test("a saved proof note can offer independent Work directions after reopening t
     await expect(directionPreview).toContainText(saved.text);
     if (index) {
       await expect(directionPreview).toContainText(selectedPath);
-      await expect(directionPreview).toContainText(selectedInput.sha256);
+      const digest = directionPreview.getByText(selectedInput.sha256, { exact: true });
+      await expect(digest).toBeHidden();
+      const disclosure = directionPreview.getByText("Technical details", { exact: true });
+      await disclosure.focus();
+      await disclosure.press("Enter");
+      await expect(digest).toBeVisible();
       await expect(directionPreview).not.toContainText("notes/independent.md");
     }
     expect(offers.size).toBe(index);
@@ -191,8 +196,8 @@ test("a saved proof note can offer independent Work directions after reopening t
     const receipt = page.getByRole("status").filter({ hasText: "Work issue recorded" });
     await expect(receipt).toBeVisible();
     const id = [...offers.keys()][index]!;
-    await expect(receipt).toContainText(id);
-    const link = receipt.getByRole("link", { name: "Open Work issue " + id });
+    await expect(receipt).not.toContainText(id);
+    const link = receipt.getByRole("link", { name: "Open " + title });
     const target = "#agent-work/research-issues/offer/" + id;
     await expect(link).toHaveAttribute("href", target);
     if (index === 1) {

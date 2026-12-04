@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
 import type { InputPin } from "../api/squadRuns";
 import { workspaceId as isUuid } from "../api/workspaceEvents";
+import { TechnicalDetails } from "./TechnicalDetails";
 
 type ProofNote = { claim_id: string; node_id: string; draft_revision: string };
 type Direction = {
@@ -22,6 +23,7 @@ type SourceObservations = {
 type Preview = { direction: Direction; question: string; offerId: string; files: SelectedFile[] };
 
 type PendingOffer = { id: string; expires: number };
+type RecordedOffer = { id: string; direction?: Pick<Direction, "title"> };
 const PENDING_CHANGED = "trellin-pending-offers-changed";
 const RETENTION_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES = 16;
@@ -86,15 +88,13 @@ function forgetPending(workspace: string, ids: string[]) {
 
 const endpointFor = (workspace: string) => `/api/v1/workspaces/${encodeURIComponent(workspace)}/research-issues`;
 
-function OfferReceipt({ id }: { id: string }) {
+function OfferReceipt({ id, title }: { id: string; title?: string }) {
   const { t } = useTranslation();
   return (
     <p role="status">
-      <a
-        href={`#agent-work/research-issues/offer/${encodeURIComponent(id)}`}
-        aria-label={t("proofOffer.openWork", { id })}
-      >
-        {t("proofOffer.saved", { id })}
+      {t("proofOffer.saved")}{" "}
+      <a href={`#agent-work/research-issues/offer/${encodeURIComponent(id)}`}>
+        {title ? t("proofOffer.openNamedWork", { title }) : t("proofOffer.openWork")}
       </a>
     </p>
   );
@@ -103,7 +103,7 @@ function OfferReceipt({ id }: { id: string }) {
 export function OfferRecovery({ session, workspace }: { session: string; workspace: string }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState(() => pendingOffers(workspace));
-  const [found, setFound] = useState<string[]>([]);
+  const [found, setFound] = useState<RecordedOffer[]>([]);
   const [outcome, setOutcome] = useState<"missing" | "unavailable">();
   const [busy, setBusy] = useState(false);
   const checking = useRef(false);
@@ -131,10 +131,15 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
     setBusy(true);
     setOutcome(undefined);
     try {
-      const { items } = await api<{ items: { id: string }[] }>(session, endpointFor(workspace));
-      const visible = new Set(items.map((item) => item.id));
-      const matches = expected.map((row) => row.id).filter((id) => visible.has(id));
-      if (matches.length) setFound((previous) => [...new Set([...previous, ...matches])]);
+      const { items } = await api<{ items: RecordedOffer[] }>(session, endpointFor(workspace));
+      const visible = new Map(items.map((item) => [item.id, item]));
+      const matches = expected.flatMap(({ id }) => {
+        const item = visible.get(id);
+        return item ? [item] : [];
+      });
+      if (matches.length) {
+        setFound((previous) => [...new Map([...previous, ...matches].map((item) => [item.id, item])).values()]);
+      }
       if (matches.length < expected.length) setOutcome("missing");
     } catch {
       setOutcome("unavailable");
@@ -147,7 +152,11 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
   // Only consume receipts seen by this mounted, authorized reader. A late read
   // from a closed project cannot erase a pending receipt in another view.
   useEffect(() => {
-    if (found.length) forgetPending(workspace, found);
+    if (found.length)
+      forgetPending(
+        workspace,
+        found.map(({ id }) => id),
+      );
   }, [found, workspace]);
 
   if (!rows.length && !found.length) return null;
@@ -158,8 +167,8 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
           {t("proofOffer.recovery.check")}
         </button>
       )}
-      {found.map((id) => (
-        <OfferReceipt key={id} id={id} />
+      {found.map(({ id, direction }) => (
+        <OfferReceipt key={id} id={id} title={direction?.title} />
       ))}
       {rows.length > 0 && outcome && <p role="status">{t(`proofOffer.recovery.${outcome}`)}</p>}
     </section>
@@ -361,7 +370,7 @@ export function ProofNoteOffer({
   if (receipt) {
     return (
       <div className="stack">
-        <OfferReceipt id={receipt} />
+        <OfferReceipt id={receipt} title={preview?.direction.title} />
         <button
           type="button"
           className="button"
@@ -479,17 +488,22 @@ export function ProofNoteOffer({
           {preview.files.length > 0 && (
             <div className="stack">
               <h4>{t("proofOffer.files.preview")}</h4>
-              <ul className="stack">
-                {preview.files.map(({ reference_id, path, sha256 }) => (
-                  <li className="stack" key={reference_id}>
-                    <p>{path}</p>
-                    <dl className="facts">
-                      <dt>{t("proofOffer.files.sha256")}</dt>
-                      <dd className="mono">{sha256}</dd>
-                    </dl>
-                  </li>
+              <p className="inline-note">{t("proofOffer.files.fixedVersions")}</p>
+              <ul>
+                {preview.files.map(({ reference_id, path }) => (
+                  <li key={reference_id}>{path}</li>
                 ))}
               </ul>
+              <TechnicalDetails>
+                <dl className="facts">
+                  {preview.files.map(({ reference_id, path, sha256 }) => (
+                    <Fragment key={reference_id}>
+                      <dt>{path}</dt>
+                      <dd className="mono">{sha256}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </TechnicalDetails>
             </div>
           )}
           {otherPending && <p className="inline-note">{t("proofOffer.recovery.separate")}</p>}

@@ -69,8 +69,9 @@ it("previews exact saved notes, retries the same offer, and gives a second direc
   fireEvent.click(byButton(labels.offer));
   await screen.findByText(labels.errors.failed);
   fireEvent.click(byButton(labels.retry));
-  await screen.findByText("Work issue recorded · " + keys[0]);
-  expect(screen.getByRole("link", { name: "Open Work issue " + keys[0] }).getAttribute("href")).toBe(
+  await screen.findByText(labels.saved);
+  expect(screen.queryByText(keys[0]!)).toBeNull();
+  expect(screen.getByRole("link", { name: "Open " + direction.title }).getAttribute("href")).toBe(
     "#agent-work/research-issues/offer/" + keys[0],
   );
   expect(keys).toHaveLength(2);
@@ -80,7 +81,9 @@ it("previews exact saved notes, retries the same offer, and gives a second direc
   fireEvent.click(byButton(labels.preview));
   await screen.findByText(question);
   fireEvent.click(byButton(labels.offer));
-  await waitFor(() => expect(screen.getByRole("status").textContent).toContain(keys[2]));
+  const second = await screen.findByRole("link", { name: "Open Check a second assumption" });
+  expect(second.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + keys[2]);
+  expect(screen.queryByText(keys[2]!)).toBeNull();
   expect(keys[2]).not.toBe(keys[0]);
 });
 
@@ -164,10 +167,10 @@ it("recovers a lost receipt only from an authorized exact match, after rotating 
     fireEvent.click(byButton(labels.recovery.check));
     await screen.findByText(message);
     expect(window.sessionStorage.getItem(key)).not.toBeNull();
-    expect(screen.queryByText("Work issue recorded · " + issueId)).toBeNull();
+    expect(screen.queryByText(labels.saved)).toBeNull();
   }
   fireEvent.click(byButton(labels.recovery.check));
-  await screen.findByText("Work issue recorded · " + issueId);
+  await screen.findByText(labels.saved);
   await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());
   expect(posts).toBe(1);
 });
@@ -228,8 +231,10 @@ it("previews exact digests and retries the same direction, inputs, and key after
   expect(screen.queryByRole("option", { name: first.path })).toBeNull();
   fireEvent.click(byButton(labels.preview));
   await screen.findByRole("heading", { name: labels.files.preview });
-  expect(screen.getByText(first.sha256!)).toBeTruthy();
-  expect(screen.getByText(second.sha256!)).toBeTruthy();
+  expect(screen.getByText(labels.files.fixedVersions)).toBeTruthy();
+  const audit = screen.getByText(first.sha256!).closest("details")!;
+  expect(audit.open).toBe(false);
+  expect(audit.contains(screen.getByText(second.sha256!))).toBe(true);
   expect(publications).toHaveLength(0);
   fireEvent.click(byButton(labels.offer));
   await screen.findByText(labels.errors.failed);
@@ -238,7 +243,7 @@ it("previews exact digests and retries the same direction, inputs, and key after
   expect(screen.getByText(first.sha256!)).toBeTruthy();
   const reads = fetch.mock.calls.filter(([url]) => url === sourceEndpoint).length;
   fireEvent.click(byButton(labels.retry));
-  await screen.findByRole("link", { name: "Open Work issue " + publications[0]?.id });
+  await screen.findByRole("link", { name: "Open " + direction.title });
   expect(publications).toHaveLength(2);
   expect(publications[1]).toEqual(publications[0]);
   expect(publications[0]?.body).toEqual({
@@ -290,7 +295,7 @@ it.each([
   await screen.findByText(replacement.sha256!);
   expect(screen.queryByText(first.sha256!)).toBeNull();
   fireEvent.click(byButton(labels.offer));
-  await screen.findByRole("link", { name: /Open Work issue/ });
+  await screen.findByRole("link", { name: "Open " + direction.title });
   expect(publications[1]?.id).not.toBe(publications[0]?.id);
   expect(publications[1]?.body.inputs).toEqual([
     { reference_id: replacement.reference_id, sha256: replacement.sha256 },
@@ -397,13 +402,13 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   window.sessionStorage.setItem(key, JSON.stringify(ids.map((id) => ({ id, expires: Date.now() + 60_000 }))));
   const fetch = vi
     .fn<typeof window.fetch>()
-    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[0] }] }))
+    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[0], direction: { title: "Check the first case" } }] }))
     .mockResolvedValueOnce(Response.json({ items: [] }))
-    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[1] }] }));
+    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[1], direction: { title: "Compare results" } }] }));
   vi.stubGlobal("fetch", fetch);
   render(<OfferRecovery session="fixture" workspace={workspace} />);
   fireEvent.click(byButton(labels.recovery.check));
-  const first = await screen.findByRole("link", { name: "Open Work issue " + ids[0] });
+  const first = await screen.findByRole("link", { name: "Open Check the first case" });
   expect(first.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[0]);
   await waitFor(() =>
     expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]),
@@ -412,7 +417,7 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   await screen.findByText(labels.recovery.missing);
   expect(first.isConnected).toBe(true);
   fireEvent.click(byButton(labels.recovery.check));
-  const second = await screen.findByRole("link", { name: "Open Work issue " + ids[1] });
+  const second = await screen.findByRole("link", { name: "Open Compare results" });
   expect(second.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[1]);
   expect(first.isConnected).toBe(true);
   await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());

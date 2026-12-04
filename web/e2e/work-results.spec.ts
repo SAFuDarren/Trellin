@@ -135,7 +135,10 @@ test("Work Results keeps recorded placements, unbound deliveries and historical 
   await expect(page.getByText("4 of 4 records loaded")).toBeVisible();
   await page.getByRole("button", { name: /Reviewed draft/ }).click();
   const detail = page.getByRole("region", { name: "Recorded version" });
-  await expect(detail.getByText(delivery.delivery_sha256, { exact: true })).toBeVisible();
+  const digest = detail.getByText(delivery.delivery_sha256, { exact: true });
+  await expect(digest).toBeHidden();
+  await detail.locator("details").filter({ hasText: delivery.delivery_sha256 }).locator("summary").click();
+  await expect(digest).toBeVisible();
   await expect(detail.getByRole("link", { name: "Open Agent task" })).toHaveAttribute("href", `#agent-work/${TASK}`);
   await expect(detail.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
   expect(requests.every(({ method }) => method === "GET")).toBe(true);
@@ -216,8 +219,8 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   await preview.click();
   await expect(detail.getByText("Placement candidate", { exact: true })).toBeVisible();
   await expect(detail.getByText("No formal verification recorded for this delivery")).toBeVisible();
-  await expect(detail.getByText(review.delivery_sha256, { exact: true })).toBeVisible();
-  await expect(detail.getByText(NODE, { exact: true })).toHaveCount(2);
+  await expect(detail.getByText(review.delivery_sha256, { exact: true })).toBeHidden();
+  await expect(detail.getByText(NODE, { exact: true }).first()).toBeHidden();
   expect(
     requests.some(
       ({ url }) => url.pathname.endsWith("/delivery-placement-preview") && url.searchParams.get("run") === RUN,
@@ -234,7 +237,10 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   const machine = detail.getByRole("region", { name: "Machine verification" });
   await expect(machine.getByText(LEAN_TYPE)).toBeVisible();
   await expect(machine.getByText("Verified", { exact: true })).toBeVisible();
-  await expect(machine.getByText(ISSUANCE_DIGEST, { exact: true })).toBeVisible();
+  const issuance = detail.getByText(ISSUANCE_DIGEST, { exact: true });
+  await expect(issuance).toBeHidden();
+  await detail.locator("details").filter({ hasText: ISSUANCE_DIGEST }).locator("summary").click();
+  await expect(issuance).toBeVisible();
   const fidelity = detail.getByRole("region", { name: "Source fidelity" });
   await expect(fidelity.getByText("No source-fidelity review is recorded.")).toBeVisible();
   const literature = detail.getByRole("region", { name: "Literature comparison" });
@@ -249,7 +255,8 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   const offer = detail.getByRole("combobox", { name: "Work offer to compare" });
   await expect(detail.getByText(/Several offers refer to this claim/)).toBeVisible();
   await expect(preview).toBeDisabled();
-  await offer.selectOption(OFFER);
+  await offer.selectOption({ label: "Matching offer (1)" });
+  await expect(offer).toHaveValue(OFFER);
   await expect(preview).toBeEnabled();
   expect(requests.filter(({ url }) => url.pathname === "/api/work-results/placement-preview")).toHaveLength(0);
   await preview.click();
@@ -289,13 +296,20 @@ test("Work Results dismisses an exact preview and reopens the immutable decision
   const detail = page.getByRole("region", { name: "Recorded version" });
   await expect(detail.getByRole("button", { name: "Dismiss placement" })).toHaveCount(0);
   await detail.getByRole("button", { name: "Preview placement" }).click();
-  await expect(detail.getByRole("list", { name: "Pinned inputs" }).getByText(PIN.sha256)).toBeVisible();
+  await expect(detail.getByText("1 input version recorded")).toBeVisible();
+  const pinDigest = detail.getByText(PIN.sha256);
+  await expect(pinDigest).toBeHidden();
+  await detail.locator("details").filter({ hasText: PIN.sha256 }).locator("summary").click();
+  await expect(pinDigest).toBeVisible();
   await expect(detail.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
   expect(writes).toHaveLength(0);
   await detail.getByRole("button", { name: "Dismiss placement" }).click();
   const receipt = detail.getByRole("region", { name: "Recorded placement decision" });
   await expect(receipt.getByText("Placement dismissed", { exact: true })).toBeVisible();
-  await expect(receipt.getByText(PROPOSAL_DIGEST)).toBeVisible();
+  const proposalDigest = receipt.getByText(PROPOSAL_DIGEST);
+  await expect(proposalDigest).toBeHidden();
+  await receipt.getByText("Technical details", { exact: true }).click();
+  await expect(proposalDigest).toBeVisible();
   expect(writes).toEqual([
     {
       run_id: RUN,
@@ -306,7 +320,11 @@ test("Work Results dismisses an exact preview and reopens the immutable decision
   ]);
   await detail.getByRole("button", { name: "Close detail" }).click();
   await page.getByRole("button", { name: /Reviewed draft.*Placement dismissed/ }).click();
-  await expect(receipt.getByText(saved!.action_id)).toBeVisible();
+  await expect(receipt.getByText("Placement dismissed", { exact: true })).toBeVisible();
+  const actionId = receipt.getByText(saved!.action_id);
+  await expect(actionId).toBeHidden();
+  await receipt.getByText("Technical details", { exact: true }).click();
+  await expect(actionId).toBeVisible();
   await expect(receipt.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
   expect(writes).toHaveLength(1);
 });

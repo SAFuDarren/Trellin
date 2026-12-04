@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.220
+
+- Show outcomes, file names and available actions first in Results, Review and Work publication. Keep exact verification details collapsed.
+
 ## 1.0.219
 
 - Review the two local source fidelity checks alongside each pending formalization before deciding whether to accept it.

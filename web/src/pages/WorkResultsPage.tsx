@@ -15,6 +15,7 @@ import {
   useEvidenceResults,
   useWorkOffers,
   type DeliveryPlacementChoice,
+  type DeliveryPlacementReceipt,
   type DeliveryPreview as DeliveryPreviewResult,
   type DeliveryResult,
   type EvidenceReceipt,
@@ -23,7 +24,9 @@ import {
   type ResultLiterature,
   type ResultsScope,
 } from "../api/workResults";
+import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
+import { TechnicalDetails } from "../components/TechnicalDetails";
 import { EVIDENCE_RESULTS_PATH, href, parseEvidenceResultId, workbenchHref } from "../shell/route";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
@@ -172,7 +175,8 @@ function EvidenceResults(scope: ResultsScope) {
           <div>
             <strong>{t(`workResults.kinds.${receipt.kind}`, { defaultValue: t("workResults.evidenceRecord") })}</strong>
             <small>
-              {receipt.evidence_id.slice(0, 8)} · {timeText(i18n.language, receipt.issued_at, true)}
+              {t(`workResults.evidenceStatus.${receipt.verdict}`, { defaultValue: t("workResults.unknown") })} ·{" "}
+              {timeText(i18n.language, receipt.issued_at, true)}
             </small>
           </div>
           <PlacementState status={evidencePlacement(receipt)} />
@@ -307,6 +311,19 @@ function Fields({ rows }: { rows: Field[] }) {
   );
 }
 
+function AuditFields({ rows, children }: { rows: Field[]; children?: ReactNode }) {
+  if (!children && !rows.some(([, value]) => value != null && value !== "")) return null;
+  return (
+    <TechnicalDetails>
+      <Fields rows={rows} />
+      {children}
+    </TechnicalDetails>
+  );
+}
+
+const readableActor = (value?: string | null) => (isUuid(value) ? null : value);
+const actorId = (value?: string | null) => (isUuid(value) ? code(value) : null);
+
 function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
@@ -317,19 +334,15 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
     recordedDecision || (selected.squad && ["execute", "rework"].includes(selected.squad.stage)),
   );
   const status = deliveryPlacement({ ...selected, placement });
+  const predecessor = record.predecessor ?? selected.predecessor;
   return (
     <>
       <h4>{selected.title}</h4>
       <PlacementState status={status} reason={placement.reason} />
       <Fields
         rows={[
-          ["task", code(selected.task_id)],
-          ["generation", selected.generation],
-          ["deliveryDigest", code(selected.delivery_sha256)],
           ["agent", selected.agent_name],
           ["issued", timeText(i18n.language, selected.delivered_at, true)],
-          ["squad", code(selected.squad?.run_id ?? selected.placement_decision?.run_id)],
-          ["offer", code(selected.squad?.offer_id)],
         ]}
       />
       {query.isPending ? (
@@ -342,7 +355,6 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
         <>
           <Fields
             rows={[
-              ["review", code(record.review?.id)],
               [
                 "reviewDecision",
                 record.review
@@ -350,9 +362,6 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
                   : null,
               ],
               ["reviewedAt", timeText(i18n.language, record.review?.reviewed_at, true)],
-              ["predecessor", code((record.predecessor ?? selected.predecessor)?.task_id)],
-              ["predecessorGeneration", (record.predecessor ?? selected.predecessor)?.generation],
-              ["predecessorDigest", code((record.predecessor ?? selected.predecessor)?.delivery_sha256)],
             ]}
           />
           <div className="work-results-links">
@@ -365,6 +374,19 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
           )}
         </>
       )}
+      <AuditFields
+        rows={[
+          ["task", code(selected.task_id)],
+          ["generation", selected.generation],
+          ["deliveryDigest", code(selected.delivery_sha256)],
+          ["squad", code(selected.squad?.run_id ?? recordedDecision?.run_id)],
+          ["offer", code(selected.squad?.offer_id)],
+          ["review", code(record.review?.id)],
+          ["predecessor", code(predecessor?.task_id)],
+          ["predecessorGeneration", predecessor?.generation],
+          ["predecessorDigest", code(predecessor?.delivery_sha256)],
+        ]}
+      />
     </>
   );
 }
@@ -394,10 +416,8 @@ function LiteratureComparison({ literature }: { literature?: ResultLiterature | 
                   ["literatureStatus", label("status", review.status)],
                   ["searchScope", review.search_scope],
                   ["comparison", review.comparison],
-                  ["reviewedBy", review.actor_ref],
+                  ["reviewedBy", readableActor(review.actor_ref)],
                   ["reviewedAt", timeText(i18n.language, review.recorded_at, true)],
-                  ["review", code(review.id)],
-                  ["searches", code(review.search_ids.join(", "))],
                 ]}
               />
               {review.source_ids.map((id) => {
@@ -414,20 +434,40 @@ function LiteratureComparison({ literature }: { literature?: ResultLiterature | 
                     key={id}
                     rows={[
                       ["literatureSource", source?.title],
-                      ["sourceRecord", code(id)],
                       ["sourceStatus", label("source", status)],
-                      ["sourceIdentifier", code(source?.identifier)],
                       ["sourceLocator", source?.locator],
                       ["sourceExcerpt", source?.excerpt],
-                      ["sourceDigest", code(source?.source_sha256)],
-                      ["sourceArchive", code(source?.archive_sha256)],
                       ["sourceRecordedAt", timeText(i18n.language, source?.recorded_at, true)],
-                      ["sourceConfirmedBy", source?.confirmed_by],
+                      ["sourceConfirmedBy", readableActor(source?.confirmed_by)],
                       ["sourceConfirmedAt", timeText(i18n.language, source?.confirmed_at, true)],
                     ]}
                   />
                 );
               })}
+              <AuditFields
+                rows={[
+                  ["review", code(review.id)],
+                  ["reviewedBy", actorId(review.actor_ref)],
+                  ["searches", code(review.search_ids.join(", "))],
+                ]}
+              >
+                {review.source_ids.map((id) => {
+                  const source = sources.get(id);
+                  return (
+                    <Fields
+                      key={id}
+                      rows={[
+                        ["literatureSource", source?.title],
+                        ["sourceRecord", code(id)],
+                        ["sourceIdentifier", code(source?.identifier)],
+                        ["sourceDigest", code(source?.source_sha256)],
+                        ["sourceArchive", code(source?.archive_sha256)],
+                        ["sourceConfirmedBy", actorId(source?.confirmed_by)],
+                      ]}
+                    />
+                  );
+                })}
+              </AuditFields>
             </li>
           ))}
         </ul>
@@ -472,11 +512,6 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
             ["checkedType", code(check?.actual_type)],
             ["statementType", check?.statement_type !== check?.actual_type ? code(check?.statement_type) : null],
             ["checkRecordedAt", timeText(i18n.language, check?.recorded_at, true)],
-            ["evidence", code(receipt.evidence_id)],
-            ["issuanceDigest", code(receipt.issuance_sha256)],
-            ["artifactDigest", code(receipt.artifact_sha256)],
-            ["claim", code(receipt.claim_id)],
-            ["claimDigest", code(receipt.contract_sha256)],
             ["issued", timeText(i18n.language, receipt.issued_at, true)],
           ]}
         />
@@ -518,21 +553,10 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
             <h5>{t("workResults.provenance")}</h5>
             <Fields
               rows={[
-                ["attempt", code(receipt.attempt_id)],
-                ["auditAttempt", code(receipt.audit_attempt_id)],
-                ["verificationAttempt", code(receipt.verification_attempt_id)],
                 ["verifier", receipt.verifier_name],
-                ["verifierVersion", receipt.verifier_version],
                 ["humanReview", evidenceStatus(receipt.review_status)],
-                ["review", code(receipt.review_id)],
-                ["reviewedBy", receipt.reviewed_by],
+                ["reviewedBy", readableActor(receipt.reviewed_by)],
                 ["reviewedAt", timeText(i18n.language, receipt.reviewed_at, true)],
-                ["check", code(check?.id ?? receipt.lean_check_id)],
-                ["checkDigest", code(check?.sha256)],
-                ["checkTarget", check?.target],
-                ["statement", code(check?.statement_id)],
-                ["statementVersion", check?.statement_version],
-                ["statementDigest", code(check?.statement_sha256)],
               ]}
             />
           </section>
@@ -554,6 +578,27 @@ function EvidenceDetail({ selected, ...project }: ResultsScope & { selected: Evi
           )}
         </>
       )}
+      <AuditFields
+        rows={[
+          ["evidence", code(receipt.evidence_id)],
+          ["issuanceDigest", code(receipt.issuance_sha256)],
+          ["artifactDigest", code(receipt.artifact_sha256)],
+          ["claim", code(receipt.claim_id)],
+          ["claimDigest", code(receipt.contract_sha256)],
+          ["attempt", code(receipt.attempt_id)],
+          ["auditAttempt", code(receipt.audit_attempt_id)],
+          ["verificationAttempt", code(receipt.verification_attempt_id)],
+          ["verifierVersion", receipt.verifier_version],
+          ["review", code(receipt.review_id)],
+          ["reviewedBy", actorId(receipt.reviewed_by)],
+          ["check", code(check?.id ?? receipt.lean_check_id)],
+          ["checkDigest", code(check?.sha256)],
+          ["checkTarget", check?.target],
+          ["statement", code(check?.statement_id)],
+          ["statementVersion", check?.statement_version],
+          ["statementDigest", code(check?.statement_sha256)],
+        ]}
+      />
     </>
   );
 }
@@ -596,23 +641,59 @@ function PreviewRead({
   );
 }
 
+function PinnedInputs({ inputs }: { inputs: DeliveryPreviewResult["candidate_inputs"] }) {
+  const { t } = useTranslation();
+  if (!inputs?.length) return null;
+  return (
+    <ul className="work-results-pins" aria-label={t("workResults.pins")}>
+      {inputs.map((pin) => (
+        <li key={pin.reference_id}>
+          <Fields
+            rows={[
+              ["inputSource", code(pin.source_id)],
+              ["inputReference", code(pin.reference_id)],
+              ["inputDigest", code(pin.sha256)],
+            ]}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function DeliveryPlacementContext({
   proposal,
   review,
   run,
   inputs,
+  receipt,
 }: {
   proposal: DeliveryPreviewResult["proposal"];
   review: DeliveryPreviewResult["accepting_review"];
   run?: DeliveryPreviewResult["run"];
   inputs?: DeliveryPreviewResult["candidate_inputs"];
+  receipt?: DeliveryPlacementReceipt;
 }) {
   const { t } = useTranslation();
   return (
     <>
-      <Fields
+      <p>{t("workResults.verificationUnrecorded")}</p>
+      {inputs && (
+        <p className="work-results-muted">
+          {inputs.length
+            ? t("workResults.pinnedInputCount", { count: inputs.length })
+            : t("workResults.placementDecision.noInputs")}
+        </p>
+      )}
+      {proposal && (
+        <a href={workbenchHref({ claimId: proposal.target.claim_id, nodeId: proposal.target.node_id })}>
+          {t("workResults.openTarget")}
+        </a>
+      )}
+      <AuditFields
         rows={[
-          ["formalVerification", t("workResults.verificationUnrecorded")],
+          ["placementAction", code(receipt?.action_id)],
+          ["placementDigest", code(receipt?.proposal_sha256)],
           ["acceptingReview", code(review?.task_id)],
           ["reviewDigest", code(review?.delivery_sha256)],
           ["reviewGeneration", review?.generation],
@@ -624,30 +705,9 @@ function DeliveryPlacementContext({
           ["targetNode", code(proposal?.target.node_id)],
           ["claimDigest", code(proposal?.target.contract_sha256)],
         ]}
-      />
-      {inputs &&
-        (inputs.length === 0 ? (
-          <p className="work-results-muted">{t("workResults.placementDecision.noInputs")}</p>
-        ) : (
-          <ul className="work-results-pins" aria-label={t("workResults.pins")}>
-            {inputs.map((pin) => (
-              <li key={pin.reference_id}>
-                <Fields
-                  rows={[
-                    ["inputSource", code(pin.source_id)],
-                    ["inputReference", code(pin.reference_id)],
-                    ["inputDigest", code(pin.sha256)],
-                  ]}
-                />
-              </li>
-            ))}
-          </ul>
-        ))}
-      {proposal && (
-        <a href={workbenchHref({ claimId: proposal.target.claim_id, nodeId: proposal.target.node_id })}>
-          {t("workResults.openTarget")}
-        </a>
-      )}
+      >
+        {inputs?.length ? <PinnedInputs inputs={inputs} /> : null}
+      </AuditFields>
     </>
   );
 }
@@ -694,8 +754,6 @@ function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: Deli
         <Fields
           rows={[
             ["placementDecision", placementLabel(t, status)],
-            ["placementAction", code(receipt.action_id)],
-            ["placementDigest", code(receipt.proposal_sha256)],
             ["placementRecorded", timeText(i18n.language, receipt.recorded_at, true)],
           ]}
         />
@@ -703,6 +761,7 @@ function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: Deli
           proposal={receipt.basis.proposal}
           review={receipt.basis.accepting_review}
           inputs={receipt.basis.inputs}
+          receipt={receipt}
         />
       </section>
     );
@@ -767,11 +826,17 @@ function EvidencePreview({ selected, ...scope }: ResultsScope & { selected: Evid
             <span>{t("workResults.pickOffer")}</span>
             <select value={offer?.id ?? ""} onChange={(event) => setOfferId(event.target.value)}>
               <option value="">{t("workResults.chooseOffer")}</option>
-              {options.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {t("workResults.offerOption", { title: item.direction.title, id: item.id })}
-                </option>
-              ))}
+              {options.map((item) => {
+                const title = item.direction.title;
+                const matchingTitles = options.filter((option) => option.direction.title === title);
+                return (
+                  <option key={item.id} value={item.id}>
+                    {matchingTitles.length === 1
+                      ? title
+                      : t("workResults.offerOption", { title, position: matchingTitles.indexOf(item) + 1 })}
+                  </option>
+                );
+              })}
             </select>
           </label>
           {options.length > 1 && <p className="work-results-muted">{t("workResults.severalOffers")}</p>}
@@ -796,7 +861,17 @@ function EvidencePreviewRead({
       {result && (
         <>
           <PlacementState status={result.placement.status} reason={result.placement.reason} />
-          <Fields
+          {result.offer.inputs.length > 0 && (
+            <p className="work-results-muted">
+              {t("workResults.pinnedInputCount", { count: result.offer.inputs.length })}
+            </p>
+          )}
+          {proposal && (
+            <a href={workbenchHref({ claimId: proposal.claim_id, nodeId: proposal.node_id })}>
+              {t("workResults.openTarget")}
+            </a>
+          )}
+          <AuditFields
             rows={[
               ["offer", code(result.offer.id)],
               ["evidence", code(result.evidence_id)],
@@ -807,21 +882,9 @@ function EvidencePreviewRead({
               ["targetNode", code(proposal?.node_id)],
               ["claimDigest", code(proposal?.contract_sha256)],
             ]}
-          />
-          {result.offer.inputs.length > 0 && (
-            <ul className="work-results-pins" aria-label={t("workResults.pins")}>
-              {result.offer.inputs.map((pin) => (
-                <li key={pin.reference_id}>
-                  <code>{pin.reference_id}</code> <code>{pin.sha256}</code>
-                </li>
-              ))}
-            </ul>
-          )}
-          {proposal && (
-            <a href={workbenchHref({ claimId: proposal.claim_id, nodeId: proposal.node_id })}>
-              {t("workResults.openTarget")}
-            </a>
-          )}
+          >
+            {result.offer.inputs.length ? <PinnedInputs inputs={result.offer.inputs} /> : null}
+          </AuditFields>
         </>
       )}
     </PreviewRead>
