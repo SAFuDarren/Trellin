@@ -129,7 +129,7 @@ it("keeps a historical checked type, unrecorded fidelity, and scoped literature 
   expect(literature.getByText(labels.literature.status.needs_review)).toBeTruthy();
   expect(literature.getByText(labels.literature.status.superseded)).toBeTruthy();
   expect(literature.getAllByText(SEARCH_SCOPE)).toHaveLength(2);
-  expect(literature.getByText("Compared fixture source")).toBeTruthy();
+  expect(literature.getAllByText("Compared fixture source").filter((item) => !item.closest("details"))).toHaveLength(1);
   expect(literature.getByText("Lemma 2")).toBeTruthy();
   expect(literature.getByText(labels.literature.source.withdrawn)).toBeTruthy();
   expect(literature.queryByText("Uncompared fixture source")).toBeNull();
@@ -272,10 +272,11 @@ it("shows the exact input and target before explicit attach, retries the same lo
   });
 
   await previewDelivery();
-  const pins = within(await screen.findByRole("list", { name: labels.pins }));
-  expect(pins.getByText(PIN.source_id)).toBeTruthy();
-  expect(pins.getByText(PIN.reference_id)).toBeTruthy();
-  expect(pins.getByText(PIN.sha256)).toBeTruthy();
+  expect(await screen.findByText("1 input version recorded")).toBeTruthy();
+  const audit = (await screen.findByText(PIN.sha256)).closest("details")!;
+  expect(audit.open).toBe(false);
+  expect(within(audit).getByText(PIN.source_id)).toBeTruthy();
+  expect(within(audit).getByText(PIN.reference_id)).toBeTruthy();
   expect(screen.getByRole("link", { name: labels.openTarget }).getAttribute("href")).toBe(TARGET_LINK);
   expect(post).not.toHaveBeenCalled();
 
@@ -293,7 +294,11 @@ it("shows the exact input and target before explicit attach, retries the same lo
   const receipt = () => screen.findByRole("region", { name: labels.placementDecision.receipt });
   expect(within(await receipt()).getByText(request.action_id)).toBeTruthy();
   expect(post.mock.calls).toEqual([[request], [request]]);
-  expect(within(await receipt()).getByText(PROPOSAL_DIGEST)).toBeTruthy();
+  expect(
+    within(await receipt())
+      .getByText(PROPOSAL_DIGEST)
+      .closest("details")?.open,
+  ).toBe(false);
 
   const previewReads = () => fetch.mock.calls.filter(([path]) => path.includes("/delivery-placement-preview"));
   const readsBeforeReopen = previewReads().length;
