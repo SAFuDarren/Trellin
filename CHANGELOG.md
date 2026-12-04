@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.211
+
+- Move version and changelog assignment to merge time via per-PR `changes/<issue>.md` files, CI validation in `scripts/check_package_version.py`, and owner stamping in `scripts/review_merge.py --stamp`.
+
 ## 1.0.210
 
 - Shard Playwright E2E checks across 3 parallel CI runners under the `Web interface (React)` gate and eliminate in-flight `route.fetch()` teardown races in `review-signer.spec.ts` and `needs-you.spec.ts`.
