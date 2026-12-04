@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.222
+
+- Private Workbench Agent Work reads identify the Squad run and stage that own each visible Squad task, including verified archive history.
+
 ## 1.0.221
 
 - Record issue and Agent claim completion through the owner merge command, with safe retries after a successful merge.
