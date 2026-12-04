@@ -13,6 +13,7 @@ UPSTREAM = "owner/Trellin"
 BASE = "b" * 40
 HEAD = "a" * 40
 PR = f"repos/{UPSTREAM}/pulls/4"
+MERGED = "c" * 40
 MAIN = f"repos/{UPSTREAM}/git/ref/heads/main"
 
 
@@ -28,6 +29,8 @@ def review(monkeypatch):
 @pytest.fixture
 def candidate(review, monkeypatch):
     pull = {
+        "number": 4,
+        "body": "Refs #12",
         "state": "open",
         "draft": False,
         "head": {"sha": HEAD, "ref": "fix/demo", "repo": {"full_name": UPSTREAM}},
@@ -38,7 +41,7 @@ def candidate(review, monkeypatch):
         "user": {"login": "owner"},
         MAIN: {"object": {"sha": BASE}},
         PR: pull,
-        f"{PR}/merge": {"merged": True, "sha": "c" * 40},
+        f"{PR}/merge": {"merged": True, "sha": MERGED},
         f"repos/{UPSTREAM}/issues/24": {"state": "open"},
     }
     api_calls = []
@@ -46,11 +49,15 @@ def candidate(review, monkeypatch):
 
     def api(path, *flags):
         api_calls.append((path, *flags))
+        if path == f"{PR}/merge" and records[path]["merged"]:
+            pull.update(state="closed", merged=True, merge_commit_sha=MERGED)
         return records[path]
 
     def git(*args):
         git_calls.append(args)
-        return {"rev-parse": BASE, "status": "", "diff": "README.md\0"}[args[0]]
+        if args[0] == "diff" and args[-1] == "changes":
+            return "changes/12.md"
+        return {"rev-parse": BASE, "status": "", "diff": "README.md\0", "fetch": ""}[args[0]]
 
     monkeypatch.setenv("GH_REPO", UPSTREAM)
     monkeypatch.setattr(review, "api", api)
@@ -60,7 +67,9 @@ def candidate(review, monkeypatch):
     monkeypatch.setattr(review, "required_checks", lambda *args: 12)
     monkeypatch.setattr(review, "privacy_findings", lambda *args: [])
     monkeypatch.setattr(review, "gh", lambda *args: json.dumps({"reviewDecision": ""}))
-    monkeypatch.setattr(review, "check_pull_request", lambda *args: 0)
+    monkeypatch.setattr(review, "check_pull_request", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(review, "is_release_stamp_commit", lambda *args, **kwargs: ("1.0.221", "patch"))
+    monkeypatch.setattr(review, "finish_merged_claim", lambda *args: "OPEN")
     return pull, records, api_calls, git_calls
 
 
@@ -75,8 +84,69 @@ def test_read_only_preflight_and_explicit_owner_merge(review, candidate, capsys,
     assert modes == ["pr"]
 
     assert review.main(["4", "--head", HEAD, "--merge"]) == 0
-    assert api_calls[-1] == (f"{PR}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={HEAD}")
+    writes = [call for call in api_calls if "--method" in call]
+    assert writes == [(f"{PR}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={HEAD}")]
     assert modes == ["pr", "stamped"]
+    assert "Issue is open" in capsys.readouterr().out
+
+
+def test_merge_retry_repairs_closeout_without_merging_again(review, candidate, monkeypatch, capsys):
+    pull, _, api_calls, _ = candidate
+    pull["body"] = "Closes #12"
+    finished = []
+
+    def finish(upstream, latest, issue_number):
+        finished.append((upstream, latest["merge_commit_sha"], issue_number))
+        if len(finished) == 1:
+            raise SystemExit("simulated label write failure")
+        return "CLOSED"
+
+    monkeypatch.setattr(review, "finish_merged_claim", finish)
+    args = ["4", "--head", HEAD, "--merge"]
+    assert review.main(args) == 1
+    report = capsys.readouterr()
+    assert "Merged #4" in report.out
+    assert "issue closeout is pending" in report.err
+    assert "--merge" in report.err
+    monkeypatch.setattr(review, "required_checks", lambda *_: pytest.fail("a recovery must not rerun preflight"))
+    assert review.main(args) == 0
+    assert "Issue is closed" in capsys.readouterr().out
+    assert finished == [(UPSTREAM, MERGED, 12)] * 2
+    assert len([call for call in api_calls if "--method" in call]) == 1
+    with pytest.raises(SystemExit, match="does not match the reviewed head"):
+        review.main(["4", "--head", "d" * 40, "--merge"])
+
+
+def test_lost_merge_response_reads_back_exact_result(review, candidate, monkeypatch):
+    api = review.api
+    writes = []
+    finished = []
+
+    def lose_response(path, *flags):
+        result = api(path, *flags)
+        if path == f"{PR}/merge":
+            writes.append(path)
+            raise SystemExit("simulated lost response")
+        return result
+
+    def finish(upstream, pull, issue_number):
+        finished.append((pull["merge_commit_sha"], issue_number))
+        return "OPEN"
+
+    monkeypatch.setattr(review, "api", lose_response)
+    monkeypatch.setattr(review, "finish_merged_claim", finish)
+    assert review.main(["4", "--head", HEAD, "--merge"]) == 0
+    assert writes == [f"{PR}/merge"]
+    assert finished == [(MERGED, 12)]
+
+
+@pytest.mark.parametrize("changes", ["", "changes/12.md\nchanges/13.md", "changes/0.md"])
+def test_stamp_must_identify_one_issue(review, candidate, monkeypatch, changes):
+    git = review.git
+    monkeypatch.setattr(review, "git", lambda *args: changes if args[-1] == "changes" else git(*args))
+    with pytest.raises(SystemExit, match="exactly one issue"):
+        review.main(["4", "--head", HEAD, "--merge"])
+    assert not any("--method" in call for call in candidate[2])
 
 
 def test_stamp_pushes_release_stamp_commit_without_merging(review, candidate, capsys, monkeypatch):
@@ -107,7 +177,7 @@ def test_merge_requires_the_reviewed_head(review, candidate):
 
 def test_old_green_checks_cannot_merge_released_claim(review, candidate, monkeypatch):
     _, _, api_calls, _ = candidate
-    monkeypatch.setattr(review, "check_pull_request", lambda *args: 1)
+    monkeypatch.setattr(review, "check_pull_request", lambda *args, **kwargs: 1)
 
     with pytest.raises(SystemExit, match="current issue claim"):
         review.main(["4", "--head", HEAD, "--merge"])
@@ -148,7 +218,7 @@ def test_outside_merge_waits_for_license_and_separate_workflow_review(review, ca
 
     license_review.update(state_reason="completed")
     git = review.git
-    monkeypatch.setattr(review, "git", lambda *args: ".github/workflows/tests.yml\0" if args[0] == "diff" else git(*args))
+    monkeypatch.setattr(review, "git", lambda *args: ".github/workflows/tests.yml\0" if args[:2] == ("diff", "--no-ext-diff") else git(*args))
     with pytest.raises(SystemExit, match="workflow changes"):
         review.main(args)
     assert not any("--method" in call for call in api_calls)

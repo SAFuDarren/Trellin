@@ -94,7 +94,8 @@ def test_agent_names(name, valid):
 
 @pytest.fixture
 def check_pr(monkeypatch):
-    def run(*, body="Closes #56", branch="codex/fix", labels=(), issues=None, repository=UPSTREAM, contributor=OWNER):
+    def run(*, body="Closes #56", branch="codex/fix", labels=(), issues=None, repository=UPSTREAM,
+            contributor=OWNER, issue_number=None):
         pull = {
             "body": body,
             "head": {"ref": branch, "repo": {"full_name": repository} if repository else None},
@@ -114,6 +115,8 @@ def check_pr(monkeypatch):
 
         monkeypatch.setattr(tasks, "gh", fake_gh)
         monkeypatch.setattr(tasks, "repository_name", lambda: UPSTREAM)
+        if issue_number is not None:
+            return tasks.check_pull_request(UPSTREAM, pull, issue_number=issue_number)
         return tasks.cmd_check_pr(Namespace(pr=58))
 
     return run
@@ -182,6 +185,15 @@ def test_task_link_accepts_partial_work_with_historical_and_dependency_reference
     current = claim("2026-11-18T10:00:01Z", "codex-a", "codex/fix")
     body = "Refs #56. Previously fixed by #28. Depends on #99. Refs #12 for history."
     assert check_pr(body=body, issues={56: work_issue(current), 12: work_issue(state="CLOSED")}) == 0
+
+
+def test_owner_merge_binds_the_stamp_to_one_open_issue(check_pr, capsys):
+    first = claim("2026-11-18T10:00:01Z", "codex-a", "codex/fix")
+    second = claim("2026-11-18T10:00:02Z", "codex-b", "codex/fix")
+    body = "Closes #56. Refs #57 for history."
+    assert check_pr(body=body, issues={56: work_issue(first), 57: work_issue(state="CLOSED")}, issue_number=56) == 0
+    assert check_pr(body=body, issues={56: work_issue(first), 57: work_issue(second)}, issue_number=56) == 1
+    assert "single open issue #56" in capsys.readouterr().err
 
 
 def test_task_link_requires_open_work_or_an_explicit_exception(check_pr, capsys):
@@ -308,7 +320,7 @@ def lifecycle(monkeypatch):
             }
             self.merged = "a" * 40
             self.pull = {
-                "body": "Refs #56", "merged": True, "merge_commit_sha": self.merged,
+                "number": 58, "body": "Refs #56", "merged": True, "merge_commit_sha": self.merged,
                 "created_at": "2026-11-23T01:00:01Z", "merged_at": "2026-11-23T01:00:10Z",
                 "base": {"ref": "main", "repo": {"full_name": UPSTREAM}},
                 "head": {"ref": "fix/first", "repo": {"full_name": UPSTREAM}}, "user": {"login": OWNER},
@@ -518,6 +530,41 @@ def test_finish_does_not_release_same_branch_reclaimed_after_pr_opened(lifecycle
     assert lifecycle.claim() == 0
     assert lifecycle.finish() == 0
     assert lifecycle.holder().at == "2026-11-23T01:00:02Z"
+
+
+def test_automatic_finish_reconciles_closed_issue_after_approval(lifecycle):
+    assert lifecycle.claim() == 0
+    issue = lifecycle.issues[56]
+    issue["state"] = "CLOSED"  # GitHub processes the closing reference.
+    lifecycle.pull["body"] = "Closes #56"
+    issue["labels"].extend([{"name": tasks.REVIEW_LABEL}, {"name": tasks.TRIAGE_LABEL}])
+    assert tasks.finish_merged_claim(UPSTREAM, lifecycle.pull, 56) == "CLOSED"
+    assert tasks.finish_merged_claim(UPSTREAM, lifecycle.pull, 56) == "CLOSED"
+    assert tasks.label_names(issue) == {"difficulty:d2"}
+    assert len(issue["comments"]) == 2
+
+
+@pytest.mark.parametrize("reconfirmed_at", ["2026-11-23T01:00:03Z", "2026-11-23T01:00:11Z"])
+def test_finish_distinguishes_scope_reconfirmed_before_and_after_merge(lifecycle, reconfirmed_at):
+    assert lifecycle.claim() == 0
+    lifecycle.now = "2026-11-23T01:00:02Z"
+    assert lifecycle.release() == 0
+    lifecycle.issues[56]["body"] += "\nExpand the review scope."
+    lifecycle.now = reconfirmed_at
+    assert lifecycle.claim() == 0
+    assert tasks.finish_merged_claim(UPSTREAM, lifecycle.pull, 56) == "OPEN"
+    if reconfirmed_at < lifecycle.pull["merged_at"]:
+        assert lifecycle.holder() is None
+    else:
+        assert lifecycle.holder().at == reconfirmed_at
+
+
+def test_automatic_finish_refuses_a_claim_created_only_after_merge(lifecycle):
+    lifecycle.now = "2026-11-23T01:00:11Z"
+    assert lifecycle.claim() == 0
+    with pytest.raises(SystemExit, match="does not match"):
+        tasks.finish_merged_claim(UPSTREAM, lifecycle.pull, 56)
+    assert lifecycle.holder() is not None
 
 
 def test_audit_fit_reports_missing_fields_on_ready_issues(lifecycle, capsys):

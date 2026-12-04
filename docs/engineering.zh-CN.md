@@ -250,7 +250,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 - 在任务分支新增一条变更说明文件 `changes/<issue>.md`（经批准递增次版本或主版本时在 front matter 中写 `bump: minor` 或 `bump: major`），保持 `[project].version`、`PACKAGE_VERSION` 和 `CHANGELOG.md` 不变并推送分支。从干净的任务分支运行 `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`。使用 fork 时补 `--head-repo CONTRIBUTOR/FORK`。
 - 命令核对当前 main、已推送提交、`changes/<issue>.md` 变更文件和关联认领。创建请求结果不明时，重跑同一条命令可读回已有 PR。基于同一 `main` 并行开启的多个 PR 各自写独立的 `changes/<issue>.md`，不会在版本标记或 `CHANGELOG.md` 上冲突。
-- 每个 PR 只做一个任务。
+- 每个 PR 交付一个可独立使用或验收的结果，包含对应的实现、测试和受影响的文档。多个可独立验收的结果用里程碑或关联的跟踪 issue 管理。
 - 用 squash 合并，标题采用 Conventional Commits 格式。
 - 在任务范围之外发现的问题，另开 issue，不要顺手改在当前分支里。
 
@@ -333,7 +333,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 | 记录 | 唯一依据 | 何时更新 |
 | --- | --- | --- |
 | 任务状态和结果 | 原 GitHub issue 及其里程碑 | 用认领工具记录负责人。在 issue 里[交接可验收的结果](#交接验收结果)，验收完成后[关闭 issue](#关闭-issue) |
-| 计划和验收标准 | `docs/roadmap.md` 和 `.zh-CN.md` | 只在新增、拆分、调整任务顺序或修改验收标准时更新，不用它标记进度。同一个 PR 里同步更新 issue |
+| 阶段计划和出口标准 | `docs/roadmap.md` 和 `.zh-CN.md` | 计划变化时更新。任务的具体验收标准和进度记录在原 issue |
 | 跟踪类 issue（例如公开条件，#18） | 该 issue 里的勾选清单 | 完成某项的 PR 合并后，勾掉对应条目 |
 | 架构决定和待定问题 | `docs/architecture.md` 和 `.zh-CN.md` | 某个问题有了结论时：把它从 G 节移到「已决定」那一行，新增或修改对应编号的决定，并关闭它的 `needs-decision` issue |
 | 接口契约 | `docs/interfaces.md` 和 schema | 按该文档「修改契约」一节的流程办 |
@@ -352,12 +352,11 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 ## 关闭 issue
 
-issue 的每一条验收标准都满足、并且有测试或 CI 检查能证明时，这个 issue 就算完成，应该马上关闭。已经解决却还开着的 issue，会误导所有看任务板的人。
+原 issue 保存验收标准。所有者核对各条标准的证据后确认完成。
 
-- **由 PR 关闭。** 只有当 PR 满足全部验收标准时，才在 PR 描述里写 `Closes #N`，合并后 issue 会自动关闭。如果只满足了一部分，写 `Refs #N`，并在 PR 里列出还剩什么。
-- **手动关闭。** 如果验收标准是由几个 PR 共同完成的、是在做别的 issue 时顺带完成的，或者不需要写代码，就手动关闭，并留言写明是哪些 PR 或提交、每条标准怎么证明：`gh issue close N --comment "..."`。
-- **合并后**，运行 `python scripts/tasks.py finish ISSUE --agent AGENT --pr PR`，记录合并 SHA 并结束对应认领。核对关联 issue 状态，更新已经验收的跟踪项。交接或放弃任务时使用 `tasks.py release`。
-- **没做完。** 有任何一条标准没满足，就不要关闭。在 issue 里写明还剩什么，或者把剩下的部分拆成新 issue 并互相链接。
+- **完整交付。** 当当前 PR 和关联的早期 PR 已满足全部验收标准时，在最后一个 PR 写 `Closes #N`。GitHub 在合并时关闭 issue。没有最后一个 PR 的情况，附上逐条验收证据后结案。
+- **部分交付。** 使用 `Refs #N`，把已交付证据和下一项验收写回原 issue。能独立验收的剩余结果拆成关联任务。
+- **合并与恢复。** [所有者的合并命令](#所有者合并前检查)记录已验证的合并、完成对应认领并同步任务标签。若提示结案待处理，用同一个已评审提交重跑原命令，继续收尾已记录的合并。交接或放弃任务时使用 `tasks.py release`。
 - **不再做。** 决定不做的 issue，以 "not planned" 关闭，并写明原因。
 - **重新打开。** 如果出现回归，说明其实没有完成，就重新打开 issue，并链接到回归问题。
 

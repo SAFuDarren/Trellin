@@ -275,22 +275,26 @@ def claim_revision(number: int, owner: str) -> tuple[dict, ClaimHistory]:
     return data, claim_history(data["comments"], owner)
 
 
-def reconcile_label(number: int, owner: str, *, confirming: str = "", finishing: bool = False) -> None:
+def reconcile_label(number: int, owner: str, *, confirming: str = "", finishing: bool = False) -> str:
     for attempt in range(4):
         data, history = claim_revision(number, owner)
         labels = label_names(data)
         updates = []
         if bool(history.holder) != (LABEL in labels):
             updates += ["--add-label" if history.holder else "--remove-label", LABEL]
-        if finishing and not history.holder and REVIEW_LABEL in labels:
-            updates += ["--remove-label", REVIEW_LABEL]
+        if finishing and not history.holder:
+            finished = {REVIEW_LABEL}
+            if data["state"] == "CLOSED":
+                finished.update({READY_LABEL, TRIAGE_LABEL})
+            for label in sorted(finished & labels):
+                updates += ["--remove-label", label]
         if not updates:
-            return
+            return data["state"]
         if attempt == 3:
             break
         if history.holder and history.holder.event:
             if confirming != history.holder.event:
-                return  # Only its own validated confirmation may activate an incomplete claim.
+                return data["state"]  # Only its own validated confirmation may activate an incomplete claim.
             checked_claim_fit(data, history.holder, number)
             conflict = worker_conflict(number, history.holder, owner)
             if conflict is not None:
@@ -604,11 +608,14 @@ def cmd_release(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_finish(args: argparse.Namespace) -> int:
-    upstream = repository_name()
+def finish_merged_claim(upstream: str, pull: dict, number: int, *, agent: str | None = None) -> str:
+    """Record acceptance of a verified PR's delivery and reconcile its issue labels.
+
+    The caller has already authenticated the owner. With no agent argument,
+    use the issue's confirmed claim for this PR's source.
+    """
     owner = upstream.split("/", 1)[0]
-    require_owner(owner)
-    pull = json.loads(gh("api", f"repos/{upstream}/pulls/{args.pr}"))
+    pr = pull["number"]
     base, head = pull["base"], pull["head"]
     merged = pull.get("merge_commit_sha") or ""
     merged_at = pull.get("merged_at") or ""
@@ -616,38 +623,65 @@ def cmd_finish(args: argparse.Namespace) -> int:
     if (not pull.get("merged") or not MERGE_SHA.fullmatch(merged) or not merged_at or not created_at
             or base["ref"] != "main"
             or (base.get("repo") or {}).get("full_name", "").casefold() != upstream.casefold()):
-        raise SystemExit(f"PR #{args.pr} must be merged to {upstream}:main.")
-    if args.issue not in linked_issues(pull.get("body") or ""):
-        raise SystemExit(f"PR #{args.pr} does not link issue #{args.issue}.")
-    branch = head["ref"]
-    source = (head.get("repo") or {}).get("full_name") or ""
-    contributor = (pull.get("user") or {}).get("login") or ""
-    identity = args.agent, branch, source.casefold(), contributor.casefold()
+        raise SystemExit(f"PR #{pr} must be merged to {upstream}:main.")
+    if number not in linked_issues(pull.get("body") or ""):
+        raise SystemExit(f"PR #{pr} does not link issue #{number}.")
+    source = (
+        head["ref"], ((head.get("repo") or {}).get("full_name") or "").casefold(),
+        ((pull.get("user") or {}).get("login") or "").casefold(),
+    )
 
-    def matches(record: Claim | None) -> bool:
-        return bool(record and record.at < min(created_at, merged_at)
-                    and (record.agent, record.branch, (record.repository or upstream).casefold(),
-                         record.worker(owner)[0]) == identity)
+    def same_source(record: Claim) -> bool:
+        return (agent is None or agent == record.agent) and (
+            record.branch, (record.repository or upstream).casefold(), record.worker(owner)[0],
+        ) == source
 
-    number = args.issue
-    receipt = args.agent, str(args.pr), merged
-    verified = f"Verified merged PR #{args.pr} at `{merged}`"
     with owner_lock(upstream, owner):
-        _, history = claim_revision(number, owner)
-        if receipt not in history.receipts:
-            current = history.holder
-            released = history.released
+        data, history = claim_revision(number, owner)
+
+        def has_receipt(history: ClaimHistory) -> bool:
+            return any(
+                (agent is None or worker == agent) and (receipt_pr, revision) == (str(pr), merged)
+                for worker, receipt_pr, revision in history.receipts
+            )
+
+        if not has_receipt(history):
+            before_open = claim_history(
+                [comment for comment in data["comments"] if comment.get("createdAt", "") < created_at], owner,
+            ).holder
+
+            def matches(record: Claim | None) -> bool:
+                if not record or not record.at or record.at >= merged_at or not same_source(record):
+                    return False
+                if record.at < created_at:
+                    return True
+                # A fresh authorization of changed scope can replace the claim held when this PR opened.
+                # Unchanged reclaims and decisions made after merge belong to other work.
+                return bool(
+                    before_open and before_open.worker(owner) == record.worker(owner) and same_source(before_open)
+                    and before_open.packet and record.packet and before_open.packet != record.packet
+                )
+
+            current, released = history.holder, history.released
+            verified = f"Verified merged PR #{pr} at `{merged}`"
             if current and matches(current):
-                release_record(number, history, current, reason=verified, pr=args.pr, merged=merged)
+                release_record(number, history, current, reason=verified, pr=pr, merged=merged)
             elif released and matches(released):
-                mark = released.marker("finish", after=history.revision, event=uuid4().hex, pr=args.pr, merged=merged)
+                mark = released.marker("finish", after=history.revision, event=uuid4().hex, pr=pr, merged=merged)
                 post_comment(number, f"{mark}\n{verified} for the previously released claim.")
             else:
-                raise SystemExit(f"PR #{args.pr} source does not match the current or last released claim on #{number}.")
-            if receipt not in claim_revision(number, owner)[1].receipts:
+                raise SystemExit(f"PR #{pr} source does not match the current or last released claim on #{number}.")
+            if not has_receipt(claim_revision(number, owner)[1]):
                 raise SystemExit(f"#{number} changed during finish; retry after checking the issue.")
-        reconcile_label(number, owner, finishing=True)
-        print(f"{verified}. Finished the recorded claim on #{number}.")
+        return reconcile_label(number, owner, finishing=True)
+
+
+def cmd_finish(args: argparse.Namespace) -> int:
+    upstream = repository_name()
+    require_owner(upstream.split("/", 1)[0])
+    pull = json.loads(gh("api", f"repos/{upstream}/pulls/{args.pr}"))
+    finish_merged_claim(upstream, pull, args.issue, agent=args.agent)
+    print(f"Verified merged PR #{args.pr} at `{pull['merge_commit_sha']}`. Finished the recorded claim on #{args.issue}.")
     return 0
 
 
@@ -758,7 +792,7 @@ def cmd_check_pr(args: argparse.Namespace) -> int:
     return check_pull_request(upstream, pull)
 
 
-def check_pull_request(upstream: str, pull: dict) -> int:
+def check_pull_request(upstream: str, pull: dict, *, issue_number: int | None = None) -> int:
     owner = upstream.split("/", 1)[0]
     if "no-issue" in label_names(pull):
         print("Labelled no-issue; skipping the claim check.")
@@ -800,7 +834,9 @@ def check_pull_request(upstream: str, pull: dict) -> int:
             conflict = worker_conflict(number, current, owner)
             if conflict is not None:
                 problems.append(f"{current.agent} holds both #{number} and #{conflict}; resolve the conflicting claims.")
-    if not open_issues:
+    if issue_number is not None and open_issues != [issue_number]:
+        problems.append(f"The release change file must match the single open issue #{issue_number} linked by this PR.")
+    elif not open_issues:
         problems.append("Link an open issue using 'Closes #N' or 'Refs #N', or use no-issue for a trivial PR.")
     for problem in problems:
         print(problem, file=sys.stderr)
