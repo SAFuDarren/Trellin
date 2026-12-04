@@ -173,7 +173,8 @@ struct ProjectWorktreesView: View {
                 TextField(localized("worktrees.name"), text: $session.label).disabled(session.retryingCreate)
                 Button(localized(session.retryingCreate ? "worktrees.retry" : "worktrees.create")) {
                     session.create()
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.bordered)
+                    .keyboardShortcut(.defaultAction)
                     .disabled(session.label.unicodeScalars.count > 80)
             }
         }
