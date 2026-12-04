@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.212
+
+- Add a shared collapsed `TechnicalDetails` component (`en`/`zh-CN`) and move raw SHA-256 digests, UUIDs, and generation/revision metadata into collapsed technical details across Squad approvals/timelines, Agent tasks, Goal review, and the Foundation inspector without reducing auditability.
+
 ## 1.0.211
 
 - Move version and changelog assignment to merge time via per-PR `changes/<issue>.md` files, CI validation in `scripts/check_package_version.py`, and owner stamping in `scripts/review_merge.py --stamp`.
