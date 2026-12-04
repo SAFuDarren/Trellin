@@ -1,0 +1,74 @@
+.project-canvas-intake {
+  position: absolute;
+}
+
+.project-intake-card {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--main);
+  color: var(--ink);
+  text-align: start;
+}
+
+.project-canvas-intake[data-kind="question"] .project-intake-card {
+  border-style: solid;
+  border-inline-start: 3px solid var(--accent);
+}
+
+.project-intake-card:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--accent);
+  background: var(--state-selected);
+}
+
+.project-intake-kind {
+  margin: 0;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+
+.project-canvas-paths .project-canvas-intake-link {
+  stroke: var(--accent);
+  stroke-dasharray: 3px 5px;
+  marker-end: var(--link-arrow-active);
+}
+
+.project-intake-evidence {
+  width: min(26rem, calc(100vw - 16px));
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.project-intake-evidence header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-intake-evidence h3,
+.project-intake-evidence h4 {
+  margin: 6px 0;
+}
+
+.project-intake-evidence figure {
+  margin: 12px 0 0;
+}
+
+.project-intake-evidence figcaption {
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+
+.project-intake-evidence blockquote {
+  margin: 6px 0 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--edge);
+  white-space: pre-wrap;
+}

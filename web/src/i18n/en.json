@@ -238,6 +238,17 @@
     "removeLink": "Remove link between {{source}} and {{target}}",
     "removeDirectedLink": "Remove link from {{source}} to {{target}}",
     "remove": "Remove",
+    "intake": {
+      "question": "Research question",
+      "definition": "Suggested definition",
+      "hypothesis": "Suggested assumption",
+      "theorem": "Suggested theorem",
+      "filePage": "{{file}}, page {{page}}",
+      "suggestedLink": "Suggested prerequisite for {{dependent}}: {{prerequisite}}",
+      "prerequisites": "Suggested prerequisites",
+      "unavailable": "The saved source suggestions could not be read.",
+      "close": "Close"
+    },
     "foundations": {
       "label": "Foundations",
       "empty": "No frozen definitions or assumptions are recorded for these claims.",

@@ -18,7 +18,7 @@ from research_multiplier.storage import paths
 from research_multiplier.storage.postgres import DatabaseOperationError
 from research_multiplier.workbench import server as workbench_server
 from research_multiplier.workbench.server import WorkbenchServer
-from research_multiplier.workflows import release_updates, workbench_agent_work, workbench_project_canvas
+from research_multiplier.workflows import desktop_intake_confirm, release_updates, workbench_agent_work, workbench_project_canvas
 
 pytestmark = pytest.mark.offline
 
@@ -197,6 +197,43 @@ def request(server, method, path, *, body=None, headers=None, session=True, orig
     content = response.read()
     connection.close()
     return response, content
+
+
+def test_confirmed_intake_map_reads_only_the_authenticated_workspace(server, tmp_path):
+    route = "/api/project-canvas/intake"
+    missing = {"intake": None}
+    code, body = request(server, "GET", route)
+    assert code.status == 200 and json.loads(body) == missing
+
+    pin = {"path": "paper.pdf", "sha256": "a" * 64}
+    question = "How are tokens labeled?"
+    items = [
+        {"id": "i1", "kind": "definition", "label": "Token",
+         "source": {**pin, "page": 3, "quote": "A token has a label."}},
+        {"id": "i2", "kind": "theorem", "label": "Unique label",
+         "source": {**pin, "page": 4, "quote": "The label is unique."}},
+    ]
+    draft = {"title": "Token study", "question": question, "sources": [pin], "items": items,
+             "links": [{"from": "i2", "to": "i1", "kind": "suggested_dependency"}]}
+    desktop_intake_confirm.publish(server.workspace, draft)
+    expected = {"intake": {"question": question, "items": [
+        {**item, "source": {"file": pin["path"], "page": item["source"]["page"], "quote": item["source"]["quote"]}}
+        for item in items
+    ], "links": [{"dependent": "i2", "prerequisite": "i1"}]}}
+    code, body = request(server, "GET", route)
+    assert code.status == 200 and json.loads(body) == expected
+    assert request(server, "GET", route, session=False)[0].status == 403
+    assert request(server, "GET", route + "?workspace=another")[0].status == 400
+    with WorkbenchServer(tmp_path / "another", port=0) as other, _serve(other):
+        code, body = request(other, "GET", route)
+        assert code.status == 200 and json.loads(body) == missing
+
+    manifest = server.workspace / "inputs" / "project-intake.json"
+    changed = json.loads(manifest.read_bytes())
+    changed["draft"]["question"] = "An unconfirmed edit"
+    manifest.write_text(json.dumps(changed))
+    code, body = request(server, "GET", route)
+    assert code.status == 200 and json.loads(body) == {**missing, "unavailable": True}
 
 
 @contextmanager
