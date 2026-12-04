@@ -40,11 +40,15 @@ test.beforeEach(async ({ page, request }) => {
   });
 });
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("every count of waiting items agrees, whether or not an item belongs to a claim", async ({ page }) => {
   await openWork(page);
   const rows = needsYou(page).locator(".waiting-row");
+  await expect(rows).toHaveCount(3);
   const total = await rows.count();
-  expect(total).toBe(3);
   await expect(needsYou(page)).toContainText(`Needs you · ${total}`);
   await expect(page.getByRole("link", { name: new RegExp(`^Work · ${total} waiting for you`) })).toBeVisible();
   await expect(needsYou(page).getByRole("button", { name: `All ${total}` })).toHaveAttribute("aria-pressed", "true");

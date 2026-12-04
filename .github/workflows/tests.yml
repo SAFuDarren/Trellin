@@ -45,11 +45,10 @@ jobs:
               raise SystemExit(f"Test files leaked into the wheel: {leaked[:5]}")
           PYCODE
 
-  web:
-    name: Web interface (React)
-    # Pinned: the Playwright version in web/package.json supports Ubuntu 24.04 but not later runner images.
+  web-build:
+    name: Web build, audit and unit tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -83,10 +82,57 @@ jobs:
           npx --yes pnpm@9.15.4 build
           git -C .. status --porcelain -- research_multiplier/workbench/app
           test -z "$(git -C .. status --porcelain -- research_multiplier/workbench/app)"
+
+  web-e2e:
+    name: Web E2E (shard ${{ matrix.shard }}/3)
+    # Pinned: the Playwright version in web/package.json supports Ubuntu 24.04 but not later runner images.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pnpm-store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
+      - name: Install dependencies from the lock file
+        run: npx --yes pnpm@9.15.4 install --frozen-lockfile --store-dir "${{ runner.temp }}/pnpm-store"
       # Uses the Google Chrome that the runner image already has. Downloading Playwright's
       # Chromium has hung after the download finished, so CI no longer depends on it.
-      - name: End-to-end parity tests (Playwright)
+      - name: End-to-end parity tests (Playwright shard ${{ matrix.shard }}/3)
         timeout-minutes: 10
         env:
           PW_CHANNEL: chrome
-        run: npx --yes pnpm@9.15.4 e2e
+        run: npx --yes pnpm@9.15.4 exec playwright test --shard=${{ matrix.shard }}/3
+
+  web:
+    name: Web interface (React)
+    needs: [web-build, web-e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify web build and all Playwright E2E shards succeeded
+        env:
+          BUILD_RESULT: ${{ needs.web-build.result }}
+          E2E_RESULT: ${{ needs.web-e2e.result }}
+        run: |
+          if [[ "$BUILD_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
+            echo "Web interface gate failed: web-build=$BUILD_RESULT, web-e2e=$E2E_RESULT" >&2
+            exit 1
+          fi
+          echo "Web build, audit, unit tests and all Playwright E2E shards passed."
