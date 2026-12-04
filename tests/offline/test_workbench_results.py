@@ -51,6 +51,35 @@ def _tamper_cursor(payload):
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
+def test_canvas_work_results_requires_session_and_linked_projection(agent_work_polling):
+    server, store = agent_work_polling
+    route = "/api/project-canvas/work-results"
+    reads = []
+
+    def transaction(role, action, *, read_only):
+        reads.append((role, read_only))
+        return action()
+
+    def query(role, sql):
+        assert role == "human" and "to_regprocedure('rm.read_work_result_linked_page" in sql
+        return [{"linked": False}]
+
+    store.transaction, store.query, store.workspace_id = transaction, query, _WORKSPACE
+    assert request(server, "GET", route, session=False)[0].status == 403
+    for suffix in ("?workspace=any", "?limit=101", "?limit=1&limit=1", "?cursor="):
+        assert request(server, "GET", route + suffix)[0].status == 400
+    assert not reads
+    for kind, scope in (("results", _WORKSPACE), ("canvas_work_results", str(uuid4()))):
+        cursor = workbench_results._encode_cursor(kind, scope, _FINISHED, uuid4())
+        response, body = request(server, "GET", route + "?cursor=" + cursor)
+        assert response.status == 400 and json.loads(body)["error"] == "results.invalid_cursor"
+    response, body = request(server, "GET", route + "?limit=3")
+    assert response.status == 200
+    assert json.loads(body) == {"available": False, "counts": {}, "items": [],
+                                "page": {"limit": 3, "has_more": False, "next_cursor": None}}
+    assert reads == [("human", True)] * 3
+
+
 def test_shared_receipts_keep_distinct_work_and_only_exact_visible_predecessors():
     draft = _task(generation=2)
     other = _task()

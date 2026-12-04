@@ -1,5 +1,13 @@
 # Changes
 
+## 1.0.230
+
+- The private project-map query now pages Work results with their recorded placements, exact delivery and review references, and current source-pin and claim status.
+
+## 1.0.229
+
+- Reuse an on-demand local PostgreSQL test instance with isolated regression data.
+
 ## 1.0.228
 
 - Manage separate Git worktrees for linked project folders from Trellin’s File menu, with safe cleanup.
