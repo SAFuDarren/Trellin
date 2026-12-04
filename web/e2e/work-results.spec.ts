@@ -320,7 +320,11 @@ test("Work Results dismisses an exact preview and reopens the immutable decision
   ]);
   await detail.getByRole("button", { name: "Close detail" }).click();
   await page.getByRole("button", { name: /Reviewed draft.*Placement dismissed/ }).click();
-  await expect(receipt.getByText(saved!.action_id)).toBeVisible();
+  await expect(receipt.getByText("Placement dismissed", { exact: true })).toBeVisible();
+  const actionId = receipt.getByText(saved!.action_id);
+  await expect(actionId).toBeHidden();
+  await receipt.getByText("Technical details", { exact: true }).click();
+  await expect(actionId).toBeVisible();
   await expect(receipt.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
   expect(writes).toHaveLength(1);
 });

@@ -187,9 +187,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     const receipt = page.getByRole("region", { name: "Recorded version" });
     await expect(receipt.getByText(HISTORICAL_WORDING)).toBeVisible();
     await expect(receipt.getByText(LEAN_TYPE)).toBeVisible();
-    await expect(receipt.getByText(EVIDENCE, { exact: true })).toBeVisible();
+    const receiptId = receipt.getByText(EVIDENCE, { exact: true });
+    await expect(receiptId).toBeHidden();
     await expect(receipt.getByText("Historical", { exact: true })).toBeVisible();
     await expect(receipt).toBeFocused();
+    await receipt.locator("details").filter({ hasText: EVIDENCE }).locator("summary").click();
+    await expect(receiptId).toBeVisible();
     expect(evidenceReads).toEqual([EVIDENCE]);
 
     await page.goBack();
