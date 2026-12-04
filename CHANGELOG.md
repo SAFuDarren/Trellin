@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.215
+
+- Add authorized conditional atomic source writeback (`research_multiplier/workflows/source_writeback.py`) with project-level default-on-after-consent storage in workspace metadata, descriptor-verified `O_NOFOLLOW` pre-commit rechecks, unified diff application, conflict-safe patch-export fallback, durable attributable receipts, and deterministic fault-injection regressions.
+
 ## 1.0.214
 
 - Add guided Lean 4.19.0 environment status and preparation workflow (`research_multiplier/workflows/lean_setup.py`, `/api/lean-setup`, `/api/lean-setup/prepare`), readable EN/zh-CN Lean compiler error translation with collapsed `TechnicalDetails` raw logs, and an on-demand Lean verification setup card in Workbench Settings.
