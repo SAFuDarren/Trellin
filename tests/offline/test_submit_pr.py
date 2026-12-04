@@ -42,23 +42,23 @@ def submission(monkeypatch, tmp_path):
 
     monkeypatch.setattr(module, "api", fake_api)
     monkeypatch.setattr(module, "git", lambda *args: None)
-    monkeypatch.setattr(module, "check_version", lambda *args: None)
+    monkeypatch.setattr(module, "check_version", lambda *args, **kwargs: None)
     monkeypatch.setattr(module, "check_pull_request", lambda *args: 0)
     return module, body, pull, records, calls
 
 
 def submit(submission):
     module, body, *_ = submission
-    return module.submit(UPSTREAM, SOURCE, BRANCH, HEAD, "fix: validate submission", body, "patch")
+    return module.submit(UPSTREAM, SOURCE, BRANCH, HEAD, "fix: validate submission", body, None)
 
 
 def test_create_after_exact_preflight(submission, monkeypatch):
     module, body, pull, _, calls = submission
     versions = []
-    monkeypatch.setattr(module, "check_version", lambda *args: versions.append(args))
+    monkeypatch.setattr(module, "check_version", lambda *args, **kwargs: versions.append((args, kwargs)))
 
     assert submit(submission) == pull
-    assert versions == [(BASE, HEAD, "patch")]
+    assert versions == [((BASE, HEAD, None), {"mode": "pr", "issue": 267})]
     assert calls[-1][:-1] == (f"repos/{UPSTREAM}/pulls", "--method", "POST", "-f", f"head=peer:{BRANCH}",
                               "-f", "base=main", "-f", "title=fix: validate submission", "-F")
     assert calls[-1][-1].startswith("body=@") and calls[-1][-1] != f"body=@{body}"
@@ -67,7 +67,7 @@ def test_create_after_exact_preflight(submission, monkeypatch):
 def test_a_stale_base_rejects_before_create(submission, monkeypatch):
     module, _, _, records, calls = submission
 
-    def advance(*args):
+    def advance(*args, **kwargs):
         records[f"repos/{UPSTREAM}/git/ref/heads/main"]["object"]["sha"] = "c" * 40
 
     monkeypatch.setattr(module, "check_version", advance)

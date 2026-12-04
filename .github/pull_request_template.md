@@ -31,7 +31,7 @@ Tick each item or say why it does not apply. See docs/engineering.md#change-chec
 - [ ] Tests cover the change in the right lane, and CI passes.
 - [ ] User docs are updated in English and Chinese, including both quickstarts if first use changed.
 - [ ] `research_multiplier/agent_guide.md` is updated if commands, decisions, model or network use changed.
-- [ ] `CHANGELOG.md` has an entry for anything a user or plugin author would notice.
+- [ ] `changes/<issue>.md` describes the change (optional front matter `bump: minor|major`; do not edit `pyproject.toml` version, `PACKAGE_VERSION`, or `CHANGELOG.md` directly).
 - [ ] No secrets, connection strings or research content in logs, URLs or fixtures.
 - [ ] Nothing from my machine in files, screenshots, this description or commits: no local paths, personal email or private project details (`python scripts/check_privacy.py --tracked`; sign off with the GitHub noreply address).
 - [ ] Every commit is signed off (`git commit -s`).

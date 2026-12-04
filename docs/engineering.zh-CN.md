@@ -121,7 +121,7 @@
 - [ ] 改动有对应测试线的测试覆盖，CI 通过。
 - [ ] 用户文档的中英文版本都已更新；如果改动影响首次使用，两份快速入门也已更新。
 - [ ] 如果命令、决策流程、模型或网络的使用方式变了，同步更新了 `research_multiplier/agent_guide.md`。
-- [ ] 用户或插件作者能感知到的变化，都写进了 `CHANGELOG.md`。
+- [ ] 用 `changes/<issue>.md` 记录变更说明（可选 front matter `bump: minor|major`；PR 不直接改版本标记或 `CHANGELOG.md`）。
 - [ ] 日志、URL、测试数据里没有出现密钥、数据库连接串或研究内容。
 - [ ] 文件、截图、PR 正文和提交里没有贡献者本机的内容：没有本机路径、个人邮箱或私人课题信息。`python scripts/check_privacy.py --tracked` 通过。
 
@@ -167,7 +167,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 1.0.0 是第一个公开发布版本。每个合并到 main 的 PR 默认使用下一个补丁版本号，例如 `1.0.22` → `1.0.23`。经维护者批准的功能里程碑递增次版本号，并将补丁版本号归零。经批准的主要里程碑开启下一代版本，或包的公开行为出现不兼容的改动时，递增主版本号，并将次版本号和补丁版本号归零。递增包版本号、创建标签和发布版本是独立操作。
 
-包版本以 [pyproject.toml](../pyproject.toml) 中固定的 `[project].version` 为准。[兼容回归套件的版本标记](../tests/compat_validation/PACKAGE_VERSION) 同步为候选包版本，并保留[原始来源记录](../tests/compat_validation/PROVENANCE.md)和归档基线。必需的发布回归会核对该标记与实际安装的 wheel 版本。
+包版本以 [pyproject.toml](../pyproject.toml) 中固定的 `[project].version` 为准，[兼容回归套件的版本标记](../tests/compat_validation/PACKAGE_VERSION) 与之保持同步，并保留[原始来源记录](../tests/compat_validation/PROVENANCE.md)和归档基线。PR **不直接修改** `[project].version`、`PACKAGE_VERSION` 或 `CHANGELOG.md`，而是新增 `changes/<issue>.md`（可选 YAML front matter `bump: minor` 或 `bump: major`，默认 `patch`）。合并前由所有者运行 `scripts/review_merge.py --stamp` 从最新 `main` 分配下一版本号、将 `changes/<issue>.md` 折入 `CHANGELOG.md` 并删除该变更文件。必需的发布回归会核对该标记与实际安装的 wheel 版本。
 
 每个公开接口也各自带版本。
 
@@ -248,17 +248,17 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 #### 提交与合并
 
-- 基于当前上游 `main` rebase，更新两处[版本标记](#版本与兼容性)并推送任务分支。从干净的任务分支运行 `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`。使用 fork 时补 `--head-repo CONTRIBUTOR/FORK`。经批准递增次版本或主版本时使用 `--bump minor` 或 `--bump major`。
-- 命令核对当前 main、已推送的提交、版号和关联认领。创建请求结果不明时，重跑同一条命令可读回已有 PR。按该提交跟踪检查。main 推进后，在原 PR 更新已 rebase 并重新检查的提交。
+- 在任务分支新增一条变更说明文件 `changes/<issue>.md`（经批准递增次版本或主版本时在 front matter 中写 `bump: minor` 或 `bump: major`），保持 `[project].version`、`PACKAGE_VERSION` 和 `CHANGELOG.md` 不变并推送分支。从干净的任务分支运行 `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`。使用 fork 时补 `--head-repo CONTRIBUTOR/FORK`。
+- 命令核对当前 main、已推送提交、`changes/<issue>.md` 变更文件和关联认领。创建请求结果不明时，重跑同一条命令可读回已有 PR。基于同一 `main` 并行开启的多个 PR 各自写独立的 `changes/<issue>.md`，不会在版本标记或 `CHANGELOG.md` 上冲突。
 - 每个 PR 只做一个任务。
 - 用 squash 合并，标题采用 Conventional Commits 格式。
 - 在任务范围之外发现的问题，另开 issue，不要顺手改在当前分支里。
 
 #### 所有者合并前检查
 
-贡献者可以并行准备改动，由所有者按下一个补丁版本排提交顺序并串行合并。
+贡献者使用各自的 `changes/<issue>.md` 并行开发；由所有者在合并前逐个盖章并串行合入，无需手工重编号或解决 `CHANGELOG.md` 冲突。
 
-所有者先在 GitHub 审核差异，再从当前上游 `main` 的干净检出运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA`。替换 PR 编号和已审核的完整 SHA。使用同一 SHA 加上 `--merge` 执行 squash 合并。命令读取 GitHub 的 PR 和 issue 元数据，核对最新基线及版号。即使旧的 Task Link 已通过，也重新核对所有者确认的认领，并要求所审提交上来自指定来源的必过检查全部通过。GitHub 的现有规则继续对合并请求生效。
+所有者先在 GitHub 审核差异，再从当前上游 `main` 的干净检出运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA` 做只读预检。准备合并时运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA --stamp`：命令核对所审提交、检查结果、隐私扫描和有效认领，必要时无冲突合入最新 `main`，将 `pyproject.toml` 和 `tests/compat_validation/PACKAGE_VERSION` 更新到下一版本，把 `changes/<issue>.md` 折入 `CHANGELOG.md` 并删除该文件，向 PR 分支推送带 `Trellin-Release-Stamp` 标记的签名提交。待盖章提交的 CI 全部通过后，再运行 `python scripts/review_merge.py PR --head STAMPED_SHA --merge` 完成 squash 合并。GitHub 的现有保护规则全程生效，不绕过规则。
 
 首次贡献者的 CI 由所有者审核变更文件后批准。首次合入外部贡献前，在 [#24](https://github.com/SAFuDarren/Trellin/issues/24) 完成许可证复核。外部 PR 变更工作流定义或合并校验时，单独审阅后才使用 `--reviewed-workflow-changes`。合并检查从受保护的检出运行，只读取候选提交与元数据。候选代码的测试在隔离的 PR CI 中运行。
 
@@ -337,7 +337,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 | 跟踪类 issue（例如公开条件，#18） | 该 issue 里的勾选清单 | 完成某项的 PR 合并后，勾掉对应条目 |
 | 架构决定和待定问题 | `docs/architecture.md` 和 `.zh-CN.md` | 某个问题有了结论时：把它从 G 节移到「已决定」那一行，新增或修改对应编号的决定，并关闭它的 `needs-decision` issue |
 | 接口契约 | `docs/interfaces.md` 和 schema | 按该文档「修改契约」一节的流程办 |
-| 用户能感知的变化 | `CHANGELOG.md` | 将用户或插件作者能感知的变化记在顶部的候选包版本下 |
+| 用户能感知的变化 | `changes/<issue>.md` → `CHANGELOG.md` | PR 中添加 `changes/<issue>.md`（可选 front matter `bump: minor|major`）；合入前由 `review_merge.py --stamp` 折入 `CHANGELOG.md` |
 | 包版本号 | `pyproject.toml` | 按照[版本规则](#版本与兼容性)以最新的 main 确定候选版本，同时更新兼容套件的版本标记。发布时遵循[发布准备](release.md) |
 | 用户文档 | `docs/`（中英文）、两份快速入门、`research_multiplier/agent_guide.md` | 研究者能看到的命令、界面、决策、模型使用或联网行为有变化时 |
 | 审计发现 | `docs/audits/` 里的审计记录（写完后不再修改） | 由下一次审计报告每条发现的进展；实际进展记在该发现指向的 issue 或任务里 |

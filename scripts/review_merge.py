@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Recheck a reviewed PR from the upstream checkout before an owner squash merge."""
+"""Recheck a reviewed PR from the upstream checkout, stamp release metadata, or apply an owner squash merge."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from check_package_version import stamp_worktree
 from check_privacy import fetch_pull_request, scan_pull_request
 from tasks import check_pull_request, gh, repository_name
 
@@ -141,20 +142,49 @@ def required_checks(upstream: str, head: str, pull: dict | None = None, base: st
     return len(expected)
 
 
-def check_version(base: str, head: str, bump: str) -> None:
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/check_package_version.py"), "--base", base,
-         "--candidate", head, "--bump", bump],
-        cwd=ROOT,
-    )
+def check_version(
+    base: str,
+    head: str,
+    bump: str | None = None,
+    *,
+    mode: str = "pr",
+    issue: int | None = None,
+) -> None:
+    cmd = [
+        sys.executable,
+        str(ROOT / "scripts/check_package_version.py"),
+        "--base", base,
+        "--candidate", head,
+        "--mode", mode,
+    ]
+    if bump is not None:
+        cmd.extend(["--bump", bump])
+    if issue is not None:
+        cmd.extend(["--issue", str(issue)])
+    result = subprocess.run(cmd, cwd=ROOT)
     if result.returncode:
-        raise SystemExit("Version and base preflight failed. Rebase and check the updated pull request.")
+        raise SystemExit("Version and change-file preflight failed. Fix the release metadata and retry.")
 
 
-def check_candidate(upstream: str, pr: int, base: str, head: str, bump: str) -> None:
+def check_candidate(
+    upstream: str,
+    pr: int,
+    base: str,
+    head: str,
+    bump: str | None,
+    *,
+    mode: str = "pr",
+) -> None:
     git("fetch", "--no-tags", "--no-write-fetch-head", f"https://github.com/{upstream}.git",
         "refs/heads/main", f"refs/pull/{pr}/head")
-    check_version(base, head, bump)
+    check_version(base, head, bump, mode=mode)
+
+
+def push_stamped_head(upstream: str, pull: dict, stamped_sha: str) -> None:
+    source = pull["head"]["repo"]["full_name"]
+    branch = pull["head"]["ref"]
+    remote = "origin" if source.casefold() == upstream.casefold() else f"https://github.com/{source}.git"
+    git("push", remote, f"{stamped_sha}:refs/heads/{branch}")
 
 
 def privacy_findings(upstream: str, pr: int) -> list:
@@ -166,13 +196,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pr", type=int)
     parser.add_argument("--head", type=str.lower, help="The full commit SHA reviewed by the owner.")
-    parser.add_argument("--merge", action="store_true", help="Apply the verified squash merge.")
-    parser.add_argument("--bump", choices=("patch", "minor", "major"), default="patch")
+    parser.add_argument("--stamp", action="store_true", help="Fold changes/<issue>.md into the next version and push a signed-off stamp commit to the PR branch.")
+    parser.add_argument("--merge", action="store_true", help="Apply the verified squash merge on a stamped PR head.")
+    parser.add_argument("--bump", choices=("patch", "minor", "major"), default=None)
     parser.add_argument("--reviewed-workflow-changes", action="store_true",
                         help="Confirm separate owner review of an outside PR's workflow or merge-check changes.")
     args = parser.parse_args(argv)
-    if args.pr <= 0 or (args.head and not SHA.fullmatch(args.head)) or (args.merge and not args.head):
-        parser.error("Use a positive PR number and a full --head SHA. --merge requires --head.")
+    if args.stamp and args.merge:
+        parser.error("Use either --stamp or --merge, not both.")
+    if args.pr <= 0 or (args.head and not SHA.fullmatch(args.head)) or ((args.merge or args.stamp) and not args.head):
+        parser.error("Use a positive PR number and a full --head SHA. --stamp and --merge require --head.")
 
     upstream = repository_name()
     owner = upstream.split("/", 1)[0]
@@ -182,8 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     endpoint = f"repos/{upstream}/pulls/{args.pr}"
     base_ref = f"repos/{upstream}/git/ref/heads/main"
     base = api(base_ref)["object"]["sha"]
-    if args.merge and (git("rev-parse", "HEAD") != base or git("status", "--porcelain")):
-        raise SystemExit("Run the merge from a clean checkout of the current upstream main.")
+    if (args.merge or args.stamp) and (git("rev-parse", "HEAD") != base or git("status", "--porcelain")):
+        raise SystemExit("Run the stamp or merge from a clean checkout of the current upstream main.")
 
     pull = api(endpoint)
     head, outside = pull_snapshot(pull, upstream)
@@ -193,7 +226,8 @@ def main(argv: list[str] | None = None) -> int:
         license_review = api(f"repos/{upstream}/issues/24")
         if license_review["state"] != "closed" or license_review.get("state_reason") != "completed":
             raise SystemExit("Confirm and close the license review in issue #24 as completed before merging outside work.")
-    check_candidate(upstream, args.pr, base, head, args.bump)
+    version_mode = "stamped" if args.merge else "pr"
+    check_candidate(upstream, args.pr, base, head, args.bump, mode=version_mode)
     if outside and not args.reviewed_workflow_changes:
         changed = git("diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", base, head).split("\0")
         if any(path.startswith((".github/workflows/", ".github/actions/")) or path in REVIEW_SENSITIVE
@@ -204,7 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     if findings:
         print("\n".join(str(finding) for finding in findings))
         raise SystemExit("Remove local or private details from the PR text, comments or commits before merging.")
-    count = required_checks(upstream, head, pull, base)
+    check_base = None if args.stamp else base
+    count = required_checks(upstream, head, pull, check_base)
     latest = api(endpoint)
     if pull_snapshot(latest, upstream) != (head, outside) or api(base_ref)["object"]["sha"] != base:
         raise SystemExit("The candidate or main changed during preflight. Review the new state and retry.")
@@ -212,6 +247,14 @@ def main(argv: list[str] | None = None) -> int:
     if review["reviewDecision"] == "CHANGES_REQUESTED" or check_pull_request(upstream, latest):
         raise SystemExit("The review or current issue claim must be resolved before merging.")
     print(f"#{args.pr} {head} passed preflight with {count} required checks on main {base}.")
+    if args.stamp:
+        stamped_sha, next_version, resolved_bump = stamp_worktree(ROOT, base, head, bump=args.bump)
+        push_stamped_head(upstream, latest, stamped_sha)
+        print(
+            f"Stamped #{args.pr} for {next_version} ({resolved_bump}) as {stamped_sha}. "
+            f"After CI passes on {stamped_sha}, run: python scripts/review_merge.py {args.pr} --head {stamped_sha} --merge"
+        )
+        return 0
     if args.merge:
         merged = api(f"{endpoint}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={head}")
         if not merged["merged"]:

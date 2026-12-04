@@ -51,6 +51,7 @@ def test_pr_confined_to_docs_web_and_version_bump_skips_heavy_lanes():
             "research_multiplier/workbench/app/index.html",
             "docs/engineering.md",
             "CHANGELOG.md",
+            "changes/333.md",
             "tests/compat_validation/PACKAGE_VERSION",
             "pyproject.toml",
         ],

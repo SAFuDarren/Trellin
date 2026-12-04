@@ -20,6 +20,7 @@ SAFE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^desktop/"),
     re.compile(r"^\.github/(ISSUE_TEMPLATE/|pull_request_template\.md$)"),
     re.compile(r"^[^/]+\.md$"),
+    re.compile(r"^changes/[1-9][0-9]*\.md$"),
     re.compile(r"^tests/compat_validation/PACKAGE_VERSION$"),
 )
 
