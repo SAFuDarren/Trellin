@@ -26,7 +26,17 @@ export type AgentWorkSummary = {
   delivery_sha256: string | null;
   predecessor_id: string | null;
   error: string | null;
+  archived_workspace_id?: string;
+  squad_run?: { run_id: string; stage: "execute" | "review" | "rework" | "review-rework" };
 };
+
+export function canManageAgentWork(task: AgentWorkSummary): boolean {
+  return !task.squad_run && !task.archived_workspace_id;
+}
+
+export function agentWorkDisplayStatus(task: AgentWorkSummary): AgentWorkStatus | "deliveryRecorded" {
+  return task.status === "delivered" && !canManageAgentWork(task) ? "deliveryRecorded" : task.status;
+}
 
 export type AgentWorkTask = AgentWorkSummary & {
   delivery: { kind: string; summary: string; body: string; checks: string[] } | null;

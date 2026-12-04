@@ -368,6 +368,7 @@
     "itemNoLongerWaiting": "此事项已不在待审核列表中。",
     "openGoals": "开放研究目标",
     "kinds": {
+      "review_squad_run": "小队运行需要你决定",
       "review_evidence": "待审阅的核验结果",
       "counterexample": "待审阅的反例",
       "resolve_clarification": "待回答的问题",
@@ -1273,6 +1274,7 @@
       "queued": "排队中",
       "running": "运行中",
       "blocked": "受阻",
+      "deliveryRecorded": "交付已记录",
       "delivered": "待验收",
       "failed": "失败",
       "interrupted": "已中断",
@@ -1762,6 +1764,7 @@
       "source_unavailable": "无法核对当前来源"
     },
     "run": "小队运行",
+    "openRun": "打开小队运行",
     "openActive": "打开进行中的小队运行",
     "recentRuns": "此议题的最近运行",
     "progress": "运行进度",

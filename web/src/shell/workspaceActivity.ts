@@ -1,4 +1,4 @@
-import type { AgentWorkStatus, AgentWorkSummary } from "../api/agentWork";
+import { agentWorkDisplayStatus, type AgentWorkStatus, type AgentWorkSummary } from "../api/agentWork";
 import type { ConversationSummary } from "../api/conversations";
 import type { InboxItem, Job } from "../api/sections";
 import { isReviewItem } from "./reviewItems";
@@ -90,7 +90,7 @@ export function buildWorkspaceActivity({ jobs, tasks, threads, items, followups 
       id: "work:" + task.id,
       source: "work",
       task,
-      state: WORK_STATES[task.status],
+      state: agentWorkDisplayStatus(task) === "deliveryRecorded" ? "completed" : WORK_STATES[task.status],
       time:
         task.status === "queued" ? activityTime(task.created_at, "queued") : activityTime(task.updated_at, "updated"),
     });

@@ -367,6 +367,7 @@ export function EvidenceReview({
 
 export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId: string, nodeId?: string) => void }) {
   const { t, i18n } = useTranslation();
+  const squadRun = item.kind === "review_squad_run";
   // Generic review payloads can contain internal identifiers and machine status codes.
   const details = Object.entries(item.detail ?? {}).filter(
     ([key, value]) => !key.includes("sha256") && ["string", "number", "boolean"].includes(typeof value),
@@ -377,7 +378,11 @@ export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId:
         title={reviewItemKindLabel(t, item)}
         note={timeText(i18n.language, item.waiting_since, true)}
         actions={
-          item.claim_id ? (
+          squadRun ? (
+            <a className="button" href={reviewItemHref(item)}>
+              {t("squadRun.openRun")}
+            </a>
+          ) : item.claim_id ? (
             <button type="button" className="button" onClick={() => onOpen(item.claim_id!)}>
               {t("common.openInWorkbench")}
             </button>
@@ -399,7 +404,7 @@ export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId:
             </dl>
           </TechnicalDetails>
         )}
-        <p className="inline-note">{t("review.notInApp")}</p>
+        {!squadRun && <p className="inline-note">{t("review.notInApp")}</p>}
       </div>
     </>
   );
