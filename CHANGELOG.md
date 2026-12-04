@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.227
+
+- New Project in the macOS app can start from a folder, a PDF paper or a blank project. Researchers can preview selected source text, edit a local draft and choose which map items and relations to keep before creating the project.
+
 ## 1.0.226
 
 - The private desktop intake launcher can suggest supported files from a selected folder using a bounded, read-only metadata scan.
