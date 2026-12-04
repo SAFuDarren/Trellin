@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from hashlib import sha256
 from io import BytesIO, TextIOWrapper
 import json
@@ -139,6 +140,7 @@ def test_launcher_redirects_workspace_even_if_initialized_after_inspection(sourc
     (workspace / WORKSPACE_FILE).write_bytes(b"invalid fixture")
     assert _command("inspect", {"root": str(source)})["selection"]["workspace"] == str(workspace)
     assert _command("preview", _request(plain, "note.txt")) == _error("workspace-occupied")
+    assert _command("candidates", {key: plain[key] for key in ("root", "identity")}) == _error("workspace-occupied")
 
 
 def test_launcher_rejects_replaced_root_malformed_input_and_duplicate_keys(source):
@@ -146,6 +148,7 @@ def test_launcher_rejects_replaced_root_malformed_input_and_duplicate_keys(sourc
     source.rename(source.with_name("moved"))
     source.mkdir()
     assert _command("preview", _request(selection, "x.md")) == _error("intake-changed")
+    assert _command("candidates", {key: selection[key] for key in ("root", "identity")}) == _error("intake-changed")
     for raw in (b"[]", b'{"root":"x","root":"y"}', b'{"root":"\xff"}', b" " * (64 * 1024 + 1)):
         assert _command("inspect", raw) == _error("storage-invalid")
     assert _command("inspect", {"root": "relative"}) == _error("workspace")
@@ -269,3 +272,133 @@ def test_picker_alias_retargeted_after_resolution_fails_closed(source, tmp_path,
     monkeypatch.setattr(desktop_intake, "resolve_selected_folder", retarget)
     with pytest.raises(desktop.LibraryError, match="intake-changed"):
         desktop_intake.inspect(str(alias))
+
+
+def test_candidates_only_list_supported_relative_names(source, tmp_path, monkeypatch):
+    from research_multiplier.storage.managed_workspaces import MANAGED_FILE
+
+    (source / ".git").mkdir()  # A deliberately selected checkout is a valid root.
+    for name in ("README.MD", "plain.txt", ".private.txt", "image.png", "bad\\name.md"):
+        (source / name).touch()
+    for name in ("notes", ".hidden", "repo", "worktree", "registered", "workspace", "legacy/Trellin"):
+        (source / name).mkdir(parents=True)
+        (source / name / "note.tex").touch()
+    for name in ("notes/研究.PDF", "notes/main.LeAn", "notes/book.markdown", "outside.md"):
+        (source / name).touch()
+    (source / "repo/.git").mkdir()
+    (source / "worktree/.git").touch()
+    (source / "registered" / MANAGED_FILE).touch()
+    (source / "workspace" / WORKSPACE_FILE).touch()
+    (source / "legacy/Trellin" / WORKSPACE_FILE).touch()
+    (source / "legacy/other.md").touch()
+    (source / "alias").symlink_to(tmp_path)
+    (source / "alias.txt").symlink_to(source / "README.MD")
+    os.mkfifo(source / "pipe.txt")
+
+    model = desktop_intake.inspect(str(source))
+    opened = os.open
+
+    def open_directory(path, flags, **kwargs):
+        assert flags & os.O_DIRECTORY, "candidate discovery opened a file"
+        return opened(path, flags, **kwargs)
+
+    monkeypatch.setattr(os, "open", open_directory)
+    monkeypatch.setattr(os, "read", lambda *_: pytest.fail("file content read"))
+    monkeypatch.setattr(Path, "open", lambda *_: pytest.fail("file content read"))
+    monkeypatch.setattr(desktop, "Library", lambda: pytest.fail("library access"))
+    expected = ["outside.md", "plain.txt", "README.MD", "notes/book.markdown", "notes/main.LeAn", "notes/note.tex",
+                "notes/研究.PDF"]
+    assert desktop_intake.candidates(str(source), model["identity"]) == {
+        "candidates": [{"path": name} for name in expected], "truncated": False,
+    }
+
+
+def test_candidates_bound_depth_entries_and_rows_without_restricting_preview(source, monkeypatch):
+    child = source / "a" / "b" / "c"
+    child.mkdir(parents=True)
+    (child / "custom.txt").write_text("synthetic material")
+    for name in ("z.md", "b.md", "a.md"):
+        (source / name).touch()
+    selected = desktop_intake.inspect(str(source))
+    request = {"root": selected["root"], "identity": selected["identity"]}
+    assert _command("candidates", request) == {
+        "version": 1, "status": "ready", "candidates": [{"path": name} for name in ("a.md", "b.md", "z.md")],
+        "truncated": True,
+    }
+    monkeypatch.setattr(desktop_intake, "_CANDIDATE_LIMIT", 2)
+    assert desktop_intake.candidates(str(source), selected["identity"]) == {
+        "candidates": [{"path": "a.md"}, {"path": "b.md"}], "truncated": True,
+    }
+    assert _command("preview", _request(selected, "a/b/c/custom.txt"))["files"][0]["text"] == "synthetic material"
+
+
+def test_candidates_do_not_consume_an_unbounded_directory(source, monkeypatch):
+    for number in range(12):
+        (source / f"note-{number}.txt").touch()
+    (source / "README.md").touch()
+    selected = desktop_intake.inspect(str(source))
+    monkeypatch.setattr(desktop_intake, "_CANDIDATE_ENTRIES", 5)
+    scanned = []
+    scandir = os.scandir
+
+    @contextmanager
+    def measured(descriptor):
+        with scandir(descriptor) as entries:
+            def count():
+                for entry in entries:
+                    scanned.append(entry.name)
+                    yield entry
+            yield count()
+
+    monkeypatch.setattr(os, "scandir", measured)
+    result = desktop_intake.candidates(str(source), selected["identity"])
+    assert result["truncated"] and len(scanned) == 6
+    assert result["candidates"] == [{"path": "README.md"}]
+
+
+def test_candidates_recheck_previously_listed_names_before_return(source, tmp_path, monkeypatch):
+    file = source / "first.md"
+    file.touch()
+    child = source / "chapter"
+    child.mkdir()
+    external = tmp_path / "external.md"
+    external.touch()
+    selected = desktop_intake.inspect(str(source))
+    scandir = os.scandir
+
+    @contextmanager
+    def replace_earlier_name(descriptor):
+        with scandir(descriptor) as entries:
+            yield entries
+        if os.path.samestat(os.fstat(descriptor), child.stat()):
+            file.unlink()
+            file.symlink_to(external)
+
+    monkeypatch.setattr(os, "scandir", replace_earlier_name)
+    with pytest.raises(desktop.LibraryError, match="intake-changed"):
+        desktop_intake.candidates(str(source), selected["identity"])
+
+
+@pytest.mark.parametrize("replacement", ["root", "child", "checkout"])
+def test_candidates_withhold_results_when_directory_identity_or_boundary_changes(source, monkeypatch, replacement):
+    child = source / "chapter"
+    child.mkdir()
+    (child / "notes.md").touch()
+    selected = desktop_intake.inspect(str(source))
+    scandir = os.scandir
+
+    @contextmanager
+    def replace_after_listing(descriptor):
+        with scandir(descriptor) as entries:
+            yield entries
+        if os.path.samestat(os.fstat(descriptor), child.stat()):
+            if replacement == "checkout":
+                (child / ".git").touch()
+            else:
+                target = source if replacement == "root" else child
+                target.rename(target.with_name("prior"))
+                target.mkdir()
+
+    monkeypatch.setattr(os, "scandir", replace_after_listing)
+    with pytest.raises(desktop.LibraryError, match="intake-changed"):
+        desktop_intake.candidates(str(source), selected["identity"])

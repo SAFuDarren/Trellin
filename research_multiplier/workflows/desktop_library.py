@@ -764,6 +764,25 @@ class Library:
                 raise LibraryError("storage-project")
             return draft
 
+    def project_for_source(self, source):
+        """Find an active linked project without provisioning or repairing the library."""
+        if not (self.anchor / LOCATION_FILE).exists():
+            return None
+        with self._locked(exclusive=False):
+            root = library_root(self.anchor, required=True)
+            data = self._read(root)
+            matches = self._source_matches(root, source)
+            if len(matches) > 1:
+                raise LibraryError("storage-invalid")
+            if not matches:
+                return None
+            _, marker = matches[0]
+            row = next((item for item in data["projects"] if item.get("slot") == marker["slot"]), None)
+            if row is None:
+                return None
+            self._registered_path(root, row)
+            return self._project(root, row)
+
     def open_folder(self, location):
         """Open a known workspace or bind an ordinary directory to an app-owned one."""
         source, existing = inspect_folder(location)

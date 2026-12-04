@@ -247,6 +247,9 @@ class Handler(BaseHTTPRequestHandler):
         if route.path == "/api/project-canvas":
             self.send(json.dumps(PROJECT_CANVAS).encode(), "application/json")
             return
+        if route.path == "/api/project-canvas/intake":
+            self.send(b'{"intake": null}', "application/json")
+            return
         if route.path == "/api/project-canvas/claims":
             claims = [{**claim, "obligations": {"verified": int(claim["id"] == CLAIM),
                                                 "total": 2 if claim["id"] == CLAIM else 0}}

@@ -12,6 +12,17 @@ export type ProjectFoundation = {
   status: "current" | "stale" | "retired";
   reference: { basis_version_id: string; version: number; sha256: string };
 };
+export type ProjectIntakeItem = {
+  id: string;
+  kind: "definition" | "hypothesis" | "theorem";
+  label: string;
+  source: { file: string; page?: number; quote: string };
+};
+export type ProjectCanvasIntake = {
+  question: string;
+  items: ProjectIntakeItem[];
+  links: { dependent: string; prerequisite: string }[];
+};
 export type ProjectBasisEdge = { source: string; target: string };
 export type ProjectCanvasFoundations = { nodes: ProjectFoundation[]; edges: ProjectBasisEdge[] };
 export type ObligationCount = { verified: number; total: number };
@@ -62,6 +73,16 @@ export function useProjectCanvasFoundations(session: string, enabled: boolean) {
   return useQuery({
     queryKey: ["project-canvas-foundations", session],
     queryFn: ({ signal }) => api<ProjectCanvasFoundations>(session, `${PATH}/foundations`, { signal }),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useProjectCanvasIntake(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["project-canvas-intake", session],
+    queryFn: ({ signal }) =>
+      api<{ intake: ProjectCanvasIntake | null; unavailable?: boolean }>(session, `${PATH}/intake`, { signal }),
     enabled,
     retry: false,
   });

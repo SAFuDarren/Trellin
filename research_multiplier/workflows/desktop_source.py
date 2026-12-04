@@ -15,6 +15,7 @@ from research_multiplier.workflows import desktop_pdf
 
 
 MAX_FILE_CHECKS = 16
+PREVIEW_SUFFIXES = frozenset({".txt", ".md", ".markdown", ".tex", ".lean", ".pdf"})
 _MAX_FILE_BYTES = 4 * 1024 * 1024
 _MAX_PATH_BYTES = 4096
 _CHUNK_BYTES = 64 * 1024
@@ -192,7 +193,7 @@ def preview_files(descriptor, selected, byte_budget, *, pdf_worker, any_text_suf
         if is_pdf and pdf_worker is None:
             row["status"] = "pdf_unavailable"
             continue
-        if not is_pdf and not any_text_suffix and suffix not in {".txt", ".md", ".markdown", ".tex", ".lean"}:
+        if not any_text_suffix and suffix not in PREVIEW_SUFFIXES:
             row["status"] = "unsupported"
             continue
         try:

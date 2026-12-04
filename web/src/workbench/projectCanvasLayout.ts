@@ -100,7 +100,7 @@ function arrangeLayers(
  * while preserving manually saved card positions and falling back to a compact grid when flat.
  */
 export function layoutProjectCanvasClaims(
-  claims: readonly ProjectClaim[],
+  claims: readonly Pick<ProjectClaim, "id" | "uses">[],
   savedPositions: Readonly<Record<string, Point>>,
 ): Map<string, Point> {
   const ordered = [...claims].sort((a, b) => a.id.localeCompare(b.id));
