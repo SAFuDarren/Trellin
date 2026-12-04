@@ -134,6 +134,8 @@ test("a named implementation goes through scope review, exact-result handoff, an
   const start = page.getByRole("button", { name: "Start task" });
   await expect(start).toBeDisabled();
   await expect(page.getByText(WORKSPACE, { exact: true })).toBeVisible();
+  await expect(page.getByText(BASE, { exact: true })).toBeHidden();
+  await page.getByText("Technical details", { exact: true }).click();
   await expect(page.getByText(BASE, { exact: true })).toBeVisible();
   await expect(page.getByText("Read approved file versions, Validate a proposed patch", { exact: true })).toBeVisible();
   await expect(page.getByText("Include the last item in the total.", { exact: true })).toBeVisible();
@@ -153,6 +155,8 @@ test("a named implementation goes through scope review, exact-result handoff, an
   expect(starts[1]).toEqual(starts[0]);
   expect(starts[0]?.confirm_external).toBe(true);
   expect(tasks.size).toBe(1);
+  await expect(page.getByText(PATCH, { exact: true })).toBeHidden();
+  await page.getByText("Technical details", { exact: true }).last().click();
   await expect(page.getByText(PATCH, { exact: true })).toBeVisible();
   await expect(page.getByText("The patch applies to the approved file versions.")).toBeVisible();
   await page.reload();
@@ -166,6 +170,8 @@ test("a named implementation goes through scope review, exact-result handoff, an
   await page.getByLabel("Instructions").fill("Review the recorded patch.");
   await page.getByLabel("Acceptance criteria").fill("Check both normal and empty input.");
   await page.getByRole("button", { name: "Preview task" }).click();
+  await expect(page.getByText(PATCH, { exact: true })).toBeHidden();
+  await page.getByText("Technical details", { exact: true }).click();
   await expect(page.getByText(PATCH, { exact: true })).toBeVisible();
   expect(previews[1]).toMatchObject({
     agent_id: savedAgents[1]!.id,
