@@ -10,6 +10,7 @@ import { IntakeReview } from "../components/IntakeReview";
 import { ReviewSigner } from "../components/project/ReviewFields";
 import { rememberReviewer, savedReviewer } from "../components/project/review";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
+import { TechnicalDetails } from "../components/TechnicalDetails";
 import { href } from "../shell/route";
 import { GOAL_REVIEW_ROUTE, reviewItemHref, reviewItemKindLabel, reviewResultName } from "../shell/reviewItems";
 import { formatShortcut } from "../shortcuts";
@@ -366,7 +367,7 @@ export function EvidenceReview({
 
 export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId: string, nodeId?: string) => void }) {
   const { t, i18n } = useTranslation();
-  // #340: checksums identify the record for software, not for the researcher deciding it.
+  // Generic review payloads can contain internal identifiers and machine status codes.
   const details = Object.entries(item.detail ?? {}).filter(
     ([key, value]) => !key.includes("sha256") && ["string", "number", "boolean"].includes(typeof value),
   );
@@ -387,14 +388,16 @@ export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId:
         {item.claim_title && <div className="crumbs">{item.claim_title}</div>}
         <p className="page-note">{item.question}</p>
         {details.length > 0 && (
-          <dl className="facts">
-            {details.map(([key, value]) => (
-              <Fragment key={key}>
-                <dt>{key.replace(/_/g, " ")}</dt>
-                <dd className="mono">{String(value)}</dd>
-              </Fragment>
-            ))}
-          </dl>
+          <TechnicalDetails>
+            <dl className="facts">
+              {details.map(([key, value]) => (
+                <Fragment key={key}>
+                  <dt>{key.replace(/_/g, " ")}</dt>
+                  <dd className="mono">{String(value)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </TechnicalDetails>
         )}
         <p className="inline-note">{t("review.notInApp")}</p>
       </div>

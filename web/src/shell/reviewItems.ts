@@ -37,13 +37,18 @@ export function reviewLinkLabel(t: TFunction, items: readonly InboxItem[]) {
 }
 
 export function reviewOptions(t: TFunction, language: string, items: readonly InboxItem[]) {
+  const occurrences = new Map<string, number>();
+  const number = new Intl.NumberFormat(language);
   return items.map((item) => {
-    const identity =
-      typeof item.detail?.sha256 === "string" ? item.detail.sha256.slice(0, 12) : item.item_id.slice(0, 12);
+    const label = reviewResultName(item) || reviewItemKindLabel(t, item);
+    const submitted = timeText(language, item.waiting_since, true);
+    const key = JSON.stringify([label, submitted]);
+    const occurrence = (occurrences.get(key) ?? 0) + 1;
+    occurrences.set(key, occurrence);
     return {
       id: item.kind + ":" + item.item_id,
-      label: reviewResultName(item) || reviewItemKindLabel(t, item),
-      detail: [timeText(language, item.waiting_since, true), identity].filter(Boolean).join(" · "),
+      label,
+      detail: [submitted, occurrence > 1 ? number.format(occurrence) : ""].filter(Boolean).join(" · "),
       href: reviewItemHref(item),
     };
   });
