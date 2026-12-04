@@ -1450,7 +1450,10 @@
       "claude-code": "Claude Code",
       "openai": "OpenAI API",
       "anthropic": "Anthropic API",
+      "gemini": "Gemini API",
       "deepseek": "DeepSeek API",
+      "openai-compatible": "OpenAI 兼容接口",
+      "anthropic-compatible": "Anthropic 兼容接口",
       "ollama": "Ollama（本地）"
     },
     "check": {
@@ -1840,7 +1843,10 @@
     "testUnreported": "连接测试成功。工具未回报实际使用的模型。",
     "refreshNative": "重新检测",
     "addApi": "添加 API 连接",
+    "baseUrl": "接口地址 (Base URL)",
+    "baseUrlPlaceholder": "https://api.example.com/v1 或 http://127.0.0.1:8000/v1",
     "apiKey": "API 密钥",
+    "apiKeyOptionalLocal": "API 密钥（本机地址可选）",
     "save": "保存连接",
     "cancel": "取消",
     "failed": "模型连接不可用。请检查服务商设置后重试。",

@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import stat
 import sys
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from research_multiplier.model_adapters import PROVIDERS, ModelConfig, ModelRequest, _adapter, _validate_reply
@@ -23,7 +24,19 @@ from research_multiplier.storage.managed_workspaces import application_home
 
 _NATIVE_PROVIDERS = {"codex-cli": "Codex", "claude-code": "Claude Code"}
 _ON_DEVICE_PROVIDER = "ollama-native"
-SUPPORTED_PROVIDERS = frozenset({*_NATIVE_PROVIDERS, "openai", "anthropic", _ON_DEVICE_PROVIDER})
+_GEMINI_PROVIDER = "gemini"
+_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+_CUSTOM_URL_PROVIDERS = frozenset({"openai-compatible", "anthropic-compatible"})
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+SUPPORTED_PROVIDERS = frozenset({
+    *_NATIVE_PROVIDERS,
+    "openai",
+    "anthropic",
+    "deepseek",
+    _GEMINI_PROVIDER,
+    *_CUSTOM_URL_PROVIDERS,
+    _ON_DEVICE_PROVIDER,
+})
 _MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,254}")
 _SCHEMA = """
     CREATE TABLE IF NOT EXISTS model_connections (
@@ -32,6 +45,7 @@ _SCHEMA = """
         model TEXT NOT NULL,
         label TEXT NOT NULL,
         binary TEXT,
+        base_url TEXT,
         status TEXT NOT NULL DEFAULT 'untested',
         test_sequence INTEGER NOT NULL DEFAULT 0
     )
@@ -107,22 +121,76 @@ def _native_model_choices(provider, binary):
     return list(choices.values())
 
 
+def _provider_spec(provider):
+    if provider == _GEMINI_PROVIDER:
+        return "chat", _GEMINI_BASE_URL, "gemini", "openai-compatible"
+    transport, endpoint, family, _ = PROVIDERS[provider]
+    return transport, endpoint, family, provider
+
+
+def _validate_base_url(value):
+    raw = _text(value, 2048).rstrip("/")
+    try:
+        parsed = urlsplit(raw)
+        port = parsed.port
+    except ValueError:
+        raise ConnectionError("invalid") from None
+    host = (parsed.hostname or "").lower()
+    is_loopback = host in _LOOPBACK_HOSTS
+    if (
+        not host
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or port == 0
+        or (parsed.scheme != "https" and not (parsed.scheme == "http" and is_loopback))
+    ):
+        raise ConnectionError("invalid")
+    return raw, is_loopback
+
+
+def _is_loopback_url(value):
+    if not value:
+        return False
+    try:
+        host = (urlsplit(value).hostname or "").lower()
+    except ValueError:
+        return False
+    return host in _LOOPBACK_HOSTS
+
+
+def _row_base_url(row):
+    return row["base_url"] if "base_url" in row.keys() else None
+
+
 def _input(document):
     if (not isinstance(document, dict) or not {"provider", "model"} <= document.keys()
-            or document.keys() - {"provider", "model", "label", "binary", "api_key"}):
+            or document.keys() - {"provider", "model", "label", "binary", "api_key", "base_url"}):
         raise ConnectionError("invalid")
     provider = _text(document["provider"], 40)
     model = _model_id(document["model"])
     if provider not in SUPPORTED_PROVIDERS:
         raise ConnectionError("invalid")
     label = _text(document["label"], 120) if "label" in document else model
-    transport, command, _, _ = PROVIDERS[provider]
-    binary, key = document.get("binary"), document.get("api_key")
-    if provider == _ON_DEVICE_PROVIDER:
-        if binary is not None or key is not None or local_ollama.selector(model) is None:
+    transport, command, _, _ = _provider_spec(provider)
+    binary, key, raw_url = document.get("binary"), document.get("api_key"), document.get("base_url")
+    base_url = None
+    if provider in _CUSTOM_URL_PROVIDERS:
+        if binary is not None or raw_url is None:
+            raise ConnectionError("invalid")
+        base_url, is_loopback = _validate_base_url(raw_url)
+        if key in (None, ""):
+            if not is_loopback:
+                raise ConnectionError("missing_key")
+            key = None
+        elif not isinstance(key, str) or not re.fullmatch(r"[\x21-\x7e]{1,4096}", key):
+            raise ConnectionError("missing_key")
+    elif provider == _ON_DEVICE_PROVIDER:
+        if binary is not None or key is not None or raw_url is not None or local_ollama.selector(model) is None:
             raise ConnectionError("invalid")
     elif transport == "cli":
-        if key is not None or model == cli_executor.NATIVE_DEFAULT_MODEL:
+        if key is not None or raw_url is not None or model == cli_executor.NATIVE_DEFAULT_MODEL:
             raise ConnectionError("invalid")
         if binary is not None:
             binary = _text(binary, 4096)
@@ -130,11 +198,11 @@ def _input(document):
             if not path.is_absolute() or path.name != command:
                 raise ConnectionError("invalid")
     else:
-        if binary is not None:
+        if binary is not None or raw_url is not None:
             raise ConnectionError("invalid")
         if not isinstance(key, str) or not re.fullmatch(r"[\x21-\x7e]{1,4096}", key):
             raise ConnectionError("missing_key")
-    return provider, model, label, binary, key
+    return provider, model, label, binary, base_url, key
 
 
 def _binary(provider, selected):
@@ -148,7 +216,7 @@ def _binary(provider, selected):
 
 def _descriptor(row):
     provider = row["provider"]
-    transport, endpoint, family, _ = PROVIDERS[provider]
+    transport, endpoint, family, adapter_provider = _provider_spec(provider)
     binary = version = None
     if transport == "cli":
         binary = _binary(provider, row["binary"])
@@ -160,13 +228,25 @@ def _descriptor(row):
             raise ConnectionError("missing_cli") from None
         endpoint = ""
         version = (executable.st_dev, executable.st_ino, executable.st_size, executable.st_mtime_ns)
-    config = {"provider": provider, "model": row["model"], "family": family, "base_url": endpoint, "binary": binary}
+    elif provider in _CUSTOM_URL_PROVIDERS:
+        stored_url = _row_base_url(row)
+        if not stored_url:
+            raise ConnectionError("configuration")
+        try:
+            endpoint, _ = _validate_base_url(stored_url)
+        except ConnectionError:
+            raise ConnectionError("configuration") from None
+        family = f"custom:{(urlsplit(endpoint).hostname or '').lower()}"
+    config = {"provider": adapter_provider, "model": row["model"], "family": family, "base_url": endpoint, "binary": binary}
     if provider == _ON_DEVICE_PROVIDER:
         model = local_ollama.selector(row["model"])
         if model is None:
             raise ConnectionError("configuration")
         config.update(model=model, base_url=local_ollama.URL, private=True)
-    digest = fingerprint({"id": row["id"], **config, "executable_identity": version})
+    fp_payload = {"id": row["id"], **config, "executable_identity": version}
+    if provider != adapter_provider:
+        fp_payload["stored_provider"] = provider
+    digest = fingerprint(fp_payload)
     identity = {"id": row["id"], "provider": provider, "model": config["model"], "fingerprint": digest}
     return config, identity
 
@@ -178,7 +258,11 @@ def _public(row):
     except ConnectionError as error:
         identity = {key: row[key] for key in ("id", "provider", "model")} | {"fingerprint": None}
         status = error.code
-    return {**identity, "label": row["label"], "status": status}
+    result = {**identity, "label": row["label"], "status": status}
+    base_url = _row_base_url(row)
+    if base_url:
+        result["base_url"] = base_url
+    return result
 
 def _validate_metadata(path):
     info = path.lstat()
@@ -202,7 +286,11 @@ def _test(config):
     )
     # This explicit connection check uses a constant message and no project
     # context, project budget, artifacts, logs, or provider response storage.
-    post = partial(post_json, use_proxy=False) if config.private else post_json
+    post = (
+        partial(post_json, use_proxy=False)
+        if config.private or _is_loopback_url(config.base_url)
+        else post_json
+    )
     reply = _adapter(config, timeout, post).complete(request)
     _validate_reply(reply)
     if reply.finish_reason not in {"stop", "end_turn", "stop_sequence"} or not reply.text.strip():
@@ -242,6 +330,9 @@ class Registry:
                 database.row_factory = sqlite3.Row
                 database.execute("BEGIN IMMEDIATE")
                 database.execute(_SCHEMA)
+                columns = {row["name"] for row in database.execute("PRAGMA table_info(model_connections)").fetchall()}
+                if "base_url" not in columns:
+                    database.execute("ALTER TABLE model_connections ADD COLUMN base_url TEXT")
                 database.execute(_GRANT_SCHEMA)
                 yield database
         except (OSError, sqlite3.Error):
@@ -304,27 +395,27 @@ class Registry:
         except ModelFailure as error:
             status = provider_error_code(error, fallback="connection.unavailable")
             raise ConnectionError(status.removeprefix("connection.")) from None
-        return self._add(provider, model, _NATIVE_PROVIDERS[provider], binary, None, deduplicate=True)
+        return self._add(provider, model, _NATIVE_PROVIDERS[provider], binary, None, None, deduplicate=True)
 
     def add(self, document):
         fields = _input(document)
         return self._add(*fields, deduplicate=fields[0] == _ON_DEVICE_PROVIDER)
 
-    def _add(self, provider, model, label, binary, key, *, deduplicate=False):
+    def _add(self, provider, model, label, binary, base_url, key, *, deduplicate=False):
         identifier = str(uuid4())
         saved = False
         try:
             with self._write() as database:
                 if deduplicate:
                     existing = database.execute(
-                        "SELECT * FROM model_connections WHERE provider = ? AND model = ? AND binary IS ? LIMIT 1",
-                        (provider, model, binary),
+                        "SELECT * FROM model_connections WHERE provider = ? AND model = ? AND binary IS ? AND base_url IS ? LIMIT 1",
+                        (provider, model, binary, base_url),
                     ).fetchone()
                     if existing is not None:
                         return _public(existing)
                 database.execute(
-                    "INSERT INTO model_connections (id, provider, model, label, binary) VALUES (?, ?, ?, ?, ?)",
-                    (identifier, provider, model, label, binary),
+                    "INSERT INTO model_connections (id, provider, model, label, binary, base_url) VALUES (?, ?, ?, ?, ?, ?)",
+                    (identifier, provider, model, label, binary, base_url),
                 )
                 if key is not None:
                     self._secret("add", identifier, key)
@@ -368,7 +459,7 @@ class Registry:
         with self._dispatch_lock(exclusive=True), self._write() as database:
             row = database.execute("SELECT provider FROM model_connections WHERE id = ?", (identifier,)).fetchone()
             if row is not None:
-                if row["provider"] != _ON_DEVICE_PROVIDER and PROVIDERS[row["provider"]][0] != "cli":
+                if row["provider"] != _ON_DEVICE_PROVIDER and _provider_spec(row["provider"])[0] != "cli":
                     self._secret("remove", identifier)
                 database.execute("DELETE FROM model_connections WHERE id = ?", (identifier,))
                 database.execute("DELETE FROM intake_grants WHERE connection_id = ?", (identifier,))
@@ -423,9 +514,10 @@ class Registry:
             return local, identity
         if config["binary"] is None:
             key = self._secret("get", row["id"])
-            if not key:
+            if not key and not (row["provider"] in _CUSTOM_URL_PROVIDERS and _is_loopback_url(config["base_url"])):
                 raise ConnectionError("missing_key")
-            config["api_key"] = key
+            if key:
+                config["api_key"] = key
         try:
             return ModelConfig(**config), identity
         except ModelFailure:
