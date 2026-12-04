@@ -24,6 +24,7 @@ from research_multiplier.workbench.runtime_updates import RuntimeUpdates
 from research_multiplier.workflows import (
     doctor,
     intake_fidelity,
+    lean_setup,
     proof_graph,
     release_updates,
     research_progress,
@@ -123,6 +124,7 @@ class WorkbenchServer(ThreadingHTTPServer):
         self._agent_work_thread = None
         self._proof_task_lock = threading.Lock()
         self._lemma_plan_lock = threading.Lock()
+        self._lean_setup_lock = threading.Lock()
         self.closing = threading.Event()
         self.source_observer = None
         self._running_policy = None
@@ -346,6 +348,24 @@ class WorkbenchServer(ThreadingHTTPServer):
                     report = doctor.diagnose()
                 self._doctor = (time.monotonic(), report)
             return report
+
+    def lean_setup_status(self):
+        """Read-only status check of the workspace Lean 4.19.0 setup without modifying files."""
+        with paths.use_workspace(self.workspace, strict=True):
+            return lean_setup.lean_environment_status(self.workspace)
+
+    def prepare_lean_setup(self, *, fetch_mathlib=False):
+        """Prepare the pinned Lean project directory (and optional Mathlib cache) once at a time."""
+        if self.closing.is_set() or not self._lean_setup_lock.acquire(blocking=False):
+            raise lean_setup.LeanSetupError("lean_setup.busy")
+        try:
+            with paths.use_workspace(self.workspace, strict=True):
+                result = lean_setup.prepare_lean_environment(self.workspace, fetch_mathlib=fetch_mathlib)
+            with self._doctor_lock:
+                self._doctor = (0.0, None)
+            return result
+        finally:
+            self._lean_setup_lock.release()
 
     def add_guidance(self, claim_id, statement_id, request_id, node_id, text, audience, confirmed, draft_revision=None):
         return self.write(workbench_proof_drafts.queue_guidance, claim_id, statement_id, request_id,

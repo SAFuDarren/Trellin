@@ -40,6 +40,8 @@ from .errors import (
     INTAKE_REVIEW_CONFIRM_ROUTE,
     INTAKE_REVIEW_FIDELITY_ROUTE,
     INTAKE_REVIEW_ROUTE,
+    LEAN_SETUP_PREPARE_ROUTE,
+    LEAN_SETUP_ROUTE,
     LEMMA_PLAN_ROUTE,
     PREMISE_WRITES,
     PROJECT_CANVAS_CLAIMS,
@@ -114,6 +116,9 @@ def _get_system_or_team(handler, route):
         if route.query not in ("", "fresh=1"):
             raise BadRequest("Use fresh=1 to repeat the check.")
         return handler.server.doctor(fresh=route.query == "fresh=1")
+    if path == LEAN_SETUP_ROUTE:
+        _no_query(route, "lean_setup.invalid")
+        return handler.server.lean_setup_status()
     if path == "/api/model-connections":
         if route.query not in {"", "scope=squad"}:
             raise BadRequest("connection.invalid")
@@ -364,6 +369,14 @@ def _post_team_or_system(handler):
         return handler.server.write(workbench_agent_work.record_review, handler._body())
     if path in _CONNECTION_WRITES:
         return _change_connection(handler, _CONNECTION_WRITES[path])
+    if path == LEAN_SETUP_PREPARE_ROUTE:
+        document = handler._body(1024)
+        if not isinstance(document, dict) or document.keys() - {"fetch_mathlib"}:
+            raise BadRequest("lean_setup.invalid")
+        fetch_mathlib = document.get("fetch_mathlib", False)
+        if type(fetch_mathlib) is not bool:
+            raise BadRequest("lean_setup.invalid")
+        return handler.server.prepare_lean_setup(fetch_mathlib=fetch_mathlib)
     if path == SQUAD_RUNS_ROUTE + "/preview":
         return handler.server.read(handler.server.squad_runs.preview, handler._body())
     if path == SQUAD_RUNS_ROUTE + "/reconcile":

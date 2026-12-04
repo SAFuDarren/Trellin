@@ -7,6 +7,7 @@ from research_multiplier.storage.postgres import DatabaseOperationError
 from research_multiplier.workflows import (
     claim_references,
     intake_fidelity,
+    lean_setup,
     workbench_agent_work,
     workbench_agents,
     workbench_automation,
@@ -45,6 +46,8 @@ AUTOMATION_WRITES = {AUTOMATION_ROUTE + "/propose", AUTOMATION_ROUTE + "/approve
 PROOF_DRAFT_ROUTE = "/api/proof-drafts"
 PROOF_DRAFT_DISCARD = "/api/proof-drafts/discard"
 LEMMA_PLAN_ROUTE = "/api/lemma-plans"
+LEAN_SETUP_ROUTE = "/api/lean-setup"
+LEAN_SETUP_PREPARE_ROUTE = LEAN_SETUP_ROUTE + "/prepare"
 PREMISE_WRITES = {
     "/api/premises/propose": workbench_premises.propose,
     "/api/premises/decide": workbench_premises.decide,
@@ -121,6 +124,14 @@ LEMMA_PLAN_ERRORS = {
     "lemmaPlan.stale": HTTPStatus.CONFLICT,
     "lemmaPlan.busy": HTTPStatus.CONFLICT,
     "lemmaPlan.checkFailed": HTTPStatus.UNPROCESSABLE_ENTITY,
+}
+LEAN_SETUP_ERRORS = {
+    "lean_setup.invalid": HTTPStatus.BAD_REQUEST,
+    "lean_setup.busy": HTTPStatus.CONFLICT,
+    "lean_setup.unsupported_platform": HTTPStatus.CONFLICT,
+    "lean_setup.missing_toolchain": HTTPStatus.CONFLICT,
+    "lean_setup.prepare_failed": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "lean_setup.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 PREMISE_ERRORS = {
     "premise.invalid": HTTPStatus.BAD_REQUEST,
@@ -267,6 +278,7 @@ _SHARED_ERROR_RESOLVERS = (
     (workbench_goal_review.GoalReviewError, lambda err, _method: (GOAL_REVIEW_ERRORS[str(err)], str(err))),
     (workbench_intake.IntakeReviewError, lambda err, _method: (INTAKE_REVIEW_ERRORS[str(err)], str(err))),
     (workbench_library.LibraryError, lambda err, _method: (LIBRARY_ERRORS[str(err)], str(err))),
+    (lean_setup.LeanSetupError, lambda err, _method: (LEAN_SETUP_ERRORS.get(err.code, HTTPStatus.CONFLICT), err.code)),
     (claim_references.ClaimCodeError, lambda err, _method: _claim_code_error(err)),
 )
 
@@ -307,6 +319,7 @@ _POST_UNEXPECTED_EXACT = {
     PROOF_DRAFT_ROUTE: "proof_draft_unavailable",
     PROOF_DRAFT_DISCARD: "proof_draft_unavailable",
     LEMMA_PLAN_ROUTE: "lemmaPlan.unavailable",
+    LEAN_SETUP_PREPARE_ROUTE: "lean_setup.unavailable",
     GOAL_SELECT_ROUTE: "goalReview.unavailable",
     GOAL_RELATED_ROUTE: "goalReview.unavailable",
     INTAKE_REVIEW_CONFIRM_ROUTE: "intakeReview.unavailable",

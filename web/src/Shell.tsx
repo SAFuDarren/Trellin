@@ -376,6 +376,7 @@ export function Shell({ session }: { session: string }) {
                   />
                 ) : section === "settings" ? (
                   <SettingsPage
+                    session={session}
                     sub={sub}
                     onResetLayout={resetLayout}
                     onShowShortcuts={() => setShortcutSheetOpen(true)}

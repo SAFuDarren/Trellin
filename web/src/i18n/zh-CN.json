@@ -741,6 +741,12 @@
     "connection.request_rejected": "服务商拒绝了请求，请核对当前账号可用的模型。",
     "connection.invalid_output": "服务商返回的试连响应无法识别。",
     "connection.configuration": "所选模型或服务商配置不可用。",
+    "lean_setup.invalid": "无效的 Lean 环境准备请求，请重试。",
+    "lean_setup.busy": "Lean 环境准备正在进行中，请稍候。",
+    "lean_setup.unsupported_platform": "本机 Lean 验证需要 macOS 或 glibc Linux。",
+    "lean_setup.missing_toolchain": "请先通过 elan 安装 Lean 4.19.0，再下载 Mathlib 缓存。",
+    "lean_setup.prepare_failed": "无法准备固定版本的 Lean 工程目录。",
+    "lean_setup.unavailable": "当前无法检查或准备 Lean 环境，请稍后重试。",
     "intake.release_stale": "预览已有变化或已过期，请重新核对内容后发送。",
     "intake.identity_required": "发送公开摘录前，请将工作区绑定到本机研究者。",
     "request.invalid": "请核对审阅决定和理由。",
@@ -1870,8 +1876,13 @@
     "noMatches": "没有匹配的设置。",
     "groups": {
       "personal": "个人",
+      "verification": "验证环境",
       "about": "关于",
       "advanced": "高级"
+    },
+    "leanSetup": {
+      "title": "Lean 验证环境",
+      "note": "按需检查或准备固定版本 Lean 4.19.0 工程与可选 Mathlib 缓存。非 Lean 项目不会自动下载任何组件。"
     },
     "updates": {
       "title": "更新",
@@ -2508,6 +2519,72 @@
       "refuted_obligation": "有一项义务被证伪",
       "route_refuted": "路线被证伪",
       "needs_recheck": "需要复核"
+    }
+  },
+  "leanSetup": {
+    "check": "检查 Lean 环境",
+    "recheck": "重新检查 Lean 环境",
+    "checking": "正在检查 Lean 环境…",
+    "prepare": "准备 Lean 环境",
+    "fetchMathlib": "下载 Mathlib 缓存",
+    "preparing": "正在准备 Lean 环境…",
+    "idleHint": "仅当本项目需要 Lean 形式化验证时按需检查。",
+    "rawLog": "原始编译器日志",
+    "states": {
+      "ready": {
+        "title": "Lean 4.19.0 与 Mathlib 已就绪",
+        "detail": "固定工具链 {{toolchain}} 与 Mathlib 缓存均已就绪，可直接验证。"
+      },
+      "needs_prepare": {
+        "title": "尚未准备本工作区的 Lean 工程",
+        "detail": "已检测到工具链 {{toolchain}}。点击“准备 Lean 环境”即可初始化固定版本工程文件。"
+      },
+      "missing_mathlib": {
+        "title": "Lean Core 已就绪 · 尚未下载 Mathlib 缓存",
+        "detail": "固定工程与 {{toolchain}} 已就绪。如证明依赖 Mathlib，可按需下载预编译缓存。"
+      },
+      "missing_toolchain": {
+        "title": "未检测到 Lean 4.19.0 工具链",
+        "detail": "本机运行 Lean 验证前，请先安装 elan 并安装固定工具链 {{toolchain}}。"
+      },
+      "unsupported_platform": {
+        "title": "当前平台不支持本机 Lean 验证",
+        "detail": "本机 Lean 验证需要 macOS 或基于 glibc 的 Linux 系统。"
+      }
+    },
+    "errors": {
+      "missing_toolchain": {
+        "summary": "未在 PATH 中找到 Lean 4.19.0 或 Lake。",
+        "hint": "请安装 elan 并执行 `elan toolchain install leanprover/lean4:v4.19.0` 后重新检查。"
+      },
+      "timeout": {
+        "summary": "Lean 或 Lake 在完成前超时。",
+        "hint": "请重试，或拆分较重的证明步骤以控制在心跳预算内。"
+      },
+      "missing_import": {
+        "summary": "缺少所需的 Lean 或 Mathlib 模块，或缓存尚未构建。",
+        "hint": "请在「设置 → 验证环境」中准备 Lean 环境并下载 Mathlib 缓存。"
+      },
+      "unknown_identifier": {
+        "summary": "Lean 找不到引用的引理或标识符。",
+        "hint": "请检查名称拼写、命名空间或是否缺少对应 import。"
+      },
+      "type_mismatch": {
+        "summary": "证明项与目标类型不匹配。",
+        "hint": "请核对期望类型与实际类型，调整类型转换或参数。"
+      },
+      "unsolved_goals": {
+        "summary": "证明仍有未完成的目标或包含 sorry。",
+        "hint": "请补全所有剩余证明目标后再重新验证。"
+      },
+      "syntax_error": {
+        "summary": "Lean 无法解析证明或命题的语法。",
+        "hint": "请检查报错位置附近的括号、缩进与 Lean 4 关键字。"
+      },
+      "unknown": {
+        "summary": "Lean 返回了验证或环境配置错误。",
+        "hint": "可展开下方原始编译器日志查看具体报错行。"
+      }
     }
   }
 }

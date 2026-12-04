@@ -741,6 +741,12 @@
     "connection.request_rejected": "The provider rejected the request. Check that this model is available to your account.",
     "connection.invalid_output": "The provider returned an unexpected test response.",
     "connection.configuration": "The selected model or provider configuration is unavailable.",
+    "lean_setup.invalid": "Invalid Lean setup request. Try again.",
+    "lean_setup.busy": "Lean environment preparation is already running.",
+    "lean_setup.unsupported_platform": "Native Lean verification requires macOS or glibc Linux.",
+    "lean_setup.missing_toolchain": "Install Lean 4.19.0 via elan before downloading the Mathlib cache.",
+    "lean_setup.prepare_failed": "Could not prepare the pinned Lean project directory.",
+    "lean_setup.unavailable": "Could not inspect or prepare the Lean environment right now.",
     "intake.release_stale": "The preview has changed or expired. Preview the latest content before sending.",
     "intake.identity_required": "Bind the workspace to your local researcher before sending a public excerpt.",
     "request.invalid": "Check the review decision and reason.",
@@ -1870,8 +1876,13 @@
     "noMatches": "No matching settings.",
     "groups": {
       "personal": "Personal",
+      "verification": "Verification",
       "about": "About",
       "advanced": "Advanced"
+    },
+    "leanSetup": {
+      "title": "Lean verification environment",
+      "note": "Check or prepare the pinned Lean 4.19.0 project and optional Mathlib cache on demand. Non-Lean projects do not download anything automatically."
     },
     "updates": {
       "title": "Updates",
@@ -2508,6 +2519,72 @@
       "refuted_obligation": "An obligation was refuted",
       "route_refuted": "Route refuted",
       "needs_recheck": "Needs recheck"
+    }
+  },
+  "leanSetup": {
+    "check": "Check Lean environment",
+    "recheck": "Re-check Lean environment",
+    "checking": "Checking Lean environment…",
+    "prepare": "Prepare Lean environment",
+    "fetchMathlib": "Download Mathlib cache",
+    "preparing": "Preparing Lean environment…",
+    "idleHint": "Run an on-demand check when this project uses Lean verification.",
+    "rawLog": "Raw compiler log",
+    "states": {
+      "ready": {
+        "title": "Lean 4.19.0 and Mathlib are ready",
+        "detail": "Pinned toolchain {{toolchain}} and the Mathlib cache are ready for verification."
+      },
+      "needs_prepare": {
+        "title": "Workspace Lean project not prepared yet",
+        "detail": "Toolchain {{toolchain}} is installed. Prepare the pinned project files to run Lean checks."
+      },
+      "missing_mathlib": {
+        "title": "Lean Core ready · Mathlib cache not downloaded",
+        "detail": "Pinned project files and {{toolchain}} are ready. Download the Mathlib cache if your proofs import Mathlib."
+      },
+      "missing_toolchain": {
+        "title": "Lean 4.19.0 toolchain not found",
+        "detail": "Install elan and the pinned toolchain {{toolchain}} before running local Lean checks."
+      },
+      "unsupported_platform": {
+        "title": "Native Lean checks are unavailable on this platform",
+        "detail": "Native Lean verification requires macOS or a glibc-based Linux machine."
+      }
+    },
+    "errors": {
+      "missing_toolchain": {
+        "summary": "Lean 4.19.0 or Lake is not installed on PATH.",
+        "hint": "Install elan and run `elan toolchain install leanprover/lean4:v4.19.0`, then re-check."
+      },
+      "timeout": {
+        "summary": "Lean or Lake timed out before finishing.",
+        "hint": "Retry the check, or simplify large proof steps to stay within the heartbeat budget."
+      },
+      "missing_import": {
+        "summary": "A required Lean or Mathlib module is missing or not built yet.",
+        "hint": "Prepare the Lean environment and download the Mathlib cache in Settings → Verification."
+      },
+      "unknown_identifier": {
+        "summary": "Lean could not find a referenced lemma or symbol.",
+        "hint": "Check the spelling, namespace, or missing imports for this identifier."
+      },
+      "type_mismatch": {
+        "summary": "A proof term does not match the expected type.",
+        "hint": "Compare the expected goal type with the term type and adjust coercions or arguments."
+      },
+      "unsolved_goals": {
+        "summary": "The proof still has unsolved goals or uses sorry.",
+        "hint": "Complete all remaining proof obligations before re-verifying."
+      },
+      "syntax_error": {
+        "summary": "Lean could not parse the syntax of the proof or statement.",
+        "hint": "Check brackets, indentation, and Lean 4 keywords near the reported line."
+      },
+      "unknown": {
+        "summary": "Lean reported a verification or setup error.",
+        "hint": "Inspect the raw compiler log below for exact line details."
+      }
     }
   }
 }
