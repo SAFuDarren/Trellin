@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.213
+
+- Add Gemini API, DeepSeek API, OpenAI-compatible, and Anthropic-compatible custom `base_url` model connections with HTTPS/loopback validation, Keychain-only secret storage, backward-compatible SQLite `base_url` migration, and Workbench Connections UI support.
+
 ## 1.0.212
 
 - Add a shared collapsed `TechnicalDetails` component (`en`/`zh-CN`) and move raw SHA-256 digests, UUIDs, and generation/revision metadata into collapsed technical details across Squad approvals/timelines, Agent tasks, Goal review, and the Foundation inspector without reducing auditability.
