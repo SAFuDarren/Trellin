@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Serve the built React workbench with fixed API data for end-to-end tests and visual checks.
+"""Serve the built React workbench with synthetic API data for end-to-end tests and visual checks.
 
 Usage: python tests/fixtures/workbench_fixture.py [--port 4174], then open /#session=fixture
 
@@ -10,6 +10,7 @@ and synthetic update and map settings are kept in memory. No database, credentia
 
 import argparse
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,7 +24,9 @@ H1 = "33333333-3333-4333-8333-333333333333"
 LIB = "44444444-4444-4444-8444-444444444444"
 ROUTE = "55555555-5555-4555-8555-555555555555"
 EVID = "66666666-6666-4666-8666-666666666666"
-NOW = datetime.now(timezone.utc)
+# Visual snapshots freeze the read-only fixture data while parity tests keep relative dates current.
+FIXTURE_TIME = os.environ.get("WORKBENCH_FIXTURE_TIME")
+NOW = datetime.fromisoformat(FIXTURE_TIME) if FIXTURE_TIME else datetime.now(timezone.utc)
 CLAIM = "11111111-1111-4111-8111-111111111111"
 STATEMENT = "22222222-2222-4222-8222-222222222222"
 H1 = "33333333-3333-4333-8333-333333333333"
