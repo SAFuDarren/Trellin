@@ -16,7 +16,7 @@ from research_multiplier.storage.managed_workspaces import (
     publish_metadata, read_metadata, stored_absolute_path, uuid_text, workspace_marker, workspace_registration,
 )
 from research_multiplier.storage.project_archive import _fingerprint
-from research_multiplier.workflows import desktop_intake_confirm as intake_confirm, desktop_references, source_worktree
+from research_multiplier.workflows import desktop_intake_confirm as intake_confirm, desktop_references, source_run_directory, source_worktree
 from research_multiplier.workflows.desktop_source import check_references, source_identity, source_status
 from research_multiplier.workflows.desktop_workspace import WorkspaceCreationError, create_workspace, inspect_folder
 
@@ -891,6 +891,14 @@ class Library:
         with self._lease_linked_source(identifier) as (_, project_id, binding):
             status = source_status(binding["source_root"], binding["source_identity"])
             return _source_reply(project_id, binding, status)
+
+    def describe_run_directory(self, project_id, mode, revision, files):
+        with self._lease_linked_source(project_id) as (_, _, binding):
+            return source_run_directory.describe(binding, mode, revision, files)
+
+    def use_run_directory(self, project_id, run, directory, files, previous, **output):
+        with self._lease_linked_source(project_id) as (_, project_id, binding):
+            return source_run_directory.use(self.anchor, project_id, run, binding, directory, files, previous, **output)
 
     def list_worktrees(self, project_id):
         with self._lease_linked_source(project_id) as (_, project_id, binding):
