@@ -30,6 +30,7 @@ _RUN_SECONDS = 85
 _LEASE_SECONDS = 105
 _OUTPUT_TOKENS = 4200
 _EXECUTION_VERSION = 1
+_SQUAD_ORIGIN_BATCH = 100
 _FIELDS = {"task_id", "agent_id", "mode", "title", "instructions", "criteria"}
 _OPTIONAL = {"checkout", "revision", "files", "predecessor_id"}
 _PROMPTS = {
@@ -226,6 +227,32 @@ def task_detail(store, task_id):
     if not task:
         raise AgentWorkError("missing")
     return {"task": _present(task, detail=True)}
+
+
+def _add_squad_origins(store, tasks):
+    if not tasks or not _query(store, "human", """
+        SELECT to_regprocedure('rm.read_agent_work_squad_origins(uuid[])') IS NOT NULL AS result
+    """):
+        return
+    for start in range(0, len(tasks), _SQUAD_ORIGIN_BATCH):
+        batch = tasks[start:start + _SQUAD_ORIGIN_BATCH]
+        origins = _query(store, "human", "SELECT rm.read_agent_work_squad_origins(%s::uuid[]) AS result",
+                         [task["id"] for task in batch])
+        for task in batch:
+            if task["id"] in origins:
+                task["squad_run"] = origins[task["id"]]
+
+
+def private_list_tasks(store):
+    result = list_tasks(store)
+    _add_squad_origins(store, result["tasks"])
+    return result
+
+
+def private_task_detail(store, task_id):
+    result = task_detail(store, task_id)
+    _add_squad_origins(store, [result["task"]])
+    return result
 
 
 def record_review(store, document):

@@ -673,6 +673,8 @@ def test_versioned_agent_work_matches_legacy_without_waking_worker(agent_work_po
     def query(role, statement):
         assert role == "human"
         sql_reads.append(statement)
+        if "rm.read_agent_work_squad_origins(uuid[])" in statement:
+            return [{"result": False}]
         if "to_regprocedure" in statement:
             return [{"installed": installed}]
         assert installed and "SELECT rm.list_agent_work()" in statement
@@ -701,6 +703,7 @@ def test_versioned_agent_work_matches_legacy_without_waking_worker(agent_work_po
     assert record.pop("duration_ms") >= 0
     assert record == {"route": template, "status": 200, "request_id": identifier}
 
+    assert not any("read_agent_work_squad_origins" in statement for statement in sql_reads)
     previous, legacy = request(server, "GET", "/api/agent-work")
     assert previous.status == 200
     assert len(wakeups) == int(installed and not archived)
@@ -1088,6 +1091,8 @@ def test_versioned_agent_work_detail_matches_authorized_legacy_read(agent_work_p
     def query(role, statement, *values):
         assert role == "human"
         reads.append(statement)
+        if "rm.read_agent_work_squad_origins(uuid[])" in statement:
+            return [{"result": False}]
         if "to_regprocedure" in statement:
             return [{"installed": case != "older_schema"}]
         assert case != "older_schema"
@@ -1112,6 +1117,7 @@ def test_versioned_agent_work_detail_matches_authorized_legacy_read(agent_work_p
     record = json.loads(capsys.readouterr().err)
     assert record.pop("duration_ms") >= 0
     assert record == {"route": template, "status": status, "request_id": identifier}
+    assert not any("read_agent_work_squad_origins" in statement for statement in reads)
     if case == "found":
         _agent_work_response_schema(template).validate(result)
         legacy, content = request(server, "GET", f"/api/agent-work?task={task_id}")
