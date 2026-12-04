@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.228
+
+- Manage separate Git worktrees for linked project folders from Trellin’s File menu, with safe cleanup.
+
 ## 1.0.227
 
 - New Project in the macOS app can start from a folder, a PDF paper or a blank project. Researchers can preview selected source text, edit a local draft and choose which map items and relations to keep before creating the project.
