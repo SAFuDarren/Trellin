@@ -18,7 +18,166 @@ struct WorkbenchProcessTests {
         releaseNotesLinks()
         try statusScreens()
         try reviewedPatchExport()
-        print("15 Trellin native boundary checks passed.")
+        try nativeIntake()
+        print("16 Trellin native boundary checks passed.")
+    }
+
+    private final class IntakeFixture {
+        var commands = [IntakeCommand]()
+        var completions = [(IntakeReply?) -> Void]()
+        var destinations = [WorkbenchLaunch?]()
+        var cancellations = 0
+        lazy var session = ProjectIntakeSession(run: { command, callback in
+            self.commands.append(command)
+            self.completions.append(callback)
+            return { self.cancellations += 1 }
+        }, finish: { self.destinations.append($0) })
+
+        func reply(_ action: IntakeCommand.Action, _ fields: [String: Any]) throws {
+            precondition(commands.last?.action == action)
+            let envelope = ["version": 1, "status": "ready"] as [String: Any]
+            let bytes = try JSONSerialization.data(withJSONObject: envelope.merging(fields) { _, new in new })
+            completions.last!(try JSONDecoder().decode(IntakeReply.self, from: bytes))
+        }
+
+        func body() throws -> [String: Any] {
+            try JSONSerialization.jsonObject(with: commands.last!.body!) as! [String: Any]
+        }
+    }
+
+    private static func nativeIntake() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("trellin-intake-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let root = dir.resolvingSymlinksInPath()
+        let identity: [String: Any] = ["inode": 43, "device": 1, "birth_time_ns": NSNull()]
+        let selection: [String: Any] = ["root": root.path, "workspace": NSNull(), "identity": identity]
+        let project: [String: Any] = ["id": UUID().uuidString, "name": "Synthetic project", "path": root.path]
+        let pdf = root.appendingPathComponent("paper.pdf")
+        let f = IntakeFixture(), s = f.session
+        s.choose(.paper, url: pdf)
+        try f.reply(.inspect, ["selection": selection])
+        precondition(f.commands.map(\.action) == [.inspect, .preview])
+        let request = try f.body()
+        precondition(request["references"] as? [[String: String]] == [["path": "paper.pdf"]])
+        precondition((request["identity"] as? [String: Any])?["birth_time_ns"] is NSNull)
+        let sha = String(repeating: "a", count: 64)
+        let pin = ["path": "paper.pdf", "sha256": sha]
+        let source = ["path": "paper.pdf", "sha256": sha, "page_count": 3, "pages_included_through": 2] as [String: Any]
+        let file = source.merging(["status": "available", "pages": [["page": 2, "text": "Synthetic wording"]]]) { a, _ in a }
+        try f.reply(.preview, ["files": [file]])
+        try f.reply(.models, ["models": ["fixture-local"]])
+        precondition(s.stage == .preview && f.commands.last?.action == .models)
+        s.generate()
+        let outgoing = try f.body()
+        precondition(outgoing["references"] as? [[String: String]] == [pin] && outgoing["model"] as? String == "fixture-local")
+        let origin = ["path": "paper.pdf", "sha256": sha, "page": 2, "quote": "wording"] as [String: Any]
+        let items = ["i1", "i2"].map { ["id": $0, "kind": "definition", "label": "Original", "source": origin] as [String: Any] }
+        let links = [["from": "i2", "to": "i1", "kind": "suggested_dependency"]]
+        try f.reply(.draft, ["draft": ["title": "Initial", "question": "Initial?", "sources": [source],
+                                        "items": items, "links": links] as [String: Any]])
+        s.title = "Edited"; s.question = "Edited question?"; s.items[0].label = "Edited definition"
+        s.keepItem("i2", false)
+        precondition(s.keptLinks.isEmpty)
+        s.confirm()
+        let frozen = f.commands.last!.body!
+        let confirmed = try f.body()
+        let draft = confirmed["draft"] as! [String: Any]
+        precondition(confirmed["mode"] as? String == "paper" && UUID(uuidString: confirmed["operation_id"] as! String) != nil)
+        precondition(draft["title"] as? String == "Edited" && draft["question"] as? String == "Edited question?")
+        precondition((draft["items"] as! [[String: Any]]).first?["label"] as? String == "Edited definition")
+        precondition((draft["links"] as! [Any]).isEmpty && (draft["items"] as! [Any]).count == 1)
+        let delayed = f.completions.last!
+        s.cancel(); s.confirm()
+        precondition(f.destinations.isEmpty && s.busy && f.commands.filter { $0.action == .confirm }.count == 1)
+        delayed(nil)
+        precondition(s.notice == "intake.confirmFailed" && f.destinations.isEmpty)
+        s.confirm()
+        precondition(f.commands.last?.body == frozen)
+        delayed(nil)
+        precondition(s.busy)
+        try f.reply(.confirm, ["project": project])
+        precondition(f.destinations.count == 1 && f.destinations[0]?.projectId?.uuidString == project["id"] as? String)
+
+        let linked = IntakeFixture()
+        linked.session.choose(.folder, url: root)
+        try linked.reply(.inspect, ["selection": selection])
+        try linked.reply(.candidates, ["project": project, "candidates": [], "truncated": false])
+        precondition(linked.session.stage == .existing && linked.destinations.isEmpty)
+        linked.session.reopen()
+        precondition(linked.destinations.count == 1 && linked.commands.count == 2)
+
+        let folder = IntakeFixture()
+        folder.session.choose(.folder, url: root)
+        try folder.reply(.inspect, ["selection": selection])
+        folder.completions.last!(nil) // Earlier backend without suggestions still supports explicit selection.
+        precondition(folder.session.notice == "intake.more")
+        folder.session.add([root.deletingLastPathComponent().appendingPathComponent("outside.md")])
+        precondition(folder.session.checked.isEmpty)
+        folder.session.add([root.appendingPathComponent("selected.md")])
+        folder.session.preview()
+        let selected = try folder.body()
+        precondition(selected["references"] as? [[String: String]] == [["path": "selected.md"]])
+        try folder.reply(.preview, ["status": "error", "code": "intake-changed"])
+        precondition(folder.session.stage == .stale && folder.destinations.isEmpty)
+        folder.session.restart()
+        folder.session.choose(.folder, url: root)
+        folder.session.cancel()
+        try folder.reply(.inspect, ["selection": selection])
+        precondition(!folder.session.active && folder.cancellations == 1 && folder.destinations.count == 1)
+        precondition(folder.commands.last?.action == .inspect)
+
+        let staleConfirm = IntakeFixture()
+        staleConfirm.session.choose(.folder, url: root)
+        try staleConfirm.reply(.inspect, ["selection": selection])
+        try staleConfirm.reply(.candidates, ["candidates": [["path": "paper.pdf"]], "truncated": false])
+        precondition(staleConfirm.session.checked.isEmpty)
+        staleConfirm.session.check("paper.pdf", keep: true)
+        staleConfirm.session.preview()
+        try staleConfirm.reply(.preview, ["files": [file]])
+        try staleConfirm.reply(.models, ["models": ["fixture-local"]])
+        staleConfirm.session.generate()
+        try staleConfirm.reply(.draft, ["draft": ["title": "Fixture", "question": "First?", "sources": [source],
+                                                  "items": items, "links": links] as [String: Any]])
+        staleConfirm.session.confirm()
+        let folderRequest = try staleConfirm.body()
+        precondition(folderRequest["mode"] as? String == "folder")
+        try staleConfirm.reply(.confirm, ["status": "error", "code": "intake-changed"])
+        precondition(staleConfirm.session.stage == .stale && staleConfirm.destinations.isEmpty)
+        let beforeRetry = staleConfirm.commands.count
+        staleConfirm.session.confirm()
+        precondition(staleConfirm.commands.count == beforeRetry)
+        staleConfirm.session.restart()
+        precondition(staleConfirm.session.stage == .choose && staleConfirm.session.frozen == nil)
+
+        let manual = IntakeFixture()
+        manual.session.choose(.folder, url: root)
+        try manual.reply(.inspect, ["selection": selection])
+        try manual.reply(.candidates, ["candidates": [["path": "paper.pdf"]], "truncated": false])
+        manual.session.check("paper.pdf", keep: true)
+        manual.session.preview()
+        try manual.reply(.preview, ["files": [file]])
+        try manual.reply(.models, ["models": []])
+        precondition(manual.session.notice == "intake.noModel")
+        manual.session.manual()
+        precondition(manual.destinations.isEmpty)
+        try manual.reply(.inspect, ["selection": selection])
+        precondition(manual.destinations.count == 1 && manual.destinations[0]?.arguments == WorkbenchLaunch.select(root).arguments)
+
+        let unavailable = IntakeFixture()
+        unavailable.session.choose(.paper, url: pdf)
+        try unavailable.reply(.inspect, ["selection": selection])
+        try unavailable.reply(.preview, ["files": [["path": "paper.pdf", "status": "pdf_no_text"]]])
+        precondition(unavailable.commands.last?.action == .preview && unavailable.session.models.isEmpty)
+        unavailable.session.manual()
+        precondition(unavailable.session.stage == .blank && unavailable.destinations.isEmpty)
+
+        precondition(!LauncherCommandLifetime().allowsForcedStop && !IntakeCommand(.confirm).allowsForcedStop)
+        precondition(IntakeCommand(.draft).allowsForcedStop)
+        let line = Data("{\"version\":1}\n".utf8)
+        let echo = StorageProcess.exchange(runtime: URL(fileURLWithPath: "/bin/cat"), arguments: [],
+                                           body: line, timeout: 3, lifetime: LauncherCommandLifetime())
+        precondition(echo?.0 == line.dropLast() && echo?.1 == 0)
     }
 
     private static func reviewedPatchExport() throws {
