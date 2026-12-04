@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.221
+
+- Record issue and Agent claim completion through the owner merge command, with safe retries after a successful merge.
+
 ## 1.0.220
 
 - Show outcomes, file names and available actions first in Results, Review and Work publication. Keep exact verification details collapsed.
