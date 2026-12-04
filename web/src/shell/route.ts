@@ -43,6 +43,10 @@ export function href(section: Section, sub = ""): string {
   return "#" + section + (sub ? "/" + encodeURIComponent(sub) : "");
 }
 
+export function squadRunHref(id: string): string {
+  return `#agent-work/research-issues/run/${encodeURIComponent(id)}`;
+}
+
 export function parseEvidenceResultId(sub: string): string | null {
   const prefix = `${EVIDENCE_RESULTS_PATH}/`;
   if (!sub.startsWith(prefix)) return null;

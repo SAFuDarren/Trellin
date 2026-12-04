@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
   AGENT_WORK_MODES,
+  agentWorkDisplayStatus,
+  canManageAgentWork,
   useAgentWork,
   useAgentWorkActions,
   useAgentWorkTask,
@@ -32,7 +34,7 @@ import {
   type WorkLayout,
 } from "../components/WorkDisplay";
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
-import { href } from "../shell/route";
+import { href, squadRunHref } from "../shell/route";
 import { desktopProjectUpgrade } from "../workbench/desktop";
 import { harnessName, timeText } from "../workbench/text";
 import { ResearchIssuesPage } from "./ResearchIssuesPage";
@@ -41,11 +43,12 @@ import "../styles/agent-work.css";
 
 const TASK_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-const BOARD_STATES: Record<AgentWorkStatus, Parameters<typeof WorkStatusColumn>[0]["tone"]> = {
+const BOARD_STATES: Record<AgentWorkStatus | "deliveryRecorded", Parameters<typeof WorkStatusColumn>[0]["tone"]> = {
   queued: "none",
   running: "live",
   blocked: "bad",
   delivered: "warn",
+  deliveryRecorded: "ok",
   accepted: "ok",
   returned: "bad",
   failed: "bad",
@@ -53,7 +56,7 @@ const BOARD_STATES: Record<AgentWorkStatus, Parameters<typeof WorkStatusColumn>[
 };
 const agentWorkHref = (path = "") => href("agent-work", path);
 const eligibleInput = (task: AgentWorkSummary) =>
-  task.delivery_sha256 && ["delivered", "accepted"].includes(task.status);
+  canManageAgentWork(task) && task.delivery_sha256 && ["delivered", "accepted"].includes(task.status);
 function workError(t: TFunction, error: unknown, fallback: string) {
   const code = error instanceof ApiError ? (error.code ?? error.message) : typeof error === "string" ? error : "";
   const key = code.startsWith("connection.") ? `errors.${code}` : `agentWork.errors.${code.split(".").at(-1)}`;
@@ -73,7 +76,7 @@ function AgentTasksPage({ session, sub, activity }: { session: string; sub: stri
   const work = useAgentWork(session);
   const tasks = work.data?.tasks ?? [];
   const [path, target, id] = sub.split("/");
-  const waiting = tasks.filter((task) => task.status === "delivered");
+  const waiting = tasks.filter((task) => task.status === "delivered" && canManageAgentWork(task));
   const filtered = path === "waiting";
   const showingActivity = path === "activity";
   const creating = path === "new";
@@ -207,17 +210,18 @@ function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; la
       {timeText(i18n.language, task.updated_at, true)}
     </time>
   );
-  const taskState = (status: AgentWorkStatus) => t(`agentWork.status.${status}`, { defaultValue: status });
+  const taskState = (status: AgentWorkStatus | "deliveryRecorded") =>
+    t(`agentWork.status.${status}`, { defaultValue: status });
   const taskMode = (task: AgentWorkSummary) => t(`agentWork.mode.${task.mode}`);
 
   if (layout === "board") {
-    const statuses = new Set([...Object.keys(BOARD_STATES), ...tasks.map((task) => task.status)]);
+    const statuses = new Set([...Object.keys(BOARD_STATES), ...tasks.map(agentWorkDisplayStatus)]);
     return (
       <div className="board work-display-board" aria-label={label}>
         {[...statuses].map((status) => {
-          const rows = tasks.filter((task) => task.status === status);
+          const rows = tasks.filter((task) => agentWorkDisplayStatus(task) === status);
           if (!rows.length) return null;
-          const state = rows[0]!.status;
+          const state = agentWorkDisplayStatus(rows[0]!);
           return (
             <WorkStatusColumn
               key={state}
@@ -265,7 +269,7 @@ function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; la
                   {task.title}
                 </a>
               </th>
-              <td>{taskState(task.status)}</td>
+              <td>{taskState(agentWorkDisplayStatus(task))}</td>
               <td>{task.agent_name}</td>
               <td>{taskMode(task)}</td>
               <td>{taskDate(task)}</td>
@@ -285,7 +289,7 @@ function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; la
               {checkbox(task)}
               <a className="work-selection-row-content" href={agentWorkHref(task.id)}>
                 <strong>{task.title}</strong>
-                <span>{taskState(task.status)}</span>
+                <span>{taskState(agentWorkDisplayStatus(task))}</span>
                 <span className="agent-work-secondary">
                   {task.agent_name} · {taskMode(task)}
                 </span>
@@ -731,6 +735,7 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
   const task = result.data;
   if (!task) return <Empty>{t("agentWork.errors.loadTask")}</Empty>;
   const inputTitle = tasks.find((entry) => entry.id === task.predecessor_id)?.title;
+  const canManage = canManageAgentWork(task);
   const canHandoff = task.delivery && task.mode !== "review" && eligibleInput(task);
   return (
     <div className="page-body agent-work-body">
@@ -752,7 +757,12 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
             {task.title}
           </h3>
         </nav>
-        <p role="status">{t(`agentWork.status.${task.status}`)}</p>
+        <p role="status">{t(`agentWork.status.${agentWorkDisplayStatus(task)}`)}</p>
+        {task.squad_run && (
+          <a className="button" href={squadRunHref(task.squad_run.run_id)}>
+            {t("squadRun.openRun")}
+          </a>
+        )}
       </header>
       <dl className="facts">
         <dt>{t("agentWork.agent")}</dt>
@@ -801,7 +811,9 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
           {workError(t, task.error, "run")}
         </p>
       )}
-      {(task.status === "failed" || task.status === "interrupted") && <AgentWorkRetry session={session} task={task} />}
+      {canManage && (task.status === "failed" || task.status === "interrupted") && (
+        <AgentWorkRetry session={session} task={task} />
+      )}
       {task.instructions && (
         <section className="agent-work-section">
           <h4>{t("agentWork.instructions")}</h4>
@@ -861,7 +873,7 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
           </dl>
         </section>
       )}
-      {task.status === "delivered" && task.delivery && task.delivery_sha256 && (
+      {canManage && task.status === "delivered" && task.delivery && task.delivery_sha256 && (
         <AgentWorkReview key={task.delivery_sha256} session={session} task={task} digest={task.delivery_sha256} />
       )}
     </div>

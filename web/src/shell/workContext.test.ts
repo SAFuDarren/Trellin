@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { AgentWorkSummary } from "../api/agentWork";
+import { reviewItemHref } from "./reviewItems";
 import type { ActivityRow } from "./workspaceActivity";
 import { resolveWaiting, shownWaiting, stepTarget, waitingItems, waitingKind, waitingKindCounts } from "./workContext";
 
@@ -28,8 +30,14 @@ function review(id: string, state: "review" | "attention", minute: number): Acti
 function job(id: string, state: string, minute: number): ActivityRow {
   return { id, source: "job", state: "attention", time: at(minute), job: { id, state } } as unknown as ActivityRow;
 }
-function work(id: string, status: string, minute: number): ActivityRow {
-  return { id, source: "work", state: "review", time: at(minute), task: { id, status } } as unknown as ActivityRow;
+function work(id: string, status: string, minute: number, extra: Partial<AgentWorkSummary> = {}): ActivityRow {
+  return {
+    id,
+    source: "work",
+    state: "review",
+    time: at(minute),
+    task: { id, status, ...extra },
+  } as unknown as ActivityRow;
 }
 
 describe("waiting items", () => {
@@ -41,6 +49,23 @@ describe("waiting items", () => {
     expect(waitingKind(work("e", "delivered", 1))).toBe("delivery");
     expect(waitingKind(work("f", "blocked", 1))).toBe("failed");
     expect(waitingKind(work("g", "accepted", 1))).toBeNull();
+  });
+
+  it("keeps only the decision for a managed run and retains manual review", () => {
+    const id = "49849849-0000-4000-8000-000000000001";
+    const squad_run = { run_id: id, stage: "execute" } as const;
+    const decision = { kind: "review_squad_run", item_id: id };
+    const blocked = review("blocker", "review", 6) as Extract<ActivityRow, { source: "review" }>;
+    blocked.item = { ...blocked.item, ...decision };
+    const rows = [
+      work("managed-result", "delivered", 5, { squad_run }),
+      work("managed-failure", "failed", 4, { squad_run }),
+      work("archived-result", "delivered", 3, { archived_workspace_id: id }),
+      work("manual", "delivered", 2),
+      blocked,
+    ];
+    expect(waitingItems(rows).map(({ id }) => id)).toEqual(["blocker", "manual"]);
+    expect(reviewItemHref(decision)).toBe(`#agent-work/research-issues/run/${id}`);
   });
 
   it("calls a scope, statement or source to confirm a confirmation, not a question (#340)", () => {
