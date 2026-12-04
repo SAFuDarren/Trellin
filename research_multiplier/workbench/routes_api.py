@@ -165,7 +165,7 @@ def _get_system_or_team(handler, route):
         return {"agents": handler.server.team_agents.list()}
     if path == AGENT_WORK_ROUTE:
         if route.query:
-            return handler.server.read(workbench_agent_work.task_detail, *uuid_parameters(route.query, "task"))
+            return handler.server.read(workbench_agent_work.private_task_detail, *uuid_parameters(route.query, "task"))
         return handler.server.agent_work_tasks()
     if path == "/api/conversations":
         claim = uuid_parameters(route.query, "claim_id")[0] if route.query else None
