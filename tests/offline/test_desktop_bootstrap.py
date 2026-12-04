@@ -4,7 +4,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import HTTPConnection
-from io import BytesIO, StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 import json
 import os
 from pathlib import Path
@@ -28,6 +28,21 @@ from tests.offline.test_workspace_events import EventStore
 
 
 pytestmark = pytest.mark.offline
+
+
+@pytest.mark.parametrize("payload", [
+    b'{"root":"/fixture"}', b'{"root":"/fixture","identity":null}',
+    b'{"root":"/fixture","identity":{},"identity":{}}',
+    b'{"root":"/fixture","identity":{},"references":[]}', b'{"root":"x","identity":{}}',
+    b'[]', b' ' * (64 * 1024 + 1),
+])
+def test_intake_candidates_rejects_invalid_launcher_request_before_access(monkeypatch, capsys, payload):
+    monkeypatch.setattr(sys, "argv", ["desktop", "--intake-candidates"])
+    monkeypatch.setattr(sys, "stdin", TextIOWrapper(BytesIO(payload)))
+    monkeypatch.setattr(desktop_source, "_source_directory", lambda *_: pytest.fail("source traversal"))
+    monkeypatch.setattr(desktop, "Library", lambda: pytest.fail("library access"))
+    assert desktop.main() == 2
+    assert json.loads(capsys.readouterr().out) == {"version": 1, "status": "error", "code": "storage-invalid"}
 
 
 def _startup(workspace):
@@ -247,6 +262,25 @@ def _desktop_http_session(project):
             process.join(timeout=5)
     assert not process.is_alive(), "Trellin did not stop after native launcher disconnect."
     assert completed == [0]
+
+
+def test_intake_candidates_offer_the_already_linked_project(monkeypatch, capsys, observation_library, tmp_path):
+    source = tmp_path / "linked research"
+    source.mkdir()
+    original = source / "paper.md"
+    original.write_bytes(b"Fixture excerpt")
+    workspace = observation_library.open_folder(source)
+    chosen = desktop.desktop_intake.inspect(str(source))
+    assert chosen.pop("workspace") is None
+    monkeypatch.setattr(sys, "argv", ["desktop", "--intake-candidates"])
+    monkeypatch.setattr(sys, "stdin", TextIOWrapper(BytesIO(json.dumps(chosen).encode())))
+    monkeypatch.setattr(desktop.desktop_intake, "_candidate_listing", lambda *_: pytest.fail("source listing"))
+    assert desktop.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert (result["status"], result["candidates"], result["truncated"]) == ("ready", [], False)
+    assert result["project"]["id"] == str(paths.workspace_id(workspace))
+    assert result["project"]["path"] == str(workspace)
+    assert original.read_bytes() == b"Fixture excerpt"
 
 
 def test_linked_project_is_remembered_before_observer_reads_library(monkeypatch, observation_library, tmp_path):
