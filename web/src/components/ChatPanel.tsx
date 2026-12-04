@@ -11,6 +11,7 @@ import { Picker } from "./FloatingControls";
 import { FeedEntry } from "./FeedEntry";
 import { Spin } from "./Icons";
 import { ProofNoteOffer } from "./ProofNoteOffer";
+import { PinProofNote, type PinNoteControls } from "./ProofNotePins";
 import { workspaceId } from "../api/workspaceEvents";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
 
@@ -63,6 +64,8 @@ export function ProofActivity({
   onAllNodes,
   onSelect,
   onSent,
+  pinControls,
+  onDraftChanged,
 }: {
   session: string;
   workspace?: string;
@@ -78,6 +81,8 @@ export function ProofActivity({
   onAllNodes: () => void;
   onSelect: (id: string) => void;
   onSent: () => void;
+  pinControls?: PinNoteControls;
+  onDraftChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const feed = useRef<HTMLOListElement>(null);
@@ -185,6 +190,8 @@ export function ProofActivity({
             nearBottom.current = true;
           }}
           onSent={onSent}
+          pinControls={pinControls}
+          onDraftChanged={onDraftChanged}
         />
       </div>
     </section>
@@ -203,6 +210,8 @@ function Composer({
   activityError,
   onQueue,
   onSent,
+  pinControls,
+  onDraftChanged,
 }: {
   session: string;
   workspace?: string;
@@ -215,6 +224,8 @@ function Composer({
   activityError: string;
   onQueue: () => void;
   onSent: () => void;
+  pinControls?: PinNoteControls;
+  onDraftChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const composerKeyboard = useComposerKeyboard();
@@ -339,6 +350,7 @@ function Composer({
       }
       draft.saved = saved;
       draft.discarded = discard;
+      onDraftChanged?.();
     } catch (error) {
       draft.draftError = isDraftConflict(error) ? "conflict" : discard ? "discardFailed" : "saveFailed";
     } finally {
@@ -388,6 +400,7 @@ function Composer({
         // When another window changed the draft, reload it instead of showing a stale saved receipt.
         draft.saved = reply.draft_consumed ? null : undefined;
         draft.draftError = undefined;
+        onDraftChanged?.();
       }
       draft.text = draft.saved?.text ?? "";
       draft.discarded = undefined;
@@ -565,6 +578,21 @@ function Composer({
   return (
     <>
       {guidanceForm}
+      {pinControls &&
+        workspaceId(workspace) &&
+        claimId &&
+        nodeId &&
+        matchesSaved &&
+        draft?.saved &&
+        canWriteDraft &&
+        !activityError && (
+          <PinProofNote
+            key={JSON.stringify(["pin", key, draft.saved.revision])}
+            pin={{ claim_id: claimId, node_id: nodeId, revision: draft.saved.revision }}
+            controls={pinControls}
+            onReload={() => void loadDraft(true)}
+          />
+        )}
       {workspaceId(workspace) &&
         claimId &&
         nodeId &&

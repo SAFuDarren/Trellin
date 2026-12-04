@@ -2,6 +2,7 @@
 
 from http import HTTPStatus
 from typing import NamedTuple
+from urllib.parse import parse_qs
 
 from research_multiplier.workflows import (
     claim_references,
@@ -19,6 +20,7 @@ from research_multiplier.workflows import (
     workbench_premises,
     workbench_project_canvas,
     workbench_proof_drafts,
+    workbench_proof_note_pins,
     workbench_proof_tasks,
     workbench_results,
     workbench_sections,
@@ -50,6 +52,7 @@ from .errors import (
     PROJECT_WRITES,
     PROOF_DRAFT_DISCARD,
     PROOF_DRAFT_ROUTE,
+    PROOF_NOTE_PINS,
     SQUAD_RUNS_ROUTE,
     TEAM_AGENTS_ROUTE,
     TEAM_SQUADS_ROUTE,
@@ -234,6 +237,17 @@ def _get_research_or_review(handler, route):
         return handler.server.read(workbench_goal_review.detail, *uuid_parameters(route.query, "goal"))
     if path == INTAKE_REVIEW_ROUTE:
         return handler.server.read(workbench_intake.review_detail, *uuid_parameters(route.query, "intake"))
+    if path == PROOF_NOTE_PINS:
+        _no_query(route, "proof_note_pins.invalid")
+        return handler.server.read(workbench_proof_note_pins.snapshot)
+    if path == PROOF_NOTE_PINS + "/note":
+        try:
+            fields = parse_qs(route.query, strict_parsing=True, keep_blank_values=True, max_num_fields=3)
+        except ValueError:
+            raise BadRequest("proof_note_pins.invalid") from None
+        if any(len(values) != 1 for values in fields.values()):
+            raise BadRequest("proof_note_pins.invalid")
+        return handler.server.read(workbench_proof_note_pins.note, {key: values[0] for key, values in fields.items()})
     if path == PROOF_DRAFT_ROUTE:
         claim_id, node_id = proof_draft_query(route.query)
         return handler.server.read(workbench_proof_drafts.read, claim_id, node_id)
@@ -295,6 +309,8 @@ def _post_proof_or_review(handler):
         )
     if path == "/api/guidance":
         return handler.server.add_guidance(*parse_guidance_body(handler._body()))
+    if path == PROOF_NOTE_PINS:
+        return handler.server.read(workbench_proof_note_pins.apply, handler._body(4096))
     if path in {PROOF_DRAFT_ROUTE, PROOF_DRAFT_DISCARD}:
         return _proof_draft_write(handler)
     if path == "/api/library/preview":

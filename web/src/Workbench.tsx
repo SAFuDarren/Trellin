@@ -7,6 +7,7 @@ import type { TFunction } from "i18next";
 import { api, ApiError } from "./api/client";
 import type { ConversationAnchor } from "./api/conversations";
 import { useFallbackInterval } from "./api/liveUpdates";
+import { proofNotePinsKey, useProofNotePins, type ProofNotePinRef } from "./api/proofNotePins";
 import {
   sameResearchLink,
   useProjectCanvas,
@@ -21,6 +22,7 @@ import { GraphView } from "./components/GraphView";
 import { Chevron, WorkbenchIcon } from "./components/Icons";
 import type { FloatingGroup, FloatingOption } from "./components/FloatingControls";
 import { ProjectCanvas } from "./components/ProjectCanvas";
+import { ProofNotePins } from "./components/ProofNotePins";
 import { ProjectActions } from "./components/project/ProjectActions";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
@@ -39,7 +41,7 @@ import type { ClaimProgress } from "./workbench/claimProgress";
 import { desktopPosition, saveDesktopPosition, type DesktopPosition } from "./workbench/desktop";
 import { buildGraph, liveWork, type Graph, type View } from "./workbench/graph";
 import { nodeTitle } from "./workbench/text";
-import type { ActivitySnapshot, GraphNode, ImpactPreview } from "./workbench/types";
+import type { ActivitySnapshot, GraphNode, GraphSnapshot, ImpactPreview } from "./workbench/types";
 import { clampSize, useLayout } from "./workbench/useLayout";
 
 const ACTIVITY_MS = 4000;
@@ -58,7 +60,7 @@ function chatStarterScope(graph: Graph | null, node?: GraphNode): ConversationSt
 }
 
 export type Focus = { claimId: string; nodeId?: string; proof?: boolean; nonce: number };
-type Selection = { claimId: string; nodeId?: string; referenced?: boolean };
+type Selection = { claimId: string; nodeId?: string; referenced?: boolean; exact?: boolean };
 type MapReturn = { detailsOpen: boolean; selection: Selection | undefined };
 export type WorkbenchPosition = DesktopPosition & {
   view: View;
@@ -148,6 +150,14 @@ export function Workbench({
   const canvas = useProjectCanvas(session, true);
   const claims = useClaims(session);
   const atlas = useAtlas(session, mapAtlasOpen);
+  const notePins = useProofNotePins(session, workspace);
+  const pinControls = notePins.snapshot
+    ? { snapshot: notePins.snapshot, busy: notePins.busy, change: notePins.change }
+    : undefined;
+  const pinCounts = new Map<string, number>();
+  if (notePins.snapshot?.visible) {
+    for (const pin of notePins.snapshot.pins) pinCounts.set(pin.claim_id, (pinCounts.get(pin.claim_id) ?? 0) + 1);
+  }
 
   useEffect(() => {
     if (!claims.data || !pendingLaunch.current) return;
@@ -178,7 +188,8 @@ export function Workbench({
     graph?.nodes.get(`goal:${claimId}`) ??
     graph?.nodes.get(graph.order.find((id) => graph.nodes.get(id)?.kind === "goal") ?? "");
   const target = selection?.claimId === claimId ? selection?.nodeId : undefined;
-  const selected = target && graph?.nodes.has(target) ? target : (goal?.id ?? graph?.order[0] ?? null);
+  const selected =
+    target && graph?.nodes.has(target) ? target : selection?.exact ? null : (goal?.id ?? graph?.order[0] ?? null);
   const node = selected ? graph?.nodes.get(selected) : undefined;
   const proofPathNode = node && goal && node.id !== goal.id ? node : null;
   const starterScope = claimId ? chatStarterScope(graph, node) : "project";
@@ -345,16 +356,28 @@ export function Workbench({
     setSelection({ claimId, nodeId: id, referenced: selection?.referenced });
     if (next.kind === "hypothesis" && next.reference?.basis_version_id) setAssumption(id);
   };
-  const openReference = (id: string, nodeId: string | null) => {
+  const openReference = (id: string, nodeId: string | null, exact = false) => {
     if (nodeId) rememberMap();
     else beforeProof.current = null;
-    setSelection({ claimId: id, nodeId: nodeId ?? undefined, referenced: true });
+    setSelection({ claimId: id, nodeId: nodeId ?? undefined, referenced: true, exact });
     setDetailsOpen(true);
     setProofOpen(Boolean(nodeId));
     setView("proof");
     setAssumption(null);
     setRecordedGoal(null);
   };
+  async function openPinnedProofNode({ claim_id, node_id }: ProofNotePinRef, signal: AbortSignal) {
+    const current = await api<GraphSnapshot>(session, "/api/graph?" + new URLSearchParams({ claim: claim_id }), {
+      signal,
+    });
+    if (signal.aborted) return;
+    if (current.claim.id !== claim_id || !buildGraph(current).nodes.has(node_id)) {
+      throw new Error("proof_note_pin.missing_node");
+    }
+    queries.setQueryData(["graph", claim_id], current);
+    openReference(claim_id, node_id, true);
+    setActivityOpen(false);
+  }
   const handleContextClaim = (id: string | null) => {
     setContextClaim(id);
     if (id) inspectClaim(id, false);
@@ -399,7 +422,7 @@ export function Workbench({
     snapshot.error instanceof ApiError &&
     (snapshot.error.status === 404 || snapshot.error.status === 400)
   );
-  const shownNode = graph ? (selected && selected !== goal?.id ? selected : undefined) : target;
+  const shownNode = graph && !selection?.exact ? (selected && selected !== goal?.id ? selected : undefined) : target;
   const stateKey = workbenchSub(
     proofOpen && claimId && knownClaim
       ? { claimId, nodeId: shownNode && shownNode !== `goal:${claimId}` ? shownNode : undefined }
@@ -448,8 +471,10 @@ export function Workbench({
   }, [proofOpen, knownClaim]);
   const addressedNode = addressed?.nodeId;
   useEffect(() => {
-    if (graph && target && target === addressedNode && !graph.nodes.has(target)) setAddressNotice("missingNode");
-  }, [graph, target, addressedNode]);
+    if (graph && target && (target === addressedNode || selection?.exact) && !graph.nodes.has(target)) {
+      setAddressNotice("missingNode");
+    }
+  }, [graph, target, addressedNode, selection?.exact]);
   useEffect(() => {
     if (!proofOpen && !showReview) return;
     function escape(event: KeyboardEvent) {
@@ -783,9 +808,18 @@ export function Workbench({
                     {t("mapDrop.release")}
                   </p>
                 )}
+                {!proofOpen && pinControls && (
+                  <ProofNotePins
+                    key={JSON.stringify([session, workspace])}
+                    session={session}
+                    controls={pinControls}
+                    onViewNode={openPinnedProofNode}
+                  />
+                )}
                 <ProjectCanvas
                   session={session}
                   claims={mapClaims}
+                  pinCounts={pinCounts}
                   claimProgress={claimProgress}
                   status={workspaceState}
                   selected={mapSelection}
@@ -1006,6 +1040,10 @@ export function Workbench({
                   allNodes={allNodes}
                   onAllNodes={() => setAllNodes(!allNodes)}
                   onSelect={selectNode}
+                  pinControls={pinControls}
+                  onDraftChanged={() =>
+                    void queries.invalidateQueries({ queryKey: proofNotePinsKey(session, workspace) })
+                  }
                   onSent={() => void queries.invalidateQueries({ queryKey: ["activity", claimId] })}
                 />
               </details>
