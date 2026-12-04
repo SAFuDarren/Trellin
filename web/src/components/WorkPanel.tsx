@@ -67,16 +67,17 @@ function WaitingRow({
   const repeats = Boolean(detail?.toLocaleLowerCase().includes(kindLabel.toLocaleLowerCase()));
   const meta = [repeats ? null : kindLabel, detail, when].filter(Boolean).join(" · ");
   const open = work.peek?.kind === "waiting" && work.peek.id === item.id;
-  // #340: on the Review page a review item opens in the page, not as a second copy beside it.
+  const opensPage =
+    item.row.source === "review" && (item.row.item.kind === "review_squad_run" || currentRoute().section === "review");
   const handle = () => {
-    if (item.row.source === "review" && currentRoute().section === "review") {
+    if (opensPage) {
       work.setPeek(null);
       window.location.hash = url;
     } else work.setPeek({ kind: "waiting", id: item.id, index });
   };
   return (
     <li className="waiting-row" data-open={open}>
-      <button type="button" className="waiting-main" aria-haspopup="dialog" onClick={handle}>
+      <button type="button" className="waiting-main" aria-haspopup={opensPage ? undefined : "dialog"} onClick={handle}>
         <KindMark kind={item.kind} />
         <span className="waiting-text">
           <strong title={title}>{title}</strong>

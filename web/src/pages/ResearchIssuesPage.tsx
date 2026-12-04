@@ -15,13 +15,13 @@ import { workspaceId } from "../api/workspaceEvents";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { InputPins, OfferDirection, SquadRunApproval, squadRunError } from "../components/SquadRunApproval";
 import { SquadRunTimeline } from "../components/SquadRunTimeline";
+import { squadRunHref } from "../shell/route";
 import { timeText } from "../workbench/text";
 import "../styles/agent-work.css";
 import "../components/squad-runs.css";
 
 const BASE = "#agent-work/research-issues";
 const offerHref = (id: string) => `${BASE}/offer/${encodeURIComponent(id)}`;
-const runHref = (id: string) => `${BASE}/run/${encodeURIComponent(id)}`;
 
 function RunRead({ session, id }: { session: string; id: string }) {
   const { t } = useTranslation();
@@ -60,7 +60,7 @@ function OfferWork({ session, offer }: { session: string; offer: ResearchOffer }
   function approved(run: SquadRun) {
     queries.setQueryData(squadRunKey(session, run.id), run);
     void queries.invalidateQueries({ queryKey: offerRunsKey(session, offer.id) });
-    if (window.location.hash === offerHref(offer.id)) window.location.hash = runHref(run.id);
+    if (window.location.hash === offerHref(offer.id)) window.location.hash = squadRunHref(run.id);
   }
 
   return (
@@ -93,7 +93,7 @@ function OfferWork({ session, offer }: { session: string; offer: ResearchOffer }
             <p>{t("squadRun.errors.upgrade")}</p>
           ) : running ? (
             <div className="project-entry-buttons">
-              <a className="button primary" href={runHref(running.id)}>
+              <a className="button primary" href={squadRunHref(running.id)}>
                 {t("squadRun.openActive")}
               </a>
             </div>
@@ -106,7 +106,7 @@ function OfferWork({ session, offer }: { session: string; offer: ResearchOffer }
               <ul className="agent-work-list">
                 {runs.data.runs.map((run) => (
                   <li key={run.id}>
-                    <a href={runHref(run.id)}>
+                    <a href={squadRunHref(run.id)}>
                       <strong>{run.plan.squad.name}</strong>
                       <span>{t(`squadRun.states.${run.state}`)}</span>
                       <time dateTime={run.created_at}>{timeText(i18n.language, run.created_at, true)}</time>

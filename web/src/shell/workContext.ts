@@ -1,5 +1,6 @@
 // #326: what the Work panel and the side panel share — items waiting for you, claim views, pins and the open item.
 import { createContext, useContext, useState } from "react";
+import { canManageAgentWork } from "../api/agentWork";
 import type { TeamAgent } from "../api/teamAgents";
 import type { ActivityRow } from "./workspaceActivity";
 
@@ -18,7 +19,7 @@ export function waitingKind(row: ActivityRow): WaitingKind | null {
   }
   if (row.source === "job") return FAILED_JOBS.has(row.job.state) ? "failed" : null;
   if (row.source === "work") {
-    if (!WORK_NEEDS_YOU.has(row.task.status)) return null;
+    if (!canManageAgentWork(row.task) || !WORK_NEEDS_YOU.has(row.task.status)) return null;
     return row.task.status === "delivered" ? "delivery" : "failed";
   }
   return null;

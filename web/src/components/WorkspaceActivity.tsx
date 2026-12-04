@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { TeamAgent } from "../api/teamAgents";
+import { agentWorkDisplayStatus } from "../api/agentWork";
 import { reviewItemHref, reviewItemKindLabel, reviewResultName } from "../shell/reviewItems";
 import { href } from "../shell/route";
 import {
@@ -51,7 +52,7 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
     case "work":
       return {
         title: row.task.title,
-        status: t(`agentWork.status.${row.task.status}`),
+        status: t(`agentWork.status.${agentWorkDisplayStatus(row.task)}`),
         details: [agents.get(row.task.agent_id ?? "")?.name || row.task.agent_name, t("agentWork.title")],
         url: href("agent-work", row.task.id),
       };

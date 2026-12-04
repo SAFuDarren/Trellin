@@ -368,6 +368,7 @@
     "itemNoLongerWaiting": "This item is no longer waiting for review.",
     "openGoals": "Open research goals",
     "kinds": {
+      "review_squad_run": "Squad run needs a decision",
       "review_evidence": "Verified result to review",
       "counterexample": "Counterexample to review",
       "resolve_clarification": "Question to answer",
@@ -1273,6 +1274,7 @@
       "queued": "Queued",
       "running": "Running",
       "blocked": "Blocked",
+      "deliveryRecorded": "Delivery recorded",
       "delivered": "Awaiting review",
       "failed": "Failed",
       "interrupted": "Interrupted",
@@ -1762,6 +1764,7 @@
       "source_unavailable": "The current source could not be checked"
     },
     "run": "Squad run",
+    "openRun": "Open Squad run",
     "openActive": "Open active Squad run",
     "recentRuns": "Recent runs for this issue",
     "progress": "Run progress",

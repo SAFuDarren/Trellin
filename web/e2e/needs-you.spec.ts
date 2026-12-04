@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { AgentWorkTask } from "../src/api/agentWork";
 import { boardLayout } from "./claims-display";
+import { sampleSquad } from "./squad-fixture";
+import { executionTask, fixtureRunId, previewFixture, researchIssue, runFixture } from "./squad-run-fixture";
 
 // #345: Needs you is the one list of waiting items, and an item opens in a window floating over the board.
 
@@ -56,6 +59,73 @@ test("every count of waiting items agrees, whether or not an item belongs to a c
   await expect(panel(page).locator(".work-records .count")).toHaveCount(0);
   await expect(page.locator(".agent-dock-status")).not.toContainText(/to review|needs attention/);
   await expect(panel(page).getByRole("link", { name: /^Waiting for review/ })).toHaveCount(0);
+});
+
+test("a Squad wakes the researcher only for its run decision", async ({ page }) => {
+  const managed: AgentWorkTask = {
+    id: executionTask,
+    title: "Routine Squad delivery",
+    agent_name: "Methods Agent",
+    mode: "implement",
+    status: "delivered",
+    created_at: INTAKE.waiting_since,
+    updated_at: INTAKE.waiting_since,
+    delivery_sha256: "a".repeat(64),
+    predecessor_id: null,
+    error: null,
+    delivery: { kind: "report", summary: "Routine result remains in history", body: "", checks: [] },
+    squad_run: { run_id: fixtureRunId, stage: "execute" },
+  };
+  const manualWork = {
+    ...managed,
+    squad_run: undefined,
+    id: "49849849-0000-4000-8000-000000000002",
+    title: "Manual delivery to review",
+  };
+  const blocked = {
+    ...INTAKE,
+    kind: "review_squad_run",
+    item_id: fixtureRunId,
+    question: "Resolve the failed connection",
+    detail: { title: "Resolve the failed connection", outcome: "configuration", action: "review_agents" },
+  };
+  await page.route("**/api/agent-work", (route) =>
+    route.fulfill({ json: { available: true, tasks: [managed, manualWork] } }),
+  );
+  await page.route(`**/api/agent-work?task=${managed.id}`, (route) => route.fulfill({ json: { task: managed } }));
+  await page.route(`**/api/squad-runs?run=${fixtureRunId}`, (route) =>
+    route.fulfill({
+      json: {
+        run: runFixture(
+          previewFixture({ run_id: fixtureRunId, squad_id: sampleSquad.id, offer_id: researchIssue.id }),
+          {
+            state: "blocked",
+            stage: "report",
+            outcome: "configuration",
+            progress: { responsible_agent_id: null, blocker: "configuration", archived: false },
+          },
+        ),
+      },
+    }),
+  );
+
+  await openWork(page, [blocked]);
+  const rows = needsYou(page).locator(".waiting-row");
+  await expect(rows.filter({ hasText: managed.title })).toHaveCount(0);
+  await expect(rows.filter({ hasText: manualWork.title })).toHaveCount(1);
+  const blocker = rows.filter({ hasText: blocked.question });
+  await expect(blocker).toHaveCount(1);
+  await blocker.getByRole("button", { name: /Resolve the failed connection/ }).click();
+  await expect(page).toHaveURL(`/#agent-work/research-issues/run/${fixtureRunId}`);
+
+  await page.evaluate((id) => (location.hash = "agent-work/" + id), managed.id);
+  await expect(page.getByText("Routine result remains in history")).toBeVisible();
+  await expect(page.getByText("Delivery recorded", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Squad run", exact: true })).toHaveAttribute(
+    "href",
+    `#agent-work/research-issues/run/${fixtureRunId}`,
+  );
 });
 
 test("the kind filter narrows the list and what Go through steps through", async ({ page }) => {
