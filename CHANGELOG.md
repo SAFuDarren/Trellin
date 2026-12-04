@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.226
+
+- The private desktop intake launcher can suggest supported files from a selected folder using a bounded, read-only metadata scan.
+
 ## 1.0.225
 
 - Show confirmed research questions, source suggestions and their relationships on the project map.
