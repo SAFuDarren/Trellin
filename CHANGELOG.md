@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.224
+
+- Restore the last linked project reliably when reopening Trellin.
+
 ## 1.0.223
 
 - Keep routine Squad deliveries in Work history and open the exact owning run when a decision is needed.

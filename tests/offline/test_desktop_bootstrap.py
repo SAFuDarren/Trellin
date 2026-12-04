@@ -249,6 +249,32 @@ def _desktop_http_session(project):
     assert completed == [0]
 
 
+def test_linked_project_is_remembered_before_observer_reads_library(monkeypatch, observation_library, tmp_path):
+    source = tmp_path / "research"
+    source.mkdir()
+    observed = []
+
+    @contextmanager
+    def observing(library, project_id):
+        observed.append(project_id)
+        # Hold the same shared lock an initial file observation can acquire.
+        with library._locked(exclusive=False):
+            yield
+
+    monkeypatch.setattr(desktop, "SourceObserver", observing)
+    opened = StringIO()
+    assert desktop.run(str(source), BytesIO(), opened, select=True, library=observation_library) == 0
+    project = json.loads(opened.getvalue())
+    assert observed == [project["project_id"]]
+    assert observation_library.settings()["last_project_id"] == project["project_id"]
+
+    reopened = StringIO()
+    assert desktop.run(None, BytesIO(), reopened, library=observation_library, reopen=True) == 0
+    restored = json.loads(reopened.getvalue())
+    assert (restored["project_id"], restored["workspace"]) == (project["project_id"], project["workspace"])
+    assert observed == [project["project_id"], project["project_id"]]
+
+
 _SOURCE_OBSERVATIONS = "/api/source-observations"
 
 

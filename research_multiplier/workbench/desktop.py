@@ -216,10 +216,6 @@ def _session(workspace_path, lifetime, output, *, select=False, library=None, ne
                         # Older projects can still open if the app library is offline.
                         project = None
                 if project is not None:
-                    # Historical work remains readable when local source metadata is unavailable.
-                    with suppress(LibraryError):
-                        if library.has_linked_source(project["id"]):
-                            server.source_observer = resources.enter_context(SourceObserver(library, project["id"]))
                     selection["name"] = project["name"]
                     selection["project_id"] = project["id"]
                     if hasattr(library, "remember_project"):
@@ -236,6 +232,11 @@ def _session(workspace_path, lifetime, output, *, select=False, library=None, ne
                             position = None
                         if position is not None:
                             selection["position"] = position
+                    # Start observing only after remembering the project under the exclusive library lock.
+                    # Historical work remains readable when local source metadata is unavailable.
+                    with suppress(LibraryError):
+                        if library.has_linked_source(project["id"]):
+                            server.source_observer = resources.enter_context(SourceObserver(library, project["id"]))
                 # Keep a recorded update preference from an earlier install.
                 # Fresh native profiles store this setting in the app home.
                 legacy = credentials.directory().parent / "release-updates.sqlite3"
