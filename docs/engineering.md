@@ -247,7 +247,7 @@ Several people and coding agents may work on the repository at once. The rules b
 
 - Add one release note file at `changes/<issue>.md` (with optional YAML front matter `bump: minor` or `bump: major` for an approved release increment), leave `[project].version`, `PACKAGE_VERSION`, and `CHANGELOG.md` untouched, and push the task branch. Submit from the clean branch with `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`. A fork supplies `--head-repo CONTRIBUTOR/FORK`.
 - The command checks current main, the pushed head, the `changes/<issue>.md` release note, and the linked claim. If the create response is uncertain, rerun the same command to read back the existing PR. Parallel PRs opened from the same main write separate `changes/<issue>.md` files and never conflict on version markers or `CHANGELOG.md`.
-- Keep each PR to one task.
+- Deliver one independently usable or verifiable outcome per PR. Group its implementation, tests and affected documentation. Use a milestone or linked tracking issue for work with several independently acceptable outcomes.
 - Squash-merge with a Conventional Commit title.
 - Issues found outside the task become new issues, not extra changes in the branch.
 
@@ -330,7 +330,7 @@ Each kind of record has one home. Update it in the same pull request that change
 | Record | Single source of truth | When to update it |
 | --- | --- | --- |
 | Task status and results | The original GitHub issue and its milestone | Record ownership through the claim tool. [Hand off reviewable results](#hand-off-a-result) on the issue. Complete [issue closure](#closing-issues) after acceptance |
-| Plan and acceptance criteria | `docs/roadmap.md` and `.zh-CN.md` | Only when a task is added, split, reordered or its criteria change. Never edit it to mark progress. Update the issue in the same PR |
+| Phase plan and exit criteria | `docs/roadmap.md` and `.zh-CN.md` | Update when the plan changes. Use the task issue for detailed acceptance criteria and progress |
 | Tracking issues (for example the publication gate, #18) | The checklist in that issue | Tick an item when the PR that completes it is merged |
 | Decisions and open questions | `docs/architecture.md` and `.zh-CN.md` | When a question is answered: move it from section G to the "Decided" line, add or change the numbered decision, close its `needs-decision` issue |
 | Interface contracts | `docs/interfaces.md` and the schemas | Follow "Changing a contract" in that document |
@@ -349,12 +349,11 @@ Apply `status:in-review` when a reviewable PR is open. Keep the claim while you 
 
 ## Closing issues
 
-An issue is done when every acceptance criterion holds and a test or a check in CI shows it. Close it as soon as that is true; an open issue that is already resolved misleads everyone who reads the board.
+The original issue holds the acceptance criteria. The owner reviews evidence for those criteria before approving completion.
 
-- **Closed by its pull request.** Write `Closes #N` in the PR description only when the PR meets every criterion. Merging then closes the issue. If the PR meets only some criteria, write `Refs #N` and list in the PR what remains.
-- **Closed by hand.** When the criteria are met by several PRs, by work done for another issue, or without code, close the issue yourself with a comment that names the PRs or commits and how each criterion is shown: `gh issue close N --comment "..."`.
-- **After every merge**, run `python scripts/tasks.py finish ISSUE --agent AGENT --pr PR` to record the merge revision and finish the matching claim. Check the linked issue state and update any tracking checkboxes whose criteria passed. Use `tasks.py release` for a handoff or abandonment.
-- **Not done.** Never close an issue with an unmet criterion. Comment on what remains instead, or split the rest into a new issue and link it.
+- **Complete delivery.** In the final PR, use `Closes #N` when the owner can verify all criteria from this PR and any linked earlier PRs. GitHub closes the issue on merge. If no final PR remains, close the issue with the evidence for each criterion.
+- **Partial delivery.** Use `Refs #N`. Keep the completed evidence and the remaining acceptance step on the original issue. Split a distinct outcome into a linked task when it can be accepted independently.
+- **Merge and recovery.** The [owner merge command](#owner-merge-preflight) records the verified merge, finishes the matching claim and reconciles task labels. If it reports that closeout is pending, rerun the same command with the same reviewed head. It resumes closeout of the recorded merge. Use `tasks.py release` for a handoff or abandonment.
 - **Not planned.** Close an issue that will not be done as "not planned", with the reason.
 - **Reopen** an issue when a regression shows it was not done, and link the regression.
 

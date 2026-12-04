@@ -11,9 +11,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from check_package_version import stamp_worktree
+from check_package_version import CHANGE_FILE_PATTERN, is_release_stamp_commit, stamp_worktree
 from check_privacy import fetch_pull_request, scan_pull_request
-from tasks import check_pull_request, gh, repository_name
+from tasks import check_pull_request, finish_merged_claim, gh, label_names, repository_name
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -32,12 +32,16 @@ def git(*args: str) -> str:
     return result.stdout.strip()
 
 
-def pull_snapshot(pull: dict, upstream: str) -> tuple[str, bool]:
-    if pull["state"] != "open" or pull["draft"]:
-        raise SystemExit("Review an open, non-draft pull request.")
+def require_main_target(pull: dict, upstream: str) -> None:
     base = pull["base"]
     if base["ref"] != "main" or base["repo"]["full_name"].casefold() != upstream.casefold():
         raise SystemExit(f"The pull request must target {upstream}:main.")
+
+
+def pull_snapshot(pull: dict, upstream: str) -> tuple[str, bool]:
+    if pull["state"] != "open" or pull["draft"]:
+        raise SystemExit("Review an open, non-draft pull request.")
+    require_main_target(pull, upstream)
     head = pull["head"]
     source = (head.get("repo") or {}).get("full_name")
     if not source or not SHA.fullmatch(head["sha"]):
@@ -166,6 +170,48 @@ def check_version(
         raise SystemExit("Version and change-file preflight failed. Fix the release metadata and retry.")
 
 
+def fetch_pull_head(upstream: str, pr: int) -> None:
+    git("fetch", "--no-tags", "--no-write-fetch-head", f"https://github.com/{upstream}.git",
+        "refs/heads/main", f"refs/pull/{pr}/head")
+
+
+def stamped_issue(head: str, pull: dict) -> int | None:
+    if "no-issue" in label_names(pull):
+        return None
+    if not is_release_stamp_commit(head, cwd=ROOT):
+        raise SystemExit("The reviewed head must be a release stamp. Use --stamp before merging.")
+    changes = git("diff", "--no-renames", "--diff-filter=D", "--name-only", f"{head}^1", head, "--", "changes")
+    match = CHANGE_FILE_PATTERN.fullmatch(changes)
+    if not match:
+        raise SystemExit("The release stamp must consume exactly one issue change file.")
+    return int(match.group(1))
+
+
+def finish_merge(upstream: str, pr: int, head: str, merged: str, *, pull: dict | None = None,
+                 issue_number: int | None = None) -> int:
+    print(f"Merged #{pr} as {merged}.")
+    try:
+        if pull is None:
+            pull = api(f"repos/{upstream}/pulls/{pr}")
+        require_main_target(pull, upstream)
+        if not pull.get("merged") or pull.get("merge_commit_sha") != merged or not SHA.fullmatch(merged):
+            raise SystemExit("GitHub has not confirmed the same merge commit.")
+        if pull["head"]["sha"] != head:
+            raise SystemExit("The merged pull request does not match the reviewed head.")
+        if "no-issue" in label_names(pull) and issue_number is None:
+            return 0
+        if issue_number is None:
+            fetch_pull_head(upstream, pr)
+            issue_number = stamped_issue(head, pull)
+        state = finish_merged_claim(upstream, pull, issue_number)
+        print(f"Recorded claim completion on #{issue_number}. Issue is {state.lower()}.")
+    except (OSError, SystemExit) as error:
+        print(f"Merge succeeded; issue closeout is pending: {error}", file=sys.stderr)
+        print(f"Retry with: python scripts/review_merge.py {pr} --head {head} --merge", file=sys.stderr)
+        return 1
+    return 0
+
+
 def check_candidate(
     upstream: str,
     pr: int,
@@ -175,8 +221,7 @@ def check_candidate(
     *,
     mode: str = "pr",
 ) -> None:
-    git("fetch", "--no-tags", "--no-write-fetch-head", f"https://github.com/{upstream}.git",
-        "refs/heads/main", f"refs/pull/{pr}/head")
+    fetch_pull_head(upstream, pr)
     check_version(base, head, bump, mode=mode)
 
 
@@ -213,12 +258,18 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("The repository owner must run this preflight and merge.")
     os.environ["GH_REPO"] = upstream
     endpoint = f"repos/{upstream}/pulls/{args.pr}"
+    pull = api(endpoint)
+    if args.merge and pull.get("merged"):
+        require_main_target(pull, upstream)
+        if pull["head"]["sha"] != args.head:
+            raise SystemExit("The merged pull request does not match the reviewed head.")
+        return finish_merge(upstream, args.pr, args.head, pull.get("merge_commit_sha") or "", pull=pull)
+
     base_ref = f"repos/{upstream}/git/ref/heads/main"
     base = api(base_ref)["object"]["sha"]
     if (args.merge or args.stamp) and (git("rev-parse", "HEAD") != base or git("status", "--porcelain")):
         raise SystemExit("Run the stamp or merge from a clean checkout of the current upstream main.")
 
-    pull = api(endpoint)
     head, outside = pull_snapshot(pull, upstream)
     if args.head and head != args.head:
         raise SystemExit("The pull request head has changed since the reviewed SHA.")
@@ -244,7 +295,8 @@ def main(argv: list[str] | None = None) -> int:
     if pull_snapshot(latest, upstream) != (head, outside) or api(base_ref)["object"]["sha"] != base:
         raise SystemExit("The candidate or main changed during preflight. Review the new state and retry.")
     review = json.loads(gh("pr", "view", str(args.pr), "--json", "reviewDecision"))
-    if review["reviewDecision"] == "CHANGES_REQUESTED" or check_pull_request(upstream, latest):
+    issue_number = stamped_issue(head, latest) if args.merge else None
+    if review["reviewDecision"] == "CHANGES_REQUESTED" or check_pull_request(upstream, latest, issue_number=issue_number):
         raise SystemExit("The review or current issue claim must be resolved before merging.")
     print(f"#{args.pr} {head} passed preflight with {count} required checks on main {base}.")
     if args.stamp:
@@ -256,10 +308,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     if args.merge:
-        merged = api(f"{endpoint}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={head}")
+        try:
+            merged = api(f"{endpoint}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={head}")
+        except SystemExit:
+            # A lost response can follow a committed GitHub merge. Read back its result before retrying.
+            after = api(endpoint)
+            if not after.get("merged") or after["head"]["sha"] != head:
+                raise
+            return finish_merge(upstream, args.pr, head, after.get("merge_commit_sha") or "", pull=after,
+                                issue_number=issue_number)
         if not merged["merged"]:
             raise SystemExit(f"GitHub declined the merge: {merged['message']}")
-        print(f"Merged #{args.pr} as {merged['sha']}.")
+        return finish_merge(upstream, args.pr, head, merged["sha"], issue_number=issue_number)
     return 0
 
 
