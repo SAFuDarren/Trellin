@@ -43,16 +43,7 @@ def isolated_git_environment():
     return environment
 
 
-def read_code_inputs(checkout, revision, selected_paths, *, byte_limit):
-    """Build a text input snapshot from a repository the caller has already authorized."""
-    validate_code_revision(revision)
-    if type(byte_limit) is not int or byte_limit < 0:
-        raise ValueError("The authorized input size is invalid.")
-    try:
-        checkout = Path(checkout).resolve(strict=True)
-    except (OSError, RuntimeError, TypeError):
-        raise ValueError("Select the top-level Git checkout for this work item.") from None
-    git_directory = checkout / ".git"
+def require_independent_git_objects(git_directory):
     objects = git_directory / "objects"
     if git_directory.exists() and (
         not git_directory.is_dir() or git_directory.is_symlink()
@@ -62,6 +53,18 @@ def read_code_inputs(checkout, revision, selected_paths, *, byte_limit):
         or (git_directory / "commondir").exists()
     ):
         raise ValueError("Select an independent checkout with its own Git objects.")
+
+
+def read_code_inputs(checkout, revision, selected_paths, *, byte_limit):
+    """Build a text input snapshot from a repository the caller has already authorized."""
+    validate_code_revision(revision)
+    if type(byte_limit) is not int or byte_limit < 0:
+        raise ValueError("The authorized input size is invalid.")
+    try:
+        checkout = Path(checkout).resolve(strict=True)
+    except (OSError, RuntimeError, TypeError):
+        raise ValueError("Select the top-level Git checkout for this work item.") from None
+    require_independent_git_objects(checkout / ".git")
     git = shutil.which("git")
     if git is None:
         raise ValueError("Git is required to read the selected code inputs.")

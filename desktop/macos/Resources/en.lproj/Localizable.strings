@@ -165,3 +165,28 @@
 "intake.status.pdf_text_limit" = "PDF text exceeds preview limit";
 "intake.status.pdf_timeout" = "PDF preview timed out";
 "intake.status.pdf_unavailable" = "PDF preview unavailable";
+
+/* Managed Git worktrees */
+"worktrees.menu" = "Git Worktrees…";
+"worktrees.title" = "Git Worktrees";
+"worktrees.empty" = "Create a separate checkout from this folder’s current commit.";
+"worktrees.name" = "Worktree name (optional)";
+"worktrees.unnamed" = "Untitled worktree";
+"worktrees.create" = "Create Worktree";
+"worktrees.open" = "Show in Finder";
+"worktrees.remove" = "Remove if Clean";
+"worktrees.done" = "Done";
+"worktrees.reload" = "Reload";
+"worktrees.relinked" = "Previous source folder";
+"worktrees.retry" = "Retry Creation";
+"worktrees.resume" = "Resume Creation";
+"worktrees.error.unlinked" = "Link a project folder first.";
+"worktrees.error.repository" = "Choose a standalone Git checkout with an existing commit.";
+"worktrees.error.source" = "The source folder changed. Reopen this panel to use the current linked folder.";
+"worktrees.error.changes" = "This worktree has changes, commits, or a Git lock. Its files were kept.";
+"worktrees.error.git" = "Git is unavailable on this computer.";
+"worktrees.error.config" = "The linked repository uses Git filters or custom configuration. Use a standard checkout to create a worktree here.";
+"worktrees.error.contents" = "This checkout is too large or contains symbolic links or submodules.";
+"worktrees.error.recovery" = "This worktree needs Git recovery. Its files were kept.";
+"worktrees.error.general" = "The worktree operation could not complete. Reload to see the saved worktrees.";
+"worktrees.error.busy" = "The project library is busy. Retry in a moment.";

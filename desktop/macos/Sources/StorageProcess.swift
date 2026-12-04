@@ -16,6 +16,8 @@ func sameStorageDestination(_ first: URL, _ second: URL) -> Bool {
 
 enum StorageCommand {
     case information
+    case worktrees(UUID)
+    case worktree(UUID, WorktreeAction, UUID, UUID, String?)
     case resolve(UUID)
     case preview(URL)
     case move(StoragePlan)
@@ -27,6 +29,8 @@ enum StorageCommand {
     var timeout: TimeInterval {
         switch self {
         case .information, .resolve, .rename, .remove, .savePosition: return 15
+        case .worktrees: return 15
+        case .worktree: return 120
         case .preview: return 300
         case .move, .upgrade: return 1_800
         }
@@ -36,6 +40,8 @@ enum StorageCommand {
         let options: [String]
         switch self {
         case .information: options = ["--storage-info"]
+        case let .worktrees(project): options = ["--storage-worktrees", project.uuidString.lowercased()]
+        case let .worktree(project, _, _, _, _): options = ["--storage-worktree", project.uuidString.lowercased()]
         case let .resolve(id): options = ["--storage-resolve", id.uuidString.lowercased()]
         case let .preview(destination): options = ["--storage-preview", destination.path]
         case let .move(plan): options = ["--storage-move", plan.destination.path, plan.confirmation]
@@ -47,6 +53,17 @@ enum StorageCommand {
                        position.claimId.uuidString.lowercased(), position.nodeId]
         }
         return WorkbenchLaunch.prefix + options
+    }
+
+    var body: Data? {
+        guard case let .worktree(_, action, id, revision, label) = self else { return nil }
+        var payload = [
+            "action": action.rawValue,
+            "worktree_id": id.uuidString.lowercased(),
+            "expected_revision": revision.uuidString.lowercased(),
+        ]
+        if let label { payload["label"] = label }
+        return try? JSONEncoder().encode(payload)
     }
 }
 
@@ -137,6 +154,8 @@ struct StorageReply: Decodable {
     let backup: String?
     let workspace: String?
     let projects: [StorageProject]?
+    let worktrees: WorktreeListing?
+    let worktree: WorktreeResult?
 
     var isReady: Bool { version == 1 && status == "ready" }
     var rootURL: URL? { isReady ? localDirectoryURL(root) : nil }
@@ -200,7 +219,7 @@ enum StorageProcess {
     }
 
     private static func execute(_ command: StorageCommand, runtime: URL) -> StorageReply? {
-        guard let (data, status) = exchange(runtime: runtime, arguments: command.arguments, body: nil,
+        guard let (data, status) = exchange(runtime: runtime, arguments: command.arguments, body: command.body,
                                             timeout: command.timeout, lifetime: LauncherCommandLifetime()),
               let reply = try? JSONDecoder().decode(StorageReply.self, from: data),
               reply.version == 1 else { return nil }

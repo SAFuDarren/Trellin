@@ -289,6 +289,15 @@ def _storage(library, args, output):
         data = {"workspace": str(library.resolve_project(args[1], verify_database=True))}
     elif len(args) == 2 and args[0] == "--storage-source":
         data = {"source": library.source_info(args[1])}
+    elif len(args) == 2 and args[0] == "--storage-worktrees":
+        data = {"worktrees": library.list_worktrees(args[1])}
+    elif len(args) == 2 and args[0] == "--storage-worktree":
+        request = _storage_request("action", "worktree_id", "expected_revision", optional=("label",), unique=True)
+        if "label" in request and not isinstance(request["label"], str):
+            raise LibraryError("storage-invalid")
+        data = {"worktree": library.manage_worktree(
+            args[1], request["action"], request["worktree_id"], request["expected_revision"], request.get("label"),
+        )}
     elif len(args) == 2 and args[0] == "--storage-attach-source":
         request = _storage_request("root", "references", optional=("expected_revision",), unique=True)
         revision = uuid_text(request["expected_revision"]) if "expected_revision" in request else None

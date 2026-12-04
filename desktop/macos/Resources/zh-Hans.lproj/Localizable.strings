@@ -165,3 +165,28 @@
 "intake.status.pdf_text_limit" = "PDF 文本超过预览上限";
 "intake.status.pdf_timeout" = "PDF 预览超时";
 "intake.status.pdf_unavailable" = "PDF 预览不可用";
+
+/* 受管理的 Git 工作树 */
+"worktrees.menu" = "Git 工作树…";
+"worktrees.title" = "Git 工作树";
+"worktrees.empty" = "从项目目录的当前提交创建独立工作树。";
+"worktrees.name" = "工作树名称（选填）";
+"worktrees.unnamed" = "未命名工作树";
+"worktrees.create" = "创建工作树";
+"worktrees.open" = "在访达中显示";
+"worktrees.remove" = "无改动时移除";
+"worktrees.done" = "完成";
+"worktrees.reload" = "重新加载";
+"worktrees.relinked" = "此前关联的目录";
+"worktrees.retry" = "重试创建";
+"worktrees.resume" = "继续创建";
+"worktrees.error.unlinked" = "请先关联项目目录。";
+"worktrees.error.repository" = "请选择一个已有提交的独立 Git 检出目录。";
+"worktrees.error.source" = "源目录已变化。请重新打开此面板，使用当前关联的目录。";
+"worktrees.error.changes" = "此工作树有改动、提交或 Git 锁。文件已保留。";
+"worktrees.error.git" = "这台电脑上无法运行 Git。";
+"worktrees.error.config" = "关联仓库使用了 Git 过滤器或自定义配置。请使用标准检出目录来创建工作树。";
+"worktrees.error.contents" = "检出内容超过大小限制，或包含符号链接、子模块。";
+"worktrees.error.recovery" = "此工作树需要通过 Git 恢复。文件已保留。";
+"worktrees.error.general" = "工作树操作未完成。请重新加载以查看已保存的工作树。";
+"worktrees.error.busy" = "项目库正在处理其他操作，请稍后重试。";

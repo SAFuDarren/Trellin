@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
@@ -37,6 +38,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private var resolvingProject = false
     private var reviewedPatchRequest: UUID?
     private var intake: ProjectIntakePanel?
+    private var worktreeSession: ProjectWorktreesSession?
     private var confirmingIntake: Bool { intake?.session.frozen != nil && intake?.session.busy == true }
 
     private var storageBusy: Bool { movingStorage || upgradingProject }
@@ -85,10 +87,12 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        storageBusy || confirmingIntake ? .terminateCancel : .terminateNow
+        storageBusy || confirmingIntake || worktreeSession?.busy == true ? .terminateCancel : .terminateNow
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { !storageBusy && !confirmingIntake }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        !storageBusy && !confirmingIntake && worktreeSession?.busy != true
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
@@ -113,6 +117,9 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         project.target = self
         let choose = fileMenu.addItem(withTitle: localized("choose"), action: #selector(chooseWorkspace), keyEquivalent: "o")
         choose.target = self
+        let worktrees = fileMenu.addItem(withTitle: localized("worktrees.menu"), action: #selector(showWorktrees),
+                                         keyEquivalent: "")
+        worktrees.target = self
         fileMenu.addItem(.separator())
         let upgrade = fileMenu.addItem(withTitle: localized("upgrade.menu"), action: #selector(confirmProjectUpgrade),
                                        keyEquivalent: "")
@@ -126,6 +133,23 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         fileItem.submenu = fileMenu
         menu.addItem(fileItem)
         NSApp.mainMenu = menu
+    }
+
+    @objc private func showWorktrees() {
+        guard canPresent, serverURL != nil, let runtime, let project = last?.projectId else { return }
+        let panel = NSPanel(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let session = ProjectWorktreesSession(project: project, run: { command, completion in
+            StorageProcess.run(command, runtime: runtime, completion: completion)
+        }, reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0]) })
+        worktreeSession = session
+        panel.contentViewController = NSHostingController(rootView: ProjectWorktreesView(session: session) {
+            [weak self, weak panel] in
+            guard let self, let panel, !session.busy else { return }
+            self.window.endSheet(panel)
+            self.worktreeSession = nil
+        })
+        window.beginSheet(panel)
     }
 
     @objc private func showStorage() {
@@ -195,6 +219,9 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(showWorktrees) {
+            return canPresent && serverURL != nil && last?.projectId != nil && runtime != nil
+        }
         if menuItem.action == #selector(confirmProjectUpgrade) {
             return workspaceForUpgrade != nil && runtime != nil
         }
