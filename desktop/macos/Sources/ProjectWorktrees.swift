@@ -170,12 +170,16 @@ struct ProjectWorktreesView: View {
                 }.frame(height: min(CGFloat(listing.items.count) * 40, 200))
             }
             HStack {
-                TextField(localized("worktrees.name"), text: $session.label).disabled(session.retryingCreate)
-                Button(localized(session.retryingCreate ? "worktrees.retry" : "worktrees.create")) {
+                TextField(localized("worktrees.name"), text: $session.label)
+                    .onSubmit { session.create() }
+                    .disabled(session.retryingCreate)
+                Button {
                     session.create()
-                }.buttonStyle(.bordered)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(session.label.unicodeScalars.count > 80)
+                } label: {
+                    Text(localized(session.retryingCreate ? "worktrees.retry" : "worktrees.create")).fontWeight(.semibold)
+                }
+                .buttonStyle(.bordered)
+                .disabled(session.label.unicodeScalars.count > 80)
             }
         }
         .disabled(session.busy || listing.revision == nil)
