@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.214
+
+- Add guided Lean 4.19.0 environment status and preparation workflow (`research_multiplier/workflows/lean_setup.py`, `/api/lean-setup`, `/api/lean-setup/prepare`), readable EN/zh-CN Lean compiler error translation with collapsed `TechnicalDetails` raw logs, and an on-demand Lean verification setup card in Workbench Settings.
+
 ## 1.0.213
 
 - Add Gemini API, DeepSeek API, OpenAI-compatible, and Anthropic-compatible custom `base_url` model connections with HTTPS/loopback validation, Keychain-only secret storage, backward-compatible SQLite `base_url` migration, and Workbench Connections UI support.

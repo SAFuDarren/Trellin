@@ -12,6 +12,8 @@ import {
 import { useProofTask, type ProofTask, type PublicModel } from "../../api/proofTask";
 import { Picker } from "../FloatingControls";
 import { href } from "../../shell/route";
+import { looksLikeLeanDiagnostic } from "../../workbench/leanErrors";
+import { LeanErrorBanner } from "../LeanErrorBanner";
 
 type AvailableConnection = ModelConnection & PublicModel;
 type StartDetails = {
@@ -377,11 +379,14 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
         </p>
       )}
       {Boolean(decisions.length || receipt) && <a href={href("review")}>{t("proofTask.openReview")}</a>}
-      {action.error && (
-        <p className="project-entry-status" role="alert">
-          {t(`errors.${action.error.message}`, { defaultValue: t("projectEntry.failed") })}
-        </p>
-      )}
+      {action.error &&
+        (looksLikeLeanDiagnostic(action.error.message) ? (
+          <LeanErrorBanner rawLog={action.error.message} />
+        ) : (
+          <p className="project-entry-status" role="alert">
+            {t(`errors.${action.error.message}`, { defaultValue: t("projectEntry.failed") })}
+          </p>
+        ))}
       {choosingConnection && connections.isError && (
         <p className="project-entry-status" role="alert">
           {t("errors.connection.unavailable")}

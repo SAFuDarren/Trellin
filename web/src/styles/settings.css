@@ -88,3 +88,30 @@
   color: var(--sub);
   font-size: var(--type-meta-size);
 }
+
+.lean-setup-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.lean-setup-status,
+.lean-error-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  inline-size: 100%;
+}
+
+.lean-error-detail,
+.lean-setup-command {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  overflow-wrap: anywhere;
+}

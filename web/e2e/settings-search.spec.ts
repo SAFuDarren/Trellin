@@ -9,7 +9,7 @@ async function openSettings(page: Page) {
 test("Settings changes things in place and never sends the researcher to another space", async ({ page }) => {
   await openSettings(page);
   const side = page.getByRole("navigation", { name: "Settings", exact: true });
-  await expect(side.locator(".nav-group > span")).toHaveText(["Personal", "About"]);
+  await expect(side.locator(".nav-group > span")).toHaveText(["Personal", "Verification", "About"]);
   const entries = side.getByRole("link");
   const count = await entries.count();
   expect(count).toBeGreaterThan(3);

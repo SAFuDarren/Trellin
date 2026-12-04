@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReleaseUpdates } from "../api/releaseUpdates";
 import { LANGUAGES, setLanguage, type Language } from "../i18n";
+import { LeanSetupCard } from "../components/LeanSetupCard";
 import { ReleaseNotesLink } from "../components/ReleaseUpdateNotice";
 import { SectionLayout } from "../components/SectionLayout";
 import { href } from "../shell/route";
@@ -31,11 +32,13 @@ function focusSetting(id: string): void {
 const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase();
 
 export function SettingsPage({
+  session,
   sub,
   onResetLayout,
   onShowShortcuts,
   updates,
 }: {
+  session?: string;
   sub: string;
   onResetLayout: () => void;
   onShowShortcuts: () => void;
@@ -99,6 +102,19 @@ export function SettingsPage({
               {t("settings.showShortcuts")}
             </button>
           ),
+        },
+      ],
+    },
+    {
+      id: "verification",
+      label: t("settings.groups.verification"),
+      entries: [
+        {
+          id: "lean-setup",
+          label: t("settings.leanSetup.title"),
+          note: t("settings.leanSetup.note"),
+          terms: [t("leanSetup.check"), t("leanSetup.prepare"), t("leanSetup.fetchMathlib"), "Lean", "Mathlib"],
+          control: <LeanSetupCard session={session} />,
         },
       ],
     },

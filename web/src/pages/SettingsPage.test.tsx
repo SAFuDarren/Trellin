@@ -4,7 +4,7 @@ import type { ReleaseUpdates } from "../api/releaseUpdates";
 import "../i18n";
 import { SettingsPage } from "./SettingsPage";
 
-const browserEntries = ["language", "layout", "shortcuts"];
+const browserEntries = ["language", "layout", "shortcuts", "lean-setup"];
 
 afterEach(() => {
   cleanup();

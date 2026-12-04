@@ -275,7 +275,13 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/model-connections/native": {"providers": [{"provider": "codex-cli", "status": "signed_in"}]},
                 "/api/team-agents": {"agents": []},
                 "/api/conversations": {"threads": []}, "/api/agent-work": {"available": True, "tasks": []},
-                "/api/team": TEAM, "/api/progress": PROGRESS, "/api/automation": AUTOMATION, "/api/threads": THREADS, "/api/doctor": DOCTOR}.get(route.path)
+                "/api/team": TEAM, "/api/progress": PROGRESS, "/api/automation": AUTOMATION, "/api/threads": THREADS, "/api/doctor": DOCTOR,
+                "/api/lean-setup": {
+                    "state": "needs_prepare", "toolchain": "leanprover/lean4:v4.19.0",
+                    "platform_supported": True, "project_prepared": False, "toolchain_installed": True,
+                    "toolchain_default": True, "mathlib_ready": False, "lean_core_ready": False,
+                    "can_prepare": True, "can_fetch_mathlib": False,
+                }}.get(route.path)
         if data is None:
             self.send(b'{"error": "Page unavailable."}', "application/json", 404)
             return
@@ -289,6 +295,18 @@ class Handler(BaseHTTPRequestHandler):
         route = urlsplit(self.path)
         if route.path == "/api/release-updates":
             self.release_updates(route)
+            return
+        if route.path == "/api/lean-setup/prepare":
+            self.send(
+                json.dumps({
+                    "state": "missing_mathlib", "toolchain": "leanprover/lean4:v4.19.0",
+                    "platform_supported": True, "project_prepared": True, "toolchain_installed": True,
+                    "toolchain_default": True, "mathlib_ready": False, "lean_core_ready": True,
+                    "can_prepare": False, "can_fetch_mathlib": True,
+                    "prepared": True, "mathlib_fetched": False,
+                }).encode(),
+                "application/json",
+            )
             return
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length))
