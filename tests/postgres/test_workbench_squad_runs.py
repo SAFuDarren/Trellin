@@ -330,6 +330,20 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
 
             projection = _request(reopened, "GET", _RESULTS + document["run_id"])
             execute, returned, new, accepted = projection["items"]
+            private_tasks = _request(reopened, "GET", "/api/agent-work")["tasks"]
+            workspace_work = f"/api/v1/workspaces/{paths.workspace_id(workspace)}/agent-work"
+            public_tasks = _request(reopened, "GET", workspace_work)["items"]
+            for private, public in zip(private_tasks, public_tasks, strict=True):
+                task_id = private["id"]
+                step, = [step for step in run["steps"] if step["task_id"] == task_id]
+                origin = {"run_id": run["id"], "stage": step["stage"]}
+                assert private == {**public, "squad_run": origin}
+                assert "squad_run" not in public
+                detail = _request(reopened, "GET", "/api/agent-work?task=" + task_id)["task"]
+                public_detail = _request(reopened, "GET", workspace_work + "/" + task_id)["task"]
+                assert "squad_run" not in public_detail
+                assert detail == {**public_detail, "squad_run": origin}
+            assert {row["squad_run"]["stage"] for row in private_tasks} == {"execute", "review", "rework", "review-rework"}
             assert projection["run"]["outcome"] == "passed"
             assert [row["placement"]["status"] for row in projection["items"]] == [
                 "historical", "historical", "unplaced", "supporting",
