@@ -36,6 +36,8 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private var upgradingProject = false
     private var resolvingProject = false
     private var reviewedPatchRequest: UUID?
+    private var intake: ProjectIntakePanel?
+    private var confirmingIntake: Bool { intake?.session.frozen != nil && intake?.session.busy == true }
 
     private var storageBusy: Bool { movingStorage || upgradingProject }
     private lazy var storageSettings = StorageSettings(window: window) { [weak self] plan in
@@ -43,7 +45,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     private var canPresent: Bool {
-        !starting && !resolvingProject && !storageBusy && !storageSettings.busy && window.attachedSheet == nil
+        !starting && !resolvingProject && !storageBusy && !storageSettings.busy && intake == nil && window.attachedSheet == nil
     }
 
     private var workspaceForUpgrade: URL? {
@@ -83,14 +85,14 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        storageBusy ? .terminateCancel : .terminateNow
+        storageBusy || confirmingIntake ? .terminateCancel : .terminateNow
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { !storageBusy }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { !storageBusy && !confirmingIntake }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-    func applicationWillTerminate(_ notification: Notification) { stop() }
+    func applicationWillTerminate(_ notification: Notification) { intake?.session.cancel(); stop() }
 
     private func setUpMenu() {
         let menu = NSMenu()
@@ -132,21 +134,16 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     @objc private func newProject() {
-        guard canPresent else { return }
-        let sheet = NSAlert()
-        sheet.messageText = localized("projects.new.title")
-        let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 310, height: 28))
-        name.placeholderString = localized("projects.name")
-        name.setAccessibilityLabel(localized("projects.name"))
-        sheet.accessoryView = name
-        sheet.window.initialFirstResponder = name
-        sheet.addButton(withTitle: localized("projects.create"))
-        sheet.addButton(withTitle: localized("cancel"))
-        sheet.beginSheetModal(for: window) { [weak self] response in
-            let title = name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard response == .alertFirstButtonReturn, !title.isEmpty else { return }
-            self?.open(.newManaged(title))
+        guard canPresent, let runtime else { return }
+        let session = ProjectIntakeSession(run: IntakeCommand.runner(runtime: runtime)) { [weak self] destination in
+            guard let self, let current = self.intake else { return }
+            self.window.endSheet(current.panel)
+            self.intake = nil
+            if let destination { self.open(destination) }
         }
+        let controller = ProjectIntakePanel(session: session)
+        intake = controller
+        window.beginSheet(controller.panel)
     }
 
     @objc private func chooseProject() {

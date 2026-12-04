@@ -153,6 +153,44 @@ struct StorageReply: Decodable {
     }
 }
 
+final class LauncherCommandLifetime {
+    private let lock = NSLock()
+    private var child: Process?
+    private var cancelled = false
+    let allowsForcedStop: Bool
+
+    init(allowsForcedStop: Bool = false) { self.allowsForcedStop = allowsForcedStop }
+
+    func start(_ process: Process) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled else { return false }
+        do { try process.run() } catch { return false }
+        child = process
+        return true
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        cancelled = true
+        guard let process = child, process.isRunning else { return }
+        process.terminate()
+        guard allowsForcedStop else { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            if self.child === process && process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        }
+    }
+
+    func finished() {
+        lock.lock()
+        child = nil
+        lock.unlock()
+    }
+}
+
 enum StorageProcess {
     static func run(_ command: StorageCommand, runtime: URL, completion: @escaping (StorageReply?) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -162,31 +200,45 @@ enum StorageProcess {
     }
 
     private static func execute(_ command: StorageCommand, runtime: URL) -> StorageReply? {
+        guard let (data, status) = exchange(runtime: runtime, arguments: command.arguments, body: nil,
+                                            timeout: command.timeout, lifetime: LauncherCommandLifetime()),
+              let reply = try? JSONDecoder().decode(StorageReply.self, from: data),
+              reply.version == 1 else { return nil }
+        if status == 0 { return reply.isReady ? reply : nil }
+        return reply.status == "error" ? reply : nil
+    }
+
+    static func exchange(runtime: URL, arguments: [String], body: Data?, timeout: TimeInterval,
+                         lifetime: LauncherCommandLifetime) -> (Data, Int32)? {
         let process = Process()
         let response = Pipe()
+        let request = body == nil ? nil : Pipe()
         process.executableURL = runtime
-        process.arguments = command.arguments
+        process.arguments = arguments
         process.environment = WorkbenchProcess.environment(ProcessInfo.processInfo.environment, home: NSHomeDirectory())
-        process.standardInput = FileHandle.nullDevice
+        process.standardInput = request?.fileHandleForReading ?? FileHandle.nullDevice
         process.standardOutput = response
         process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
+        if let writer = request?.fileHandleForWriting,
+           fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1) == -1 { return nil }
+        guard lifetime.start(process) else { return nil }
+        try? request?.fileHandleForReading.close()
         try? response.fileHandleForWriting.close()
-        let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + command.timeout, execute: timeout)
-        defer { timeout.cancel() }
-        let reader = response.fileHandleForReading
-        let data = readReply(from: reader)
-        try? reader.close()
+        let deadline = DispatchWorkItem { lifetime.cancel() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
+        defer { deadline.cancel(); lifetime.finished() }
+
+        if let request, let body {
+            // Drain stdout concurrently even if an older launcher rejects this command before reading stdin.
+            DispatchQueue.global().async {
+                defer { try? request.fileHandleForWriting.close() }
+                try? request.fileHandleForWriting.write(contentsOf: body)
+            }
+        }
+        let data = readReply(from: response.fileHandleForReading)
+        try? response.fileHandleForReading.close()
         process.waitUntilExit()
-        guard let data, let reply = try? JSONDecoder().decode(StorageReply.self, from: data),
-              reply.version == 1 else { return nil }
-        if process.terminationStatus == 0 { return reply.isReady ? reply : nil }
-        return reply.status == "error" ? reply : nil
+        return data.map { ($0, process.terminationStatus) }
     }
 
     static func readReply(from reader: FileHandle, limit: Int = 2 * 1024 * 1024) -> Data? {
