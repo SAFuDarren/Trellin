@@ -128,6 +128,46 @@ def stored(workspace):
     return document["draft"]
 
 
+
+def map_input(workspace):
+    """Project only the checksum-verified input stored in this workbench's workspace."""
+    try:
+        draft = stored(workspace)
+        if draft is None:
+            return {"intake": None}
+        pins = {(row["path"], row["sha256"]) for row in references(draft, "folder")}
+        items = []
+        identifiers = set()
+        for row in proposal._rows(draft["items"], 15):
+            identifier = proposal._text(row["id"], 3)
+            kind = proposal._text(row["kind"], 10)
+            source = row["source"]
+            if (not proposal._ITEM_ID.fullmatch(identifier) or identifier in identifiers
+                    or kind not in intake.KINDS or (source["path"], source["sha256"]) not in pins):
+                raise LibraryError("storage-verification")
+            reference = {"file": source["path"], "quote": proposal._text(source["quote"], 4000)}
+            if "page" in source:
+                page = source["page"]
+                if type(page) is not int or page < 1:
+                    raise LibraryError("storage-verification")
+                reference["page"] = page
+            items.append({"id": identifier, "kind": kind, "label": proposal._text(row["label"], 2000),
+                          "source": reference})
+            identifiers.add(identifier)
+        links = []
+        pairs = set()
+        for row in proposal._rows(draft["links"], 30):
+            pair = row["from"], row["to"]
+            if (row["kind"] != "suggested_dependency" or pair in pairs or pair[0] == pair[1]
+                    or not identifiers.issuperset(pair)):
+                raise LibraryError("storage-verification")
+            pairs.add(pair)
+            links.append({"dependent": pair[0], "prerequisite": pair[1]})
+        return {"intake": {"question": proposal._text(draft["question"], 4000), "items": items, "links": links}}
+    except (LibraryError, KeyError, TypeError, OSError):
+        return {"intake": None, "unavailable": True}
+
+
 def publish(workspace, draft):
     # Under the exclusive library lock, stored() has checked both the destination
     # and its parent. The input is committed before the marker or the registry.

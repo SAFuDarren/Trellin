@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.225
+
+- Show confirmed research questions, source suggestions and their relationships on the project map.
+
 ## 1.0.224
 
 - Restore the last linked project reliably when reopening Trellin.

@@ -162,6 +162,8 @@ v1 草案，P1.2 完成时转为稳定。P1.2 生成的 OpenAPI 文档必须遵�
 
 `GET /api/v1/workspaces/{workspace_id}/claims/{claim_id}/graph` 与 `GET /api/graph?claim={claim_id}` 返回相同的证明节点、依赖、阻塞原因和验证账本。接口要求本地会话，通过路径接收工作区与已冻结命题的 UUID，不接收查询参数。缺失或不可访问的命题、工作区均返回 404 和 `claim_graph.not_found`。读取不会启动 worker。
 
+私有工作台接口 `GET /api/project-canvas/intake` 读取当前工作区已确认的项目输入。返回研究问题、来源建议、相对文件名、可选的 PDF 页码、原文摘录及建议依赖。尚无导入的项目返回 `intake: null`。已保存内容无法读取或无效时还返回 `unavailable: true`。正式命题与证明证据仍遵循各自的审核流程。
+
 `POST /api/v1/workspaces/{workspace_id}/research-issues/preview` 在 `{draft}` 中返回只读的工作议题草案。请求体包含 `title`、`deliverable`、`acceptance_criteria` 和 `required_capabilities`。问题可来自 `question`（可附已冻结的 `claim_id`），也可来自带 `claim_id`、`node_id` 和 `draft_revision` 的 `proof_note`。证明笔记按绑定研究者和指定版本读取。响应包含问题、排序后的唯一能力 ID 和适用的命题及笔记引用。接口要求本地会话、启动器来源和已绑定的工作区身份。找不到来源时返回 `research_issue.not_found`（404），笔记已编辑时返回 `research_issue.stale`（409）。预览不写入记录、不调用模型供应商，也不启动 worker。
 
 `POST /api/v1/workspaces/{workspace_id}/research-issues` 显式保存不可变的 Work 议题。`direction` 沿用预览请求格式。可选的 `inputs` 包含已登记引用的 `reference_id` 和预期 `sha256`。新议题会核验当前绑定来源中的文件摘要。相同的正文和 `Idempotency-Key` 返回原议题。该操作不会请求模型或授予执行权限。本机工作台核验文件身份与内容，PostgreSQL 约束作者和工作区并保存凭据。请通过工作台核验和提交文件版本。创建和列表接口要求 0085 版数据库，已有项目可通过「备份并升级」启用。

@@ -111,6 +111,11 @@ def test_confirm_retry_and_open_after_source_removal(tmp_path, ci_cluster, propo
     assert [row["id"] for row in rows if row["name"] == draft["title"]] == [identifier]
     with _registered_session(identifier) as server:
         assert isinstance(_request(server, "GET", "/api/claims")["claims"], list)
+        project_map = _request(server, "GET", "/api/project-canvas/intake")
+        item, = draft["items"]
+        assert project_map == {"intake": {"question": draft["question"], "items": [
+            {**item, "source": {"file": "note.md", "quote": item["source"]["quote"]}},
+        ], "links": []}}
     assert _databases(ci_cluster) - before == {f"rm_{UUID(identifier).hex[:12]}"}
 
 
