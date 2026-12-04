@@ -6,6 +6,7 @@ from urllib.parse import parse_qs
 
 from research_multiplier.workflows import (
     claim_references,
+    desktop_intake_confirm,
     intake_fidelity,
     proof_graph,
     release_updates,
@@ -182,6 +183,9 @@ def _get_research_or_review(handler, route):
     if path == PROJECT_CANVAS_ROUTE:
         _no_query(route, "project_canvas.invalid")
         return handler.server.project_canvas.snapshot()
+    if path == "/api/project-canvas/intake":
+        _no_query(route, "project_canvas.invalid")
+        return desktop_intake_confirm.map_input(handler.server.workspace)
     if path == PROJECT_CANVAS_CLAIMS:
         _no_query(route, "project_canvas.invalid")
         return handler.server.read(proof_graph.canvas_claim_index)

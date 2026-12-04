@@ -238,6 +238,17 @@
     "removeLink": "移除「{{source}}」与「{{target}}」的关联",
     "removeDirectedLink": "移除从「{{source}}」指向「{{target}}」的关联",
     "remove": "移除",
+    "intake": {
+      "question": "研究问题",
+      "definition": "建议定义",
+      "hypothesis": "建议假设",
+      "theorem": "建议定理",
+      "filePage": "{{file}} 第 {{page}} 页",
+      "suggestedLink": "{{dependent}} 的建议前提为 {{prerequisite}}",
+      "prerequisites": "建议前提",
+      "unavailable": "已保存的来源建议暂时无法读取。",
+      "close": "关闭"
+    },
     "foundations": {
       "label": "研究基础",
       "empty": "这些课题尚无已冻结的定义或假设。",

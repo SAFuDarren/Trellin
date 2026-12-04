@@ -17,6 +17,7 @@ import {
   isDirectedResearchLink,
   sameResearchLink,
   useProjectCanvasFoundations,
+  useProjectCanvasIntake,
   type ProjectCanvasLayout,
   type ProjectCanvasOperation,
   type ProjectClaim,
@@ -48,6 +49,7 @@ import {
 import { Chevron, WorkbenchIcon } from "./Icons";
 import { IconHint } from "./IconHint";
 import { ProjectCanvasFoundationCard } from "./ProjectCanvasFoundationCard";
+import { placeProjectCanvasIntake, ProjectCanvasIntakeCard } from "./ProjectCanvasIntake";
 import { placeProjectCanvasFoundations } from "./projectCanvasFoundationLayout";
 import "../styles/project-canvas.css";
 
@@ -309,7 +311,11 @@ export function ProjectCanvas({
   const byId = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const foundationData = foundationsOpen && !foundationQuery.isError ? foundationQuery.data : undefined;
   const foundations = useMemo(() => placeProjectCanvasFoundations(foundationData, byId), [foundationData, byId]);
-  const placedCards = useMemo(() => [...cards, ...foundations], [cards, foundations]);
+  const intakeQuery = useProjectCanvasIntake(session, active);
+  const intake = intakeQuery.data?.intake;
+  const intakeCards = useMemo(() => placeProjectCanvasIntake(intake, cards), [intake, cards]);
+  const intakeById = useMemo(() => new Map(intakeCards.map((card) => [card.id, card])), [intakeCards]);
+  const placedCards = useMemo(() => [...cards, ...foundations, ...intakeCards], [cards, foundations, intakeCards]);
   const visibleLinks = layout.links.filter((link) => byId.has(link.source) && byId.has(link.target));
   const activeSource = linkSource ? byId.get(linkSource) : undefined;
   const activeLink = visibleLinks.find((link) => sameResearchLink(selectedLink, link));
@@ -378,7 +384,7 @@ export function ProjectCanvas({
 
   const fit = useCallback(
     (all: boolean): Camera | undefined => {
-      const first = cards[0]?.point;
+      const first = placedCards[0]?.point;
       if (!first || !viewportWidth || !viewportHeight) return;
       const left = Math.min(...placedCards.map(({ point }) => point.x));
       const top = Math.min(...placedCards.map(({ point }) => point.y));
@@ -400,7 +406,7 @@ export function ProjectCanvas({
       setCamera(next);
       return next;
     },
-    [cards, placedCards, viewportWidth, viewportHeight],
+    [placedCards, viewportWidth, viewportHeight],
   );
 
   const lastAutomaticFit = useRef<typeof fit | null>(null);
@@ -1111,6 +1117,7 @@ export function ProjectCanvas({
         data-linking={activeSource ? "true" : undefined}
         onPointerDown={(event) => {
           if (
+            event.currentTarget.contains(event.target as Node) &&
             !(event.target as Element).closest(
               "button, .atlas, .project-canvas-link, .project-canvas-link-detail, .project-canvas-foundation",
             )
@@ -1199,6 +1206,23 @@ export function ProjectCanvas({
                 );
               }),
             )}
+            {intake?.links.map(({ prerequisite, dependent }) => {
+              const before = intakeById.get(prerequisite);
+              const after = intakeById.get(dependent);
+              if (!before || !after) return null;
+              return (
+                <path
+                  className="project-canvas-intake-link"
+                  key={`${prerequisite}:${dependent}`}
+                  d={connect(before.point, after.point).path}
+                  role="img"
+                  aria-label={t("projectCanvas.intake.suggestedLink", {
+                    prerequisite: before.node.label,
+                    dependent: after.node.label,
+                  })}
+                />
+              );
+            })}
             {visibleLinks.map((link) => {
               const { source, target } = link;
               const directed = isDirectedResearchLink(link);
@@ -1251,6 +1275,25 @@ export function ProjectCanvas({
               targets={targets.map((target) => byId.get(target)!.title)}
               disabled={Boolean(activeSource)}
               onFocus={() => {
+                movedCamera.current = true;
+                setCamera((view) => ({
+                  ...view,
+                  x: visibleOffset(view.x, point.x * view.k, WIDTH * view.k, size.width),
+                  y: visibleOffset(view.y, point.y * view.k, HEIGHT * view.k, size.height),
+                }));
+              }}
+            />
+          ))}
+          {intakeCards.map(({ node, point }) => (
+            <ProjectCanvasIntakeCard
+              key={node.id}
+              node={node}
+              point={point}
+              prerequisites={(intake?.links ?? [])
+                .filter((edge) => edge.dependent === node.id)
+                .flatMap((edge) => intakeById.get(edge.prerequisite)?.node ?? [])}
+              disabled={Boolean(activeSource)}
+              onKeyboardFocus={() => {
                 movedCamera.current = true;
                 setCamera((view) => ({
                   ...view,
@@ -1395,7 +1438,9 @@ export function ProjectCanvas({
             ))}
         </div>
         {detailPosition && linkDetails}
-        {!cards.length && (empty ?? <p className="project-canvas-empty">{t("notice.noClaims")}</p>)}
+        {!placedCards.length &&
+          !intakeQuery.isLoading &&
+          (empty ?? <p className="project-canvas-empty">{t("notice.noClaims")}</p>)}
         {atlasOpen &&
           (atlasClaims?.length ? (
             (atlasBox || atlasOpeningBox) && (
@@ -1416,7 +1461,7 @@ export function ProjectCanvas({
       </div>
       <div className="canvas-footer">
         <span className="canvas-status" role="status">
-          {foundationNotice ?? status}
+          {intakeQuery.data?.unavailable ? t("projectCanvas.intake.unavailable") : (foundationNotice ?? status)}
         </span>
         <CanvasZoom scale={camera.k} onZoom={zoom} onFit={() => fit(true)} />
       </div>
