@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { useIntakeGrantChange, useIntakeGrants } from "../api/intakeGrants";
 import {
   API_MODEL_PROVIDERS,
+  CUSTOM_URL_MODEL_PROVIDERS,
   connectionLabel,
   connectionModelLabel,
   modelConnectionsKey,
@@ -109,6 +110,8 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
   const grants = useIntakeGrants(session);
   const grantChange = useIntakeGrantChange(session);
   const [adding, setAdding] = useState<"native" | "api" | null>(inDialog ? "native" : null);
+  const [apiProvider, setApiProvider] = useState("");
+  const [apiBaseUrl, setApiBaseUrl] = useState("");
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState("");
   const [status, setStatus] = useState("");
@@ -152,6 +155,8 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
         }
       } else {
         setAdding(null);
+        setApiProvider("");
+        setApiBaseUrl("");
         setRemoving("");
       }
       await queries.invalidateQueries({ queryKey: modelConnectionsKey(session) });
@@ -164,18 +169,27 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
 
   function cancel() {
     setAdding(null);
+    setApiProvider("");
+    setApiBaseUrl("");
     setFailure("");
   }
+
+  const needsBaseUrl = CUSTOM_URL_MODEL_PROVIDERS.has(apiProvider);
+  const isLoopbackUrl = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(apiBaseUrl.trim());
 
   function addApi(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const provider = String(fields.get("provider"));
     const label = String(fields.get("label") ?? "").trim();
-    const data = {
-      provider: String(fields.get("provider")),
+    const baseUrl = String(fields.get("base_url") ?? "").trim();
+    const apiKey = String(fields.get("api_key") ?? "");
+    const data: Record<string, string> = {
+      provider,
       model: String(fields.get("model")).trim(),
-      api_key: String(fields.get("api_key") ?? ""),
+      ...(apiKey && { api_key: apiKey }),
+      ...(CUSTOM_URL_MODEL_PROVIDERS.has(provider) && baseUrl && { base_url: baseUrl }),
       ...(label && { label }),
     };
     const key = form.elements.namedItem("api_key");
@@ -227,6 +241,7 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
                     <th scope="row">
                       {label}
                       {label !== provider && <span className="team-secondary">{provider}</span>}
+                      {connection.base_url && <span className="team-secondary">{connection.base_url}</span>}
                     </th>
                     <td>{connectionModelLabel(t, connection)}</td>
                     <td>
@@ -339,7 +354,16 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
           <FormHeading>{t("modelConnections.addApi")}</FormHeading>
           <label>
             {t("modelConnections.provider")}
-            <select name="provider" required defaultValue="" disabled={pending}>
+            <select
+              name="provider"
+              required
+              value={apiProvider}
+              onChange={(event) => {
+                setApiProvider(event.target.value);
+                if (!CUSTOM_URL_MODEL_PROVIDERS.has(event.target.value)) setApiBaseUrl("");
+              }}
+              disabled={pending}
+            >
               <option value="">{t("modelConnections.chooseProvider")}</option>
               {API_MODEL_PROVIDERS.map((provider) => (
                 <option key={provider} value={provider}>
@@ -348,6 +372,23 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
               ))}
             </select>
           </label>
+          {needsBaseUrl && (
+            <label>
+              {t("modelConnections.baseUrl")}
+              <input
+                name="base_url"
+                type="url"
+                required
+                value={apiBaseUrl}
+                onChange={(event) => setApiBaseUrl(event.target.value)}
+                placeholder={t("modelConnections.baseUrlPlaceholder")}
+                maxLength={2048}
+                disabled={pending}
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+          )}
           <label>
             {t("modelConnections.model")}
             <input name="model" required maxLength={160} disabled={pending} />
@@ -357,12 +398,12 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
             <input name="label" maxLength={100} disabled={pending} />
           </label>
           <label>
-            {t("modelConnections.apiKey")}
+            {t(needsBaseUrl && isLoopbackUrl ? "modelConnections.apiKeyOptionalLocal" : "modelConnections.apiKey")}
             <input
               name="api_key"
               type="password"
               autoComplete="new-password"
-              required
+              required={!(needsBaseUrl && isLoopbackUrl)}
               maxLength={4096}
               disabled={pending}
             />

@@ -526,3 +526,116 @@ def test_intake_grants_are_per_project_and_end_with_their_connection(tmp_path):
     saved.set_intake_grant(project, added["id"], '{"sha256": "c"}')
     saved.remove(added["id"])
     assert saved.intake_grants(project) == {}
+
+
+def test_custom_openai_compatible_loopback_endpoint_connects_and_validates_urls(tmp_path):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+
+    received = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            received.append((self.path, body))
+            payload = json.dumps({
+                "id": "chatcmpl-fixture",
+                "model": body.get("model", "local-test-model"),
+                "choices": [{"finish_reason": "stop", "message": {"content": '{"reachable":true}'}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 3},
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        registry = connections.Registry(tmp_path / "connections.sqlite3", secrets=Secrets())
+        added = registry.add({
+            "provider": "openai-compatible",
+            "model": "local-test-model",
+            "label": "Local vLLM",
+            "base_url": f"http://127.0.0.1:{port}/v1/",
+        })
+        assert added["provider"] == "openai-compatible"
+        assert added["base_url"] == f"http://127.0.0.1:{port}/v1"
+        assert added["fingerprint"]
+
+        result = registry.test(added["id"])
+        assert result["status"] == "connected"
+        assert received and received[0][0] == "/v1/chat/completions"
+
+        # Invalid custom URLs and missing remote keys are rejected safely.
+        for bad in (
+            {"provider": "openai-compatible", "model": "m", "base_url": "http://api.example.test/v1", "api_key": "k"},
+            {"provider": "openai-compatible", "model": "m", "base_url": "https://u:p@api.example.test/v1", "api_key": "k"},
+            {"provider": "openai-compatible", "model": "m", "base_url": "https://api.example.test/v1?x=1", "api_key": "k"},
+            {"provider": "openai-compatible", "model": "m", "api_key": "k"},
+            {"provider": "openai", "model": "m", "base_url": "https://api.example.test/v1", "api_key": "k"},
+        ):
+            with pytest.raises(connections.ConnectionError, match=r"^connection\.invalid$"):
+                registry.add(bad)
+
+        with pytest.raises(connections.ConnectionError, match=r"^connection\.missing_key$"):
+            registry.add({"provider": "openai-compatible", "model": "m", "base_url": "https://api.example.test/v1"})
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_gemini_deepseek_and_legacy_sqlite_migration(tmp_path):
+    import sqlite3
+
+    location = tmp_path / "connections.sqlite3"
+    # Create an older pre-#473 table without base_url column.
+    with sqlite3.connect(location) as db:
+        db.execute(
+            "CREATE TABLE model_connections ("
+            "id TEXT PRIMARY KEY, provider TEXT NOT NULL, model TEXT NOT NULL, "
+            "label TEXT NOT NULL, binary TEXT, status TEXT NOT NULL DEFAULT 'untested', "
+            "test_sequence INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execute(
+            "INSERT INTO model_connections (id, provider, model, label, binary) "
+            "VALUES ('11111111-1111-4111-8111-111111111111', 'openai', 'gpt-test', 'Legacy', NULL)"
+        )
+    location.chmod(0o600)
+    secrets = Secrets()
+    registry = connections.Registry(location, secrets=secrets)
+    assert registry.list()[0]["label"] == "Legacy"
+
+    gemini = registry.add({
+        "provider": "gemini",
+        "model": "gemini-2.5-pro",
+        "label": "Gemini",
+        "api_key": "gemini-secret-key",
+    })
+    assert gemini["provider"] == "gemini"
+    assert gemini["fingerprint"]
+    cfg, identity = registry.resolve(gemini["id"])
+    assert cfg.provider == "openai-compatible"
+    assert cfg.family == "gemini"
+    assert cfg.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert cfg.api_key == "gemini-secret-key"
+    assert identity["provider"] == "gemini"
+    assert b"gemini-secret-key" not in location.read_bytes()
+
+    deepseek = registry.add({
+        "provider": "deepseek",
+        "model": "deepseek-reasoner",
+        "api_key": "deepseek-secret-key",
+    })
+    ds_cfg, _ = registry.resolve(deepseek["id"])
+    assert ds_cfg.provider == "deepseek"
+    assert ds_cfg.base_url == "https://api.deepseek.com/v1"
+    registry.remove(gemini["id"])
+    assert secrets.get(gemini["id"]) is None

@@ -1657,6 +1657,39 @@ describe("App", () => {
     expect(fetch.mock.calls.some(([path]) => path === "/api/model-connections/add-native")).toBe(false);
   });
 
+  it("shows endpoint URL for OpenAI-compatible connections and allows localhost without an API key", async () => {
+    window.history.replaceState(null, "", "#team/runtimes");
+    let posted: unknown = null;
+    const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === "/api/model-connections") return Response.json({ connections: [] });
+      if (path === "/api/model-connections/native") return Response.json({ providers: [] });
+      if (path === "/api/model-connections/add") {
+        posted = JSON.parse(String(init?.body));
+        return Response.json({ id: "custom-1" });
+      }
+      return Response.json(responses[path.split("?")[0]!] ?? {});
+    });
+    vi.stubGlobal("fetch", fetch);
+    renderApp("token");
+    const connections = within(await screen.findByRole("region", { name: en.modelConnections.title }));
+    fireEvent.click(connections.getByRole("button", { name: en.modelConnections.add }));
+    fireEvent.click(connections.getByRole("button", { name: en.modelConnections.addApi }));
+    const provider = connections.getByLabelText(en.modelConnections.provider);
+    expect(within(provider).getByRole("option", { name: en.team.providers.gemini })).toBeTruthy();
+    fireEvent.change(provider, { target: { value: "openai-compatible" } });
+    fireEvent.change(connections.getByLabelText(en.modelConnections.baseUrl), {
+      target: { value: "http://127.0.0.1:8000/v1" },
+    });
+    fireEvent.change(connections.getByLabelText(en.modelConnections.model), { target: { value: "local-llm" } });
+    fireEvent.click(connections.getByRole("button", { name: en.modelConnections.save }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(posted).toEqual({
+      provider: "openai-compatible",
+      model: "local-llm",
+      base_url: "http://127.0.0.1:8000/v1",
+    });
+  });
+
   it.each(NATIVE_CONNECTIONS)(
     "asks once to allow $label for imports and then sends without a preview",
     async (choice) => {

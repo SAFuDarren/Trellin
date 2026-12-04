@@ -2,7 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { api } from "./client";
 
-export const API_MODEL_PROVIDERS = ["openai", "anthropic"] as const;
+export const API_MODEL_PROVIDERS = [
+  "openai",
+  "anthropic",
+  "gemini",
+  "deepseek",
+  "openai-compatible",
+  "anthropic-compatible",
+] as const;
+export const CUSTOM_URL_MODEL_PROVIDERS = new Set<string>(["openai-compatible", "anthropic-compatible"]);
 export type NativeModelProvider = "codex-cli" | "claude-code";
 export type ModelProvider = NativeModelProvider | (typeof API_MODEL_PROVIDERS)[number];
 export const NATIVE_DEFAULT_MODEL = "native-default";
@@ -18,6 +26,7 @@ export type ModelConnection = {
   provider: ModelProvider;
   model: string;
   label: string;
+  base_url?: string | null;
   fingerprint: string | null;
   status: string;
 };

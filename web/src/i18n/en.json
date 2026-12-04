@@ -1450,7 +1450,10 @@
       "claude-code": "Claude Code",
       "openai": "OpenAI API",
       "anthropic": "Anthropic API",
+      "gemini": "Gemini API",
       "deepseek": "DeepSeek API",
+      "openai-compatible": "OpenAI-compatible endpoint",
+      "anthropic-compatible": "Anthropic-compatible endpoint",
       "ollama": "Ollama (local)"
     },
     "check": {
@@ -1840,7 +1843,10 @@
     "testUnreported": "Connection tested. The tool did not report the model used.",
     "refreshNative": "Check again",
     "addApi": "Add an API connection",
+    "baseUrl": "Endpoint URL",
+    "baseUrlPlaceholder": "https://api.example.com/v1 or http://127.0.0.1:8000/v1",
     "apiKey": "API key",
+    "apiKeyOptionalLocal": "API key (optional for localhost)",
     "save": "Save connection",
     "cancel": "Cancel",
     "failed": "Could not use the model connection. Check the provider settings and try again.",
