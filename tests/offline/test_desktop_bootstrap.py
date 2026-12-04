@@ -4,7 +4,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import HTTPConnection
-from io import BytesIO, StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 import json
 import os
 from pathlib import Path
@@ -28,6 +28,21 @@ from tests.offline.test_workspace_events import EventStore
 
 
 pytestmark = pytest.mark.offline
+
+
+@pytest.mark.parametrize("payload", [
+    b'{"root":"/fixture"}', b'{"root":"/fixture","identity":null}',
+    b'{"root":"/fixture","identity":{},"identity":{}}',
+    b'{"root":"/fixture","identity":{},"references":[]}', b'{"root":"x","identity":{}}',
+    b'[]', b' ' * (64 * 1024 + 1),
+])
+def test_intake_candidates_rejects_invalid_launcher_request_before_access(monkeypatch, capsys, payload):
+    monkeypatch.setattr(sys, "argv", ["desktop", "--intake-candidates"])
+    monkeypatch.setattr(sys, "stdin", TextIOWrapper(BytesIO(payload)))
+    monkeypatch.setattr(desktop_source, "_source_directory", lambda *_: pytest.fail("source traversal"))
+    monkeypatch.setattr(desktop, "Library", lambda: pytest.fail("library access"))
+    assert desktop.main() == 2
+    assert json.loads(capsys.readouterr().out) == {"version": 1, "status": "error", "code": "storage-invalid"}
 
 
 def _startup(workspace):
