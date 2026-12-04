@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.219
+
+- Review the two local source fidelity checks alongside each pending formalization before deciding whether to accept it.
+
 ## 1.0.218
 
 - Select an exact version of a tracked source file when publishing a Work issue from a saved proof note.
