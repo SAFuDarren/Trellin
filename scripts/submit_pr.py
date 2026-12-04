@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
@@ -12,6 +13,13 @@ from urllib.parse import quote
 from check_privacy import scan_text
 from review_merge import api, check_version, git
 from tasks import REPOSITORY, check_pull_request, repository_name
+
+_LINKED_ISSUE = re.compile(r"\b(?:closes|close|closed|fixes|fix|fixed|resolves|resolve|resolved|refs|ref)\s+#([1-9][0-9]*)\b", re.I)
+
+
+def _linked_issue(body: str) -> int | None:
+    issues = sorted({int(match.group(1)) for match in _LINKED_ISSUE.finditer(body)})
+    return issues[0] if len(issues) == 1 else None
 
 
 def existing_pull(upstream: str, source: str, branch: str) -> dict | None:
@@ -31,24 +39,25 @@ def verify_head(pull: dict, head: str, source: str, branch: str) -> None:
         raise SystemExit(f"PR #{pull['number']} points to a different source revision. Inspect it before continuing.")
 
 
-def submit(upstream: str, source: str, branch: str, head: str, title: str, body_file: Path, bump: str) -> dict:
+def submit(upstream: str, source: str, branch: str, head: str, title: str, body_file: Path, bump: str | None) -> dict:
     prior = existing_pull(upstream, source, branch)
     if prior:
         verify_head(prior, head, source, branch)
 
+    body = body_file.read_text(encoding="utf-8")
+    issue = _linked_issue(body)
     base_ref = f"repos/{upstream}/git/ref/heads/main"
     source_ref = f"repos/{source}/git/ref/heads/{quote(branch, safe='/')}"
     base = api(base_ref)["object"]["sha"]
     if api(source_ref)["object"]["sha"] != head:
         raise SystemExit("Push the verified local branch head before submitting.")
     git("fetch", "--no-tags", "--no-write-fetch-head", f"https://github.com/{upstream}.git", "refs/heads/main")
-    check_version(base, head, bump)
+    check_version(base, head, bump, mode="pr", issue=issue)
     if prior:
         if prior["base"]["sha"] != base or api(base_ref)["object"]["sha"] != base:
             raise SystemExit(f"PR #{prior['number']} needs a current main before review. Update the existing PR.")
         return prior
 
-    body = body_file.read_text(encoding="utf-8")
     findings = scan_text(title, "proposed PR title") + scan_text(body, "proposed PR body")
     if findings:
         print("\n".join(str(finding) for finding in findings))
@@ -85,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head-repo", help="Pushed source repository, if it is a fork of upstream.")
     parser.add_argument("--title", required=True)
     parser.add_argument("--body-file", type=Path, required=True)
-    parser.add_argument("--bump", choices=("patch", "minor", "major"), default="patch")
+    parser.add_argument("--bump", choices=("patch", "minor", "major"), default=None)
     args = parser.parse_args(argv)
     upstream = args.repo or repository_name()
     source = args.head_repo or upstream

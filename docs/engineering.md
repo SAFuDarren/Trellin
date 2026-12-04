@@ -118,7 +118,7 @@ Every pull request confirms each item, or says why it does not apply:
 - [ ] Tests cover the change in the right lane, and CI passes.
 - [ ] User docs are updated in English and Chinese; both quickstarts are updated if first use changed.
 - [ ] `research_multiplier/agent_guide.md` is updated if commands, decisions, model use or network use changed.
-- [ ] `CHANGELOG.md` has an entry for anything a user or plugin author would notice.
+- [ ] `changes/<issue>.md` describes the change (optional front matter `bump: minor|major`; do not edit version markers or `CHANGELOG.md` directly).
 - [ ] No secrets, connection strings or research content appear in logs, URLs or test fixtures.
 - [ ] Nothing from a contributor's machine appears in files, screenshots, the PR text or commits: no local paths, personal emails or private project details. `python scripts/check_privacy.py --tracked` passes.
 
@@ -164,7 +164,7 @@ All tasks, bugs and milestones are tracked in **GitHub Issues** and a **GitHub P
 
 Version 1.0.0 is the first public release. By default, each PR merged into main takes the next patch version, for example `1.0.22` → `1.0.23`. A maintainer-approved feature milestone takes the next minor version and resets the patch. An approved major milestone that opens the next generation, or a breaking change to the package's public behavior, takes the next major version and resets the minor and patch. Package version increments, tag creation, and release publication are separate actions.
 
-Use the static `[project].version` in [pyproject.toml](../pyproject.toml) as the package version source. Update [the compatibility suite's version marker](../tests/compat_validation/PACKAGE_VERSION) to the same candidate version. Preserve its [original provenance](../tests/compat_validation/PROVENANCE.md) and archived baseline. The required release regressions verify the marker against the installed wheel.
+Use the static `[project].version` in [pyproject.toml](../pyproject.toml) as the package version source and keep [the compatibility suite's version marker](../tests/compat_validation/PACKAGE_VERSION) aligned with it. Preserve its [original provenance](../tests/compat_validation/PROVENANCE.md) and archived baseline. Pull requests do **not** edit `[project].version`, `PACKAGE_VERSION`, or `CHANGELOG.md` directly; instead, each PR adds `changes/<issue>.md` (with optional YAML front matter `bump: minor` or `bump: major`; default `patch`). At merge time, the owner stamps the next version from `main`, folds `changes/<issue>.md` into `CHANGELOG.md`, and removes the change file via `scripts/review_merge.py --stamp`. The required release regressions verify the marker against the installed wheel.
 
 Each public interface also carries its own version.
 
@@ -245,17 +245,17 @@ Several people and coding agents may work on the repository at once. The rules b
 
 #### Integration
 
-- Rebase on current upstream `main`, update both [version markers](#versioning-and-compatibility), and push the task branch. Submit from the clean branch with `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`. A fork supplies `--head-repo CONTRIBUTOR/FORK`. Use `--bump minor` or `--bump major` for an approved release increment.
-- The command checks current main, the pushed head, the version and the linked claim. If the create response is uncertain, rerun the same command to read back the existing PR. Follow the checks for that head. If main advances, update the existing PR with a rebased and rechecked head.
+- Add one release note file at `changes/<issue>.md` (with optional YAML front matter `bump: minor` or `bump: major` for an approved release increment), leave `[project].version`, `PACKAGE_VERSION`, and `CHANGELOG.md` untouched, and push the task branch. Submit from the clean branch with `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`. A fork supplies `--head-repo CONTRIBUTOR/FORK`.
+- The command checks current main, the pushed head, the `changes/<issue>.md` release note, and the linked claim. If the create response is uncertain, rerun the same command to read back the existing PR. Parallel PRs opened from the same main write separate `changes/<issue>.md` files and never conflict on version markers or `CHANGELOG.md`.
 - Keep each PR to one task.
 - Squash-merge with a Conventional Commit title.
 - Issues found outside the task become new issues, not extra changes in the branch.
 
 #### Owner merge preflight
 
-Contributors can prepare changes in parallel. The owner sequences submissions for the next patch version and merges one at a time.
+Contributors prepare changes in parallel with per-PR `changes/<issue>.md` files. The owner stamps and merges one PR at a time without requiring manual renumbering or `CHANGELOG.md` conflict resolution.
 
-From a clean checkout of current upstream `main`, the owner reviews the diff and checks the exact commit with `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA`. Supply the PR number and the complete reviewed SHA. With the same head, add `--merge` to apply the squash merge. The command reads PR and issue metadata from GitHub, verifies the latest base and version, and rechecks the owner-confirmed claim even if a prior Task Link run is already green. It requires successful checks from the configured sources on the reviewed head. The existing GitHub rules apply to the merge request.
+From a clean checkout of current upstream `main`, the owner reviews the diff and checks the exact commit with `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA`. To prepare the merge, run `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA --stamp`: the command verifies the reviewed head, checks, privacy, and active claim, cleanly merges current `main` if needed, updates `pyproject.toml` and `tests/compat_validation/PACKAGE_VERSION` to the next version, folds `changes/<issue>.md` into `CHANGELOG.md`, removes the change file, and pushes a signed-off `Trellin-Release-Stamp` commit to the PR branch. Once CI passes on the stamped head, run `python scripts/review_merge.py PR --head STAMPED_SHA --merge` to apply the squash merge. The existing GitHub rules apply to the merge request without bypasses.
 
 Approve a first-time contribution's CI after reviewing its changed files. For the first outside merge, complete the license decision in [#24](https://github.com/SAFuDarren/Trellin/issues/24). Outside changes to workflow definitions or merge verification require separate review before using `--reviewed-workflow-changes`. Run verification from the protected checkout. The candidate is read as Git objects and metadata, while the isolated PR CI executes its tests.
 
@@ -334,7 +334,7 @@ Each kind of record has one home. Update it in the same pull request that change
 | Tracking issues (for example the publication gate, #18) | The checklist in that issue | Tick an item when the PR that completes it is merged |
 | Decisions and open questions | `docs/architecture.md` and `.zh-CN.md` | When a question is answered: move it from section G to the "Decided" line, add or change the numbered decision, close its `needs-decision` issue |
 | Interface contracts | `docs/interfaces.md` and the schemas | Follow "Changing a contract" in that document |
-| User-visible changes | `CHANGELOG.md` | Record user- or plugin-author-visible changes under the candidate package version at the top |
+| User-visible changes | `changes/<issue>.md` → `CHANGELOG.md` | Add `changes/<issue>.md` in the PR (optional front matter `bump: minor|major`); `review_merge.py --stamp` folds it into `CHANGELOG.md` at merge time |
 | Package version | `pyproject.toml` | Choose the candidate against current main using the [versioning rules](#versioning-and-compatibility), and update the compatibility marker together. Follow [Prepare a release](release.md) when publishing |
 | User guides | `docs/` (both languages), both quickstarts, `research_multiplier/agent_guide.md` | Whenever a command, screen, decision, model use or network use that researchers see changes |
 | Audit findings | The audit record in `docs/audits/` (never edited afterwards) | The next audit reports each finding's status. Progress happens in the issue or task the finding names |

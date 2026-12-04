@@ -56,7 +56,7 @@ def candidate(review, monkeypatch):
     monkeypatch.setattr(review, "api", api)
     monkeypatch.setattr(review, "git", git)
     monkeypatch.setattr(review, "repository_name", lambda: UPSTREAM)
-    monkeypatch.setattr(review, "check_candidate", lambda *args: None)
+    monkeypatch.setattr(review, "check_candidate", lambda *args, **kwargs: None)
     monkeypatch.setattr(review, "required_checks", lambda *args: 12)
     monkeypatch.setattr(review, "privacy_findings", lambda *args: [])
     monkeypatch.setattr(review, "gh", lambda *args: json.dumps({"reviewDecision": ""}))
@@ -64,15 +64,34 @@ def candidate(review, monkeypatch):
     return pull, records, api_calls, git_calls
 
 
-def test_read_only_preflight_and_explicit_owner_merge(review, candidate, capsys):
+def test_read_only_preflight_and_explicit_owner_merge(review, candidate, capsys, monkeypatch):
     _, _, api_calls, _ = candidate
+    modes = []
+    monkeypatch.setattr(review, "check_candidate", lambda *args, **kwargs: modes.append(kwargs.get("mode")))
 
     assert review.main(["4"]) == 0
     assert not any("--method" in call for call in api_calls)
     assert "12 required checks" in capsys.readouterr().out
+    assert modes == ["pr"]
 
     assert review.main(["4", "--head", HEAD, "--merge"]) == 0
     assert api_calls[-1] == (f"{PR}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={HEAD}")
+    assert modes == ["pr", "stamped"]
+
+
+def test_stamp_pushes_release_stamp_commit_without_merging(review, candidate, capsys, monkeypatch):
+    _, _, api_calls, _ = candidate
+    stamped = "f" * 40
+    pushed = []
+    monkeypatch.setattr(review, "stamp_worktree", lambda *args, **kwargs: (stamped, "1.0.211", "patch"))
+    monkeypatch.setattr(review, "push_stamped_head", lambda upstream, pull, sha: pushed.append((upstream, pull["head"]["ref"], sha)))
+
+    assert review.main(["4", "--head", HEAD, "--stamp"]) == 0
+    assert not any("--method" in call for call in api_calls)
+    assert pushed == [(UPSTREAM, "fix/demo", stamped)]
+    out = capsys.readouterr().out
+    assert f"Stamped #4 for 1.0.211 (patch) as {stamped}" in out
+    assert f"--head {stamped} --merge" in out
 
 
 def test_merge_requires_the_reviewed_head(review, candidate):

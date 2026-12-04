@@ -17,11 +17,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Release metadata and change file
+        if: github.event_name == 'pull_request' && matrix.python == '3.14'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python scripts/check_package_version.py --base "$PR_BASE_SHA" --candidate "$PR_HEAD_SHA" --mode pr
       - name: Install the package with development tools
         run: python -m pip install -e ".[dev]"
       - name: Ruff
