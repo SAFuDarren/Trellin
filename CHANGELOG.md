@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.223
+
+- Keep routine Squad deliveries in Work history and open the exact owning run when a decision is needed.
+
 ## 1.0.222
 
 - Private Workbench Agent Work reads identify the Squad run and stage that own each visible Squad task, including verified archive history.
