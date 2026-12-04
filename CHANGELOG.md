@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.216
+
+- Resolve the recorded Squad template version while preserving approved Execute and review v1 plans.
+
 ## 1.0.215
 
 - Add authorized conditional atomic source writeback (`research_multiplier/workflows/source_writeback.py`) with project-level default-on-after-consent storage in workspace metadata, descriptor-verified `O_NOFOLLOW` pre-commit rechecks, unified diff application, conflict-safe patch-export fallback, durable attributable receipts, and deterministic fault-injection regressions.

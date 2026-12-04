@@ -94,13 +94,42 @@ def test_squad_validates_template_roles_and_bounds(team):
         ({"reviewer_id": str(uuid4())}, "reviewer_missing"),
         ({"executor_id": str(uuid4())}, "executor_missing"),
         ({"name": "x" * 81}, "invalid"), ({"name": " "}, "invalid"), ({"name": "\udfff"}, "invalid"),
-        ({"template_version": True}, "invalid"), ({"template_version": 2}, "invalid"),
+        ({"template_version": True}, "invalid"), ({"template_version": 1.0}, "invalid"),
+        ({"template_version": 2}, "invalid"), ({"template_id": []}, "invalid"),
         ({"revision": False}, "invalid"), ({"workspace_id": str(uuid4())}, "invalid"),
         ({"template_id": "another"}, "invalid"), ({"executor_id": "missing"}, "invalid"),
     ]:
         with pytest.raises(workbench_squads.SquadError, match=error):
             team.squads.save({**team.document, **changes}, team.profiles)
     assert team.squads.snapshot()["squads"] == []
+
+
+def test_execute_and_review_v1_plan_fingerprint():
+    workspace, squad, executor, reviewer, connection, offer = [str(UUID(int=i)) for i in range(1, 7)]
+    saved = {"id": squad, "revision": 1, "name": "Methods team", "template_id": "execute-and-review",
+             "template_version": 1, "executor_id": executor, "reviewer_id": reviewer}
+    profiles = [{"id": identifier, "name": name, "revision": 1, "connection_id": connection}
+                for identifier, name in [(executor, "Executor"), (reviewer, "Reviewer")]]
+    connections = [{"id": connection, "status": "untested", "fingerprint": "a" * 64}]
+    receipt = {"id": offer, "direction": {"required_capabilities": ["research.draft"]}, "inputs": []}
+    plan = workbench_squads._resolve(workspace, saved, receipt, profiles, connections)["plan"]
+    # Recorded from the shipped v1 resolver using the fixed synthetic metadata above.
+    assert plan["id"] == "6f95dedb690c186010b4a40cf0c77af977149d5be18ab393c858894c6f2cb179"
+
+
+@pytest.mark.parametrize("changes", [
+    {"template_id": "another"}, {"template_version": 2}, {"template_version": True}, {"template_version": 1.0},
+])
+def test_resolution_requires_the_exact_shipped_template(team, monkeypatch, changes):
+    squad = team.squads.save(team.document, team.profiles)
+    store = AuthorStore(team.workspace)
+    monkeypatch.setattr(team.squads, "_selected", lambda *_: {**squad, **changes})
+    with pytest.raises(workbench_squads.SquadError) as failure:
+        team.squads.preview(store, squad["id"], store.row["id"], team.profiles, team.registry, store.observations)
+    assert str(failure.value) == "team_squads.template_unavailable"
+    with pytest.raises(workbench_squads.SquadError) as failure:
+        team.squads.resolve_offer(store, squad["id"], store.row, team.profiles, team.registry)
+    assert str(failure.value) == "team_squads.template_unavailable"
 
 
 def test_resolved_plan_pins_work_agents_connections_and_bounded_rework(team):
@@ -122,6 +151,10 @@ def test_resolved_plan_pins_work_agents_connections_and_bounded_rework(team):
     assert plan["offer"] == {"id": str(store.row["id"]), "inputs": store.row["inputs"],
                              "fingerprint": fingerprint({key: store.row[key] for key in ("direction", "inputs")})}
     assert "private" not in str(plan)
+    template, = team.squads.snapshot()["templates"]
+    assert plan["template"] == template
+    template["stages"][0]["after"] = "changed"
+    assert plan["template"]["stages"][0]["after"] == "approval"
     assert plan["template"] == team.squads.snapshot()["templates"][0]
     assert plan["template"]["max_rework"] == 1
     assert [(stage["id"], stage.get("role")) for stage in plan["template"]["stages"]] == [
