@@ -113,3 +113,68 @@
   font-style: normal;
   font-size: var(--type-meta-size);
 }
+.intake-fidelity {
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+.intake-fidelity summary {
+  cursor: pointer;
+  font-weight: var(--type-medium);
+}
+.intake-fidelity-body,
+.intake-fidelity-controls,
+.intake-fidelity-results,
+.intake-fidelity-results dl {
+  display: grid;
+  gap: 8px;
+}
+.intake-fidelity-body {
+  margin-top: 8px;
+}
+.intake-fidelity-controls > label {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.intake-fidelity-controls fieldset {
+  min-inline-size: 0;
+  padding: 4px 0;
+  margin: 0;
+  border: 0;
+}
+.intake-fidelity-controls fieldset label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.intake-fidelity-controls input {
+  flex: none;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+}
+.intake-fidelity-definition {
+  display: block;
+  color: var(--sub);
+}
+.intake-fidelity-controls .button {
+  justify-self: start;
+}
+.intake-fidelity-results h4 {
+  margin: 0 0 4px;
+}
+.intake-fidelity-results dt {
+  color: var(--sub);
+}
+.intake-fidelity-results ul {
+  padding-left: 16px;
+  list-style: disc;
+}
+.intake-fidelity-comparison[data-findings="true"] {
+  padding: 8px;
+  border-inline-start: 2px solid var(--warn);
+  background: var(--warn-soft);
+}

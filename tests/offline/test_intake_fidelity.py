@@ -47,8 +47,9 @@ def recorded(tmp_path, monkeypatch):
     ref = Artifacts(tmp_path, workspace=False).put(raw)
     row = {
         "id": UUID(_ID), "intake_sha256": _DOCUMENT["sha256"], "goal_id": None,
+        "comparison": [{"id": identifier, "status": "confirm_scope"} for identifier in ("i1", "i2", "i3")],
         "body": {
-            "domain": raw["domain"], "sensitivity": raw["sensitivity"], "notes": ref,
+            **{key: raw[key] for key in ("title", "objective", "domain", "sensitivity")}, "notes": ref,
             "model": {"call": {"parameters": {"private_model": {"transport": "ollama-loopback"}}}},
             "items": [
                 {"id": "i1", "origin": "model", "kind": "theorem", "natural": _QUOTE,
@@ -116,6 +117,59 @@ def recorded(tmp_path, monkeypatch):
     monkeypatch.setattr(model_adapters, "post_json", chat)
     monkeypatch.setattr(project_budget, "reserve", reserve)
     return case
+
+
+def test_review_detail_advertises_only_supported_definition_choices_without_model_io(recorded):
+    saved = deepcopy(recorded.row)
+    detail = recorded.read(workbench_intake.review_detail, UUID(_ID))
+    assert detail["source_fidelity"] == {"max_definitions": 4, "items": {
+        "i1": [{"id": "i2", "declaration": "Workbook.small"}],
+    }}
+    assert "notes" not in detail
+    assert _OTHER_NOTES not in json.dumps(detail)
+    assert recorded.row == saved and recorded.queries == [UUID(_ID)]
+    assert not recorded.probes and not recorded.chat and not recorded.accounting
+
+
+@pytest.mark.parametrize("unavailable", ["closed", "old", "quote", "missing_source", "identity", "formalization"])
+def test_review_detail_still_supports_manual_review_when_fidelity_is_unavailable(recorded, unavailable):
+    body = recorded.row["body"]
+    if unavailable == "closed":
+        recorded.row["goal_id"] = UUID(_ID)
+    elif unavailable == "old":
+        body.pop("model")
+    elif unavailable == "quote":
+        body["items"][0]["natural"] = "A paraphrase that does not occur in the saved source."
+    elif unavailable == "missing_source":
+        recorded.quotes_file.unlink()
+    elif unavailable == "identity":
+        recorded.user = None
+    else:
+        body["items"][0]["formal"] = None
+    detail = recorded.read(workbench_intake.review_detail, UUID(_ID))
+    assert "source_fidelity" not in detail
+    assert detail["status"] == ("confirmed" if unavailable == "closed" else "pending")
+    assert detail["items"][0]["requires_decision"]
+    assert not recorded.probes and not recorded.chat and not recorded.accounting
+
+
+def test_review_detail_offers_transitive_definitions_while_the_request_requires_the_chain(recorded):
+    items = recorded.row["body"]["items"]
+    small = items[1]["formal"]["lean"]
+    small["proposition"] = "∀ n : Nat, Workbook.small n ↔ Workbook.large n"
+    detail = recorded.read(workbench_intake.review_detail, UUID(_ID))
+    assert detail["source_fidelity"]["items"]["i1"] == [
+        {"id": "i2", "declaration": "Workbook.small"},
+        {"id": "i3", "declaration": "Workbook.large"},
+    ]
+    with pytest.raises(intake_fidelity.FidelityError, match=r"^intakeFidelity\.invalid$"):
+        intake_fidelity.review(recorded.read, _DOCUMENT | {"definition_ids": ["i3"]})
+    assert not recorded.chat
+    result = intake_fidelity.review(recorded.read, _DOCUMENT | {"definition_ids": ["i2", "i3"]})
+    assert result["definition_ids"] == ["i2", "i3"]
+    assert json.loads(recorded.chat[0]["messages"][1]["content"]) == {
+        "lean": _LEAN, "definitions": [small, items[2]["formal"]["lean"]],
+    }
 
 
 def test_separate_recorded_reads_flag_dropped_premise_without_recording_decision(recorded):

@@ -2513,6 +2513,50 @@
       "stale": "A Library item this intake reuses changed after it was drafted. Organize the notes again from the Project map to review the current version."
     }
   },
+  "intakeFidelity": {
+    "title": "Check source fidelity",
+    "model": "On-device model",
+    "definitions": "Supporting definitions to include (up to {{count}})",
+    "run": "Run local check",
+    "running": "Reading Lean, then comparing with the source…",
+    "noModels": "Start Ollama with a supported on-device model to run this check.",
+    "refresh": "Refresh local models",
+    "suggestion": "Suggestions from {{model}} · Review and decide separately",
+    "source": "Exact source quote",
+    "readBack": "Independent Lean read-back",
+    "none": "None reported",
+    "readBackParts": {
+      "premises": "Premises",
+      "quantifiers": "Quantifiers",
+      "definitions": "Definitions",
+      "conclusion": "Conclusion"
+    },
+    "comparison": {
+      "difference_found": "Source comparison · Differences reported",
+      "no_difference_found": "Source comparison · No difference reported",
+      "uncertain": "Source comparison · Uncertain"
+    },
+    "categories": {
+      "assumptions": "Assumptions",
+      "quantifiers": "Quantifiers",
+      "definitions": "Definitions",
+      "conclusion": "Conclusion"
+    },
+    "errors": {
+      "invalid": "Include only definitions used by the Lean proposition or by another selected definition. Include any definitions that connect an indirect dependency to the proposition.",
+      "identity": "Open this project with your local researcher identity to run this check.",
+      "missing": "This intake item is no longer available.",
+      "stale": "This intake changed during the check. Review the current version.",
+      "unsupported": "The saved proposition or selected definitions are outside the scope of this check.",
+      "source_unavailable": "The exact quote could not be verified in the saved source.",
+      "busy": "Another local check is still running.",
+      "model_unavailable": "The selected on-device model is unavailable. Refresh the local models.",
+      "budget_exhausted": "The project's model budget has been reached.",
+      "model_failed": "The on-device model did not finish this check.",
+      "model_output": "The on-device model did not return a usable read-back and comparison.",
+      "unavailable": "The local source check is temporarily unavailable."
+    }
+  },
   "decisionRecords": {
     "title": "Decision records",
     "count_one": "{{count}} decision",

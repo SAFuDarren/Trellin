@@ -11,7 +11,7 @@ from research_multiplier.storage import paths
 from research_multiplier.storage.artifacts import Artifacts
 from research_multiplier.storage.postgres import DatabaseOperationError
 
-from . import intake, workbench_intake
+from . import intake
 
 
 MAX_REQUEST_BYTES = 2048
@@ -114,45 +114,51 @@ def _lean(item, *, definition=False):
     return proposition
 
 
-def _definitions(items, identifiers, proposition):
-    definitions = {}
-    for identifier in identifiers:
-        item = items.get(identifier)
-        if item is None or item["kind"] != "definition":
-            raise FidelityError("intakeFidelity.invalid")
-        lean = _lean(item, definition=True)
-        name = item["formal"]["lean"]["declaration"]
-        if name in definitions:
-            raise FidelityError("intakeFidelity.invalid")
-        definitions[name] = lean
+def _proposition(item):
+    if item["kind"] not in {"theorem", "hypothesis"}:
+        raise FidelityError("intakeFidelity.unsupported")
+    return _lean(item)
 
+
+def _definition(item):
+    if item is None or item["kind"] != "definition":
+        raise FidelityError("intakeFidelity.invalid")
+    lean = _lean(item, definition=True)
+    return {"declaration": item["formal"]["lean"]["declaration"], "proposition": lean}
+
+
+def _reachable_definitions(proposition, definitions):
     # Limit inputs to the explicitly selected definitions reachable by a name
     # in the proposition or another selected definition. Intake has no approved
     # dependency graph. This does not resolve or verify Lean declarations.
     names = set(_LEAN_NAMES.findall(proposition))
     reachable = set()
-    while pending := (names & definitions.keys()) - reachable:
+    while pending := {
+        identifier for identifier, definition in definitions.items()
+        if identifier not in reachable and definition["declaration"] in names
+    }:
         reachable.update(pending)
-        for name in pending:
-            names.update(_LEAN_NAMES.findall(definitions[name]))
-    if reachable != definitions.keys():
-        raise FidelityError("intakeFidelity.invalid")
-    return [{"declaration": name, "proposition": lean} for name, lean in definitions.items()]
+        for identifier in pending:
+            names.update(_LEAN_NAMES.findall(definitions[identifier]["proposition"]))
+    return reachable
 
 
-def _quote(body, item):
+def _notes(body):
     try:
         raw = Artifacts(paths.object_store(), workspace=False).read(body["notes"])
-        original = intake._read_notes(raw)
+        return intake._read_notes(raw).get("notes", "")
     except (OSError, ValueError, RecursionError):
         raise FidelityError("intakeFidelity.source_unavailable") from None
+
+
+def _quote(notes, item):
     quote = item["natural"]
-    if not _text(quote, 4000) or quote not in original.get("notes", ""):
+    if not _text(quote, 4000) or quote not in notes:
         raise FidelityError("intakeFidelity.source_unavailable")
     return quote
 
 
-def _snapshot(store, request):
+def _require_identity(store):
     try:
         user = store.local_user()
     except DatabaseOperationError:
@@ -161,6 +167,73 @@ def _snapshot(store, request):
         raise FidelityError("intakeFidelity.identity") from None
     if user is None:
         raise FidelityError("intakeFidelity.identity")
+
+
+def _draft_items(body):
+    private_model = body
+    for part in ("model", "call", "parameters", "private_model"):
+        private_model = private_model.get(part) if isinstance(private_model, dict) else None
+    if ("target" in body or body["domain"] != "lean-core" or body["sensitivity"] != "restricted"
+            or not isinstance(private_model, dict) or private_model.get("transport") != "ollama-loopback"
+            or any(item.get("origin") != "model" for item in body["items"])):
+        raise FidelityError("intakeFidelity.unsupported")
+    return {item["id"]: item for item in body["items"]}
+
+
+def _check_blind_input(lean, definitions, quote, selected):
+    # The blind input must not contain the source or an archived author explanation,
+    # including when someone copied it into a formal field with different line breaks.
+    protected = [quote, *(entry["question"] for entry in selected if "question" in entry)]
+    blind_parts = [lean, *(value for definition in definitions for value in definition.values())]
+    blind_parts = [" ".join(part.split()) for part in blind_parts]
+    if any(" ".join(text.split()) in part for text in protected for part in blind_parts):
+        raise FidelityError("intakeFidelity.unsupported")
+
+
+def review_options(store, body, decision_ids):
+    """Describe eligible propositions and definition choices without discovering or invoking a model."""
+    try:
+        items = _draft_items(body)
+        _require_identity(store)
+        notes = _notes(body)
+    except FidelityError:
+        return None
+
+    definitions = {}
+    for identifier, item in items.items():
+        if item["kind"] == "definition":
+            try:
+                definitions[identifier] = _definition(item)
+            except FidelityError:
+                continue
+
+    options = {}
+    for identifier in decision_ids:
+        item = items[identifier]
+        try:
+            lean = _proposition(item)
+            quote = _quote(notes, item)
+            _check_blind_input(lean, (), quote, (item,))
+        except FidelityError:
+            continue
+
+        compatible = {}
+        for definition_id, definition in definitions.items():
+            try:
+                _check_blind_input(lean, (definition,), quote, (item, items[definition_id]))
+            except FidelityError:
+                continue
+            compatible[definition_id] = definition
+        reachable = _reachable_definitions(lean, compatible)
+        options[identifier] = [
+            {"id": definition_id, "declaration": definition["declaration"]}
+            for definition_id, definition in compatible.items() if definition_id in reachable
+        ]
+    return {"max_definitions": _MAX_DEFINITIONS, "items": options} if options else None
+
+
+def _snapshot(store, request):
+    _require_identity(store)
     try:
         row = intake.show(store, request.intake_id)
     except DatabaseOperationError:
@@ -171,29 +244,19 @@ def _snapshot(store, request):
         raise FidelityError("intakeFidelity.stale")
 
     body = row["body"]
-    private_model = body.get("model", {}).get("call", {}).get("parameters", {}).get("private_model", {})
-    if ("target" in body or body["domain"] != "lean-core" or body["sensitivity"] != "restricted"
-            or not isinstance(private_model, dict) or private_model.get("transport") != "ollama-loopback"
-            or any(item["origin"] != "model" for item in body["items"])):
-        raise FidelityError("intakeFidelity.unsupported")
-    items = {item["id"]: item for item in body["items"]}
+    items = _draft_items(body)
     item = items.get(request.item_id)
     if item is None:
         raise FidelityError("intakeFidelity.missing")
-    if item["kind"] not in {"theorem", "hypothesis"}:
-        raise FidelityError("intakeFidelity.unsupported")
-    lean = _lean(item)
-    definitions = _definitions(items, request.definition_ids, lean)
-    quote = _quote(body, item)
-    # The blind input must not contain the source or an archived author explanation,
-    # including when someone copied it into a formal field with different line breaks.
+    lean = _proposition(item)
+    definitions = {identifier: _definition(items.get(identifier)) for identifier in request.definition_ids}
+    if (len({definition["declaration"] for definition in definitions.values()}) != len(definitions)
+            or _reachable_definitions(lean, definitions) != definitions.keys()):
+        raise FidelityError("intakeFidelity.invalid")
+    quote = _quote(_notes(body), item)
     selected = (item, *(items[identifier] for identifier in request.definition_ids))
-    protected = [quote, *(entry["question"] for entry in selected if "question" in entry)]
-    blind_parts = [lean, *(value for definition in definitions for value in definition.values())]
-    blind_parts = [" ".join(part.split()) for part in blind_parts]
-    if any(" ".join(text.split()) in part for text in protected for part in blind_parts):
-        raise FidelityError("intakeFidelity.unsupported")
-    return _Snapshot(lean, definitions, quote)
+    _check_blind_input(lean, definitions.values(), quote, selected)
+    return _Snapshot(lean, list(definitions.values()), quote)
 
 
 def _read_back(output):
@@ -234,6 +297,8 @@ def _complete(config, role, prompt, payload):
 
 
 def _local_runtime(model):
+    from . import workbench_intake
+
     try:
         config = workbench_intake.resolve_local_model(model)
         return config, config.private_provenance()
