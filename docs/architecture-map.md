@@ -18,7 +18,7 @@ flowchart TD
         workbench["workbench (8 modules)"]
     end
     subgraph layer_workflows["Workflows (A2)"]
-        workflows["workflows (74 modules)"]
+        workflows["workflows (75 modules)"]
     end
     subgraph layer_kernel["Kernel foundation (A1, A3)"]
         models["models (7 modules)"]
@@ -94,7 +94,7 @@ flowchart TD
 | `sources` | kernel | 3 | — | `cli`, `workflows` |
 | `storage` | kernel | 12 | `policy`, `protocol` | `cli`, `evaluations`, `models`, `policy`, `proof`, `workbench`, `workflows` |
 | `workbench` | entry | 8 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
-| `workflows` | workflows | 74 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
+| `workflows` | workflows | 75 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
 
 ## Enforced layering boundaries
 

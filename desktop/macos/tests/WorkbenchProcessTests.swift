@@ -1,8 +1,10 @@
 import Foundation
 
+func localized(_ key: String) -> String { key }
+
 @main
 struct WorkbenchProcessTests {
-    static func main() throws {
+    @MainActor static func main() throws {
         try readiness()
         try readLiveService()
         try startFailures()
@@ -19,7 +21,56 @@ struct WorkbenchProcessTests {
         try statusScreens()
         try reviewedPatchExport()
         try nativeIntake()
-        print("16 Trellin native boundary checks passed.")
+        try nativeWorktrees()
+        print("17 Trellin native boundary checks passed.")
+    }
+
+    @MainActor private static func nativeWorktrees() throws {
+        let project = UUID(), revision = UUID()
+        var commands = [StorageCommand]()
+        var complete: ((StorageReply?) -> Void)?
+        var revealed = [URL]()
+        let session = ProjectWorktreesSession(project: project, run: { command, finish in
+            commands.append(command)
+            complete = finish
+        }, reveal: { revealed.append($0) })
+
+        func reply(_ body: [String: Any], status: String = "ready") throws {
+            let envelope: [String: Any] = ["version": 1, "status": status]
+            let encoded = try JSONSerialization.data(withJSONObject: envelope.merging(body) { _, value in value })
+            complete?(try JSONDecoder().decode(StorageReply.self, from: encoded))
+        }
+
+        func payload() throws -> [String: String] {
+            try JSONSerialization.jsonObject(with: commands.last!.body!) as! [String: String]
+        }
+
+        session.reload()
+        precondition(commands.last?.arguments.suffix(2) == ["--storage-worktrees", project.uuidString.lowercased()])
+        try reply(["worktrees": ["revision": revision.uuidString, "folder": "Fixture", "items": []]])
+        session.label = "  Parallel proof  "
+        session.create()
+        let first = try payload()
+        precondition(first["label"] == "Parallel proof" && first["expected_revision"] == revision.uuidString.lowercased())
+        precondition(commands.last?.arguments.suffix(2) == ["--storage-worktree", project.uuidString.lowercased()])
+        complete?(nil)
+        precondition(session.retryingCreate && revealed.isEmpty)
+        session.create()
+        let repeated = try payload()
+        precondition(repeated == first)
+        let id = UUID(uuidString: first["worktree_id"]!)!
+        try reply(["worktree": ["id": id.uuidString, "state": "clean", "directory": "/fixture/checkout"]])
+        let rows = [["id": id.uuidString, "label": "Parallel proof", "state": "ready"]]
+        try reply(["worktrees": ["revision": revision.uuidString, "folder": "Fixture", "items": rows]])
+        precondition(!session.retryingCreate && session.label.isEmpty && session.listing?.items.count == 1)
+        let item = session.listing!.items[0]
+        session.act(.remove, on: item)
+        try reply(["code": "worktree-has-changes"], status: "error")
+        precondition(session.errorKey == "worktrees.error.changes" && session.listing?.items.count == 1)
+        session.act(.inspect, on: item)
+        precondition(revealed.isEmpty)
+        try reply(["worktree": ["id": id.uuidString, "state": "changed", "directory": "/fixture/checkout"]])
+        precondition(revealed.map(\.path) == ["/fixture/checkout"])
     }
 
     private final class IntakeFixture {
