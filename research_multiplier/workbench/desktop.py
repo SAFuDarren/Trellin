@@ -348,7 +348,10 @@ def main():
             return 0
         if args == ["--intake-candidates"]:
             request = _storage_request("root", "identity", unique=True)
-            _reply(sys.stdout, "ready", **desktop_intake.candidates(request["root"], request["identity"]))
+            listing = desktop_intake.candidates(
+                request["root"], request["identity"], linked_project=lambda root: Library().project_for_source(root),
+            )
+            _reply(sys.stdout, "ready", **listing)
             return 0
         if args == ["--intake-preview"]:
             request = _storage_request("root", "identity", "references", unique=True)

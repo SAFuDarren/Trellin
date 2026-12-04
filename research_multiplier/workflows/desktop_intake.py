@@ -119,12 +119,15 @@ def _candidate_directory(root, relative, expected):
         raise
 
 
-def candidates(location, identity):
+def candidates(location, identity, *, linked_project=None):
     """Suggest regular source files using only names and descriptor-relative metadata."""
     root, identity = _intake_root(location, identity)
     with _selected_root(root, expected=identity) as (descriptor, _, workspace):
         if workspace is not None or _mode(descriptor, MANAGED_FILE) is not None:
             raise LibraryError("workspace-occupied")
+        project = linked_project(root) if linked_project is not None else None
+        if project is not None:
+            return {"candidates": [], "truncated": False, "project": project}
         result = _candidate_listing(descriptor)
         if _mode(descriptor, MANAGED_FILE) is not None:
             raise LibraryError("intake-changed")
