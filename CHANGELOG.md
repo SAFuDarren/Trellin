@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.217
+
+- Pin exact saved private proof notes on the project map and reopen the original note revision or proof node.
+
 ## 1.0.216
 
 - Resolve the recorded Squad template version while preserving approved Execute and review v1 plans.
