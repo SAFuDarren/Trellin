@@ -192,6 +192,11 @@ def _get_research_or_review(handler, route):
     if path == PROJECT_CANVAS_FOUNDATIONS:
         _no_query(route, "project_canvas.invalid")
         return handler.server.read(proof_graph.canvas_foundations)
+    if path == "/api/project-canvas/work-results":
+        limit, cursor = results_page_parameters(route.query)
+        return handler.server.read(
+            workbench_results.canvas_work_results, limit, cursor, handler.server.current_source_observations,
+        )
     if path == "/api/project-intake/models":
         _no_query(route)
         return workbench_intake.models()
