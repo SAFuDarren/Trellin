@@ -60,6 +60,12 @@ it.each([true, false])(
     );
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.getByText("The reviewer accepted the final delivery.")).toBeTruthy();
+    // #472: low-level UUIDs and SHA-256 digests stay collapsed under Technical details by default.
+    const details = document.querySelectorAll("details.technical-details");
+    expect(details.length).toBeGreaterThan(0);
+    for (const block of details) {
+      expect(block.hasAttribute("open")).toBe(false);
+    }
     fireEvent.click(screen.getByRole("button", { name: "View Execution delivery" }));
     if (matching) {
       await screen.findByText("A synthetic result");

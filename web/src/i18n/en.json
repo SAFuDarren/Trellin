@@ -816,7 +816,8 @@
     "cancel": "Cancel",
     "loading": "Loading…",
     "shortcutHint": "{{label}} ({{shortcut}})",
-    "openInWorkbench": "Open in workbench"
+    "openInWorkbench": "Open in workbench",
+    "technicalDetails": "Technical details"
   },
   "navigation": {
     "resourcePath": "Current location",
@@ -1671,6 +1672,7 @@
     "none": "None",
     "proofNote": "Pinned proof note and revision",
     "inputs": "Pinned inputs",
+    "inputCount": "{{count}} pinned source file(s)",
     "noInputs": "No source files are pinned to this issue.",
     "reference": "File reference",
     "source": "Source ID",

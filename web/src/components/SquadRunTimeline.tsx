@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAgentWorkTask } from "../api/agentWork";
 import { useRunSource, type SquadRun, type SquadStep } from "../api/squadRuns";
 import { InputPins, squadRunError } from "./SquadRunApproval";
+import { TechnicalDetails } from "./TechnicalDetails";
 
 function RecordedDelivery({ session, step }: { session: string; step: SquadStep }) {
   const { t } = useTranslation();
@@ -39,24 +40,26 @@ function StageReceipt({ session, step, role }: { session: string; step: SquadSte
       </h4>
       {step.verdict && <p>{t(`squadRun.verdict.${step.verdict}`)}</p>}
       {step.error && <p>{squadRunError(t, step.error, "blocker")}</p>}
-      <dl className="squad-facts">
-        <dt>{t("squadRun.taskIdentity")}</dt>
-        <dd className="mono">{step.task_id}</dd>
-        <dt>{t("squadRun.generation")}</dt>
-        <dd>{step.generation}</dd>
-        {step.predecessor_sha256 && (
-          <>
-            <dt>{t("squadRun.predecessor")}</dt>
-            <dd className="mono">{step.predecessor_sha256}</dd>
-          </>
-        )}
-        {step.result_sha256 && (
-          <>
-            <dt>{t("squadRun.receipt")}</dt>
-            <dd className="mono">{step.result_sha256}</dd>
-          </>
-        )}
-      </dl>
+      <TechnicalDetails>
+        <dl className="squad-facts">
+          <dt>{t("squadRun.taskIdentity")}</dt>
+          <dd className="mono">{step.task_id}</dd>
+          <dt>{t("squadRun.generation")}</dt>
+          <dd>{step.generation}</dd>
+          {step.predecessor_sha256 && (
+            <>
+              <dt>{t("squadRun.predecessor")}</dt>
+              <dd className="mono">{step.predecessor_sha256}</dd>
+            </>
+          )}
+          {step.result_sha256 && (
+            <>
+              <dt>{t("squadRun.receipt")}</dt>
+              <dd className="mono">{step.result_sha256}</dd>
+            </>
+          )}
+        </dl>
+      </TechnicalDetails>
       {step.result_sha256 && (
         <div className="project-entry-buttons">
           <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -79,8 +82,13 @@ function SnapshotFiles({ session, run, digest }: { session: string; run: string;
       {source.data.source_files.map(({ reference_id, sha256, path, text }) => (
         <li key={reference_id}>
           <h4>{path || reference_id}</h4>
-          <p className="mono">{sha256}</p>
           <pre>{text}</pre>
+          <TechnicalDetails>
+            <dl className="squad-facts">
+              <dt>{t("squadRun.digest")}</dt>
+              <dd className="mono">{sha256}</dd>
+            </dl>
+          </TechnicalDetails>
         </li>
       ))}
     </ul>
@@ -146,7 +154,12 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
         <section className="agent-work-section squad-stack">
           <h3>{t("squadRun.snapshot")}</h3>
           <p>{t("squadRun.snapshotSize", { files: snapshot.file_count, bytes: snapshot.byte_count })}</p>
-          <p className="mono">{snapshot.sha256}</p>
+          <TechnicalDetails>
+            <dl className="squad-facts">
+              <dt>{t("squadRun.digest")}</dt>
+              <dd className="mono">{snapshot.sha256}</dd>
+            </dl>
+          </TechnicalDetails>
           <div className="project-entry-buttons">
             <button
               type="button"

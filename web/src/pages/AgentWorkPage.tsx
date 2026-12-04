@@ -21,6 +21,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Chevron } from "../components/Icons";
 import { Picker } from "../components/FloatingControls";
 import { TeamAgentAvatar } from "../components/TeamAgentAvatar";
+import { TechnicalDetails } from "../components/TechnicalDetails";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { useDesktopProjectList } from "../components/SidebarProjects";
 import {
@@ -654,24 +655,6 @@ function AgentWorkApproval({
             <dd>{generation}</dd>
           </>
         )}
-        {checkout && (
-          <>
-            <dt>{t("agentWork.checkout")}</dt>
-            <dd className="mono">{checkout}</dd>
-          </>
-        )}
-        {approval.base_revision && (
-          <>
-            <dt>{t("agentWork.baseRevision")}</dt>
-            <dd className="mono">{approval.base_revision}</dd>
-          </>
-        )}
-        {approval.predecessor_sha256 && (
-          <>
-            <dt>{t("agentWork.inputDigest")}</dt>
-            <dd className="mono">{approval.predecessor_sha256}</dd>
-          </>
-        )}
         <dt>{t("agentWork.tools")}</dt>
         <dd>
           {approval.tools.length
@@ -691,6 +674,30 @@ function AgentWorkApproval({
           </>
         )}
       </dl>
+      {(checkout || approval.base_revision || approval.predecessor_sha256) && (
+        <TechnicalDetails>
+          <dl className="facts">
+            {checkout && (
+              <>
+                <dt>{t("agentWork.checkout")}</dt>
+                <dd className="mono">{checkout}</dd>
+              </>
+            )}
+            {approval.base_revision && (
+              <>
+                <dt>{t("agentWork.baseRevision")}</dt>
+                <dd className="mono">{approval.base_revision}</dd>
+              </>
+            )}
+            {approval.predecessor_sha256 && (
+              <>
+                <dt>{t("agentWork.inputDigest")}</dt>
+                <dd className="mono">{approval.predecessor_sha256}</dd>
+              </>
+            )}
+          </dl>
+        </TechnicalDetails>
+      )}
       <h4>{t("agentWork.outgoing")}</h4>
       <pre tabIndex={0} aria-label={t("agentWork.outgoing")} className="code-block agent-work-payload">
         {approval.outgoing}
@@ -752,18 +759,6 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
         <dd>{task.agent_name}</dd>
         <dt>{t("agentWork.taskType")}</dt>
         <dd>{t(`agentWork.mode.${task.mode}`)}</dd>
-        {task.base_revision && (
-          <>
-            <dt>{t("agentWork.baseRevision")}</dt>
-            <dd className="mono">{task.base_revision}</dd>
-          </>
-        )}
-        {task.checkout && (
-          <>
-            <dt>{t("agentWork.checkout")}</dt>
-            <dd className="mono">{task.checkout}</dd>
-          </>
-        )}
         {task.predecessor_id && (
           <>
             <dt>{t("agentWork.inputDelivery")}</dt>
@@ -772,17 +767,35 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
                 {t("agentWork.openInput")}
               </a>
             </dd>
+          </>
+        )}
+        <dt>{t("agentWork.updated")}</dt>
+        <dd>{timeText(i18n.language, task.updated_at, true)}</dd>
+      </dl>
+      {(task.base_revision || task.checkout || task.predecessor_sha256) && (
+        <TechnicalDetails>
+          <dl className="facts">
+            {task.checkout && (
+              <>
+                <dt>{t("agentWork.checkout")}</dt>
+                <dd className="mono">{task.checkout}</dd>
+              </>
+            )}
+            {task.base_revision && (
+              <>
+                <dt>{t("agentWork.baseRevision")}</dt>
+                <dd className="mono">{task.base_revision}</dd>
+              </>
+            )}
             {task.predecessor_sha256 && (
               <>
                 <dt>{t("agentWork.inputDigest")}</dt>
                 <dd className="mono">{task.predecessor_sha256}</dd>
               </>
             )}
-          </>
-        )}
-        <dt>{t("agentWork.updated")}</dt>
-        <dd>{timeText(i18n.language, task.updated_at, true)}</dd>
-      </dl>
+          </dl>
+        </TechnicalDetails>
+      )}
       {task.error && (
         <p className="project-entry-status" role="alert">
           {workError(t, task.error, "run")}
@@ -821,10 +834,12 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
             </>
           )}
           {task.delivery_sha256 && (
-            <dl className="facts">
-              <dt>{t("agentWork.deliveryDigest")}</dt>
-              <dd className="mono">{task.delivery_sha256}</dd>
-            </dl>
+            <TechnicalDetails>
+              <dl className="facts">
+                <dt>{t("agentWork.deliveryDigest")}</dt>
+                <dd className="mono">{task.delivery_sha256}</dd>
+              </dl>
+            </TechnicalDetails>
           )}
           {canHandoff && (
             <div className="project-entry-buttons">

@@ -83,6 +83,7 @@ test("opens an offered issue and authorizes one explicitly reviewed run whose re
   await expect(previewRegion).toContainText("Up to 4 model calls and 1 round of rework.");
   await expect(previewRegion).toContainText("Methods Agent");
   await expect(previewRegion).toContainText("Review Agent");
+  await expect(previewRegion.getByText(researchIssue.inputs[0]!.sha256)).toBeHidden();
   await expect(previewRegion).toContainText(researchIssue.inputs[0]!.sha256);
   const approve = page.getByRole("button", { name: "Authorize Squad run" });
   await expect(approve).toBeDisabled();

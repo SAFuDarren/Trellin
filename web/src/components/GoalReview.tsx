@@ -7,6 +7,7 @@ import { useLibrary } from "../api/sections";
 import { href } from "../shell/route";
 import { statusText } from "../workbench/text";
 import { Empty, PageHead } from "./SectionLayout";
+import { TechnicalDetails } from "./TechnicalDetails";
 
 type Basis = {
   id: string;
@@ -216,15 +217,19 @@ function RelatedWork({
                 <dd>{t(`goalReview.related.kind.${match.kind}`)}</dd>
                 <dt>{t("goalReview.related.recordedStatus")}</dt>
                 <dd>{t(`goalReview.related.state.${match.state}`, { defaultValue: statusText(t, match.state) })}</dd>
-                <dt>{t("goalReview.related.identifier")}</dt>
-                <dd className="mono">{match.exact_key || match.id}</dd>
-                {match.kind === "basis" && match.exact_key && match.exact_key !== match.id && (
-                  <>
-                    <dt>{t("reference.basis_version_id")}</dt>
-                    <dd className="mono">{match.id}</dd>
-                  </>
-                )}
               </dl>
+              <TechnicalDetails>
+                <dl className="facts">
+                  <dt>{t("goalReview.related.identifier")}</dt>
+                  <dd className="mono">{match.exact_key || match.id}</dd>
+                  {match.kind === "basis" && match.exact_key && match.exact_key !== match.id && (
+                    <>
+                      <dt>{t("reference.basis_version_id")}</dt>
+                      <dd className="mono">{match.id}</dd>
+                    </>
+                  )}
+                </dl>
+              </TechnicalDetails>
               {match.claim_id && (
                 <div>
                   <button type="button" className="button" onClick={() => onOpen(match.claim_id!)}>
@@ -356,15 +361,14 @@ export function GoalReview({
                       <pre className="code-block">{display(item.source)}</pre>
                     </>
                   )}
-                  <details>
-                    <summary>{t("goalReview.recordedVersion")}</summary>
+                  <TechnicalDetails summary={t("goalReview.recordedVersion")}>
                     <dl className="facts">
                       <dt>{t("reference.basis_version_id")}</dt>
                       <dd className="mono">{item.id}</dd>
                       <dt>{t("goalReview.digest")}</dt>
                       <dd className="mono">{item.sha256}</dd>
                     </dl>
-                  </details>
+                  </TechnicalDetails>
                 </li>
               ))}
             </ol>

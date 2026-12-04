@@ -13,6 +13,7 @@ import {
 } from "../api/squadRuns";
 import { SQUAD_ROLES, useTeamSquads } from "../api/teamSquads";
 import { href } from "../shell/route";
+import { TechnicalDetails } from "./TechnicalDetails";
 
 export function squadRunError(t: TFunction, error: unknown, fallback: string) {
   const code = error instanceof ApiError ? (error.code ?? error.message) : typeof error === "string" ? error : "";
@@ -28,32 +29,40 @@ export function squadRunError(t: TFunction, error: unknown, fallback: string) {
 export function OfferDirection({ direction }: { direction: ResearchDirection }) {
   const { t } = useTranslation();
   return (
-    <dl className="squad-facts">
-      <dt>{t("squadRun.question")}</dt>
-      <dd>{direction.question}</dd>
-      <dt>{t("squadRun.deliverable")}</dt>
-      <dd>{direction.deliverable}</dd>
-      <dt>{t("squadRun.criteria")}</dt>
-      <dd>{direction.acceptance_criteria}</dd>
-      <dt>{t("squadRun.capabilities")}</dt>
-      <dd>
-        {direction.required_capabilities.length ? direction.required_capabilities.join(", ") : t("squadRun.none")}
-      </dd>
-      {direction.claim_id && (
-        <>
-          <dt>{t("team.claim")}</dt>
-          <dd className="mono">{direction.claim_id}</dd>
-        </>
+    <div className="squad-stack">
+      <dl className="squad-facts">
+        <dt>{t("squadRun.question")}</dt>
+        <dd>{direction.question}</dd>
+        <dt>{t("squadRun.deliverable")}</dt>
+        <dd>{direction.deliverable}</dd>
+        <dt>{t("squadRun.criteria")}</dt>
+        <dd>{direction.acceptance_criteria}</dd>
+        <dt>{t("squadRun.capabilities")}</dt>
+        <dd>
+          {direction.required_capabilities.length ? direction.required_capabilities.join(", ") : t("squadRun.none")}
+        </dd>
+      </dl>
+      {(direction.claim_id || direction.proof_note) && (
+        <TechnicalDetails>
+          <dl className="squad-facts">
+            {direction.claim_id && (
+              <>
+                <dt>{t("team.claim")}</dt>
+                <dd className="mono">{direction.claim_id}</dd>
+              </>
+            )}
+            {direction.proof_note && (
+              <>
+                <dt>{t("squadRun.proofNote")}</dt>
+                <dd className="mono">
+                  {direction.proof_note.node_id} · {direction.proof_note.draft_revision}
+                </dd>
+              </>
+            )}
+          </dl>
+        </TechnicalDetails>
       )}
-      {direction.proof_note && (
-        <>
-          <dt>{t("squadRun.proofNote")}</dt>
-          <dd className="mono">
-            {direction.proof_note.node_id} · {direction.proof_note.draft_revision}
-          </dd>
-        </>
-      )}
-    </dl>
+    </div>
   );
 }
 
@@ -63,20 +72,25 @@ export function InputPins({ pins }: { pins: InputPin[] }) {
     <div className="squad-pins">
       <h4>{t("squadRun.inputs")}</h4>
       {pins.length ? (
-        <ul>
-          {pins.map((pin) => (
-            <li key={pin.reference_id}>
-              <dl className="squad-facts">
-                <dt>{t("squadRun.reference")}</dt>
-                <dd className="mono">{pin.reference_id}</dd>
-                <dt>{t("squadRun.source")}</dt>
-                <dd className="mono">{pin.source_id}</dd>
-                <dt>{t("squadRun.digest")}</dt>
-                <dd className="mono">{pin.sha256}</dd>
-              </dl>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p>{t("squadRun.inputCount", { count: pins.length })}</p>
+          <TechnicalDetails>
+            <ul>
+              {pins.map((pin) => (
+                <li key={pin.reference_id}>
+                  <dl className="squad-facts">
+                    <dt>{t("squadRun.reference")}</dt>
+                    <dd className="mono">{pin.reference_id}</dd>
+                    <dt>{t("squadRun.source")}</dt>
+                    <dd className="mono">{pin.source_id}</dd>
+                    <dt>{t("squadRun.digest")}</dt>
+                    <dd className="mono">{pin.sha256}</dd>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </TechnicalDetails>
+        </>
       ) : (
         <p>{t("squadRun.noInputs")}</p>
       )}
@@ -141,7 +155,12 @@ function PreviewScope({ preview }: { preview: SquadRunPreview }) {
         <section>
           <h4>{t("squadRun.snapshot")}</h4>
           <p>{t("squadRun.snapshotSize", { files: snapshot.file_count, bytes: snapshot.byte_count })}</p>
-          <p className="mono">{snapshot.sha256}</p>
+          <TechnicalDetails>
+            <dl className="squad-facts">
+              <dt>{t("squadRun.digest")}</dt>
+              <dd className="mono">{snapshot.sha256}</dd>
+            </dl>
+          </TechnicalDetails>
         </section>
       )}
       {preview.outgoing.prior_run_deliveries && <p>{t("squadRun.handoffScope")}</p>}

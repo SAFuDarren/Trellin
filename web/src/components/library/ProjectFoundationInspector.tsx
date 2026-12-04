@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useProjectCanvasClaims, useProjectCanvasFoundations } from "../../api/projectCanvas";
 import { useLibraryVersion } from "../../api/sections";
 import { ProjectFoundationState } from "../ProjectCanvasFoundationCard";
+import { TechnicalDetails } from "../TechnicalDetails";
 
 export function ProjectFoundationInspector({
   session,
@@ -55,8 +56,6 @@ export function ProjectFoundationInspector({
         <dd>
           <ProjectFoundationState status={node.status} />
         </dd>
-        <dt>{t("reference.sha256")}</dt>
-        <dd className="mono">{node.reference.sha256}</dd>
         <dt>{t("library.usedBy")}</dt>
         <dd>
           {usedBy.map((target) => (
@@ -66,6 +65,12 @@ export function ProjectFoundationInspector({
           ))}
         </dd>
       </dl>
+      <TechnicalDetails>
+        <dl className="facts">
+          <dt>{t("reference.sha256")}</dt>
+          <dd className="mono">{node.reference.sha256}</dd>
+        </dl>
+      </TechnicalDetails>
     </aside>
   );
 }
