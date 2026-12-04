@@ -818,6 +818,7 @@ export function Workbench({
                 )}
                 <ProjectCanvas
                   session={session}
+                  workspace={workspace}
                   claims={mapClaims}
                   pinCounts={pinCounts}
                   claimProgress={claimProgress}

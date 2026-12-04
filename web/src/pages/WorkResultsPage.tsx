@@ -6,6 +6,7 @@ import {
   deliveryKey,
   deliveryPlacementCandidate,
   evidenceKey,
+  useCanvasDeliveries,
   useDeliveries,
   useDeliveryPlacementDecision,
   useDeliveryPlacementPreview,
@@ -14,6 +15,7 @@ import {
   useEvidenceResult,
   useEvidenceResults,
   useWorkOffers,
+  type CanvasDelivery,
   type DeliveryPlacementChoice,
   type DeliveryPlacementReceipt,
   type DeliveryPreview as DeliveryPreviewResult,
@@ -138,27 +140,98 @@ function DirectEvidence({ evidenceId, ...scope }: ResultsScope & { evidenceId: s
   );
 }
 
+function DeliveryRow({ item }: { item: DeliveryResult }) {
+  const { i18n } = useTranslation();
+  return (
+    <>
+      <div>
+        <strong>{item.title}</strong>
+        <small>
+          {item.agent_name} · {timeText(i18n.language, item.delivered_at, true)}
+        </small>
+      </div>
+      <PlacementState status={deliveryPlacement(item)} />
+    </>
+  );
+}
+
 function DeliveryResults(scope: ResultsScope) {
   const query = useDeliveries(scope);
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <Ledger
       query={query}
       identifier={deliveryKey}
       empty={t("workResults.deliveriesEmpty")}
-      renderRow={(item) => (
-        <>
-          <div>
-            <strong>{item.title}</strong>
-            <small>
-              {item.agent_name} · {timeText(i18n.language, item.delivered_at, true)}
-            </small>
-          </div>
-          <PlacementState status={deliveryPlacement(item)} />
-        </>
-      )}
+      renderRow={(item) => <DeliveryRow item={item} />}
       renderDetail={(item) => <DeliveryDetail {...scope} selected={item} />}
     />
+  );
+}
+
+export function CanvasWorkResults({
+  claimTitle,
+  onLocate,
+  ...scope
+}: ResultsScope & { claimTitle: (id: string) => string | undefined; onLocate: (id: string) => void }) {
+  const { t } = useTranslation();
+  const query = useCanvasDeliveries(scope);
+  const [status, setStatus] = useState("");
+  const counts = query.data?.pages[0]?.counts;
+  return (
+    <>
+      {counts && Object.values(counts).some((count) => count > 0) && (
+        <label className="canvas-result-filter">
+          {t("workResults.disposition")}
+          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="">{t("workResults.allDispositions")}</option>
+            {Object.entries(counts)
+              .filter(([, count]) => count > 0)
+              .map(([key, count]) => (
+                <option key={key} value={key}>
+                  {t("workResults.dispositionCount", { label: placementLabel(t, key), count })}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      <Ledger<CanvasDelivery>
+        key={status}
+        visible={(item) => !status || item.placement.status === status}
+        query={query}
+        identifier={deliveryKey}
+        empty={t("workResults.deliveriesEmpty")}
+        renderRow={(item) => <DeliveryRow item={item} />}
+        renderDetail={(item) => {
+          const decision = item.placement_decision;
+          const claim = decision?.target.claim_id;
+          const title = claim && claimTitle(claim);
+          const current =
+            decision?.target_claim_status && !["archived", "superseded"].includes(decision.target_claim_status);
+          return (
+            <>
+              {decision?.decision === "attach" && item.placement.status === "attached" && current && title && claim && (
+                <button type="button" className="button" onClick={() => onLocate(claim)}>
+                  {t("workResults.locateClaim", { title })}
+                </button>
+              )}
+              {item.formal_verification === "not_recorded" && item.adoption === "not_recorded" && (
+                <p className="work-results-muted">
+                  {t(
+                    item.placement.status === "attached"
+                      ? "workResults.attachedAssurance"
+                      : "workResults.canvasAssurance",
+                  )}
+                </p>
+              )}
+              {item.source_fidelity === "needs_recheck" && <p>{t("squadRun.inputStatus.needs_recheck")}</p>}
+              {item.source_fidelity === "source_unavailable" && <p>{t("squadRun.inputStatus.source_unavailable")}</p>}
+              <DeliveryDetail {...scope} selected={item} />
+            </>
+          );
+        }}
+      />
+    </>
   );
 }
 
@@ -202,12 +275,14 @@ type LedgerQuery<T> = {
 function Ledger<T>({
   query,
   identifier,
+  visible,
   empty,
   renderRow,
   renderDetail,
 }: {
   query: LedgerQuery<T>;
   identifier: (item: T) => string;
+  visible?: (item: T) => boolean;
   empty: string;
   renderRow: (item: T) => ReactNode;
   renderDetail: (item: T) => ReactNode;
@@ -222,7 +297,9 @@ function Ledger<T>({
       query.data?.pages.flatMap((page) => page.items.map((item) => [identifier(item), item] as const)),
     ).values(),
   ];
+  const visibleItems = visible ? items.filter(visible) : items;
   const selectedKey = selected && identifier(selected);
+  const currentSelection = visibleItems.find((item) => identifier(item) === selectedKey);
 
   useEffect(() => {
     if (selectedKey) detail.current?.focus();
@@ -238,8 +315,9 @@ function Ledger<T>({
     <div className="work-results-ledger">
       <div className="work-results-list">
         <p className="work-results-count">{t("workResults.loaded", { total, count: items.length })}</p>
+        {visibleItems.length === 0 && <p>{t("workResults.noPageMatches")}</p>}
         <ul>
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const key = identifier(item);
             return (
               <li key={key}>
@@ -269,7 +347,7 @@ function Ledger<T>({
           </button>
         )}
       </div>
-      {selected && (
+      {currentSelection && (
         <section className="work-results-detail" ref={detail} tabIndex={-1} aria-labelledby="work-results-detail-title">
           <header>
             <h3 id="work-results-detail-title">{t("workResults.recordDetail")}</h3>
@@ -284,7 +362,7 @@ function Ledger<T>({
               {t("workResults.closeDetail")}
             </button>
           </header>
-          <div key={selectedKey}>{renderDetail(selected)}</div>
+          <div key={selectedKey}>{renderDetail(currentSelection)}</div>
         </section>
       )}
     </div>

@@ -21,7 +21,18 @@ export type ResearchOffer = {
   created_at: string;
 };
 type SourceSnapshot = { format_version: number; sha256: string; file_count: number; byte_count: number };
+export type SourceMode = "direct" | "isolated";
+export type SourceDirectory = {
+  version: 1;
+  mode: SourceMode;
+  kind: "folder" | "copy" | "worktree";
+  source_revision: string;
+  base?: string;
+  repository?: string;
+};
 type Plan = {
+  output?: "patch";
+  source_directory?: SourceDirectory;
   id: string;
   workspace_id: string;
   squad: Squad;
@@ -39,7 +50,8 @@ type RunScope = {
   connection: { id: string; provider: string; model: string; fingerprint: string };
   limits: { wall_seconds: number; max_output_tokens: number; output_token_limit_enforced: boolean };
 };
-export type SquadRunRequest = { run_id: string; squad_id: string; offer_id: string };
+type RunOutput = { output?: undefined; source_mode?: never } | { output: "patch"; source_mode?: SourceMode };
+export type SquadRunRequest = { run_id: string; squad_id: string; offer_id: string } & RunOutput;
 export type SquadRunApproval = SquadRunRequest & { token: string; confirm_external: boolean };
 export type SquadRunPreview = SquadRunRequest & {
   plan: Plan;
@@ -108,6 +120,21 @@ export const squadRunKey = (session: string, id: string) => [...squadRunsKey(ses
 export const runActive = (run: Pick<SquadRun, "state" | "progress">) =>
   !run.progress.archived && (run.state === "ready" || run.state === "running");
 
+export function reviewedPatchTask(run: SquadRun): string | undefined {
+  if (run.plan.output !== "patch" || run.state !== "completed" || run.stage !== "report" || run.outcome !== "passed")
+    return;
+  const delivery = run.steps.at(-2);
+  const review = run.steps.at(-1);
+  if (
+    delivery?.result_sha256 &&
+    (delivery.stage === "execute" || delivery.stage === "rework") &&
+    review?.verdict === "accept" &&
+    review.predecessor_id === delivery.task_id &&
+    review.predecessor_sha256 === delivery.result_sha256
+  )
+    return delivery.task_id;
+}
+
 export function useResearchOffers(session: string, workspace?: string) {
   return useQuery({
     queryKey: [...researchIssuesKey(session), workspace],
@@ -153,6 +180,10 @@ export function useSquadRun(session: string, id: string) {
 export async function previewSquadRun(session: string, data: SquadRunRequest) {
   const preview = await api<SquadRunPreview>(session, ROOT + "/preview", { data });
   if (
+    preview.output !== data.output ||
+    preview.source_mode !== data.source_mode ||
+    preview.plan.output !== data.output ||
+    preview.plan.source_directory?.mode !== data.source_mode ||
     preview.run_id !== data.run_id ||
     preview.squad_id !== data.squad_id ||
     preview.offer_id !== data.offer_id ||
@@ -164,7 +195,7 @@ export async function previewSquadRun(session: string, data: SquadRunRequest) {
   return preview;
 }
 
-export async function approveSquadRun(session: string, data: SquadRunApproval) {
+export async function approveSquadRun(session: string, data: SquadRunApproval, expectedPlan?: string) {
   // An unreadable response can follow a successful commit. Resolve that exact ID
   // before offering a retry, and keep the same request ID if it is still unknown.
   let run: SquadRun;
@@ -194,6 +225,9 @@ export async function approveSquadRun(session: string, data: SquadRunApproval) {
     }
   }
   if (
+    (expectedPlan !== undefined && run.plan.id !== expectedPlan) ||
+    run.plan.output !== data.output ||
+    run.plan.source_directory?.mode !== data.source_mode ||
     run.id !== data.run_id ||
     run.offer_id !== data.offer_id ||
     run.plan.squad.id !== data.squad_id ||

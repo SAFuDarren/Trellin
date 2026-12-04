@@ -17,6 +17,8 @@ import {
   type AgentWorkSummary,
   type AgentWorkTask,
 } from "../api/agentWork";
+import { reviewedPatchTask, useSquadRun } from "../api/squadRuns";
+import { RunAssignments } from "../components/SquadRunTimeline";
 import { ApiError } from "../api/client";
 import { useTeamAgents } from "../api/teamAgents";
 import { EmptyState } from "../components/EmptyState";
@@ -728,6 +730,50 @@ function AgentWorkApproval({
   );
 }
 
+function TaskAssignments({ session, task }: { session: string; task: AgentWorkTask }) {
+  const { t } = useTranslation();
+  const owner = task.squad_run!;
+  const query = useSquadRun(session, owner.run_id);
+  const step = query.data?.steps.find((step) => step.task_id === task.id && step.stage === owner.stage);
+  if (!query.data || !step)
+    return (
+      <>
+        <dt>{t(task.mode === "review" ? "teamSquads.roles.reviewer" : "teamSquads.roles.executor")}</dt>
+        <dd>{task.agent_name}</dd>
+      </>
+    );
+  const review =
+    step.result_sha256 &&
+    step.result_sha256 === task.delivery_sha256 &&
+    query.data.steps.find(
+      (candidate) =>
+        candidate.predecessor_id === step.task_id &&
+        candidate.predecessor_sha256 === step.result_sha256 &&
+        (candidate.stage === "review" || candidate.stage === "review-rework"),
+    );
+  return (
+    <>
+      <RunAssignments run={query.data} />
+      {reviewedPatchTask(query.data) === task.id && step.result_sha256 === task.delivery_sha256 && (
+        <>
+          <dt>{t("squadRun.reviewedPatch")}</dt>
+          <dd>{t("squadRun.exportInstruction")}</dd>
+        </>
+      )}
+      {review && (
+        <>
+          <dt>{t("agentWork.reviewHandoff")}</dt>
+          <dd>
+            <a href={agentWorkHref(review.task_id)}>
+              {review.verdict ? t(`squadRun.verdict.${review.verdict}`) : t("agentWork.openReview")}
+            </a>
+          </dd>
+        </>
+      )}
+    </>
+  );
+}
+
 export function AgentWorkDetail({ session, id, tasks }: { session: string; id: string; tasks: AgentWorkSummary[] }) {
   const { t, i18n } = useTranslation();
   const result = useAgentWorkTask(session, id);
@@ -765,8 +811,14 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
         )}
       </header>
       <dl className="facts">
-        <dt>{t("agentWork.agent")}</dt>
-        <dd>{task.agent_name}</dd>
+        {task.squad_run ? (
+          <TaskAssignments session={session} task={task} />
+        ) : (
+          <>
+            <dt>{t(task.mode === "review" ? "teamSquads.roles.reviewer" : "teamSquads.roles.executor")}</dt>
+            <dd>{task.agent_name}</dd>
+          </>
+        )}
         <dt>{t("agentWork.taskType")}</dt>
         <dd>{t(`agentWork.mode.${task.mode}`)}</dd>
         {task.predecessor_id && (
@@ -774,7 +826,7 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
             <dt>{t("agentWork.inputDelivery")}</dt>
             <dd>
               <a href={agentWorkHref(task.predecessor_id)} className="text-link">
-                {t("agentWork.openInput")}
+                {inputTitle || t("agentWork.openInput")}
               </a>
             </dd>
           </>
