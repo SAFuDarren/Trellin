@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.210
+
+- Shard Playwright E2E checks across 3 parallel CI runners under the `Web interface (React)` gate and eliminate in-flight `route.fetch()` teardown races in `review-signer.spec.ts` and `needs-you.spec.ts`.
+
 ## 1.0.209
 
 - Refresh Work input status when a tracked local source changes or its first reopened observation becomes available.

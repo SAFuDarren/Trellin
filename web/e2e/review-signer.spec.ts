@@ -23,6 +23,10 @@ test.beforeEach(async ({ request }) => {
   await request.post("/__reset", { data: {} });
 });
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("Review records a decision for the bound researcher without asking for a name", async ({ page }) => {
   let decision: unknown = null;
   await withIdentity(page, WORKSPACE);
