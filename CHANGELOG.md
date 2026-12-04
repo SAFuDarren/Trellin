@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.218
+
+- Select an exact version of a tracked source file when publishing a Work issue from a saved proof note.
+
 ## 1.0.217
 
 - Pin exact saved private proof notes on the project map and reopen the original note revision or proof node.

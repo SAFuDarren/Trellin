@@ -9,6 +9,7 @@ const workspace = "11111111-1111-4111-8111-111111111111";
 const claim = "22222222-2222-4222-8222-222222222222";
 const note = { claim_id: claim, node_id: "goal:" + claim, draft_revision: "33333333-3333-4333-8333-333333333333" };
 const endpoint = "/api/v1/workspaces/" + workspace + "/research-issues";
+const sourceEndpoint = "/api/source-observations?view=work-inputs";
 const direction = {
   title: "Check the initial assumption",
   deliverable: "An independently repeatable check",
@@ -167,8 +168,178 @@ it("recovers a lost receipt only from an authorized exact match, after rotating 
   }
   fireEvent.click(byButton(labels.recovery.check));
   await screen.findByText("Work issue recorded · " + issueId);
-  expect(window.sessionStorage.getItem(key)).toBeNull();
+  await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());
   expect(posts).toBe(1);
+});
+
+function trackedFile(index: number, status = "unchanged", sha256: string | null = "a".repeat(64)) {
+  return {
+    reference_id: "44444444-4444-4444-8444-" + String(index).padStart(12, "0"),
+    path: `notes/check-${index}.md`,
+    status,
+    sha256,
+  };
+}
+
+function source(files: ReturnType<typeof trackedFile>[], sourceId = workspace) {
+  return Response.json({ source_id: sourceId, revision: note.draft_revision, status: "available", files });
+}
+
+const inputPicker = () => screen.getByRole<HTMLSelectElement>("combobox", { name: labels.files.add });
+const selectFile = (file: ReturnType<typeof trackedFile>) =>
+  fireEvent.change(inputPicker(), { target: { value: file.reference_id } });
+
+it("previews exact digests and retries the same direction, inputs, and key after the source changes", async () => {
+  const first = trackedFile(1);
+  const second = trackedFile(2, "changed", "b".repeat(64));
+  const absent = trackedFile(3, "missing", null);
+  let files = [first, second, absent, trackedFile(4, "available"), trackedFile(5, "changed", "invalid")];
+  const publications: { id: string; body: unknown }[] = [];
+  const fetch = vi.fn<typeof window.fetch>(async (url, options) => {
+    if (url === sourceEndpoint) {
+      expect(options?.method).toBe("GET");
+      expect(options?.body).toBeUndefined();
+      return source(files);
+    }
+    const body = JSON.parse(String(options?.body));
+    if (url === endpoint + "/preview") {
+      expect(body).toEqual(direction);
+      return Response.json({ draft: { ...body, question } });
+    }
+    expect(url).toBe(endpoint);
+    const id = new Headers(options?.headers).get("Idempotency-Key")!;
+    publications.push({ id, body });
+    if (publications.length === 1) {
+      files = [{ ...first, sha256: "c".repeat(64) }, second];
+      throw new TypeError("Lost receipt");
+    }
+    return Response.json({ issue: { id } }, { status: 201 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  start();
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(byButton(labels.files.open));
+  await screen.findByRole("option", { name: first.path });
+  expect(screen.queryByRole("option", { name: absent.path })).toBeNull();
+  expect(screen.queryByRole("option", { name: "notes/check-5.md" })).toBeNull();
+  expect(screen.getByRole("option", { name: "notes/check-4.md" })).toBeTruthy();
+  selectFile(first);
+  selectFile(second);
+  expect(screen.queryByRole("option", { name: first.path })).toBeNull();
+  fireEvent.click(byButton(labels.preview));
+  await screen.findByRole("heading", { name: labels.files.preview });
+  expect(screen.getByText(first.sha256!)).toBeTruthy();
+  expect(screen.getByText(second.sha256!)).toBeTruthy();
+  expect(publications).toHaveLength(0);
+  fireEvent.click(byButton(labels.offer));
+  await screen.findByText(labels.errors.failed);
+  const pending = JSON.parse(window.sessionStorage.getItem("trellin-pending-offers-" + workspace)!);
+  expect(pending).toEqual([{ id: publications[0]?.id, expires: expect.any(Number) }]);
+  expect(screen.getByText(first.sha256!)).toBeTruthy();
+  const reads = fetch.mock.calls.filter(([url]) => url === sourceEndpoint).length;
+  fireEvent.click(byButton(labels.retry));
+  await screen.findByRole("link", { name: "Open Work issue " + publications[0]?.id });
+  expect(publications).toHaveLength(2);
+  expect(publications[1]).toEqual(publications[0]);
+  expect(publications[0]?.body).toEqual({
+    direction,
+    inputs: [first, second].map(({ reference_id, sha256 }) => ({ reference_id, sha256 })),
+  });
+  expect(fetch.mock.calls.filter(([url]) => url === sourceEndpoint)).toHaveLength(reads);
+});
+
+it.each([
+  ["research_issue.input_changed", 409, labels.errors.inputChanged],
+  ["research_issue.input_unavailable", 503, labels.errors.inputUnavailable],
+  ["request.forbidden", 403, labels.errors.denied],
+] as const)("requires explicit reselection after a known %s publication failure", async (code, status, message) => {
+  const first = trackedFile(1);
+  const replacement = { ...first, sha256: "c".repeat(64), status: "changed" };
+  const publications: { id: string; body: { inputs: { reference_id: string; sha256: string }[] } }[] = [];
+  const fetch = vi.fn<typeof window.fetch>(async (url, options) => {
+    if (url === sourceEndpoint) return source(publications.length ? [replacement] : [first]);
+    const body = JSON.parse(String(options?.body));
+    if (url === endpoint + "/preview") return Response.json({ draft: { ...body, question } });
+    const id = new Headers(options?.headers).get("Idempotency-Key")!;
+    publications.push({ id, body });
+    if (publications.length === 1) return Response.json({ error: { code } }, { status });
+    return Response.json({ issue: { id } }, { status: 201 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const reload = vi.fn();
+  start(reload);
+  fireEvent.click(byButton(labels.files.open));
+  await screen.findByRole("option", { name: first.path });
+  selectFile(first);
+  fireEvent.click(byButton(labels.preview));
+  await screen.findByText(first.sha256!);
+  fireEvent.click(byButton(labels.offer));
+  await screen.findByText(message);
+  expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
+  expect(screen.queryByRole("button", { name: labels.offer })).toBeNull();
+  expect(screen.queryByRole("button", { name: labels.reload })).toBeNull();
+  expect(window.sessionStorage.getItem("trellin-pending-offers-" + workspace)).toBeNull();
+
+  fireEvent.click(byButton(labels.files.reselect));
+  await screen.findByRole("option", { name: replacement.path });
+  expect(inputPicker().value).toBe("");
+  expect(byButton(labels.preview).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Remove " + first.path })).toBeNull();
+  selectFile(replacement);
+  fireEvent.click(byButton(labels.preview));
+  await screen.findByText(replacement.sha256!);
+  expect(screen.queryByText(first.sha256!)).toBeNull();
+  fireEvent.click(byButton(labels.offer));
+  await screen.findByRole("link", { name: /Open Work issue/ });
+  expect(publications[1]?.id).not.toBe(publications[0]?.id);
+  expect(publications[1]?.body.inputs).toEqual([
+    { reference_id: replacement.reference_id, sha256: replacement.sha256 },
+  ]);
+  expect(reload).not.toHaveBeenCalled();
+});
+
+it("catches an updated digest before preparing a preview", async () => {
+  const file = trackedFile(1);
+  let current = file;
+  const fetch = vi.fn<typeof window.fetch>(async (url) => {
+    expect(url).toBe(sourceEndpoint);
+    return source([current]);
+  });
+  vi.stubGlobal("fetch", fetch);
+  start();
+  fireEvent.click(byButton(labels.files.open));
+  await screen.findByRole("option", { name: file.path });
+  selectFile(file);
+  current = { ...current, sha256: "d".repeat(64) };
+  fireEvent.click(byButton(labels.preview));
+  await screen.findByText(labels.errors.inputChanged);
+  expect(fetch.mock.calls.every(([url]) => url === sourceEndpoint)).toBe(true);
+  expect(screen.queryByRole("button", { name: labels.offer })).toBeNull();
+  expect(byButton(labels.files.reselect)).toBeTruthy();
+});
+
+it("limits a direction to sixteen files and excludes tracked files belonging to another workspace", async () => {
+  const files = Array.from({ length: 17 }, (_, index) => trackedFile(index + 1));
+  let sourceId = claim;
+  const fetch = vi.fn<typeof window.fetch>(async (url) => {
+    expect(url).toBe(sourceEndpoint);
+    return source(files, sourceId);
+  });
+  vi.stubGlobal("fetch", fetch);
+  start();
+  fireEvent.click(byButton(labels.files.open));
+  await screen.findByText(labels.files.unavailable);
+  expect(screen.queryByRole("combobox", { name: labels.files.add })).toBeNull();
+  sourceId = workspace;
+  fireEvent.click(byButton(labels.files.refresh));
+  await screen.findByRole("option", { name: files[0]?.path });
+  for (const file of files.slice(0, 16)) selectFile(file);
+  expect(inputPicker().disabled).toBe(true);
+  expect(screen.getByText(labels.files.limit)).toBeTruthy();
+  fireEvent.click(byButton("Remove " + files[0]?.path));
+  expect(inputPicker().disabled).toBe(false);
+  selectFile(files[16]!);
+  expect(inputPicker().disabled).toBe(true);
 });
 
 it("expires old pending IDs in this tab without querying the workspace", () => {
@@ -234,7 +405,9 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   fireEvent.click(byButton(labels.recovery.check));
   const first = await screen.findByRole("link", { name: "Open Work issue " + ids[0] });
   expect(first.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[0]);
-  expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]);
+  await waitFor(() =>
+    expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]),
+  );
   fireEvent.click(byButton(labels.recovery.check));
   await screen.findByText(labels.recovery.missing);
   expect(first.isConnected).toBe(true);
@@ -242,5 +415,5 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   const second = await screen.findByRole("link", { name: "Open Work issue " + ids[1] });
   expect(second.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[1]);
   expect(first.isConnected).toBe(true);
-  expect(window.sessionStorage.getItem(key)).toBeNull();
+  await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());
 });

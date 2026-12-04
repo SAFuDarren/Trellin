@@ -120,6 +120,16 @@ def preview(store, document):
     return {"draft": _resolve_direction(store, _direction(document))}
 
 
+def read_work_inputs(store, observer):
+    """Show the bound local researcher's tracked-file choices without authorizing a read by an Agent."""
+    _require_author(store)
+    if observer is None:
+        return {"source_id": None, "revision": None, "status": "inactive", "files": []}
+    if observer.project_id != str(store.workspace_id):
+        raise ResearchIssuePreviewError("research_issue.input_unavailable")
+    return observer.work_inputs()
+
+
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
