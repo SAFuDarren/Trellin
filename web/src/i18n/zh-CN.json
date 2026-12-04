@@ -816,7 +816,8 @@
     "cancel": "取消",
     "loading": "正在加载…",
     "shortcutHint": "{{label}}（{{shortcut}}）",
-    "openInWorkbench": "在工作台中打开"
+    "openInWorkbench": "在工作台中打开",
+    "technicalDetails": "技术详情"
   },
   "navigation": {
     "resourcePath": "当前位置",
@@ -1671,6 +1672,7 @@
     "none": "无",
     "proofNote": "固定的证明笔记及版本",
     "inputs": "固定输入",
+    "inputCount": "已固定 {{count}} 项来源文件",
     "noInputs": "此议题没有固定来源文件。",
     "reference": "文件引用",
     "source": "来源 ID",

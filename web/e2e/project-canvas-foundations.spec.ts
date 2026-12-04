@@ -124,6 +124,8 @@ test("opens the frozen version in the Library with its recorded basis users", as
   const inspector = page.getByRole("complementary", { name: DEFINITION, exact: true });
   await expect(inspector.getByRole("heading", { name: DEFINITION, exact: true })).toBeVisible();
   await expect(inspector.getByText("The exact statement from this definition version.")).toBeVisible();
+  await expect(inspector.getByText(DEFINITION_SHA)).toBeHidden();
+  await inspector.getByText("Technical details", { exact: true }).click();
   await expect(inspector.getByText(DEFINITION_SHA)).toBeVisible();
   await expect(inspector.getByText("Used by", { exact: true })).toBeVisible();
   await expect(inspector.getByRole("button", { name: FIXTURE_CLAIM_TITLE, exact: true })).toBeVisible();
