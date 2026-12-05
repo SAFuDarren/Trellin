@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -57,6 +57,16 @@ const BOARD_STATES: Record<AgentWorkStatus | "deliveryRecorded", Parameters<type
   interrupted: "bad",
 };
 const agentWorkHref = (path = "") => href("agent-work", path);
+const agentTaskHref = (id: string, fromWaiting: boolean) => agentWorkHref(fromWaiting ? `${id}/waiting` : id);
+const LIST_HORIZONTAL_SCROLL = ".work-display-board, .table-wrap";
+
+type WorkListPosition = {
+  scope: string;
+  taskId: string;
+  top: number;
+  left: number;
+  innerLeft: number;
+};
 const eligibleInput = (task: AgentWorkSummary) =>
   canManageAgentWork(task) && task.delivery_sha256 && ["delivered", "accepted"].includes(task.status);
 function workError(t: TFunction, error: unknown, fallback: string) {
@@ -86,8 +96,58 @@ function AgentTasksPage({ session, sub, activity }: { session: string; sub: stri
   const originId = creating && TASK_ID.test(id ?? "") ? id : undefined;
   const candidates = tasks.filter(eligibleInput);
   const predecessor = target === "delivery" ? candidates.find((task) => task.id === originId) : undefined;
-  const visible = filtered ? waiting : tasks;
+  const returnToWaiting = taskId !== null && target === "waiting";
+  const listFilter = filtered || returnToWaiting ? "waiting" : "";
+  const showingList = path === "" || filtered;
+  const visible = listFilter ? waiting : tasks;
+  const scope = `${session}/${layout}/${showingList || taskId ? listFilter : sub}`;
+  const selection = useWorkItemSelection(scope, layout === "board" ? [] : visible.map(({ id }) => id));
+  const scroll = useRef<HTMLDivElement>(null);
+  const position = useRef<WorkListPosition | null>(null);
   const upgrade = desktopProjectUpgrade();
+
+  function taskLink(id: string) {
+    return {
+      href: agentTaskHref(id, filtered),
+      "data-agent-work-task": id,
+      onClick(event: MouseEvent<HTMLAnchorElement>) {
+        if (
+          !scroll.current ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        position.current = {
+          scope,
+          taskId: id,
+          top: scroll.current.scrollTop,
+          left: scroll.current.scrollLeft,
+          innerLeft: event.currentTarget.closest(LIST_HORIZONTAL_SCROLL)?.scrollLeft ?? 0,
+        };
+      },
+    };
+  }
+
+  useLayoutEffect(() => {
+    const saved = position.current;
+    if (!saved || !scroll.current) return;
+    if (saved.scope !== scope || (!taskId && !showingList)) {
+      position.current = null;
+      return;
+    }
+    if (taskId) return;
+    const container = scroll.current;
+    container.scrollTop = saved.top;
+    container.scrollLeft = saved.left;
+    const inner = container.querySelector(LIST_HORIZONTAL_SCROLL);
+    if (inner) inner.scrollLeft = saved.innerLeft;
+    const row = container.querySelector<HTMLAnchorElement>(`[data-agent-work-task="${CSS.escape(saved.taskId)}"]`);
+    (row ?? container).focus({ preventScroll: true });
+  }, [scope, showingList, taskId]);
 
   return (
     <SectionLayout
@@ -136,7 +196,7 @@ function AgentTasksPage({ session, sub, activity }: { session: string; sub: stri
             )
           }
         />
-        <div className="agent-work-scroll" key={sub}>
+        <div className="agent-work-scroll" key={sub} ref={scroll} tabIndex={-1}>
           {showingActivity ? (
             activity
           ) : work.isPending ? (
@@ -174,12 +234,20 @@ function AgentTasksPage({ session, sub, activity }: { session: string; sub: stri
               candidates={candidates}
             />
           ) : taskId ? (
-            <AgentWorkDetail key={`${session}/${taskId}`} session={session} id={taskId} tasks={tasks} />
+            <AgentWorkDetail
+              key={`${session}/${taskId}`}
+              session={session}
+              id={taskId}
+              tasks={tasks}
+              returnToWaiting={returnToWaiting}
+            />
           ) : visible.length > 0 ? (
             <AgentWorkRows
               key={`${session}/${layout}`}
               tasks={visible}
               layout={layout}
+              selection={selection}
+              taskLink={taskLink}
               label={t(filtered ? "agentWork.waiting" : "agentWork.all")}
             />
           ) : filtered ? (
@@ -201,9 +269,24 @@ function AgentTasksPage({ session, sub, activity }: { session: string; sub: stri
   );
 }
 
-function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; layout: WorkLayout; label: string }) {
+function AgentWorkRows({
+  tasks,
+  layout,
+  label,
+  selection,
+  taskLink,
+}: {
+  tasks: AgentWorkSummary[];
+  layout: WorkLayout;
+  label: string;
+  selection: ReturnType<typeof useWorkItemSelection>;
+  taskLink: (id: string) => {
+    href: string;
+    "data-agent-work-task": string;
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+  };
+}) {
   const { t, i18n } = useTranslation();
-  const selection = useWorkItemSelection(layout, layout === "board" ? [] : tasks.map(({ id }) => id));
   const checkbox = (task: AgentWorkSummary) => (
     <WorkSelectionCheckbox id={task.id} title={task.title} selection={selection} />
   );
@@ -233,7 +316,7 @@ function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; la
             >
               {rows.map((task) => (
                 <article className="board-card" key={task.id} data-live={state === "running"}>
-                  <a className="board-card-toggle work-display-task" href={agentWorkHref(task.id)}>
+                  <a className="board-card-toggle work-display-task" {...taskLink(task.id)}>
                     <strong className="title">{task.title}</strong>
                     <span className="meta">
                       {task.agent_name} · {taskMode(task)}
@@ -267,7 +350,7 @@ function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; la
             <tr key={task.id} data-work-selected={selection.contains(task.id)}>
               <td className="work-selection-cell">{checkbox(task)}</td>
               <th scope="row">
-                <a className="work-display-name" href={agentWorkHref(task.id)}>
+                <a className="work-display-name" {...taskLink(task.id)}>
                   {task.title}
                 </a>
               </th>
@@ -289,7 +372,7 @@ function AgentWorkRows({ tasks, layout, label }: { tasks: AgentWorkSummary[]; la
           {tasks.map((task) => (
             <li className="work-selection-row" key={task.id} data-work-selected={selection.contains(task.id)}>
               {checkbox(task)}
-              <a className="work-selection-row-content" href={agentWorkHref(task.id)}>
+              <a className="work-selection-row-content" {...taskLink(task.id)}>
                 <strong>{task.title}</strong>
                 <span>{taskState(agentWorkDisplayStatus(task))}</span>
                 <span className="agent-work-secondary">
@@ -774,7 +857,17 @@ function TaskAssignments({ session, task }: { session: string; task: AgentWorkTa
   );
 }
 
-export function AgentWorkDetail({ session, id, tasks }: { session: string; id: string; tasks: AgentWorkSummary[] }) {
+export function AgentWorkDetail({
+  session,
+  id,
+  tasks,
+  returnToWaiting = false,
+}: {
+  session: string;
+  id: string;
+  tasks: AgentWorkSummary[];
+  returnToWaiting?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const result = useAgentWorkTask(session, id);
   if (result.isPending) return <Empty>{t("common.loading")}</Empty>;
@@ -787,13 +880,17 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
     <div className="page-body agent-work-body">
       <header className="agent-work-heading">
         <nav className="resource-path" aria-label={t("navigation.resourcePath")}>
-          <a className="resource-path-hop" href={agentWorkHref()}>
-            {t("agentWork.all")}
+          <a className="resource-path-hop" href={agentWorkHref(returnToWaiting ? "waiting" : "")}>
+            {t(returnToWaiting ? "agentWork.waiting" : "agentWork.all")}
           </a>
           <Chevron />
           {task.predecessor_id && (
             <>
-              <a className="resource-path-hop" href={agentWorkHref(task.predecessor_id)} title={inputTitle}>
+              <a
+                className="resource-path-hop"
+                href={agentTaskHref(task.predecessor_id, returnToWaiting)}
+                title={inputTitle}
+              >
                 {inputTitle || t("agentWork.openInput")}
               </a>
               <Chevron />
@@ -825,7 +922,7 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
           <>
             <dt>{t("agentWork.inputDelivery")}</dt>
             <dd>
-              <a href={agentWorkHref(task.predecessor_id)} className="text-link">
+              <a href={agentTaskHref(task.predecessor_id, returnToWaiting)} className="text-link">
                 {inputTitle || t("agentWork.openInput")}
               </a>
             </dd>
