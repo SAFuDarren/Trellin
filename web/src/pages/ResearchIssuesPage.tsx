@@ -98,7 +98,12 @@ function OfferWork({ session, offer }: { session: string; offer: ResearchOffer }
               </a>
             </div>
           ) : (
-            <SquadRunApproval session={session} offer={offer.id} onApproved={approved} />
+            <SquadRunApproval
+              session={session}
+              offer={offer.id}
+              hasInputs={offer.inputs.length > 0}
+              onApproved={approved}
+            />
           )}
           {runs.data?.runs.length ? (
             <section className="agent-work-section squad-stack" aria-label={t("squadRun.recentRuns")}>

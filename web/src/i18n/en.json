@@ -966,6 +966,13 @@
     "running_other": "{{count}} running"
   },
   "workResults": {
+    "attachedAssurance": "Attached as context. This delivery has no recorded Lean verification or personal adoption.",
+    "disposition": "Placement",
+    "allDispositions": "All placements",
+    "dispositionCount": "{{label}} ({{count}})",
+    "noPageMatches": "No matching deliveries in the loaded pages.",
+    "locateClaim": "Locate {{title}} on the map",
+    "canvasAssurance": "This delivery has no recorded Lean verification or personal adoption.",
     "views": "Result views",
     "deliveries": "Work deliveries",
     "evidence": "Recorded evidence",
@@ -1208,6 +1215,8 @@
     }
   },
   "agentWork": {
+    "openReview": "Open review task",
+    "reviewHandoff": "Delivery review",
     "title": "Agent tasks",
     "all": "All tasks",
     "waiting": "Awaiting review",
@@ -1733,6 +1742,22 @@
     }
   },
   "squadRun": {
+    "openReviewedPatch": "Open reviewed patch task",
+    "reviewedPatch": "Reviewed patch",
+    "exportInstruction": "In Trellin for macOS, choose File → Export Reviewed Patch… from this task.",
+    "directHint": "The linked folder is read-only. After review, export the patch from its Work task.",
+    "output": "Delivery",
+    "outputs": {
+      "text": "Written response",
+      "isolated": "Patch in an isolated directory",
+      "direct": "Patch from the linked folder"
+    },
+    "directory": "Source directory",
+    "directoryKinds": {
+      "folder": "Linked folder (read-only)",
+      "copy": "Isolated copy",
+      "worktree": "Isolated Git worktree"
+    },
     "issue": "Research issue",
     "noIssues": "This project has no offered research issues.",
     "issueUnavailable": "This issue is outside the recent list or unavailable in this project.",

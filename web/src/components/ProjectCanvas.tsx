@@ -1,3 +1,4 @@
+import { CanvasWorkResults } from "../pages/WorkResultsPage";
 import { CanvasZoom } from "./CanvasZoom";
 import {
   useCallback,
@@ -211,6 +212,7 @@ function MapViewToggle({
 
 type Props = {
   session: string;
+  workspace?: string;
   claims: ProjectClaim[];
   active?: boolean;
   claimProgress?: ReadonlyMap<string, ClaimProgress>;
@@ -239,6 +241,7 @@ type Props = {
 
 export function ProjectCanvas({
   session,
+  workspace,
   claims,
   active = true,
   claimProgress,
@@ -277,6 +280,9 @@ export function ProjectCanvas({
   const inspected = useRef<{ id: string; width: number; height: number } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { width: viewportWidth, height: viewportHeight } = size;
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const resultsId = useId();
+  const resultsToggle = useRef<HTMLButtonElement>(null);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, k: 1 });
   const unfittedCamera = useRef(camera);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -1062,6 +1068,17 @@ export function ProjectCanvas({
             ]}
           />
         )}
+        <button
+          ref={resultsToggle}
+          type="button"
+          className="button"
+          aria-expanded={resultsOpen}
+          aria-controls={resultsId}
+          disabled={Boolean(activeSource)}
+          onClick={() => setResultsOpen((open) => !open)}
+        >
+          {t("spaces.entries.results")}
+        </button>
         <div className="map-view-toggles">
           <IconHint label={foundationsLabel}>
             <button
@@ -1107,6 +1124,33 @@ export function ProjectCanvas({
         </div>
       </div>
       {!detailPosition && linkDetails}
+      <section
+        id={resultsId}
+        className="canvas-work-results"
+        hidden={!resultsOpen}
+        aria-label={t("spaces.entries.results")}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Escape") {
+            event.preventDefault();
+            setResultsOpen(false);
+            resultsToggle.current?.focus();
+          }
+        }}
+      >
+        {resultsOpen && active && (
+          <CanvasWorkResults
+            key={JSON.stringify([session, workspace])}
+            session={session}
+            workspace={workspace}
+            claimTitle={(id) => byId.get(id)?.title}
+            onLocate={(id) => {
+              setResultsOpen(false);
+              reveal(id);
+            }}
+          />
+        )}
+      </section>
       <div
         ref={stage}
         className="stage project-canvas-stage"

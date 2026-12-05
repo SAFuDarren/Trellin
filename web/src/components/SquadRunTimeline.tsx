@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWorkTask } from "../api/agentWork";
-import { useRunSource, type SquadRun, type SquadStep } from "../api/squadRuns";
-import { InputPins, squadRunError } from "./SquadRunApproval";
+import { href } from "../shell/route";
+import { reviewedPatchTask, useRunSource, type SquadRun, type SquadStep } from "../api/squadRuns";
+import { DirectoryFact, InputPins, squadRunError } from "./SquadRunApproval";
 import { TechnicalDetails } from "./TechnicalDetails";
 
 function RecordedDelivery({ session, step }: { session: string; step: SquadStep }) {
@@ -95,10 +96,24 @@ function SnapshotFiles({ session, run, digest }: { session: string; run: string;
   );
 }
 
+export function RunAssignments({ run }: { run: SquadRun }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <dt>{t("teamSquads.roles.executor")}</dt>
+      <dd>{run.scopes.executor.agent_name}</dd>
+      <dt>{t("teamSquads.roles.reviewer")}</dt>
+      <dd>{run.scopes.reviewer.agent_name}</dd>
+      <DirectoryFact directory={run.plan.source_directory} />
+    </>
+  );
+}
+
 export function SquadRunTimeline({ session, run }: { session: string; run: SquadRun }) {
   const { t } = useTranslation();
   const [showSnapshot, setShowSnapshot] = useState(false);
   const snapshot = run.plan.source_snapshot;
+  const patchTask = reviewedPatchTask(run);
   const responsible = Object.values(run.scopes).find(({ agent_id }) => agent_id === run.progress.responsible_agent_id);
   return (
     <div className="page-body agent-work-body squad-stack">
@@ -108,6 +123,7 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
           <dd>
             {run.plan.squad.name} · {t("squadRun.revision", { revision: run.plan.squad.revision })}
           </dd>
+          <RunAssignments run={run} />
           <dt>{t("squadRun.state")}</dt>
           <dd role="status">{t(`squadRun.states.${run.state}`)}</dd>
           <dt>{t("squadRun.stage")}</dt>
@@ -148,6 +164,7 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
           <h3>{t("squadRun.finalReport")}</h3>
           <p>{run.report.outcome === "passed" ? t("squadRun.passed") : t("squadRun.stopped")}</p>
           <p>{t("squadRun.receiptCount", { count: run.report.receipts.length })}</p>
+          {patchTask && <a href={href("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
         </section>
       )}
       {snapshot && (

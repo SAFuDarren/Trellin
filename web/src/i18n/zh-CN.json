@@ -966,6 +966,13 @@
     "running_other": "{{count}} 项运行中"
   },
   "workResults": {
+    "attachedAssurance": "已作为上下文关联。此交付尚无 Lean 验证或个人采纳记录。",
+    "disposition": "放置状态",
+    "allDispositions": "全部状态",
+    "dispositionCount": "{{label}}（{{count}}）",
+    "noPageMatches": "已加载页中没有符合此状态的交付。",
+    "locateClaim": "在图上定位「{{title}}」",
+    "canvasAssurance": "此交付尚无 Lean 验证或个人采纳记录。",
     "views": "成果视图",
     "deliveries": "工作交付",
     "evidence": "已记录证据",
@@ -1208,6 +1215,8 @@
     }
   },
   "agentWork": {
+    "openReview": "打开审阅任务",
+    "reviewHandoff": "交付审阅",
     "title": "Agent 任务",
     "all": "全部任务",
     "waiting": "待验收",
@@ -1733,6 +1742,22 @@
     }
   },
   "squadRun": {
+    "openReviewedPatch": "打开已审核补丁的任务",
+    "reviewedPatch": "已审核补丁",
+    "exportInstruction": "在 macOS 版 Trellin 的此任务中，选择「文件 → 导出已审核补丁…」。",
+    "directHint": "关联文件夹只读。补丁通过审阅后，可从对应的工作任务导出。",
+    "output": "交付方式",
+    "outputs": {
+      "text": "书面答复",
+      "isolated": "在隔离目录中生成补丁",
+      "direct": "从关联文件夹生成补丁"
+    },
+    "directory": "源目录",
+    "directoryKinds": {
+      "folder": "关联文件夹（只读）",
+      "copy": "隔离副本",
+      "worktree": "隔离的 Git 工作树"
+    },
     "issue": "科研议题",
     "noIssues": "当前项目还没有已发布的科研议题。",
     "issueUnavailable": "此议题不在最近列表中，或当前项目无法访问。",

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fixtureRunId, previewFixture, researchIssue, runFixture } from "../../e2e/squad-run-fixture";
+import { completedFixture, fixtureRunId, previewFixture, researchIssue, runFixture } from "../../e2e/squad-run-fixture";
 import { sampleSquad } from "../../e2e/squad-fixture";
-import { approveSquadRun, previewSquadRun } from "./squadRuns";
+import { approveSquadRun, previewSquadRun, reviewedPatchTask } from "./squadRuns";
 
 const request = { run_id: fixtureRunId, squad_id: sampleSquad.id, offer_id: researchIssue.id };
 const scope = previewFixture(request);
@@ -43,6 +43,43 @@ describe("Squad preview and authorization", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it.each(["isolated", "direct"] as const)(
+    "binds %s patch approval and recovery to the previewed plan",
+    async (mode) => {
+      const patch = { ...request, output: "patch" as const, source_mode: mode };
+      const preview = previewFixture(patch);
+      preview.plan = {
+        ...preview.plan,
+        output: "patch",
+        source_directory: {
+          version: 1,
+          mode,
+          kind: mode === "direct" ? "folder" : "copy",
+          source_revision: "fixture",
+        },
+      };
+      const run = runFixture(preview);
+      const different = { ...run, plan: { ...run.plan, id: "another-plan" } };
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(preview))
+        .mockRejectedValueOnce(new TypeError("lost reply"))
+        .mockResolvedValueOnce(Response.json({ run }))
+        .mockResolvedValueOnce(Response.json({ run: different }))
+        .mockResolvedValueOnce(Response.json({ ...preview, plan: { ...preview.plan, source_directory: undefined } }));
+      vi.stubGlobal("fetch", fetch);
+      const approved = { ...patch, token: preview.token, confirm_external: false };
+      await expect(previewSquadRun("session", patch)).resolves.toEqual(preview);
+      await expect(approveSquadRun("session", approved, preview.plan.id)).resolves.toEqual(run);
+      await expect(approveSquadRun("session", approved, preview.plan.id)).rejects.toMatchObject({
+        message: "squadRun.mismatched_record",
+      });
+      await expect(previewSquadRun("session", patch)).rejects.toMatchObject({ message: "squadRun.mismatched_record" });
+      expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual(patch);
+      expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual(approved);
+    },
+  );
+
   it("does not retry expired consent or display a different run as the requested record", async () => {
     const fetch = vi
       .fn()
@@ -71,4 +108,14 @@ describe("Squad preview and authorization", () => {
     await expect(approveSquadRun("session", approval)).resolves.toEqual(expected);
     expect(fetch.mock.calls[0]?.[1]?.body).toBe(fetch.mock.calls[2]?.[1]?.body);
   });
+});
+
+it("links only the exact accepted final patch task, including patch runs approved before directory selection", () => {
+  const run = completedFixture(scope);
+  expect(reviewedPatchTask(run)).toBeUndefined();
+  const patch = { ...run, plan: { ...run.plan, output: "patch" as const } };
+  expect(reviewedPatchTask(patch)).toBe(run.steps.at(-2)!.task_id);
+  const changedReview = { ...run.steps.at(-1)!, predecessor_sha256: "changed" };
+  expect(reviewedPatchTask({ ...patch, steps: [...run.steps.slice(0, -1), changedReview] })).toBeUndefined();
+  expect(reviewedPatchTask({ ...patch, outcome: "stopped" })).toBeUndefined();
 });

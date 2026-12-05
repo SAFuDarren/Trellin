@@ -19,7 +19,7 @@ import {
 import type { DeliveryPlacementReceipt, DeliveryPreview, EvidenceDetail, EvidenceReceipt } from "../api/workResults";
 import "../i18n";
 import en from "../i18n/en.json";
-import { WorkResultsPage } from "./WorkResultsPage";
+import { CanvasWorkResults, WorkResultsPage } from "./WorkResultsPage";
 
 const CLAIM = "20000000-0000-4000-8000-000000000001";
 const EVIDENCE = "20000000-0000-4000-8000-000000000002";
@@ -386,3 +386,76 @@ it("does not carry decision controls or late receipts into a different Workspace
   expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+it.each(["active", "archived", null])(
+  "locates only the current signed claim for the selected canvas delivery (%s)",
+  async (claimStatus) => {
+    const receipt = recordedPlacement({
+      run_id: RUN,
+      action_id: RUN,
+      decision: "attach",
+      proposal_sha256: PROPOSAL_DIGEST,
+    });
+    const attached = placedDelivery(receipt);
+    const recorded = {
+      ...attached,
+      placement_decision: { ...attached.placement_decision!, target_claim_status: claimStatus },
+      formal_verification: "not_recorded",
+      adoption: "not_recorded",
+      source_fidelity: "needs_recheck",
+    };
+    const first = { ...REVIEWED_DELIVERY, task_id: EVIDENCE };
+    const locate = vi.fn();
+    const fetch = vi.fn((path: string, init: RequestInit) => {
+      expect(init.method).toBe("GET");
+      const url = new URL(path, "https://fixture.example");
+      if (url.pathname.endsWith("/delivery-placement-preview")) {
+        expect(url.searchParams.get("run")).toBe(RUN);
+        return Response.json(decidedPreview(receipt));
+      }
+      if (url.pathname === "/api/work-results/detail") {
+        expect(url.searchParams.get("task")).toBe(recorded.task_id);
+        return Response.json({ available: true, item: recorded });
+      }
+      expect(url.pathname).toBe("/api/project-canvas/work-results");
+      expect(url.searchParams.get("limit")).toBe("25");
+      const more = !url.searchParams.has("cursor");
+      if (!more) expect(url.searchParams.get("cursor")).toBe("next");
+      return Response.json({
+        available: true,
+        items: more ? [first] : [recorded],
+        counts: { attached: 1, unplaced: 1 },
+        page: { limit: 25, has_more: more, next_cursor: more ? "next" : null },
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CanvasWorkResults
+          session="fixture"
+          workspace={WORKSPACE}
+          onLocate={locate}
+          claimTitle={(id) => (id === receipt.claim_id ? "Synthetic claim" : undefined)}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(await screen.findByRole("combobox", { name: labels.disposition }), {
+      target: { value: "attached" },
+    });
+    expect(await screen.findByText(labels.noPageMatches)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: labels.more }));
+    fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft.*Attached/ }));
+    expect(await screen.findByText(labels.attachedAssurance)).toBeTruthy();
+    const region = await screen.findByRole("region", { name: labels.recordDetail });
+    expect(within(region).getByText(en.squadRun.inputStatus.needs_recheck)).toBeTruthy();
+    if (claimStatus === "active") {
+      fireEvent.click(within(region).getByRole("button", { name: "Locate Synthetic claim on the map" }));
+      expect(locate).toHaveBeenCalledWith(receipt.claim_id);
+    } else {
+      expect(within(region).queryByRole("button", { name: /Locate/ })).toBeNull();
+    }
+    await screen.findByRole("link", { name: labels.openTask });
+    await screen.findByRole("region", { name: labels.placementDecision.receipt });
+    expect(fetch).toHaveBeenCalledTimes(4);
+  },
+);

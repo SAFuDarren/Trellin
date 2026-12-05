@@ -30,6 +30,13 @@ export type DeliveryResult = DeliveryReceipt & {
   placement_decision?: { run_id: string; action_id: string; decision: string; target: Target };
 };
 
+export type CanvasDelivery = DeliveryResult & {
+  placement_decision?: NonNullable<DeliveryResult["placement_decision"]> & { target_claim_status: string | null };
+  source_fidelity: string;
+  formal_verification: "not_recorded";
+  adoption: "not_recorded";
+};
+
 export type EvidenceReceipt = {
   evidence_id: string;
   claim_id: string;
@@ -273,14 +280,14 @@ export function evidenceKey(item: EvidenceReceipt) {
   return [item.evidence_id, item.claim_id, item.contract_sha256, item.issuance_sha256, item.artifact_sha256].join("/");
 }
 
-function usePages<T>(scope: ResultsScope, path = "") {
+function usePages<T>(scope: ResultsScope, path = "", root = ROOT) {
   return useInfiniteQuery({
-    queryKey: [...queryScope(scope), path, "pages"],
+    queryKey: [...queryScope(scope), path, "pages", root],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       api<Page<T>>(
         scope.session,
-        ROOT + path + params({ limit: String(PAGE_SIZE), ...(pageParam ? { cursor: pageParam } : {}) }),
+        root + path + params({ limit: String(PAGE_SIZE), ...(pageParam ? { cursor: pageParam } : {}) }),
         { signal },
       ),
     getNextPageParam: (last) => (last.page.has_more ? (last.page.next_cursor ?? undefined) : undefined),
@@ -288,6 +295,8 @@ function usePages<T>(scope: ResultsScope, path = "") {
   });
 }
 
+export const useCanvasDeliveries = (scope: ResultsScope) =>
+  usePages<CanvasDelivery>(scope, "", "/api/project-canvas/work-results");
 export const useDeliveries = (scope: ResultsScope) => usePages<DeliveryResult>(scope);
 export const useEvidenceResults = (scope: ResultsScope) => usePages<EvidenceReceipt>(scope, "/evidence");
 
