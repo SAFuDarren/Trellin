@@ -29,6 +29,7 @@ Tick each item or say why it does not apply. See docs/engineering.md#change-chec
 - [ ] OpenAPI document and generated types are updated (D1; after P1.2).
 - [ ] User-facing strings are in the English and Chinese catalogs (E6).
 - [ ] Tests cover the change in the right lane, and CI passes.
+- [ ] Changes under `web/src/styles` or `web/src/ui` include reviewed visual snapshot updates or a reason no snapshots changed.
 - [ ] User docs are updated in English and Chinese, including both quickstarts if first use changed.
 - [ ] `research_multiplier/agent_guide.md` is updated if commands, decisions, model or network use changed.
 - [ ] `changes/<issue>.md` describes the change (optional front matter `bump: minor|major`; do not edit `pyproject.toml` version, `PACKAGE_VERSION`, or `CHANGELOG.md` directly).
