@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.235
+
+- Add synthetic visual baselines to Web CI for the map, proof graph, inspectors, Decision records, Claims, Library and Agent chat at three window sizes in light and dark.
+
 ## 1.0.234
 
 - Work shows the assigned executor, reviewer, and approved patch directory. Researchers can inspect delivery placement on the project map and locate the claim for an attached delivery.

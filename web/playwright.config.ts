@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 // End-to-end parity tests for the React workbench (roadmap P1.4) against the synthetic
 // fixture server in tests/fixtures. Set PW_CHANNEL=chrome to use an installed Chrome locally.
 const PORT = 4174;
+const visual = process.env.PW_VISUAL === "1";
+const visualSpec = "**/visual-baselines.spec.ts";
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,11 +18,36 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
+  projects: visual
+    ? [
+        {
+          name: "visual",
+          testMatch: visualSpec,
+          retries: 0,
+          use: {
+            browserName: "chromium",
+            channel: undefined,
+            deviceScaleFactor: 1,
+            locale: "en-US",
+            timezoneId: "UTC",
+            contextOptions: { reducedMotion: "reduce" },
+            trace: "off",
+          },
+          expect: { toHaveScreenshot: { animations: "disabled", caret: "hide", scale: "css", maxDiffPixels: 0 } },
+        },
+      ]
+    : [
+        {
+          name: "chromium",
+          testIgnore: visualSpec,
+          use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+        },
+      ],
   webServer: {
     command: `python3 ../tests/fixtures/workbench_fixture.py --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,
-    reuseExistingServer: !process.env.CI,
+    env: visual ? { WORKBENCH_FIXTURE_TIME: "2026-11-20T12:00:00+00:00" } : undefined,
+    reuseExistingServer: !process.env.CI && !visual,
     timeout: 30_000,
   },
 });

@@ -126,20 +126,77 @@ jobs:
           PW_CHANNEL: chrome
         run: npx --yes pnpm@9.15.4 exec playwright test --shard=${{ matrix.shard }}/3
 
+  web-visual:
+    name: Web visual baselines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Playwright 1.55.1 and the noble image lock the browser, system fonts and rasterization libraries.
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.1-noble@sha256:2f29369043d81d6d69a815ceb80760f55e85f5020371ad06a4d996f18503ad1c
+      options: --ipc=host
+    env:
+      PW_VISUAL: '1'
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies from the lock file
+        run: npx --yes pnpm@9.15.4 install --frozen-lockfile --store-dir "${{ runner.temp }}/pnpm-store"
+      - name: Locate or install Python for the local fixture server
+        run: |
+          if ! command -v python3; then
+            apt-get update
+            apt-get install -y --no-install-recommends python3
+          fi
+      - name: Verify the bundled Chromium starts once
+        timeout-minutes: 1
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from "@playwright/test";
+          const browser = await chromium.launch({ timeout: 15_000 });
+          try {
+            const page = await browser.newPage();
+            await page.goto("data:text/html,<title>Chromium startup</title>");
+            if (await page.title() !== "Chromium startup") throw new Error("Chromium did not render the startup page");
+            console.log(`Visual baseline browser: Chromium ${browser.version()}`);
+          } finally {
+            await browser.close();
+          }
+          JS
+      - name: Compare visual baselines
+        timeout-minutes: 10
+        # Playwright captures missing snapshots while failing the check. Changed snapshots also fail.
+        run: npx --yes pnpm@9.15.4 exec playwright test --update-snapshots=missing
+      - name: Upload visual comparison images
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-visual-diffs
+          path: web/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   web:
     name: Web interface (React)
-    needs: [web-build, web-e2e]
+    needs: [web-build, web-e2e, web-visual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Verify web build and all Playwright E2E shards succeeded
+      - name: Verify the web build, Playwright E2E shards and visual baselines succeeded
         env:
           BUILD_RESULT: ${{ needs.web-build.result }}
           E2E_RESULT: ${{ needs.web-e2e.result }}
+          VISUAL_RESULT: ${{ needs.web-visual.result }}
         run: |
-          if [[ "$BUILD_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
-            echo "Web interface gate failed: web-build=$BUILD_RESULT, web-e2e=$E2E_RESULT" >&2
+          if [[ "$BUILD_RESULT" != "success" || "$E2E_RESULT" != "success" || "$VISUAL_RESULT" != "success" ]]; then
+            echo "Web interface gate failed: web-build=$BUILD_RESULT, web-e2e=$E2E_RESULT, web-visual=$VISUAL_RESULT" >&2
             exit 1
           fi
-          echo "Web build, audit, unit tests and all Playwright E2E shards passed."
+          echo "Web build, audit, unit tests, all Playwright E2E shards and visual baselines passed."
