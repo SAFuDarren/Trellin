@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.239
+
+- Return from an Agent delivery to the same task queue, with its selection, scroll position and keyboard focus restored.
+
 ## 1.0.238
 
 - Work Results preserves the original workspace, review and predecessor of historical deliveries. Opening a result verifies its original files before offering a link to the Agent task.
