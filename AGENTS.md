@@ -43,7 +43,7 @@ These come from the [engineering audit](docs/audits/README.md) and apply to ever
 - **Keep the change impact radius small.** Before coding, list the modules you expect to touch. If a feature needs changes across many unrelated modules, stop and propose a design or interface change first.
 - **Evidence before "done".** A task is done only when its acceptance criteria are met and an automated test shows it. Run the tests and report their real output.
 - **Every bug fix adds a regression test** that fails before the fix.
-- **Tasks are independently acceptable.** Split work so that each piece can be reviewed, tested and merged on its own, not by file count.
+- **Deliver complete outcomes.** Keep related implementation on the task branch, use focused checks as you develop, and open the review PR after the claimed outcome works through its normal entry. Follow [submission and merge](docs/engineering.md#integration).
 - **One implementation per behaviour.** Search for an existing function before writing a new one; extend it instead of duplicating it.
 - **Results stay reproducible.** Research outputs must be reproducible from the recorded code version, parameters, dependencies and data. Never rewrite recorded evidence or pinned verifier sources.
 - **Rules belong in CI.** When a rule keeps being missed, propose a check that enforces it instead of another paragraph of documentation.
@@ -59,7 +59,7 @@ Several agents and people may work on this repository at the same time. Follow t
    - Request a claim in the issue with your fork repository and branch, expected files, model configuration and required verification environment. Start after the owner confirms the request. The upstream claim tool uses write access and remains available to the owner.
    - Follow the [difficulty and model guidance](docs/engineering.md#difficulty-and-model-fit). Record the tested commit and remaining work before handing off to the next confirmed worker.
    - Work only on an open issue. If no issue exists for what you were asked to do, ask the maintainer instead of starting.
-   - Link the claimed issue in the PR with `Closes #N` when all criteria are met, or `Refs #N` for a partial change. The Task link check verifies the fork source against the owner-confirmed claim.
+   - Link the claimed issue using the [issue closing rules](docs/engineering.md#closing-issues). The Task link check verifies the fork source against the owner-confirmed claim.
 2. **One task, one branch, one worktree.** Branch from upstream `main` using the exact branch name from your claim. Never edit another agent's worktree or branch.
 3. **Stay inside your scope.** List the files you expect to change in the issue. If you need a file that another open PR changes (`gh pr list`, then check its files), stop and coordinate in the issues instead of editing it.
 4. **Shared hot spots:**
@@ -72,7 +72,7 @@ Several agents and people may work on this repository at the same time. Follow t
    - Start servers with `--port 0` or a port you checked is free.
    - Put case copies, logs and build output in a temporary location outside the source tree. See [file placement](docs/engineering.md#repository-layout).
    - Never stop a process you did not start.
-6. **Integrate small and often.** Use the [submission and merge checks](docs/engineering.md#integration) for current main, versioning and exact CI evidence. Keep each PR to one task.
+6. **Integrate one working outcome per PR.** Use the [submission and merge checks](docs/engineering.md#integration) for current main, versioning and exact CI evidence.
 7. **Finish cleanly.** Use the original issue for [review evidence, handoff and closure](docs/engineering.md#hand-off-a-result). Update the affected [canonical records](docs/engineering.md#keeping-status-and-records-current) and file separate issues for out-of-scope work.
 8. **Retire only your own branch and worktree.** Follow [branch retirement](docs/engineering.md#retire-a-branch-and-worktree) after review and integration. Check for unpublished commits, local files and dependent PRs before removing anything.
 
