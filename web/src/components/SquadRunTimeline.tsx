@@ -8,14 +8,16 @@ import {
   previewRetirement,
   type RetirementPreview,
   reviewedPatchTask,
+  reviewedPremiseSelection,
   useRunSource,
   type SquadRun,
   type SquadStep,
 } from "../api/squadRuns";
 import { DirectoryFact, InputPins, squadRunError } from "./SquadRunApproval";
+import { ScopePremiseReview } from "./ScopePremiseReview";
 import { TechnicalDetails } from "./TechnicalDetails";
 
-function RecordedDelivery({ session, step }: { session: string; step: SquadStep }) {
+function RecordedDelivery({ session, step, premise }: { session: string; step: SquadStep; premise: boolean }) {
   const { t } = useTranslation();
   const task = useAgentWorkTask(session, step.task_id);
   if (task.isPending) return <p role="status">{t("common.loading")}</p>;
@@ -26,7 +28,13 @@ function RecordedDelivery({ session, step }: { session: string; step: SquadStep 
   return (
     <section className="squad-stack" aria-label={t("squadRun.delivery")}>
       <h5>{delivery.summary}</h5>
-      <p className="squad-delivery-body">{delivery.body}</p>
+      {premise && !delivery.body.startsWith("> ") ? (
+        <TechnicalDetails>
+          <pre className="code-block">{delivery.body}</pre>
+        </TechnicalDetails>
+      ) : (
+        <p className="squad-delivery-body">{premise ? delivery.body.slice(2) : delivery.body}</p>
+      )}
       {delivery.checks.length > 0 && (
         <ul>
           {delivery.checks.map((check, index) => (
@@ -38,7 +46,17 @@ function RecordedDelivery({ session, step }: { session: string; step: SquadStep 
   );
 }
 
-function StageReceipt({ session, step, role }: { session: string; step: SquadStep; role?: string }) {
+function StageReceipt({
+  session,
+  step,
+  role,
+  premise,
+}: {
+  session: string;
+  step: SquadStep;
+  role?: string;
+  premise: boolean;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const label = t(`squadRun.stages.${step.stage}`);
@@ -77,7 +95,7 @@ function StageReceipt({ session, step, role }: { session: string; step: SquadSte
           </button>
         </div>
       )}
-      {open && <RecordedDelivery session={session} step={step} />}
+      {open && <RecordedDelivery session={session} step={step} premise={premise} />}
     </li>
   );
 }
@@ -178,6 +196,8 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
   const [showSnapshot, setShowSnapshot] = useState(false);
   const snapshot = run.plan.source_snapshot;
   const patchTask = reviewedPatchTask(run);
+  const premise = reviewedPremiseSelection(run);
+  const [openReview, setOpenReview] = useState<string>();
   const responsible = Object.values(run.scopes).find(({ agent_id }) => agent_id === run.progress.responsible_agent_id);
   return (
     <div className="page-body agent-work-body squad-stack">
@@ -214,6 +234,9 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
                   key={step.task_id}
                   session={session}
                   step={step}
+                  premise={
+                    run.plan.output === "scope_premise_v1" && (step.stage === "execute" || step.stage === "rework")
+                  }
                   role={role && run.scopes[role].agent_name}
                 />
               );
@@ -228,6 +251,25 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
           <h3>{t("squadRun.finalReport")}</h3>
           <p>{run.report.outcome === "passed" ? t("squadRun.passed") : t("squadRun.stopped")}</p>
           <p>{t("squadRun.receiptCount", { count: run.report.receipts.length })}</p>
+          {premise &&
+            (openReview === run.id ? (
+              <ScopePremiseReview
+                key={JSON.stringify([
+                  session,
+                  run.id,
+                  premise.task_id,
+                  premise.delivery_sha256,
+                  premise.acceptingReview,
+                ])}
+                session={session}
+                workspace={run.workspace_id}
+                selected={premise}
+              />
+            ) : (
+              <button type="button" className="button" onClick={() => setOpenReview(run.id)}>
+                {t("squadRun.reviewPremise")}
+              </button>
+            ))}
           {patchTask && <a href={href("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
           {patchTask &&
             !run.progress.archived &&

@@ -10,6 +10,7 @@ from research_multiplier.workflows import (
     intake_fidelity,
     proof_graph,
     release_updates,
+    work_result_premise,
     workbench_agent_work,
     workbench_agents,
     workbench_automation,
@@ -236,6 +237,9 @@ def _get_research_or_review(handler, route):
             *uuid_parameters(route.query, "run"),
             handler.server.current_source_observations,
         )
+    if path == "/api/work-results/scope-premise-preview":
+        return handler.server.read(work_result_premise.preview, *uuid_parameters(route.query, "run"),
+                                   handler.server.current_source_observations)
     if path == "/api/work-results/delivery-attachments":
         limit, cursor, claim_id = results_page_parameters(route.query, reference="claim")
         return handler.server.read(workbench_results.list_delivery_attachments, claim_id, limit, cursor)
@@ -317,6 +321,9 @@ def _proof_draft_write(handler):
 
 def _post_proof_or_review(handler):
     path = handler.path
+    if path == "/api/work-results/scope-premise-decision":
+        return handler.server.write(work_result_premise.decide, handler._body(16_384),
+                                    handler.server.current_source_observations, handler.server._offer_source_inputs)
     if path == "/api/work-results/delivery-placement-decision":
         return handler.server.write(
             workbench_results.decide_delivery_placement, handler._body(1024),

@@ -9,6 +9,8 @@ import {
   REVIEWED_DELIVERY,
   RUN,
   SEARCH_SCOPE,
+  SCOPE_PREMISE,
+  SCOPE_PREVIEW,
   TARGET_LINK,
   WORKSPACE,
   decidedPreview,
@@ -16,7 +18,13 @@ import {
   recordedPlacement,
   resultReviewMetadata,
 } from "../../e2e/work-results-fixture";
-import type { DeliveryPlacementReceipt, DeliveryPreview, EvidenceDetail, EvidenceReceipt } from "../api/workResults";
+import type {
+  DeliveryPlacementReceipt,
+  DeliveryPreview,
+  EvidenceDetail,
+  EvidenceReceipt,
+  PremisePreview,
+} from "../api/workResults";
 import "../i18n";
 import en from "../i18n/en.json";
 import { CanvasWorkResults, WorkResultsPage } from "./WorkResultsPage";
@@ -212,16 +220,34 @@ function openDeliveryLedger({
   preview,
   post,
   saved = () => undefined,
+  scopePreview,
+  scopeDecision,
+  selected = REVIEWED_DELIVERY,
 }: {
   preview: (session: string | null) => DeliveryPreview;
   post: (body: Parameters<typeof recordedPlacement>[0]) => Response | Promise<Response>;
   saved?: () => DeliveryPlacementReceipt | undefined;
+  scopePreview?: () => PremisePreview;
+  selected?: typeof REVIEWED_DELIVERY;
+  scopeDecision?: (body: {
+    run_id: string;
+    proposal_sha256: string;
+    decision: "revise" | "reject";
+    reason: string;
+  }) => Response;
 }) {
   const fetch = vi.fn(async (path: string, init: RequestInit) => {
     const session = new Headers(init.headers).get("X-RM-Session");
     const url = new URL(path, "https://fixture.example");
     const decision = saved();
-    const item = decision ? placedDelivery(decision) : REVIEWED_DELIVERY;
+    const item = decision ? placedDelivery(decision) : selected;
+    if (url.pathname.endsWith("/scope-premise-preview")) {
+      expect(url.searchParams.get("run")).toBe(RUN);
+      return Response.json(scopePreview?.() ?? { available: false });
+    }
+    if (url.pathname.endsWith("/scope-premise-decision")) return scopeDecision!(JSON.parse(String(init.body)));
+    if (url.pathname.endsWith("/graph"))
+      return Response.json({ claim: { id: SCOPE_PREMISE.target.claim_id, title: "Sampling theorem" } });
     if (url.pathname.endsWith("/delivery-placement-decision")) {
       expect(init.method).toBe("POST");
       return post(JSON.parse(String(init.body)));
@@ -409,6 +435,7 @@ it.each(["active", "archived", null])(
     const fetch = vi.fn((path: string, init: RequestInit) => {
       expect(init.method).toBe("GET");
       const url = new URL(path, "https://fixture.example");
+      if (url.pathname.endsWith("/scope-premise-preview")) return Response.json({ available: false });
       if (url.pathname.endsWith("/delivery-placement-preview")) {
         expect(url.searchParams.get("run")).toBe(RUN);
         return Response.json(decidedPreview(receipt));
@@ -456,6 +483,136 @@ it.each(["active", "archived", null])(
     }
     await screen.findByRole("link", { name: labels.openTask });
     await screen.findByRole("region", { name: labels.placementDecision.receipt });
-    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch.mock.calls.filter(([path]) => path.includes("/scope-premise-preview"))).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(5);
   },
 );
+
+it.each(["revise", "reject"] as const)(
+  "reviews an exact scope premise and records %s only on explicit confirmation",
+  async (choice) => {
+    const reason = "Reviewed the finite-sample scope.";
+    const revised = CHECK;
+    const submit = vi.fn((request) =>
+      Response.json({
+        decision: {
+          condition_id: EVIDENCE,
+          condition_sha256: DIGEST,
+          proposal_sha256: PROPOSAL_DIGEST,
+          decision: choice,
+          reason: request.reason,
+          basis: SCOPE_PREMISE,
+          ...(choice === "revise" && {
+            revised_claim_id: revised,
+            version_id: EVIDENCE,
+            relation: { kind: "scope", source: "item:" + EVIDENCE, target: "goal:" + revised },
+          }),
+        },
+      }),
+    );
+    openDeliveryLedger({
+      preview: () => DELIVERY_PREVIEW,
+      post: vi.fn(),
+      scopePreview: () => SCOPE_PREVIEW,
+      scopeDecision: submit,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+    const panel = within(await screen.findByRole("region", { name: labels.premise.title }));
+    expect(await panel.findByRole("link", { name: "Sampling theorem" })).toBeTruthy();
+    expect(panel.getByText(SCOPE_PREMISE.statement.wording)).toBeTruthy();
+    expect(panel.getByRole("link", { name: labels.premise.reviewSource }).getAttribute("href")).toContain(RUN);
+    const action = panel.getByRole("button", {
+      name: choice === "revise" ? labels.premise.revise : labels.premise.dismiss,
+    }) as HTMLButtonElement;
+    expect(action.disabled).toBe(true);
+    fireEvent.change(panel.getByRole("textbox", { name: labels.premise.reason }), { target: { value: reason } });
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(action);
+    expect(
+      await panel.findByText(choice === "revise" ? labels.premise.revised : labels.premise.dismissed),
+    ).toBeTruthy();
+    expect(submit.mock.calls).toEqual([[{ run_id: RUN, proposal_sha256: PROPOSAL_DIGEST, decision: choice, reason }]]);
+    expect(panel.queryByRole("button", { name: labels.premise.revise })).toBeNull();
+  },
+);
+it("withholds scope decisions when the accepting review belongs to another generation", async () => {
+  const submit = vi.fn();
+  openDeliveryLedger({
+    preview: () => DELIVERY_PREVIEW,
+    post: vi.fn(),
+    scopeDecision: submit,
+    scopePreview: () => ({
+      ...SCOPE_PREVIEW,
+      accepting_review: { ...SCOPE_PREVIEW.accepting_review, generation: 7 },
+    }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: labels.premise.revise })).toBeNull();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it("reopens an archived hypothesis decision without exposing a write", async () => {
+  const archived = CHECK;
+  const basis = { ...SCOPE_PREMISE, basis: { ...SCOPE_PREMISE.basis, workspace_id: archived } };
+  const decision = {
+    decision: "reject" as const,
+    reason: "Preserve the original scope.",
+    condition_id: EVIDENCE,
+    condition_sha256: DIGEST,
+    proposal_sha256: PROPOSAL_DIGEST,
+    basis,
+  };
+  const submit = vi.fn();
+  openDeliveryLedger({
+    preview: () => DELIVERY_PREVIEW,
+    post: vi.fn(),
+    scopeDecision: submit,
+    selected: { ...REVIEWED_DELIVERY, archived_workspace_id: archived },
+    scopePreview: () => ({
+      ...SCOPE_PREVIEW,
+      run: { ...SCOPE_PREVIEW.run, archived_workspace_id: archived },
+      proposal: null,
+      proposal_sha256: null,
+      decision,
+      placement: { status: "historical", reason: "archived_run" },
+    }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+  const panel = within(await screen.findByRole("region", { name: labels.premise.title }));
+  expect(panel.getByText(labels.reasons.archived_run)).toBeTruthy();
+  expect(panel.getByText(decision.reason)).toBeTruthy();
+  expect(panel.queryByRole("textbox")).toBeNull();
+  expect(submit).not.toHaveBeenCalled();
+});
+it("refreshes a changed scope after a rejected decision without resubmitting", async () => {
+  let changed = false;
+  const submit = vi.fn(() => {
+    changed = true;
+    return Response.json({ error: "research_issue.input_changed" }, { status: 409 });
+  });
+  openDeliveryLedger({
+    preview: () => DELIVERY_PREVIEW,
+    post: vi.fn(),
+    scopeDecision: submit,
+    scopePreview: () =>
+      changed
+        ? {
+            ...SCOPE_PREVIEW,
+            proposal: null,
+            proposal_sha256: null,
+            placement: { status: "needs_recheck", reason: "input_changed" },
+          }
+        : SCOPE_PREVIEW,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+  const panel = within(await screen.findByRole("region", { name: labels.premise.title }));
+  await panel.findByRole("link", { name: "Sampling theorem" });
+  fireEvent.change(panel.getByRole("textbox"), { target: { value: "Bound the domain." } });
+  fireEvent.click(panel.getByRole("button", { name: labels.premise.revise }));
+  expect(await panel.findByRole("alert")).toBeTruthy();
+  fireEvent.click(panel.getByRole("button", { name: labels.retry }));
+  expect(await panel.findByText(labels.reasons.input_changed)).toBeTruthy();
+  expect(panel.queryByRole("button", { name: labels.premise.revise })).toBeNull();
+  expect(submit).toHaveBeenCalledTimes(1);
+});

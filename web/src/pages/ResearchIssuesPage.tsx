@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useInbox } from "../api/sections";
+import { useInbox, useLearningGraph } from "../api/sections";
 import {
   offerRunsKey,
   runActive,
@@ -56,6 +56,14 @@ function OfferWork({ session, workspace, offer }: { session: string; workspace: 
   const runs = useOfferRuns(session, offer.id);
   const queries = useQueryClient();
   const running = runs.data?.runs.find(runActive);
+  const { claim_id: claim, proof_note: note } = offer.direction;
+  const goalBound = claim && (!note || (note.claim_id === claim && note.node_id === "goal:" + claim));
+  const graph = useLearningGraph(
+    session,
+    workspace,
+    goalBound && !running && offer.input_status === "ready" ? claim : null,
+  );
+  const scope = graph.data?.claim.id === claim ? graph.data?.claim.premise_review : undefined;
 
   function approved(run: SquadRun) {
     queries.setQueryData(squadRunKey(session, run.id), run);
@@ -103,6 +111,11 @@ function OfferWork({ session, workspace, offer }: { session: string; workspace: 
               workspace={workspace}
               offer={offer.id}
               hasInputs={offer.inputs.length > 0}
+              goal={
+                claim && scope?.available && !graph.isError
+                  ? { claim_id: claim, frame_sha256: scope.frame_sha256, ...scope.target }
+                  : undefined
+              }
               onApproved={approved}
             />
           )}

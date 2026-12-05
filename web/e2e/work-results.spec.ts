@@ -17,6 +17,8 @@ import {
   REVIEW_DELIVERY as review,
   RUN,
   SEARCH_SCOPE,
+  SCOPE_PREMISE,
+  SCOPE_PREVIEW,
   TARGET,
   TARGET_LINK,
   TASK,
@@ -71,7 +73,9 @@ async function mockReads(page: Page, respond: (url: URL) => unknown) {
   await page.route(/\/api\/(?:work-results(?:\/[^?]+)?|v1\/workspaces\/[^/]+\/research-issues)(?:\?.*)?$/, (route) => {
     const url = new URL(route.request().url());
     requests.push({ method: route.request().method(), url });
-    return route.fulfill({ json: respond(url) });
+    return route.fulfill({
+      json: url.pathname.endsWith("/scope-premise-preview") ? { available: false } : respond(url),
+    });
   });
   await page.route("**/api/inbox", (route) =>
     route.fulfill({
@@ -471,4 +475,41 @@ test("locates an attached delivery on its existing map card in a compact window"
   await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toHaveAttribute("aria-pressed", "true");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(reads).toHaveLength(1);
+});
+
+test("a researcher can review and dismiss a scope premise with the keyboard", async ({ page }) => {
+  const writes: unknown[] = [];
+  await mockReads(page, (url) =>
+    url.pathname.endsWith("/detail") ? { available: true, item: delivery } : resultPage([delivery], { unplaced: 1 }),
+  );
+  await page.route("**/api/work-results/scope-premise-preview?*", (route) => route.fulfill({ json: SCOPE_PREVIEW }));
+  await page.route("**/api/v1/workspaces/*/claims/*/graph", (route) =>
+    route.fulfill({ json: { claim: { id: CLAIM, title: "Sampling theorem" } } }),
+  );
+  await page.route("**/api/work-results/scope-premise-decision", (route) => {
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        decision: {
+          condition_id: CHECK,
+          condition_sha256: DIGEST,
+          proposal_sha256: PROPOSAL_DIGEST,
+          decision: "reject",
+          reason: "Keep the original scope.",
+          basis: SCOPE_PREMISE,
+        },
+      },
+    });
+  });
+  await openResults(page);
+  await page.getByRole("button", { name: /Reviewed draft/ }).press("Enter");
+  const panel = page.getByRole("region", { name: "Proposed hypothesis" });
+  await expect(panel.getByRole("link", { name: "Sampling theorem" })).toBeVisible();
+  await panel.getByRole("textbox", { name: "Reason for your decision" }).fill("Keep the original scope.");
+  expect(writes).toHaveLength(0);
+  await panel.getByRole("button", { name: "Dismiss hypothesis" }).press("Enter");
+  await expect(panel.getByText("You dismissed this hypothesis.")).toBeVisible();
+  expect(writes).toEqual([
+    { run_id: RUN, proposal_sha256: PROPOSAL_DIGEST, decision: "reject", reason: "Keep the original scope." },
+  ]);
 });

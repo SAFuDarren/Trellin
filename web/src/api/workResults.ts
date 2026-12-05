@@ -1,5 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { replaceEqualDeep, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./client";
+import { workspaceId as isUuid } from "./workspaceEvents";
 
 export type ResultsScope = { session: string; workspace?: string };
 
@@ -20,6 +21,7 @@ type InputPin = { source_id: string; reference_id: string; sha256: string };
 export type DeliveryResult = DeliveryReceipt & {
   title: string;
   agent_name: string;
+  archived_workspace_id?: string;
   mode: string;
   status: string;
   delivered_at: string | null;
@@ -451,6 +453,183 @@ export function useDeliveryPlacementDecision(scope: ResultsScope, selected: Deli
     },
     retry: false,
   });
+}
+
+type ScopePremise = {
+  kind: "scope_premise";
+  version: 1;
+  statement: { wording: string; lean: string; question: string; impact: string };
+  target: Target & { goal_id: string; frame_sha256: string };
+  basis: {
+    workspace_id: string;
+    run_id: string;
+    offer_id: string;
+    delivery: DeliveryReceipt;
+    accepting_review: DeliveryReceipt;
+  };
+  relation: { kind: "proposed_scope_premise"; source: string; target: string };
+};
+
+export type PremiseChoice = "revise" | "reject";
+type PremiseDecision = {
+  condition_id: string;
+  condition_sha256: string;
+  proposal_sha256: string;
+  decision: PremiseChoice;
+  reason: string;
+  basis: ScopePremise;
+  revised_claim_id?: string;
+  version_id?: string;
+  relation?: { kind: "scope"; source: string; target: string };
+};
+export type PremisePreview = {
+  available: boolean;
+  run: { id: string; offer_id: string; archived_workspace_id?: string } | null;
+  delivery: DeliveryReceipt | null;
+  accepting_review: DeliveryReceipt | null;
+  placement: Placement;
+  proposal: ScopePremise | null;
+  decision: PremiseDecision | null;
+  proposal_sha256: string | null;
+};
+
+function validPremiseDecision(receipt: PremiseDecision) {
+  if (!isUuid(receipt.condition_id) || !SHA256.test(receipt.condition_sha256) || !SHA256.test(receipt.proposal_sha256))
+    return false;
+  if (receipt.decision === "reject") return !receipt.revised_claim_id && !receipt.version_id && !receipt.relation;
+  return (
+    receipt.decision === "revise" &&
+    isUuid(receipt.revised_claim_id) &&
+    isUuid(receipt.version_id) &&
+    receipt.revised_claim_id !== receipt.basis.target.claim_id &&
+    receipt.relation?.kind === "scope" &&
+    receipt.relation.source === "item:" + receipt.version_id &&
+    receipt.relation.target === "goal:" + receipt.revised_claim_id
+  );
+}
+
+export type PremiseSelection = DeliveryReceipt &
+  Pick<DeliveryResult, "squad" | "archived_workspace_id"> & {
+    placement?: { reason: string };
+    acceptingReview?: DeliveryReceipt;
+    approvedTarget?: Omit<ScopePremise["target"], "node_id">;
+  };
+
+export function useScopePremise(scope: ResultsScope, selected: PremiseSelection) {
+  const squad = selected.squad;
+  const receiptKey = [...queryScope(scope), "scope-premise", deliveryKey(selected), squad?.run_id, squad?.offer_id];
+  const queryKey = [
+    ...receiptKey,
+    selected.acceptingReview && deliveryKey(selected.acceptingReview),
+    selected.approvedTarget,
+  ];
+  const client = useQueryClient();
+  const preview = useQuery({
+    queryKey,
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: "always",
+    enabled: Boolean(
+      scope.workspace &&
+        squad?.outcome === "passed" &&
+        ["execute", "rework"].includes(squad.stage) &&
+        selected.placement?.reason !== "superseded_by_rework",
+    ),
+    queryFn: async ({ signal }) => {
+      const result = await api<PremisePreview>(
+        scope.session,
+        ROOT + "/scope-premise-preview" + params({ run: squad!.run_id }),
+        { signal },
+      );
+      if (!result.available) return null;
+      const { run, delivery, accepting_review, proposal, decision } = result;
+      if (
+        run?.id !== squad!.run_id ||
+        run.offer_id !== squad!.offer_id ||
+        (run.archived_workspace_id ?? scope.workspace) !== (selected.archived_workspace_id ?? scope.workspace) ||
+        (delivery && !sameDelivery(selected, delivery)) ||
+        (selected.acceptingReview && !sameDelivery(selected.acceptingReview, accepting_review))
+      )
+        throw exact();
+      const item = proposal ?? decision?.basis;
+      if (
+        item &&
+        (!sameDelivery(selected, delivery) ||
+          !accepting_review ||
+          (selected.approvedTarget &&
+            (item.target.claim_id !== selected.approvedTarget.claim_id ||
+              item.target.goal_id !== selected.approvedTarget.goal_id ||
+              item.target.frame_sha256 !== selected.approvedTarget.frame_sha256 ||
+              item.target.contract_sha256 !== selected.approvedTarget.contract_sha256)) ||
+          item.kind !== "scope_premise" ||
+          item.version !== 1 ||
+          item.basis.run_id !== run.id ||
+          item.basis.offer_id !== run.offer_id ||
+          item.basis.workspace_id !== (run.archived_workspace_id ?? scope.workspace) ||
+          !sameDelivery(selected, item.basis.delivery) ||
+          !sameDelivery(accepting_review, item.basis.accepting_review) ||
+          !isUuid(item.target.claim_id) ||
+          !isUuid(item.target.goal_id) ||
+          item.target.node_id !== "goal:" + item.target.claim_id ||
+          !SHA256.test(item.target.contract_sha256) ||
+          !SHA256.test(item.target.frame_sha256) ||
+          item.relation.kind !== "proposed_scope_premise" ||
+          item.relation.source !== "proposed-hypothesis:" + selected.delivery_sha256)
+      )
+        throw exact();
+      if (
+        proposal &&
+        (decision ||
+          run.archived_workspace_id ||
+          result.placement.status !== "candidate" ||
+          !result.proposal_sha256 ||
+          !SHA256.test(result.proposal_sha256))
+      )
+        throw exact();
+      if (decision && !validPremiseDecision(decision)) throw exact();
+      return result;
+    },
+  });
+  const mutation = useMutation({
+    retry: false,
+    mutationFn: async ({
+      candidate,
+      choice,
+      reason,
+    }: {
+      candidate: PremisePreview;
+      choice: PremiseChoice;
+      reason: string;
+    }) => {
+      if (
+        !candidate.proposal ||
+        !candidate.run ||
+        candidate.run.archived_workspace_id ||
+        !candidate.proposal_sha256 ||
+        candidate.decision ||
+        !sameDelivery(selected, candidate.delivery) ||
+        (selected.acceptingReview && !sameDelivery(selected.acceptingReview, candidate.accepting_review)) ||
+        candidate.run?.id !== squad?.run_id
+      )
+        throw exact();
+      const { decision } = await api<{ decision: PremiseDecision }>(scope.session, ROOT + "/scope-premise-decision", {
+        data: { run_id: candidate.run.id, proposal_sha256: candidate.proposal_sha256, decision: choice, reason },
+      });
+      if (
+        !validPremiseDecision(decision) ||
+        decision.decision !== choice ||
+        decision.reason !== reason ||
+        decision.proposal_sha256 !== candidate.proposal_sha256 ||
+        replaceEqualDeep(candidate.proposal, decision.basis) !== candidate.proposal
+      )
+        throw exact();
+      return decision;
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: receiptKey });
+    },
+  });
+  return { preview, mutation };
 }
 
 export function useEvidencePlacementPreview(scope: ResultsScope, selected: EvidenceReceipt, offer?: Offer) {

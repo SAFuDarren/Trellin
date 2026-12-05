@@ -51,6 +51,44 @@ describe("Squad preview and authorization", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("requires both consent fields to match the selected goal and the frozen plan", async () => {
+    const goal = { claim_id: fixtureRunId, frame_sha256: "a".repeat(64), wording: "Synthetic goal.", lean: "True" };
+    const statement = { wording: goal.wording, lean: goal.lean };
+    const selected = { ...request, output: "scope_premise_v1" as const };
+    const preview = previewFixture(selected);
+    preview.plan = {
+      ...preview.plan,
+      output: selected.output,
+      goal_statement: statement,
+      scope_target: {
+        claim_id: goal.claim_id,
+        goal_id: researchIssue.id,
+        frame_sha256: goal.frame_sha256,
+        contract_sha256: "b".repeat(64),
+      },
+    };
+    const shown = { ...preview, outgoing: { ...preview.outgoing, goal_statement: statement } };
+    for (const incoming of [
+      { ...shown, outgoing: preview.outgoing },
+      { ...shown, outgoing: { ...shown.outgoing, goal_statement: { ...statement, lean: "False" } } },
+      { ...shown, outgoing: { ...shown.outgoing, goal_statement: { ...statement, private_notes: ["Another item"] } } },
+      { ...shown, plan: { ...shown.plan, goal_statement: { ...statement, wording: "A different goal" } } },
+    ]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Response.json(incoming)),
+      );
+      await expect(previewSquadRun("session", selected, undefined, undefined, goal)).rejects.toMatchObject({
+        status: 409,
+      });
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Response.json(shown)),
+    );
+    await expect(previewSquadRun("session", selected, undefined, undefined, goal)).resolves.toEqual(shown);
+  });
+
   it.each(["isolated", "direct"] as const)(
     "binds %s patch approval and recovery to the previewed plan",
     async (mode) => {

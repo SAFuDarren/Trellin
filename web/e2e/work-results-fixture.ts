@@ -1,4 +1,10 @@
-import type { DeliveryPlacementReceipt, DeliveryPreview, DeliveryResult, EvidenceDetail } from "../src/api/workResults";
+import type {
+  DeliveryPlacementReceipt,
+  DeliveryPreview,
+  DeliveryResult,
+  EvidenceDetail,
+  PremisePreview,
+} from "../src/api/workResults";
 
 const SOURCE = "10000000-0000-4000-8000-000000000002";
 const SEARCH = "10000000-0000-4000-8000-000000000003";
@@ -139,3 +145,37 @@ export function resultReviewMetadata(
     },
   };
 }
+
+export const SCOPE_PREMISE = {
+  kind: "scope_premise",
+  version: 1,
+  statement: {
+    wording: "The sample is finite.",
+    lean: "Finite Sample",
+    question: "Does finiteness belong in the assumptions?",
+    impact: "The revised claim would cover finite samples.",
+  },
+  target: { claim_id: CLAIM, goal_id: CLAIM, node_id: "goal:" + CLAIM, contract_sha256: DIGEST, frame_sha256: DIGEST },
+  basis: {
+    workspace_id: WORKSPACE,
+    run_id: RUN,
+    offer_id: OFFER,
+    delivery: accepted,
+    accepting_review: REVIEW_DELIVERY,
+  },
+  relation: {
+    kind: "proposed_scope_premise",
+    source: "proposed-hypothesis:" + accepted.delivery_sha256,
+    target: "proposed-revision:" + DIGEST,
+  },
+} satisfies NonNullable<PremisePreview["proposal"]>;
+export const SCOPE_PREVIEW = {
+  available: true,
+  run: { id: RUN, offer_id: OFFER },
+  delivery: accepted,
+  accepting_review: REVIEW_DELIVERY,
+  proposal: SCOPE_PREMISE,
+  proposal_sha256: PROPOSAL_DIGEST,
+  decision: null,
+  placement: { status: "candidate", reason: "reviewed_scope_premise" },
+} satisfies PremisePreview;

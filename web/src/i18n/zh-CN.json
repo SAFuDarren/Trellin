@@ -1030,6 +1030,19 @@
     "previewAction": "预览放置",
     "previewNote": "只读查看拟放置的图谱位置。",
     "verificationUnrecorded": "此交付未记录形式化验证",
+    "premise": {
+      "title": "拟议假设",
+      "original": "原目标",
+      "reviewSource": "查看这版交付及其独立复核",
+      "openOriginal": "查看原目标",
+      "openRevised": "查看修订目标",
+      "effect": "创建修订目标会把这条假设加入其前提。原目标保留原有证明记录。",
+      "reason": "决定理由",
+      "revise": "创建修订目标",
+      "dismiss": "不采纳这条假设",
+      "revised": "你已创建包含这条假设的修订目标。",
+      "dismissed": "你已决定不采纳这条假设。"
+    },
     "placementDecision": {
       "previewNote": "决定前请核对具体交付版本、目标和固定的输入。",
       "explain": "附加会记录交付与此节点的关联。拒绝会记录保留交付未附加状态的决定。",
@@ -1063,6 +1076,10 @@
       "dismissed": "已拒绝放置"
     },
     "reasons": {
+      "scope_premise_duplicate": "这条假设已出现在目标或其前提中。",
+      "scope_premise_unavailable": "这个目标不支持修订前提。",
+      "scope_premise_changed": "建议已发生变化，请核对当前目标和 Work 交付。",
+      "offer_not_bound_to_goal": "这项 Work 指向其他图节点。提出目标的前提需要将工作请求关联到该目标。",
       "unknown": "放置依据不可用。",
       "claim_binding_unavailable": "此交付没有已记录的附加位置。",
       "review_of_delivery": "对另一项已记录交付的评审。",
@@ -1747,7 +1764,14 @@
     "exportInstruction": "在 macOS 版 Trellin 的此任务中，选择「文件 → 导出已审核补丁…」。",
     "directHint": "关联文件夹只读。补丁通过审阅后，可从对应的工作任务导出。",
     "output": "交付方式",
+    "reviewPremise": "查看假设审阅结果",
+    "premiseAbstained": "Squad 未提出假设，可以在已审阅的交付中查看原因。",
+    "goalWording": "发给两位 Agent 的目标陈述",
+    "goalLean": "发给两位 Agent 的 Lean 命题",
+    "premiseGoal": "Squad 将审阅针对“{{goal}}”的假设建议，由你决定是否修订目标。",
+    "premiseChanged": "目标已发生变化，请在授权运行前核对当前目标。",
     "outputs": {
+      "premise": "为这个目标提出假设",
       "text": "书面答复",
       "isolated": "在隔离目录中生成补丁",
       "direct": "从关联文件夹生成补丁",

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import {
+  ScopePremiseReview,
+  WorkResultFault as Fault,
+  resultReasonLabel as reasonLabel,
+} from "../components/ScopePremiseReview";
 import { ApiError } from "../api/client";
 import {
   deliveryKey,
@@ -41,10 +46,6 @@ function placementLabel(t: TFunction, status: string) {
   return t(`workResults.placement.${status}`, { defaultValue: t("workResults.unknown") });
 }
 
-function reasonLabel(t: TFunction, reason: string) {
-  return t(`workResults.reasons.${reason}`, { defaultValue: t("workResults.reasons.unknown") });
-}
-
 function deliveryPlacement(item: DeliveryResult) {
   if (item.placement.status !== "unplaced") return item.placement.status;
   if (item.placement.reason !== "claim_binding_unavailable") return "unresolved";
@@ -64,23 +65,6 @@ function PlacementState({ status, reason }: { status: string; reason?: string })
         {placementLabel(t, status)}
       </span>
       {reason && <span className="work-results-muted">{reasonLabel(t, reason)}</span>}
-    </div>
-  );
-}
-
-function Fault({ error, retry, fallback }: { error: unknown; retry?: () => void; fallback: string }) {
-  const { t } = useTranslation();
-  const apiError = error instanceof ApiError ? error : null;
-  const code = apiError?.code ?? apiError?.message;
-  const fallbackKey = `workResults.errors.${apiError?.status === 404 ? "missing" : apiError?.status === 403 ? "forbidden" : fallback}`;
-  return (
-    <div className="work-results-fault">
-      <p role="alert">{code ? t(`workResults.errors.${code}`, { defaultValue: t(fallbackKey) }) : t(fallbackKey)}</p>
-      {retry && (
-        <button type="button" className="button" onClick={retry}>
-          {t("workResults.retry")}
-        </button>
-      )}
     </div>
   );
 }
@@ -445,6 +429,11 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
           <div className="work-results-links">
             {query.data.taskAvailable && <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>}
           </div>
+          <ScopePremiseReview
+            key={JSON.stringify([scope.session, scope.workspace, selected.squad?.run_id])}
+            {...scope}
+            selected={selected}
+          />
           {canPreview ? (
             <DeliveryPreview {...scope} selected={{ ...selected, placement_decision: recordedDecision }} />
           ) : (
