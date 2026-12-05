@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.237
+
+- Researchers can ask a Squad to propose a hypothesis for the selected goal. After independent review, they can inspect the hypothesis in the Squad report or Work results, dismiss it, or create a revised goal with the additional assumption. The decision retains both delivery receipts and the original frozen scope.
+
 ## 1.0.236
 
 - Linked projects can remember a preferred patch working mode in device-local metadata. An authenticated researcher can retire the active isolated directory of an accepted Squad patch while preserving its files in a managed recovery location. The exact reviewed patch remains downloadable.
