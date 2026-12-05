@@ -1,8 +1,11 @@
+import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useProjectCanvasClaims } from "../api/projectCanvas";
 import { useTranslation } from "react-i18next";
 import { useInbox, useLearningGraph } from "../api/sections";
 import {
   offerRunsKey,
+  researchIssuesKey,
   runActive,
   squadRunKey,
   useOfferRuns,
@@ -12,6 +15,7 @@ import {
   type SquadRun,
 } from "../api/squadRuns";
 import { workspaceId } from "../api/workspaceEvents";
+import { OfferRecovery, ResearchIssueOfferForm } from "../components/ProofNoteOffer";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { InputPins, OfferDirection, SquadRunApproval, squadRunError } from "../components/SquadRunApproval";
 import { SquadRunTimeline } from "../components/SquadRunTimeline";
@@ -21,6 +25,7 @@ import "../styles/agent-work.css";
 import "../components/squad-runs.css";
 
 const BASE = "#agent-work/research-issues";
+const NEW = `${BASE}/new`;
 const offerHref = (id: string) => `${BASE}/offer/${encodeURIComponent(id)}`;
 
 function RunRead({ session, id }: { session: string; id: string }) {
@@ -51,7 +56,17 @@ function RunRead({ session, id }: { session: string; id: string }) {
   );
 }
 
-function OfferWork({ session, workspace, offer }: { session: string; workspace: string; offer: ResearchOffer }) {
+function OfferWork({
+  session,
+  workspace,
+  offer,
+  onOpenClaim,
+}: {
+  session: string;
+  workspace: string;
+  offer: ResearchOffer;
+  onOpenClaim: (id: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const runs = useOfferRuns(session, offer.id);
   const queries = useQueryClient();
@@ -85,6 +100,13 @@ function OfferWork({ session, workspace, offer }: { session: string; workspace: 
         <div className="page-body agent-work-body squad-stack">
           <section className="agent-work-section squad-stack" aria-label={t("squadRun.issue")}>
             <OfferDirection direction={offer.direction} />
+            {claim && (
+              <div className="project-entry-buttons">
+                <button type="button" className="button" onClick={() => onOpenClaim(claim)}>
+                  {t("researchIssueCreate.locateClaim")}
+                </button>
+              </div>
+            )}
             <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
             {offer.inputs.length > 0 && <InputPins pins={offer.inputs} />}
           </section>
@@ -141,7 +163,63 @@ function OfferWork({ session, workspace, offer }: { session: string; workspace: 
   );
 }
 
-function OffersRead({ session, id }: { session: string; id?: string }) {
+function NewIssue({ session, workspace }: { session: string; workspace: string }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const claims = useProjectCanvasClaims(session, true);
+  const selectable = (claims.data?.claims ?? []).filter(
+    ({ status }) => status !== "archived" && status !== "superseded",
+  );
+  const recorded = useCallback(
+    (id: string) => {
+      void queryClient.invalidateQueries({ queryKey: researchIssuesKey(session) });
+      if (window.location.hash === NEW) window.location.hash = offerHref(id);
+    },
+    [queryClient, session],
+  );
+  return (
+    <>
+      <PageHead title={t("researchIssueCreate.new")} />
+      <div className="agent-work-scroll">
+        <div className="page-body agent-work-body squad-stack">
+          {claims.isError && (
+            <p role="status">
+              {t("researchIssueCreate.claimsUnavailable")}{" "}
+              <button type="button" className="button" onClick={() => void claims.refetch()}>
+                {t("teamAgents.retry")}
+              </button>
+            </p>
+          )}
+          <OfferRecovery session={session} workspace={workspace} />
+          <ResearchIssueOfferForm
+            session={session}
+            workspace={workspace}
+            source={{
+              kind: "inline",
+              claims: selectable,
+              onCancel: () => {
+                window.location.hash = BASE;
+              },
+              onRecorded: recorded,
+            }}
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function OffersRead({
+  session,
+  id,
+  creating = false,
+  onOpenClaim,
+}: {
+  session: string;
+  id?: string;
+  creating?: boolean;
+  onOpenClaim: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const inbox = useInbox(session);
   const candidate =
@@ -149,17 +227,36 @@ function OffersRead({ session, id }: { session: string; id?: string }) {
     inbox.data?.review_identity?.workspace_id ??
     inbox.data?.clarification_review?.workspace_id;
   const workspace = workspaceId(candidate) ? candidate : undefined;
-  const offers = useResearchOffers(session, workspace);
+  const offers = useResearchOffers(session, creating ? undefined : workspace);
+  if (creating && workspace)
+    return <NewIssue key={`${session}/${workspace}`} session={session} workspace={workspace} />;
   const selected = offers.data?.items.find((offer) => offer.id === id);
   if (!offers.isError && selected && workspace)
     return (
-      <OfferWork key={session + workspace + selected.id} session={session} workspace={workspace} offer={selected} />
+      <OfferWork
+        key={session + workspace + selected.id}
+        session={session}
+        workspace={workspace}
+        offer={selected}
+        onOpenClaim={onOpenClaim}
+      />
     );
   return (
     <>
-      <PageHead title={t("spaces.entries.researchIssues")} />
+      <PageHead
+        title={t("spaces.entries.researchIssues")}
+        actions={
+          workspace &&
+          !id && (
+            <a href={NEW} className="button primary">
+              {t("researchIssueCreate.new")}
+            </a>
+          )
+        }
+      />
       <div className="agent-work-scroll">
-        {inbox.isPending || (workspace && offers.isPending) ? (
+        {workspace && !id && <OfferRecovery session={session} workspace={workspace} />}
+        {inbox.isPending || (workspace && (offers.isPending || (id && offers.isFetching))) ? (
           <Empty>{t("common.loading")}</Empty>
         ) : !workspace || offers.isError ? (
           <div className="page-body project-entry-buttons">
@@ -204,14 +301,24 @@ function OffersRead({ session, id }: { session: string; id?: string }) {
   );
 }
 
-export function ResearchIssuesPage({ session, sub }: { session: string; sub: string }) {
+export function ResearchIssuesPage({
+  session,
+  sub,
+  onOpenClaim,
+}: {
+  session: string;
+  sub: string;
+  onOpenClaim: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const [, view, id, ...extra] = sub.split("/");
   return (
     <SectionLayout space="work" title={t("spaces.entries.researchIssues")} groups={[]}>
       <div className="agent-work-view">
         {!view ? (
-          <OffersRead key={session} session={session} />
+          <OffersRead key={session} session={session} onOpenClaim={onOpenClaim} />
+        ) : view === "new" && !id && !extra.length ? (
+          <OffersRead key={session + "/new"} session={session} creating onOpenClaim={onOpenClaim} />
         ) : !workspaceId(id) || extra.length || (view !== "offer" && view !== "run") ? (
           <>
             <PageHead
@@ -227,7 +334,7 @@ export function ResearchIssuesPage({ session, sub }: { session: string; sub: str
         ) : view === "run" ? (
           <RunRead key={`${session}/${id}`} session={session} id={id} />
         ) : (
-          <OffersRead key={`${session}/${id}`} session={session} id={id} />
+          <OffersRead key={`${session}/${id}`} session={session} id={id} onOpenClaim={onOpenClaim} />
         )}
       </div>
     </SectionLayout>
