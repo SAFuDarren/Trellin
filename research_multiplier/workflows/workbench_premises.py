@@ -146,6 +146,10 @@ def _duplicate(store, scope, wording, lean):
 def propose(store, document):
     """Record a question about the claim's meaning and leave the basis untouched."""
     scope, _ = _review(store, document, {"wording", "lean", "question", "impact"})
+    return _propose(store, scope, document)
+
+
+def _propose(store, scope, document, *, work_result=None):
     if not scope["basis_current"] or scope["claim_status"] in _INACTIVE:
         raise PremiseError("premise.stale")
     wording = _text(document["wording"], 4000)
@@ -156,11 +160,20 @@ def propose(store, document):
         raise PremiseError("premise.duplicate")
     body = {"kind": "interpretation", "origin": _ORIGIN, "statement": wording,
             "formal": {"lean": {"proposition": lean}}, "researcher_question": question, "impact": impact}
+    if work_result is not None:
+        body["work_result"] = work_result
     # Native clarification identity includes question wording. Bind it to the
     # full proposal so distinct premises with the same question have separate holds.
     body["question"] = f"{question} [{fingerprint(body)}]"
-    saved = store.query("human", "SELECT * FROM rm.request_research_condition(%s,%s)",
-                        scope["id"], store.json(body))[0]
+    saved = store.query("human", """
+        SELECT id, request_sha256, requested_by = session_user AS own
+        FROM rm.request_research_condition(%s,%s)
+    """, scope["id"], store.json(body))[0]
+    if work_result is not None:
+        # A replay must select the condition actually submitted by this authenticated role.
+        if not saved["own"]:
+            raise PremiseError("premise.stale")
+        return {"id": str(saved["id"]), "sha256": saved["request_sha256"]}
     return {"id": str(saved["id"])}
 
 
@@ -196,7 +209,7 @@ def _revise(store, scope, item, actor, reason):
     return {"id": str(item["id"]), "revised_claim_id": str(selected["claim_id"])}
 
 
-def decide(store, document):
+def decide(store, document, *, work_result=None):
     """Reject a proposal or explicitly freeze a separate, revised claim."""
     scope, actor = _review(store, document, {"id", "sha256", "decision", "reason"})
     identifier = _uuid(document["id"])
@@ -208,6 +221,8 @@ def decide(store, document):
     if not rows or rows[0]["request_sha256"] != document["sha256"]:
         raise PremiseError("premise.stale")
     item = rows[0]
+    if item["body"].get("work_result") != work_result:
+        raise PremiseError("premise.stale")
     if item["action"] is not None:
         if (item["action"] == action and item["reason"] == reason
                 and (action == "reject" or item["revised_claim_id"])):

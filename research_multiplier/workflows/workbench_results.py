@@ -694,7 +694,7 @@ def _delivery_map_target(store, offer):
     }
 
 
-def _reviewed_delivery_basis(store, projection, current_observations):
+def _reviewed_delivery_basis(store, projection, current_observations, *, outputs=None):
     run = projection["run"]
     delivery, review = projection["final_delivery"], projection["accepting_review"]
     if delivery is None or review is None:
@@ -709,7 +709,15 @@ def _reviewed_delivery_basis(store, projection, current_observations):
     try:
         for receipt in (delivery, review):
             task = workbench_agent_work._get(store, receipt["task_id"])
-            workbench_agent_work._delivery(task)
+            attempt = (task or {}).get("attempt") or {}
+            if (not task or attempt.get("result_sha256") != receipt["delivery_sha256"]
+                    or attempt.get("generation") != receipt["generation"]):
+                return "unresolved", "delivery_record_unavailable", None
+            if task.get("review") and task["review"]["decision"] == "return":
+                return "unresolved", "human_review_returned", None
+            output = workbench_agent_work._delivery(task)
+            if outputs is not None:
+                outputs[receipt["task_id"]] = output
     except AgentWorkError as error:
         if error.code != "agentWork.deliveryUnavailable":
             raise
@@ -731,7 +739,7 @@ def _reviewed_delivery_basis(store, projection, current_observations):
     return status, reason, {"proposal": proposal, "accepting_review": review, "inputs": offer["inputs"]}
 
 
-def _delivery_placement_preview(store, run_id, current_observations):
+def _delivery_placement_preview(store, run_id, current_observations, *, outputs=None):
     """Find the recorded graph context of an exact independently reviewed delivery."""
     projection = squad_results(store, run_id, recorded_placement=False)
     run = projection["run"]
@@ -741,7 +749,7 @@ def _delivery_placement_preview(store, run_id, current_observations):
     elif run.get("archived_workspace_id"):
         status, reason = "historical", "archived_run"
     else:
-        status, reason, basis = _reviewed_delivery_basis(store, projection, current_observations)
+        status, reason, basis = _reviewed_delivery_basis(store, projection, current_observations, outputs=outputs)
     return {
         "available": projection["available"], "run": run, "delivery": projection["final_delivery"],
         "accepting_review": projection["accepting_review"], "placement": {"status": status, "reason": reason},
