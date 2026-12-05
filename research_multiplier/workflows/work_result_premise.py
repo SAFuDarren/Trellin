@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Review an explicitly structured scope premise in an independently accepted Squad delivery."""
 
-import json
 import re
 from uuid import UUID
 
@@ -9,33 +8,6 @@ from research_multiplier.protocol.serialization import fingerprint
 
 from . import workbench_agent_work as work, workbench_premises as premises, workbench_research_issues as issues
 from . import workbench_results as results
-
-
-_TYPE = "trellin.scope-premise"
-_LIMITS = {"wording": 4000, "lean": 16000, "question": 900, "impact": 2000}
-
-
-def _distinct_fields(pairs):
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("Duplicate proposal field")
-    return fields
-
-
-def _statement(delivery):
-    if not isinstance(delivery, dict) or delivery.get("kind") != "draft":
-        return None
-    body = delivery.get("body")
-    if not isinstance(body, str) or len(body) > 16000:
-        return None
-    try:
-        doc = json.loads(body, object_pairs_hook=_distinct_fields)
-        if (not isinstance(doc, dict) or doc.keys() != {"type", "version", *_LIMITS}
-                or doc["type"] != _TYPE or type(doc["version"]) is not int or doc["version"] != 1):
-            return None
-        return {key: premises._text(doc[key], limit) for key, limit in _LIMITS.items()}
-    except (RecursionError, ValueError):
-        return None
 
 
 def _prior(store, origin, claim_id):
@@ -82,7 +54,7 @@ def _prior(store, origin, claim_id):
     return record
 
 
-def _candidate(store, basis, outputs, origin):
+def _candidate(store, basis, outputs, origin, approved_plan):
     context = basis["proposal"]
     target = context["target"]
     if target["node_id"] != "goal:" + target["claim_id"]:
@@ -90,7 +62,7 @@ def _candidate(store, basis, outputs, origin):
     review = outputs.get(origin["accepting_review"]["task_id"])
     if not isinstance(review, dict) or review.get("kind") != "review" or review.get("decision") != "accept":
         return None, "reviewed_delivery_unavailable"
-    statement = _statement(outputs.get(origin["delivery"]["task_id"]))
+    statement = premises.delivery_statement(outputs.get(origin["delivery"]["task_id"]))
     if statement is None:
         return None, "structured_scope_premise_required"
     scope = premises._scope(store, UUID(target["claim_id"]))
@@ -98,6 +70,11 @@ def _candidate(store, basis, outputs, origin):
         return None, "scope_premise_unavailable"
     if not scope["basis_current"] or scope["claim_status"] in premises._INACTIVE:
         return None, "claim_needs_recheck"
+    frozen_target = {"claim_id": target["claim_id"], "contract_sha256": target["contract_sha256"],
+                     "goal_id": str(scope["id"]), "frame_sha256": scope["frame_sha256"]}
+    if (approved_plan.get("output") == premises.SCOPE_PREMISE_OUTPUT
+            and approved_plan.get("scope_target") != frozen_target):
+        return None, "scope_premise_changed"
     if premises._duplicate(store, scope, statement["wording"], statement["lean"]):
         return None, "scope_premise_duplicate"
     # These are the two proposed endpoints. The decision later returns actual item and claim IDs.
@@ -114,7 +91,9 @@ def _candidate(store, basis, outputs, origin):
 
 def preview(store, run_id, current_observations):
     outputs = {}
-    state, basis = results._delivery_placement_preview(store, run_id, current_observations, outputs=outputs)
+    approved_plan = {}
+    state, basis = results._delivery_placement_preview(store, run_id, current_observations,
+                                                     outputs=outputs, approved_plan=approved_plan)
     response = {**state, "proposal": None, "proposal_sha256": None, "decision": None}
     run, delivery, review = state["run"], state["delivery"], state["accepting_review"]
     if not run or not delivery or not review:
@@ -132,10 +111,10 @@ def preview(store, run_id, current_observations):
     response["decision"] = prior
     if basis is None:
         return response
-    proposal, reason = _candidate(store, basis, outputs, origin)
+    proposal, reason = _candidate(store, basis, outputs, origin, approved_plan)
     if proposal is None:
-        response["placement"] = {"status": "needs_recheck" if reason == "claim_needs_recheck" else "unresolved",
-                                 "reason": reason}
+        status = "needs_recheck" if reason in ("claim_needs_recheck", "scope_premise_changed") else "unresolved"
+        response["placement"] = {"status": status, "reason": reason}
     elif prior is None:
         response.update(placement={"status": "candidate", "reason": reason}, proposal=proposal,
                         proposal_sha256=fingerprint(proposal))

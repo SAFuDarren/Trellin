@@ -1,22 +1,30 @@
 """Review a proposed change to a selected Lean research scope."""
 
+import json
 import re
 from uuid import UUID
 
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage.postgres import DatabaseOperationError
 from research_multiplier.workflows import proof_graph
+from research_multiplier.workflows.agent_work_runner import build_delivery
 
 
 class PremiseError(ValueError):
     """A fixed workbench error key."""
 
 
+SCOPE_PREMISE_OUTPUT = "scope_premise_v1"
+_DOCUMENT_TYPE = "trellin.scope-premise"
+_STATEMENT_LIMITS = {"wording": 4000, "lean": 16000, "question": 900, "impact": 2000}
+
 _ORIGIN = "workbench_premise"
 _INACTIVE = {"archived", "superseded"}
 _SCOPE = """
-SELECT g.id, g.frame_sha256, g.basis_current, g.claim_status, g.body, c.body AS target
+SELECT g.id, g.frame_sha256, g.basis_current, g.claim_status, g.body, c.body AS target,
+       claim.contract_sha256, claim.status AS recorded_status, claim.kind AS claim_kind
 FROM rm.research_goal_status g JOIN rm.research_conjectures c ON c.id = g.conjecture_id
+JOIN rm.claims claim ON claim.id = g.claim_id
 WHERE g.claim_id = %s AND g.approved_at IS NOT NULL AND g.body ->> 'domain' = 'lean-core'
   AND jsonb_typeof(c.body #> '{formal,lean,proposition}') = 'string'
 """
@@ -33,6 +41,21 @@ WHERE q.goal_id = %s AND q.body ->> 'origin' = 'workbench_premise'
 
 def _scope(store, claim_id):
     return next(iter(store.query("human", _SCOPE, claim_id)), None)
+
+
+def work_scope_target(store, direction):
+    """Resolve the exact approved goal that a scope-premise Work run may address."""
+    claim = direction.get("claim_id")
+    note = direction.get("proof_note")
+    if not claim or (note is not None and (note["claim_id"] != claim or note["node_id"] != "goal:" + claim)):
+        return None
+    scope = _scope(store, UUID(claim))
+    if (not scope or not scope["basis_current"] or not scope["contract_sha256"]
+            or scope["claim_kind"] != "researcher_claim" or scope["recorded_status"] in _INACTIVE
+            or scope["claim_status"] in {*_INACTIVE, "needs_recheck"}):
+        return None
+    return {"claim_id": claim, "goal_id": str(scope["id"]), "contract_sha256": scope["contract_sha256"],
+            "frame_sha256": scope["frame_sha256"]}
 
 
 def _basis(store, scope):
@@ -98,6 +121,51 @@ def _text(value, maximum):
     except UnicodeError:
         raise PremiseError("premise.invalid") from None
     return value.strip()
+
+
+def _statement_fields(value):
+    if not isinstance(value, dict) or value.keys() != _STATEMENT_LIMITS.keys():
+        raise PremiseError("premise.invalid")
+    return {name: _text(value[name], limit) for name, limit in _STATEMENT_LIMITS.items()}
+
+
+def _distinct_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate proposal field")
+    return fields
+
+
+def delivery_statement(delivery):
+    """Decode only a complete versioned draft body, including previously reviewed bodies."""
+    if not isinstance(delivery, dict) or delivery.get("kind") != "draft":
+        return None
+    body = delivery.get("body")
+    if not isinstance(body, str) or len(body) > 16000:
+        return None
+    try:
+        doc = json.loads(body, object_pairs_hook=_distinct_fields)
+        if (not isinstance(doc, dict) or doc.pop("type", None) != _DOCUMENT_TYPE
+                or type(doc.get("version")) is not int or doc.pop("version") != 1):
+            return None
+        return _statement_fields(doc)
+    except (RecursionError, ValueError):
+        return None
+
+
+def build_scope_delivery(output):
+    """Translate a bounded executor answer into the ordinary draft that its independent reviewer will see."""
+    if not isinstance(output, dict):
+        raise PremiseError("premise.invalid")
+    if output.keys() == {"summary", "premise", "reason"} and output["premise"] is None:
+        # Quote the explanation so even a quoted example of a valid proposal stays prose.
+        body = "> " + _text(output["reason"], 4000)
+    elif output.keys() == {"summary", "premise"}:
+        fields = _statement_fields(output["premise"])
+        body = json.dumps({"type": _DOCUMENT_TYPE, "version": 1, **fields}, ensure_ascii=False, separators=(",", ":"))
+    else:
+        raise PremiseError("premise.invalid")
+    return build_delivery("draft", {}, {"summary": output["summary"], "body": body})
 
 
 def _uuid(value):

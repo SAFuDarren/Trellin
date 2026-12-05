@@ -337,7 +337,7 @@ def _matches_squad_receipt(task, run, step):
     )
 
 
-def squad_results(store, run_id, *, recorded_placement=True):
+def squad_results(store, run_id, *, recorded_placement=True, approved_plan=None):
     """Reconcile an exact visible Squad run, including restored and superseded receipts."""
     try:
         run = workbench_squad_runs.read_run(store, run_id)["run"]
@@ -346,6 +346,8 @@ def squad_results(store, run_id, *, recorded_placement=True):
             return {"available": False, "run": None, "items": [], "final_delivery": None, "accepting_review": None}
         raise
 
+    if approved_plan is not None:
+        approved_plan.update(run["plan"])
     steps = [step for step in run["steps"] if step["result_sha256"]]
     recorded = {step["task_id"]: step for step in steps}
     rows = store.query(
@@ -739,9 +741,9 @@ def _reviewed_delivery_basis(store, projection, current_observations, *, outputs
     return status, reason, {"proposal": proposal, "accepting_review": review, "inputs": offer["inputs"]}
 
 
-def _delivery_placement_preview(store, run_id, current_observations, *, outputs=None):
+def _delivery_placement_preview(store, run_id, current_observations, *, outputs=None, approved_plan=None):
     """Find the recorded graph context of an exact independently reviewed delivery."""
-    projection = squad_results(store, run_id, recorded_placement=False)
+    projection = squad_results(store, run_id, recorded_placement=False, approved_plan=approved_plan)
     run = projection["run"]
     basis = None
     if not projection["available"]:
