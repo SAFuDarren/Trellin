@@ -66,12 +66,13 @@ def _history(owner, workspace_id, database_id, actor, offer_id, runs, tasks):
     """, (_STAMP, _STAMP, _STAMP, _DIGEST, runs, tasks))
 
 
-def test_workspace_history_pages_all_deliveries_with_forward_upgrade(tmp_path, monkeypatch):
+@pytest.mark.parametrize("revision", ["0087", "0088"])
+def test_workspace_history_pages_all_deliveries_with_forward_upgrade(tmp_path, monkeypatch, revision):
     import psycopg
     from psycopg.conninfo import conninfo_to_dict
     from sqlalchemy.engine import make_url
 
-    with project(tmp_path / "history", monkeypatch, revision="0087") as (workspace, logins):
+    with project(tmp_path / "history", monkeypatch, revision=revision) as (workspace, logins):
         workspace_id = paths.workspace_id(workspace)
         database = conninfo_to_dict(logins["RM_HUMAN_DSN"])["dbname"]
         dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
@@ -92,6 +93,9 @@ def test_workspace_history_pages_all_deliveries_with_forward_upgrade(tmp_path, m
 
             with running_server(workspace) as server:
                 old_page = _request(server, "GET", _ROUTE + "?limit=50")
+                solo_detail = _request(server, "GET", _ROUTE + "/detail?task=" + str(standalone))
+                assert solo_detail["available"] and solo_detail["original_available"] is False
+                assert solo_detail["item"]["placement"] == {"status": "unplaced", "reason": "claim_binding_unavailable"}
             assert [item["task_id"] for item in old_page["items"]] == list(map(str, task_ids[:50]))
             old_cursor = old_page["page"]["next_cursor"]
             before = value(owner, "SELECT jsonb_agg(to_jsonb(s) ORDER BY s.task_id) FROM rm.squad_run_steps s")

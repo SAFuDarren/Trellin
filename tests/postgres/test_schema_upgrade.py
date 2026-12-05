@@ -20,6 +20,7 @@ from research_multiplier.storage.postgres import Store
 from research_multiplier.workbench import desktop
 from research_multiplier.workflows import proof_graph, workbench_agent_work, workbench_research_issues
 from research_multiplier.workflows.agent_work_handoffs import publish_delivery
+from research_multiplier.workflows.agent_work_runner import build_delivery
 from tests._native_db import disposable_database, project_logins
 from tests.postgres.test_agent_work import CLAIM, FINISH, REVIEW, SUBMIT, spec, value
 from tests.postgres.test_claim_withdrawal import frozen_claim
@@ -164,7 +165,9 @@ def _seed_workbench_upgrade_fixture(workspace, logins):
         offer = store.transaction("human", lambda: workbench_research_issues.offer(store, request, lambda _: None))
         artifacts = Artifacts(paths.object_store())
         context = artifacts.put({"inputs": [], "instructions": "Compare the recorded versions."})
-        output = {"summary": "Preserve the approved receipt", "body": "The recorded versions match."}
+        output = build_delivery("draft", {}, {
+            "summary": "Preserve the approved receipt", "body": "The recorded versions match.",
+        })
         attempt = {"workspace_id": str(paths.workspace_id(workspace)), "task_id": str(task),
                    "generation": 1, "context": context}
         receipt = publish_delivery(artifacts, attempt, artifacts.put(output))
