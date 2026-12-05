@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.236
+
+- Linked projects can remember a preferred patch working mode in device-local metadata. An authenticated researcher can retire the active isolated directory of an accepted Squad patch while preserving its files in a managed recovery location. The exact reviewed patch remains downloadable.
+
 ## 1.0.235
 
 - Add synthetic visual baselines to Web CI for the map, proof graph, inspectors, Decision records, Claims, Library and Agent chat at three window sizes in light and dark.
