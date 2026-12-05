@@ -43,7 +43,7 @@ def _scope(store, claim_id):
     return next(iter(store.query("human", _SCOPE, claim_id)), None)
 
 
-def work_scope_target(store, direction):
+def work_scope(store, direction):
     """Resolve the exact approved goal that a scope-premise Work run may address."""
     claim = direction.get("claim_id")
     note = direction.get("proof_note")
@@ -54,8 +54,11 @@ def work_scope_target(store, direction):
             or scope["claim_kind"] != "researcher_claim" or scope["recorded_status"] in _INACTIVE
             or scope["claim_status"] in {*_INACTIVE, "needs_recheck"}):
         return None
-    return {"claim_id": claim, "goal_id": str(scope["id"]), "contract_sha256": scope["contract_sha256"],
-            "frame_sha256": scope["frame_sha256"]}
+    return {
+        "scope_target": {"claim_id": claim, "goal_id": str(scope["id"]), "contract_sha256": scope["contract_sha256"],
+                         "frame_sha256": scope["frame_sha256"]},
+        "goal_statement": _meanings(scope["target"], "statement"),
+    }
 
 
 def _basis(store, scope):

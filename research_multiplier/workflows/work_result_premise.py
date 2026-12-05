@@ -73,7 +73,8 @@ def _candidate(store, basis, outputs, origin, approved_plan):
     frozen_target = {"claim_id": target["claim_id"], "contract_sha256": target["contract_sha256"],
                      "goal_id": str(scope["id"]), "frame_sha256": scope["frame_sha256"]}
     if (approved_plan.get("output") == premises.SCOPE_PREMISE_OUTPUT
-            and approved_plan.get("scope_target") != frozen_target):
+            and (approved_plan.get("scope_target") != frozen_target or
+                 approved_plan.get("goal_statement") != premises._meanings(scope["target"], "statement"))):
         return None, "scope_premise_changed"
     if premises._duplicate(store, scope, statement["wording"], statement["lean"]):
         return None, "scope_premise_duplicate"

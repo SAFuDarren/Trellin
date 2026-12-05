@@ -113,7 +113,7 @@ function OfferWork({ session, workspace, offer }: { session: string; workspace: 
               hasInputs={offer.inputs.length > 0}
               goal={
                 claim && scope?.available && !graph.isError
-                  ? { claim_id: claim, frame_sha256: scope.frame_sha256, wording: scope.target.wording }
+                  ? { claim_id: claim, frame_sha256: scope.frame_sha256, ...scope.target }
                   : undefined
               }
               onApproved={approved}

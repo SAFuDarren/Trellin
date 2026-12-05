@@ -174,6 +174,16 @@ function PreviewScope({ preview }: { preview: SquadRunPreview }) {
         })}
       </div>
       <OfferDirection direction={preview.outgoing.direction} />
+      {preview.outgoing.goal_statement && (
+        <dl className="squad-facts">
+          <dt>{t("squadRun.goalWording")}</dt>
+          <dd>{preview.outgoing.goal_statement.wording}</dd>
+          <dt>{t("squadRun.goalLean")}</dt>
+          <dd>
+            <pre className="code-block">{preview.outgoing.goal_statement.lean}</pre>
+          </dd>
+        </dl>
+      )}
       <InputPins pins={preview.outgoing.input_pins} />
       {snapshot && (
         <section>
@@ -225,7 +235,9 @@ export function SquadRunApproval({
     (!goal ||
       (preview &&
         (preview.plan.scope_target?.claim_id !== goal.claim_id ||
-          preview.plan.scope_target.frame_sha256 !== goal.frame_sha256)));
+          preview.plan.scope_target.frame_sha256 !== goal.frame_sha256 ||
+          preview.outgoing.goal_statement?.wording !== goal.wording ||
+          preview.outgoing.goal_statement?.lean !== goal.lean)));
   const preference = useProjectSourceMode(session, workspace, patch);
   const current = preference.isSuccess && !preference.isFetching ? preference.data : undefined;
   const mode = request?.source_mode ?? (current !== undefined ? (current?.source_mode ?? "isolated") : undefined);

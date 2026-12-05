@@ -497,11 +497,11 @@ class SquadRuns:
         elif pins:
             issues.verify_inputs(store.workspace_id, pins, self.verified_inputs)
         if request.get("output") == premises.SCOPE_PREMISE_OUTPUT:
-            target = premises.work_scope_target(store, direction)
-            if target is None:
+            scope_context = premises.work_scope(store, direction)
+            if scope_context is None:
                 raise work.AgentWorkError("stale" if approved_plan is not None else "capabilityUnavailable")
             plan = {key: value for key, value in plan.items() if key != "id"}
-            plan.update(output=premises.SCOPE_PREMISE_OUTPUT, scope_target=target)
+            plan.update(output=premises.SCOPE_PREMISE_OUTPUT, **scope_context)
             plan["id"] = fingerprint(plan)
         for role, scope in scopes.items():
             scope["request_sha256"] = fingerprint({"run_id": request["run_id"], "plan_id": plan["id"], "role": role})
@@ -518,6 +518,8 @@ class SquadRuns:
         expiry = int(time()) + work._TOKEN_SECONDS
         outgoing = {"direction": direction, "input_pins": plan["offer"]["inputs"],
                     "role_instructions": instructions, "prior_run_deliveries": True}
+        if plan.get("output") == premises.SCOPE_PREMISE_OUTPUT:
+            outgoing["goal_statement"] = plan["goal_statement"]
         if "source_snapshot" in plan:
             outgoing["source_snapshot"] = plan["source_snapshot"]
         return {**approval, "token": f"{expiry}.{self.agents._signature(expiry, store, approval)}",
@@ -643,6 +645,8 @@ class SquadRuns:
         payload = {"system": prompt + instructions_for_stage,
                    "user": {"stage": run["stage"], "work": direction, "input_pins": run["plan"]["offer"]["inputs"],
                             "role_instructions": instructions[role], "deliveries": previous}}
+        if run["plan"].get("output") == premises.SCOPE_PREMISE_OUTPUT:
+            payload["user"]["goal_statement"] = run["plan"]["goal_statement"]
         return payload, previous[-1]["receipt_sha256"] if previous else None
 
     def _advance(self, store, worker, run):

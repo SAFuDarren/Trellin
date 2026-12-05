@@ -1766,6 +1766,8 @@
     "output": "Delivery",
     "reviewPremise": "Review hypothesis outcome",
     "premiseAbstained": "The Squad did not propose a hypothesis. The accepted delivery explains why.",
+    "goalWording": "Goal statement sent to both agents",
+    "goalLean": "Lean proposition sent to both agents",
     "premiseGoal": "The Squad will review a possible hypothesis for “{{goal}}”. You decide whether to revise the goal.",
     "premiseChanged": "The goal changed. Check the current goal before authorizing this run.",
     "outputs": {

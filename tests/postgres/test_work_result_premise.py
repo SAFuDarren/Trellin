@@ -11,6 +11,7 @@ import pytest
 from research_multiplier import model_adapters
 from research_multiplier.storage import paths, project_archive
 from research_multiplier.storage.postgres import Store
+from research_multiplier.workflows import workbench_premises as premises
 from tests._native_db import disposable_database, project_logins
 from tests.offline.test_work_result_premise import DOCUMENT
 from tests.postgres.test_workbench_batch_reads import project
@@ -23,7 +24,7 @@ _PREVIEW = "/api/work-results/scope-premise-preview?run="
 _DECIDE = "/api/work-results/scope-premise-decision"
 
 
-def _transport(monkeypatch):
+def _transport(monkeypatch, approved_goals):
     seen = []
 
     def reply(endpoint, payload, headers, timeout):
@@ -58,6 +59,11 @@ def _transport(monkeypatch):
                     assert reviewed == DOCUMENT
             output = {"summary": "Review of the delivered hypothesis", "body": "Checked the stated scope.", "decision": verdict}
         assert "scope_target" not in task and "source_files" not in task
+        if "Propose at most one hypothesis" in system or "An explained abstention" in system:
+            assert set(task) == {"stage", "work", "input_pins", "role_instructions", "deliveries", "goal_statement"}
+            assert task["goal_statement"] == approved_goals[task["work"]["question"]]
+        else:
+            assert "goal_statement" not in task
         seen.append(stage)
         return {"id": "fixture", "model": payload["model"], "choices": [
             {"message": {"content": json.dumps(output)}, "finish_reason": "stop"}],
@@ -74,7 +80,8 @@ def _finish(server, direction, pins=()):
 
 
 def test_reviewed_premise_and_scope_edge_are_exact_and_replayable(tmp_path, monkeypatch):
-    calls = _transport(monkeypatch)
+    approved_goals = {}
+    calls = _transport(monkeypatch, approved_goals)
     roles, registry = fixture_roles("http://127.0.0.1:1")
     with project(tmp_path, monkeypatch) as (workspace, logins):
         user_file = workspace / "inputs" / "unchanged-example.txt"
@@ -101,7 +108,19 @@ def test_reviewed_premise_and_scope_edge_are_exact_and_replayable(tmp_path, monk
             assert consent["plan"]["output"] == mode and target["claim_id"] == claim
             assert target["frame_sha256"] == graph["claim"]["premise_review"]["frame_sha256"]
             assert "source_directory" not in consent["plan"] and "scope_target" not in consent["outgoing"]
+            exact_goal = {"wording": "Zero is equal to itself.", "lean": "(0 : Nat) = 0"}
+            assert consent["plan"]["goal_statement"] == consent["outgoing"]["goal_statement"] == exact_goal
+            assert consent["outgoing"]["goal_statement"] == graph["claim"]["premise_review"]["target"]
+            approved_goals[note_draft["text"]] = consent["outgoing"]["goal_statement"]
             route = "/api/squad-runs"
+            real_scope = premises.work_scope
+            for field in ("wording", "lean"):
+                with monkeypatch.context() as changed:
+                    def changed_scope(store, direction):
+                        return {**real_scope(store, direction), "goal_statement": {**exact_goal, field: "Changed."}}
+                    changed.setattr(premises, "work_scope", changed_scope)
+                    _request(server, "POST", route + "/approve", body=document, status=409)
+            assert calls == []
             ordinary = {key: value for key, value in document.items() if key != "output"}
             _request(server, "POST", route + "/approve", body=ordinary, status=409)
             assert calls == []
@@ -124,6 +143,8 @@ def test_reviewed_premise_and_scope_edge_are_exact_and_replayable(tmp_path, monk
             assert _request(server, "GET", route + "?offer=" + outdated["offer_id"])["runs"] == []
             abstain, zero = preview_run(server, output=mode, direction={**direction, "question": "Is there enough evidence?"})
             assert zero["plan"]["scope_target"] == target and zero["outgoing"]["input_pins"] == []
+            assert zero["outgoing"]["goal_statement"] == zero["plan"]["goal_statement"] == exact_goal
+            approved_goals["Is there enough evidence?"] = zero["outgoing"]["goal_statement"]
             _request(server, "POST", route + "/approve", body=abstain)
             wait_run(server, abstain["run_id"], lambda row: row["state"] == "completed")
             assert _request(server, "GET", _PREVIEW + abstain["run_id"])["proposal_sha256"] is None

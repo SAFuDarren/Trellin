@@ -31,9 +31,11 @@ export type SourceDirectory = {
   base?: string;
   repository?: string;
 };
-export type PremiseGoal = { claim_id: string; frame_sha256: string; wording: string };
+type GoalStatement = { wording: string; lean: string };
+export type PremiseGoal = GoalStatement & { claim_id: string; frame_sha256: string };
 type Plan = {
   output?: "patch" | "scope_premise_v1";
+  goal_statement?: GoalStatement;
   scope_target?: { claim_id: string; frame_sha256: string; goal_id: string; contract_sha256: string };
   source_directory?: SourceDirectory;
   id: string;
@@ -62,6 +64,7 @@ export type SquadRunPreview = SquadRunRequest & {
   token: string;
   external: boolean;
   outgoing: {
+    goal_statement?: GoalStatement;
     direction: ResearchDirection;
     input_pins: InputPin[];
     role_instructions: Record<SquadRole, string>;
@@ -242,6 +245,15 @@ export function useSquadRun(session: string, id: string) {
   });
 }
 
+function exactGoalStatement(statement: GoalStatement | undefined, goal: PremiseGoal) {
+  return (
+    statement &&
+    Object.keys(statement).length === 2 &&
+    statement.wording === goal.wording &&
+    statement.lean === goal.lean
+  );
+}
+
 export async function previewSquadRun(
   session: string,
   data: SquadRunRequest,
@@ -255,6 +267,8 @@ export async function previewSquadRun(
     (revision !== undefined && preview.plan.source_directory?.source_revision !== revision) ||
     (data.output === "scope_premise_v1" &&
       (!goal ||
+        !exactGoalStatement(preview.plan.goal_statement, goal) ||
+        !exactGoalStatement(preview.outgoing.goal_statement, goal) ||
         preview.plan.scope_target?.claim_id !== goal.claim_id ||
         preview.plan.scope_target.frame_sha256 !== goal.frame_sha256 ||
         !isUuid(preview.plan.scope_target.goal_id) ||
