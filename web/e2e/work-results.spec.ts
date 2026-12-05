@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DeliveryPlacementReceipt, EvidenceReceipt, Page as ResultPage } from "../src/api/workResults";
 import { openDestination } from "./navigation";
-import { openProof } from "./project-map";
+import { FIXTURE_CLAIM_TITLE, mapClaim, openProof } from "./project-map";
 import {
   CHECK,
   CLAIM,
@@ -413,4 +413,62 @@ test("a checked canvas node opens a historical receipt directly in a compact win
   await link.press("Enter");
   await expect(pane.getByRole("alert")).toHaveText("This record is no longer available in the project.");
   await expect(pane.getByText(frozen)).toHaveCount(0);
+});
+
+test("locates an attached delivery on its existing map card in a compact window", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  const claim = "11111111-1111-4111-8111-111111111111";
+  const receipt = recordedPlacement({
+    run_id: RUN,
+    action_id: OFFER,
+    decision: "attach",
+    proposal_sha256: PROPOSAL_DIGEST,
+  });
+  receipt.claim_id = claim;
+  receipt.basis = {
+    ...receipt.basis,
+    proposal: {
+      ...receipt.basis.proposal,
+      target: { ...TARGET, claim_id: claim, node_id: "goal:" + claim },
+      basis: { ...receipt.basis.proposal.basis, proof_note: null },
+    },
+  };
+  const placed = placedDelivery(receipt);
+  const row = {
+    ...placed,
+    formal_verification: "not_recorded",
+    adoption: "not_recorded",
+    source_fidelity: "ready",
+    placement_decision: {
+      ...placed.placement_decision!,
+      target: receipt.basis.proposal.target,
+      target_claim_status: "open",
+    },
+  };
+  await mockReads(page, (url) => {
+    if (url.pathname.endsWith("/delivery-placement-preview")) return decidedPreview(receipt);
+    expect(url.pathname).toBe("/api/work-results/detail");
+    expect(url.searchParams.get("task")).toBe(row.task_id);
+    return { available: true, item: row };
+  });
+  const reads: string[] = [];
+  await page.route("**/api/project-canvas/work-results?*", (route) => {
+    expect(route.request().method()).toBe("GET");
+    reads.push(route.request().url());
+    return route.fulfill({ json: resultPage([row], { attached: 1 }) });
+  });
+  await page.goto("/#session=fixture");
+  const canvas = page.locator(".project-canvas");
+  const toggle = canvas.getByRole("button", { name: "Results", exact: true });
+  await expect(toggle).toBeVisible();
+  expect(reads).toHaveLength(0);
+  await toggle.press("Enter");
+  await canvas.getByRole("button", { name: /Reviewed draft.*Attached/ }).press("Enter");
+  const locate = canvas.getByRole("button", { name: `Locate ${FIXTURE_CLAIM_TITLE} on the map` });
+  await expect(locate).toBeVisible();
+  await locate.press("Enter");
+  await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toBeFocused();
+  await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(reads).toHaveLength(1);
 });

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.234
+
+- Work shows the assigned executor, reviewer, and approved patch directory. Researchers can inspect delivery placement on the project map and locate the claim for an attached delivery.
+
 ## 1.0.233
 
 - Retire the unused adapter that could overwrite a linked source after its final version check. A reviewed patch marked `ready` matched the source at the time of the check. Researchers can export the exact accepted patch for deliberate incorporation, including after an external edit.

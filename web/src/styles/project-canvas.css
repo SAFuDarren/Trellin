@@ -376,3 +376,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.canvas-work-results {
+  max-height: min(48vh, 28rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--main);
+  border-bottom: 1px solid var(--hair);
+  container-type: inline-size;
+}
+.canvas-result-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 22px 0;
+}
+@container (max-width: 620px) {
+  .canvas-work-results .work-results-ledger:has(.work-results-detail) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas-work-results .work-results-detail {
+    grid-row: 1;
+  }
+}

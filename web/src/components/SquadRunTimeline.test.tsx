@@ -12,6 +12,9 @@ import {
   sourceDigest,
 } from "../../e2e/squad-run-fixture";
 import { sampleSquad } from "../../e2e/squad-fixture";
+import { SquadRunApproval } from "./SquadRunApproval";
+import { AgentWorkDetail } from "../pages/AgentWorkPage";
+import type { SquadRunRequest } from "../api/squadRuns";
 import { SquadRunTimeline } from "./SquadRunTimeline";
 
 const run = completedFixture(
@@ -79,3 +82,83 @@ it.each([true, false])(
     expect(fetch).toHaveBeenCalledTimes(2);
   },
 );
+
+it("retires patch consent when the researcher changes the output and omits the directory for a written response", async () => {
+  const sends: SquadRunRequest[] = [];
+  const fetch = vi.fn((url: string, init: RequestInit) => {
+    if (url === "/api/team-squads") return Response.json({ templates: [], squads: [sampleSquad] });
+    expect(url).toBe("/api/squad-runs/preview");
+    const request: SquadRunRequest = JSON.parse(String(init.body));
+    sends.push(request);
+    const preview = previewFixture(request);
+    if (request.output === "patch" && request.source_mode) {
+      preview.plan.output = "patch";
+      preview.plan.source_directory = {
+        version: 1,
+        mode: request.source_mode,
+        kind: "copy",
+        source_revision: "fixture",
+      };
+    }
+    return Response.json(preview);
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SquadRunApproval session="fixture" offer={researchIssue.id} hasInputs onApproved={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByRole("combobox", { name: "Squad" }), { target: { value: sampleSquad.id } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "isolated" } });
+  fireEvent.click(screen.getByRole("button", { name: "Preview Squad scope" }));
+  expect(await screen.findByText("Isolated copy")).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "text" } });
+  expect(screen.queryByRole("button", { name: "Authorize Squad run" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Preview Squad scope" }));
+  await screen.findByRole("button", { name: "Authorize Squad run" });
+  expect(sends[0]).toMatchObject({ output: "patch", source_mode: "isolated" });
+  expect(sends[1]).not.toHaveProperty("output");
+  expect(sends[1]).not.toHaveProperty("source_mode");
+  expect(sends[1]!.run_id).not.toBe(sends[0]!.run_id);
+});
+
+it("opens the named review for the exact execution delivery from normal Work detail", async () => {
+  const bound = {
+    ...run,
+    plan: {
+      ...run.plan,
+      output: "patch",
+      source_directory: { version: 1, mode: "direct", kind: "folder", source_revision: "fixture" },
+    },
+  };
+  const fetch = vi.fn((url: string, init: RequestInit) => {
+    expect(init.method).toBe("GET");
+    if (url === "/api/squad-runs?run=" + run.id) return Response.json({ run: bound });
+    expect(url).toBe("/api/agent-work?task=" + executionTask);
+    return Response.json({
+      task: {
+        id: executionTask,
+        agent_name: run.scopes.executor.agent_name,
+        title: "Synthetic task",
+        mode: "draft",
+        status: "delivered",
+        updated_at: run.updated_at,
+        delivery_sha256: executionDigest,
+        squad_run: { run_id: run.id, stage: "execute" },
+        delivery: { kind: "text", summary: "Fixture delivery", body: "", checks: [] },
+      },
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AgentWorkDetail session="fixture" id={executionTask} tasks={[]} />
+    </QueryClientProvider>,
+  );
+  const review = await screen.findByRole("link", { name: "Returned for rework" });
+  expect(review.getAttribute("href")).toBe("#agent-work/" + run.steps[1]!.task_id);
+  expect(screen.getByText(run.scopes.executor.agent_name)).toBeTruthy();
+  expect(screen.getByText(run.scopes.reviewer.agent_name)).toBeTruthy();
+  expect(screen.getByText("Linked folder (read-only)")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

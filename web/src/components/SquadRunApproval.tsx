@@ -7,6 +7,7 @@ import {
   previewSquadRun,
   type InputPin,
   type ResearchDirection,
+  type SourceDirectory,
   type SquadRun,
   type SquadRunPreview,
   type SquadRunRequest,
@@ -98,6 +99,17 @@ export function InputPins({ pins }: { pins: InputPin[] }) {
   );
 }
 
+export function DirectoryFact({ directory }: { directory?: SourceDirectory }) {
+  const { t } = useTranslation();
+  if (!directory) return null;
+  return (
+    <>
+      <dt>{t("squadRun.directory")}</dt>
+      <dd>{t(`squadRun.directoryKinds.${directory.kind}`)}</dd>
+    </>
+  );
+}
+
 function PreviewScope({ preview }: { preview: SquadRunPreview }) {
   const { t } = useTranslation();
   const snapshot = preview.outgoing.source_snapshot;
@@ -108,6 +120,11 @@ function PreviewScope({ preview }: { preview: SquadRunPreview }) {
         <p>{t("squadRun.runLimits", { calls: preview.max_calls, rework: preview.max_rework })}</p>
         <p>{t("squadRun.projectBudget")}</p>
       </header>
+      {preview.plan.source_directory && (
+        <dl className="squad-facts">
+          <DirectoryFact directory={preview.plan.source_directory} />
+        </dl>
+      )}
       <div className="squad-roles">
         {SQUAD_ROLES.map((role) => {
           const scope = preview.scopes[role];
@@ -171,10 +188,12 @@ function PreviewScope({ preview }: { preview: SquadRunPreview }) {
 export function SquadRunApproval({
   session,
   offer,
+  hasInputs,
   onApproved,
 }: {
   session: string;
   offer: string;
+  hasInputs: boolean;
   onApproved: (run: SquadRun) => void;
 }) {
   const { t } = useTranslation();
@@ -212,7 +231,11 @@ export function SquadRunApproval({
     setFailure(undefined);
     try {
       onApproved(
-        await approveSquadRun(session, { ...request, token: preview.token, confirm_external: preview.external }),
+        await approveSquadRun(
+          session,
+          { ...request, token: preview.token, confirm_external: preview.external },
+          preview.plan.id,
+        ),
       );
     } catch (error) {
       const ambiguous = error instanceof ApiError && error.message === "squadRun.approval_unknown";
@@ -226,6 +249,15 @@ export function SquadRunApproval({
       busy.current = false;
       setPending(undefined);
     }
+  }
+
+  function changeRequest(squad: string, mode?: "direct" | "isolated") {
+    const identity = { run_id: crypto.randomUUID(), offer_id: offer, squad_id: squad };
+    const selected: SquadRunRequest = mode ? { ...identity, output: "patch", source_mode: mode } : identity;
+    setRequest(squad ? selected : undefined);
+    setPreview(undefined);
+    setConfirmed(false);
+    setFailure(undefined);
   }
 
   const saved = squads.data?.squads ?? [];
@@ -254,12 +286,7 @@ export function SquadRunApproval({
                 value={request?.squad_id ?? ""}
                 disabled={Boolean(pending) || uncertain}
                 onChange={({ target }) => {
-                  setRequest(
-                    target.value ? { run_id: crypto.randomUUID(), offer_id: offer, squad_id: target.value } : undefined,
-                  );
-                  setPreview(undefined);
-                  setConfirmed(false);
-                  setFailure(undefined);
+                  changeRequest(target.value);
                 }}
               >
                 <option value="">{t("squadRun.choose")}</option>
@@ -270,7 +297,27 @@ export function SquadRunApproval({
                 ))}
               </select>
             </label>
+            {hasInputs && request && (
+              <label>
+                {t("squadRun.output")}
+                <select
+                  value={request.source_mode ?? "text"}
+                  disabled={Boolean(pending) || uncertain}
+                  onChange={({ target }) =>
+                    changeRequest(
+                      request.squad_id,
+                      target.value === "direct" || target.value === "isolated" ? target.value : undefined,
+                    )
+                  }
+                >
+                  <option value="text">{t("squadRun.outputs.text")}</option>
+                  <option value="isolated">{t("squadRun.outputs.isolated")}</option>
+                  <option value="direct">{t("squadRun.outputs.direct")}</option>
+                </select>
+              </label>
+            )}
           </div>
+          {request?.source_mode === "direct" && <p>{t("squadRun.directHint")}</p>}
           {!uncertain && (
             <div className="project-entry-buttons">
               <button
