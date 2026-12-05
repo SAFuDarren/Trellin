@@ -1750,7 +1750,8 @@
     "outputs": {
       "text": "书面答复",
       "isolated": "在隔离目录中生成补丁",
-      "direct": "从关联文件夹生成补丁"
+      "direct": "从关联文件夹生成补丁",
+      "patch": "补丁"
     },
     "directory": "源目录",
     "directoryKinds": {
@@ -1874,6 +1875,22 @@
       "project_budget_exhausted": "项目模型预算已用尽。请在「团队 → 用量」查看额度。",
       "budget_exceeded": "运行超出已授权的限额。请查看运行记录和项目用量。",
       "blocker": "某个阶段无法继续。请检查该阶段的回执和负责人员。"
+    },
+    "chooseDirectory": "选择工作目录",
+    "saveDirectory": "将此目录模式设为项目补丁默认值",
+    "preferredDirectory": "项目补丁的默认模式",
+    "preferenceReadFailed": "无法读取项目默认模式。请选择本次补丁的工作目录，或重试。",
+    "preferenceSaveFailed": "无法确认项目默认模式是否已保存。请核对所选模式后重试。",
+    "retirement": {
+      "open": "退役隔离目录",
+      "confirm": "确认退役",
+      "retry": "重新检查目录",
+      "explain": "Trellin 将把本次运行的目录移至恢复位置。目录文件和已审核补丁都会保留。",
+      "interrupted": "上次移动中断。确认后将继续退役，并保留目录以供恢复。",
+      "preserved": "隔离目录已退役，文件已保留，可供恢复。",
+      "held": "退役操作已暂停。请检查隔离目录及其关联的文件夹后重试。仍可打开已审核补丁。",
+      "unavailable": "Trellin 无法检查此目录的退役状态。仍可打开已审核补丁。",
+      "unknown": "无法确认退役结果。请先重新检查目录，再决定是否重试。"
     }
   },
   "progressPage": {

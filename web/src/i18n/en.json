@@ -1750,7 +1750,8 @@
     "outputs": {
       "text": "Written response",
       "isolated": "Patch in an isolated directory",
-      "direct": "Patch from the linked folder"
+      "direct": "Patch from the linked folder",
+      "patch": "Patch"
     },
     "directory": "Source directory",
     "directoryKinds": {
@@ -1874,6 +1875,22 @@
       "project_budget_exhausted": "The project model budget is exhausted. Review the allowance in Team → Usage.",
       "budget_exceeded": "The approved limits were exceeded. Review the run and project usage.",
       "blocker": "A stage could not proceed. Inspect its recorded receipts and check the assigned Agents."
+    },
+    "chooseDirectory": "Choose a working directory",
+    "saveDirectory": "Use this directory mode for future patches",
+    "preferredDirectory": "Project default for patches",
+    "preferenceReadFailed": "The project default could not be loaded. Choose a working directory for this patch or try again.",
+    "preferenceSaveFailed": "The project default could not be confirmed. Check the selected mode and try again.",
+    "retirement": {
+      "open": "Retire isolated directory",
+      "confirm": "Confirm retirement",
+      "retry": "Check directory again",
+      "explain": "Trellin will move this run’s directory to a recovery location. Its files and the reviewed patch will remain available.",
+      "interrupted": "The previous move was interrupted. Confirm to resume retirement and retain the directory for recovery.",
+      "preserved": "The isolated directory was retired. Its files are retained for recovery.",
+      "held": "Retirement is on hold. Check the isolated directory and its linked folder, then try again. The reviewed patch remains available.",
+      "unavailable": "Trellin could not check this directory for retirement. You can still open the reviewed patch.",
+      "unknown": "The retirement status could not be confirmed. Check the directory again before retrying."
     }
   },
   "progressPage": {

@@ -127,8 +127,10 @@ export function reviewedPatchTask(run: SquadRun): string | undefined {
   const review = run.steps.at(-1);
   if (
     delivery?.result_sha256 &&
-    (delivery.stage === "execute" || delivery.stage === "rework") &&
-    review?.verdict === "accept" &&
+    review?.result_sha256 &&
+    ((run.steps.length === 2 && delivery.stage === "execute" && review.stage === "review") ||
+      (run.steps.length === 4 && delivery.stage === "rework" && review.stage === "review-rework")) &&
+    review.verdict === "accept" &&
     review.predecessor_id === delivery.task_id &&
     review.predecessor_sha256 === delivery.result_sha256
   )
@@ -177,9 +179,11 @@ export function useSquadRun(session: string, id: string) {
   });
 }
 
-export async function previewSquadRun(session: string, data: SquadRunRequest) {
+export async function previewSquadRun(session: string, data: SquadRunRequest, workspace?: string, revision?: string) {
   const preview = await api<SquadRunPreview>(session, ROOT + "/preview", { data });
   if (
+    (workspace !== undefined && preview.plan.workspace_id !== workspace) ||
+    (revision !== undefined && preview.plan.source_directory?.source_revision !== revision) ||
     preview.output !== data.output ||
     preview.source_mode !== data.source_mode ||
     preview.plan.output !== data.output ||
@@ -238,6 +242,74 @@ export async function approveSquadRun(session: string, data: SquadRunApproval, e
     throw new ApiError(409, "squadRun.mismatched_record");
   }
   return run;
+}
+
+export type SourceModePreference = { source_revision: string; source_mode: SourceMode | null };
+export const sourceModeKey = (session: string, workspace: string) => ["squad-source-mode", session, workspace];
+
+function validPreference(value: SourceModePreference | null): value is SourceModePreference {
+  return (
+    !!value &&
+    typeof value.source_revision === "string" &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value.source_revision) &&
+    (value.source_mode === null || value.source_mode === "direct" || value.source_mode === "isolated")
+  );
+}
+
+export function useProjectSourceMode(session: string, workspace: string, enabled: boolean) {
+  return useQuery({
+    queryKey: sourceModeKey(session, workspace),
+    enabled: enabled && !!workspace,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      let value: SourceModePreference;
+      try {
+        value = await api<SourceModePreference>(session, ROOT + "/source-mode", { signal });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+      if (!validPreference(value)) throw new ApiError(409, "squadRun.mismatched_record");
+      return value;
+    },
+  });
+}
+
+export async function saveProjectSourceMode(session: string, preference: SourceModePreference) {
+  const saved = await api<SourceModePreference>(session, ROOT + "/source-mode", { data: preference });
+  if (
+    !validPreference(saved) ||
+    saved.source_revision !== preference.source_revision ||
+    saved.source_mode !== preference.source_mode
+  )
+    throw new ApiError(409, "squadRun.mismatched_record");
+  return saved;
+}
+
+type RetirementState = "ready" | "retiring" | "retired_preserved";
+export type RetirementPreview = { run_id: string; state: RetirementState; token: string };
+
+export async function previewRetirement(session: string, run: string) {
+  const preview = await api<RetirementPreview>(session, ROOT + "/retire-directory/preview", { data: { run_id: run } });
+  if (
+    !preview ||
+    preview.run_id !== run ||
+    !["ready", "retiring", "retired_preserved"].includes(preview.state) ||
+    typeof preview.token !== "string" ||
+    !preview.token
+  )
+    throw new ApiError(409, "squadRun.mismatched_record");
+  return preview;
+}
+
+export async function confirmRetirement(session: string, run: string, preview: RetirementPreview) {
+  if (preview.run_id !== run || preview.state === "retired_preserved")
+    throw new ApiError(409, "squadRun.mismatched_record");
+  const result = await api<{ run_id: string; state: RetirementState }>(session, ROOT + "/retire-directory", {
+    data: { run_id: run, token: preview.token, confirm_external: false },
+  });
+  if (result?.run_id !== run || result.state !== "retired_preserved")
+    throw new ApiError(409, "squadRun.mismatched_record");
 }
 
 export function useRunSource(session: string, run: string, snapshot: string) {

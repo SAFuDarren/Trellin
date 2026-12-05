@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { completedFixture, fixtureRunId, previewFixture, researchIssue, runFixture } from "../../e2e/squad-run-fixture";
 import { sampleSquad } from "../../e2e/squad-fixture";
-import { approveSquadRun, previewSquadRun, reviewedPatchTask } from "./squadRuns";
+import {
+  approveSquadRun,
+  confirmRetirement,
+  previewRetirement,
+  previewSquadRun,
+  reviewedPatchTask,
+  saveProjectSourceMode,
+  sourceModeKey,
+} from "./squadRuns";
 
 const request = { run_id: fixtureRunId, squad_id: sampleSquad.id, offer_id: researchIssue.id };
 const scope = previewFixture(request);
@@ -118,4 +126,38 @@ it("links only the exact accepted final patch task, including patch runs approve
   const changedReview = { ...run.steps.at(-1)!, predecessor_sha256: "changed" };
   expect(reviewedPatchTask({ ...patch, steps: [...run.steps.slice(0, -1), changedReview] })).toBeUndefined();
   expect(reviewedPatchTask({ ...patch, outcome: "stopped" })).toBeUndefined();
+});
+
+it("binds a saved preference to the returned source revision and the preview to its workspace", async () => {
+  const revision = "6eb78d36-9674-4864-ae6d-4ed90e2dfef2";
+  const preference = { source_revision: revision, source_mode: "direct" as const };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...preference, source_revision: fixtureRunId }))
+    .mockResolvedValueOnce(Response.json(scope))
+    .mockResolvedValueOnce(Response.json(scope));
+  vi.stubGlobal("fetch", fetch);
+  expect(sourceModeKey("session", "one")).not.toEqual(sourceModeKey("session", "two"));
+  await expect(saveProjectSourceMode("session", preference)).rejects.toMatchObject({ status: 409 });
+  await expect(previewSquadRun("session", request, "different workspace")).rejects.toMatchObject({ status: 409 });
+  await expect(previewSquadRun("session", request, scope.plan.workspace_id, revision)).rejects.toMatchObject({
+    status: 409,
+  });
+});
+
+it("rejects retirement records for another run and unexpected final states", async () => {
+  const preview = { run_id: fixtureRunId, state: "ready" as const, token: "fixture-token" };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...preview, run_id: researchIssue.id }))
+    .mockResolvedValueOnce(Response.json({ ...preview, state: "unknown" }))
+    .mockResolvedValueOnce(Response.json({ run_id: researchIssue.id, state: "retired_preserved" }))
+    .mockResolvedValueOnce(Response.json({ run_id: fixtureRunId, state: "retiring" }));
+  vi.stubGlobal("fetch", fetch);
+  await expect(previewRetirement("session", fixtureRunId)).rejects.toMatchObject({ status: 409 });
+  await expect(previewRetirement("session", fixtureRunId)).rejects.toMatchObject({ status: 409 });
+  await expect(confirmRetirement("session", researchIssue.id, preview)).rejects.toMatchObject({ status: 409 });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await expect(confirmRetirement("session", fixtureRunId, preview)).rejects.toMatchObject({ status: 409 });
+  await expect(confirmRetirement("session", fixtureRunId, preview)).rejects.toMatchObject({ status: 409 });
 });
