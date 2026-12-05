@@ -159,7 +159,16 @@ def _has_delivery(task):
 def _delivery(task):
     try:
         raw = read_delivery(_artifacts(), _ref(task["attempt"]["result_sha256"]), _attempt(task))
-        return json.loads(raw)
+        delivery = json.loads(raw)
+        # TaskDetail's four persisted display fields are shared by every producer.
+        # Keep optional Squad review and patch metadata intact for their own consumers.
+        if (
+            not isinstance(delivery, dict) or delivery.get("kind") not in ("draft", "review", "patch")
+            or not isinstance(delivery.get("summary"), str) or not isinstance(delivery.get("body"), str)
+            or not isinstance(delivery.get("checks"), list) or not all(isinstance(check, str) for check in delivery["checks"])
+        ):
+            raise ValueError("Invalid delivery document.")
+        return delivery
     except (OSError, ValueError, KeyError) as error:
         raise AgentWorkError("deliveryUnavailable") from error
 
@@ -177,7 +186,7 @@ def _present(task, *, detail=False):
     error = attempt.get("error")
     result = {
         "id": task["id"], "mode": spec["mode"], "title": spec["title"],
-        "agent_id": spec.get("agent_id"), "agent_name": spec["agent_name"],
+        "agent_id": spec.get("agent_id"), "agent_name": spec.get("agent_name") or spec["name"],
         "status": task["state"], "created_at": task["created_at"], "updated_at": task["updated_at"],
         "delivery_sha256": attempt.get("result_sha256"), "predecessor_id": spec.get("predecessor_id"),
         "error": {"lease_expired": "agentWork.interrupted", "stale_predecessor": "agentWork.predecessorUnavailable"}.get(

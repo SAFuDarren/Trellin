@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.238
+
+- Work Results preserves the original workspace, review and predecessor of historical deliveries. Opening a result verifies its original files before offering a link to the Agent task.
+
 ## 1.0.237
 
 - Researchers can ask a Squad to propose a hypothesis for the selected goal. After independent review, they can inspect the hypothesis in the Squad report or Work results, dismiss it, or create a revised goal with the additional assumption. The decision retains both delivery receipts and the original frozen scope.

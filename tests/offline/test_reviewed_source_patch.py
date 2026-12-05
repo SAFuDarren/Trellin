@@ -31,7 +31,8 @@ def _accepted_run(artifacts, workspace_id, source_file):
     })
     tasks = {}
     predecessor = {"predecessor_id": None, "predecessor_sha256": None}
-    for stage, delivery in (("execute", patch), ("review", {"decision": "accept"})):
+    review, _ = runs._delivery("review", {"summary": "Reviewed", "body": "Checked the patch.", "decision": "accept"})
+    for stage, delivery in (("execute", patch), ("review", review)):
         task_id = str(uuid4())
         context = artifacts.put({"stage": stage})
         attempt = {"workspace_id": workspace_id, "task_id": task_id, "generation": 1, "context": context}

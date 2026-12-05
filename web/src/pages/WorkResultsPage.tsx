@@ -390,13 +390,16 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
   const record = query.data?.item ?? selected;
+  const taskStatus = record.status === "delivered" ? "deliveryRecorded" : record.status;
   const recordedDecision = record.placement_decision ?? selected.placement_decision;
-  const placement = record.placement_decision ? record.placement : selected.placement;
+  // Older databases expose the exact Squad binding only on the paged history row.
+  const listedSquad = selected.squad && !record.squad;
+  const placement = listedSquad && !record.placement_decision ? selected.placement : record.placement;
   const canPreview = Boolean(
     recordedDecision || (selected.squad && ["execute", "rework"].includes(selected.squad.stage)),
   );
   const status = deliveryPlacement({ ...selected, placement });
-  const predecessor = record.predecessor ?? selected.predecessor;
+  const predecessor = listedSquad && selected.squad?.stage === "rework" ? selected.predecessor : record.predecessor;
   return (
     <>
       <h4>{selected.title}</h4>
@@ -409,7 +412,7 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
       />
       {query.isPending ? (
         <p role="status">{t("common.loading")}</p>
-      ) : query.isError && !query.data ? (
+      ) : query.isError ? (
         <Fault error={query.error} fallback="detail" retry={() => void query.refetch()} />
       ) : !query.data ? (
         <p>{t("workResults.unavailable")}</p>
@@ -417,6 +420,7 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
         <>
           <Fields
             rows={[
+              ["taskStatus", t(`agentWork.status.${taskStatus}`, { defaultValue: t("workResults.unknown") })],
               [
                 "reviewDecision",
                 record.review
@@ -426,9 +430,19 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
               ["reviewedAt", timeText(i18n.language, record.review?.reviewed_at, true)],
             ]}
           />
-          <div className="work-results-links">
-            {query.data.taskAvailable && <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>}
-          </div>
+          {query.data.originalAvailable === true ? (
+            <div className="work-results-links">
+              <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>
+            </div>
+          ) : (
+            <p>
+              {t(
+                query.data.originalAvailable === false
+                  ? "workResults.originalUnavailable"
+                  : "workResults.originalUnverified",
+              )}
+            </p>
+          )}
           <ScopePremiseReview
             key={JSON.stringify([scope.session, scope.workspace, selected.squad?.run_id])}
             {...scope}
@@ -443,6 +457,7 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
       )}
       <AuditFields
         rows={[
+          ["originWorkspace", code(record.archived_workspace_id ?? selected.archived_workspace_id ?? scope.workspace)],
           ["task", code(selected.task_id)],
           ["generation", selected.generation],
           ["deliveryDigest", code(selected.delivery_sha256)],

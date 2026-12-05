@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from research_multiplier.workflows import workbench_results
+from research_multiplier.workflows import workbench_agent_work, workbench_results
 from tests.offline.test_workbench_server import agent_work_polling, request, server  # noqa: F401
 
 
@@ -78,6 +78,38 @@ def test_canvas_work_results_requires_session_and_linked_projection(agent_work_p
     assert json.loads(body) == {"available": False, "counts": {}, "items": [],
                                 "page": {"limit": 3, "has_more": False, "next_cursor": None}}
     assert reads == [("human", True)] * 3
+
+
+@pytest.mark.parametrize("change", [
+    {"kind": "other"}, {"kind": []}, {"summary": []}, {"body": None}, {"checks": None}, {"checks": [1]},
+])
+def test_delivery_requires_renderable_persisted_fields_and_preserves_squad_extensions(monkeypatch, change):
+    task = _task(context_sha256=_DIGEST)
+    delivery = {"kind": "review", "body": "A review.", "summary": "Reviewed", "checks": [], "decision": "return"}
+    monkeypatch.setattr(workbench_agent_work, "_artifacts", lambda: None)
+    monkeypatch.setattr(workbench_agent_work, "read_delivery", lambda *_: json.dumps(delivery))
+    assert workbench_agent_work._delivery(task) == delivery
+    delivery.update(change)
+    with pytest.raises(workbench_agent_work.AgentWorkError, match="agentWork.deliveryUnavailable"):
+        workbench_agent_work._delivery(task)
+
+
+def test_old_page_keeps_archived_review_and_rejects_an_unrelated_or_invalid_predecessor():
+    archived = str(uuid4())
+    draft = {**_task(), "workspace_id": archived, "archived_workspace_id": archived}
+    linked = {**_task(mode="review", predecessor_id=draft["id"], predecessor_sha256=_DIGEST),
+              "workspace_id": archived, "archived_workspace_id": archived}
+    unrelated = _task(mode="review", predecessor_id=draft["id"], predecessor_sha256=_DIGEST)
+    malformed = {**linked, "id": str(uuid4()), "spec": {**linked["spec"], "predecessor_id": "urn:uuid:" + draft["id"]}}
+    snapshot = workbench_results.list_results(_store([draft, linked, unrelated, malformed]))
+    rows = {item["task_id"]: item for item in snapshot["items"]}
+    assert snapshot["counts"] == {"historical": 3, "supporting": 0, "unplaced": 1}
+    assert rows[linked["id"]]["predecessor"]["task_id"] == draft["id"]
+    for item in (draft, linked, malformed):
+        assert rows[item["id"]]["archived_workspace_id"] == archived
+        assert rows[item["id"]]["placement"] == {"status": "historical", "reason": "archived_delivery"}
+    assert rows[unrelated["id"]]["placement"] == {"status": "unplaced", "reason": "predecessor_unavailable"}
+    assert rows[unrelated["id"]]["predecessor"] is rows[malformed["id"]]["predecessor"] is None
 
 
 def test_shared_receipts_keep_distinct_work_and_only_exact_visible_predecessors():
@@ -421,15 +453,23 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     tasks = {UUID(task["id"]): task for task in (draft, review, stale, hidden, queued)}
     reads, queries = [], []
     installed = True
+    origin_run = None
 
     def query(role, statement, *params):
         assert role == "human"
         if "to_regprocedure" in statement:
             assert not params
+            if "rm.read_agent_work_squad_origins" in statement:
+                return [{"result": bool(origin_run)}]
             if "rm.read_work_result_task_placement(uuid)" in statement:
                 return [{"installed": False}]
             assert "rm.list_agent_work()" in statement
             return [{"installed": installed}]
+        if "rm.read_agent_work_squad_origins" in statement:
+            return [{"result": {draft["id"]: {"run_id": str(origin_run), "stage": "execute"}}}]
+        if "rm.read_squad_run" in statement:
+            assert params == (origin_run,)
+            return [{"result": None}]
         assert statement == "SELECT rm.read_agent_work(%s) AS result"
         task_id, = params
         queries.append(task_id)
@@ -453,7 +493,7 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     resp, body = request(server, "GET", url)
     assert resp.status == 200 and reads == [1]
     payload = json.loads(body)
-    assert payload["available"] is True
+    assert payload["available"] is True and payload["original_available"] is False
     assert payload["item"]["task_id"] == review["id"]
     assert payload["item"]["predecessor"] == {
         "task_id": draft["id"], "generation": 2, "delivery_sha256": _DIGEST,
@@ -463,6 +503,12 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     queries.clear()
     assert request(server, "GET", f"{path}?task={draft['id']}")[0].status == 200
     assert queries == [UUID(draft["id"])]
+
+    origin_run = uuid4()
+    response, body = request(server, "GET", f"{path}?task={draft['id']}")
+    assert response.status == 200
+    assert json.loads(body) == {"available": True, "item": workbench_results._result(draft, {}), "original_available": False}
+    origin_run = None
 
     for task in (stale, hidden):
         queries.clear()
