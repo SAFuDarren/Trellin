@@ -15,7 +15,7 @@ from tests._native_db import disposable_database, project_logins
 from tests.offline.test_work_result_premise import DOCUMENT
 from tests.postgres.test_workbench_batch_reads import project
 from tests.postgres.test_workbench_routes import ACTOR, REASON, _approved_statement, _request
-from tests.postgres.test_workbench_squad_runs import approve, fixture_roles, fixture_workbench, wait_run
+from tests.postgres.test_workbench_squad_runs import approve, fixture_roles, fixture_workbench, preview_run, propose_run, wait_run
 
 
 pytestmark = pytest.mark.postgres
@@ -31,9 +31,33 @@ def _transport(monkeypatch):
         stage = task["stage"]
         body = json.dumps(DOCUMENT) if task["work"]["question"] != "Plain prose?" else DOCUMENT["wording"]
         output = {"summary": "Synthetic delivery", "body": body}
-        if stage == "review":
+        if stage == "review" and "An explained abstention" not in payload["messages"][0]["content"]:
             assert task["deliveries"][-1]["delivery"]["body"] == body
             output.update(body="Independently reviewed the exact delivery.", decision="accept")
+        system = payload["messages"][0]["content"]
+        if "Propose at most one hypothesis" in system:
+            fields = {key: value for key, value in DOCUMENT.items() if key not in ("type", "version")}
+            if stage == "execute":
+                fields["wording"] = "The comparison uses two objects."
+            else:
+                assert task["deliveries"][-1]["delivery"]["decision"] == "return"
+            output = {"summary": "A hypothesis for the selected goal", "premise": fields}
+            if task["work"]["question"] == "Is there enough evidence?":
+                output = {"summary": "Insufficient evidence", "premise": None, "reason": "No comparison was supplied."}
+        if "An explained abstention" in system:
+            previous = task["deliveries"][-1]["delivery"]
+            assert previous["kind"] == "draft"
+            if task["work"]["question"] == "Is there enough evidence?":
+                assert previous["body"].endswith("No comparison was supplied.")
+                verdict = "accept"
+            else:
+                reviewed = json.loads(previous["body"])
+                assert reviewed["type"] == DOCUMENT["type"] and reviewed["version"] == 1
+                verdict = "return" if stage == "review" else "accept"
+                if verdict == "accept":
+                    assert reviewed == DOCUMENT
+            output = {"summary": "Review of the delivered hypothesis", "body": "Checked the stated scope.", "decision": verdict}
+        assert "scope_target" not in task and "source_files" not in task
         seen.append(stage)
         return {"id": "fixture", "model": payload["model"], "choices": [
             {"message": {"content": json.dumps(output)}, "finish_reason": "stop"}],
@@ -67,7 +91,52 @@ def test_reviewed_premise_and_scope_edge_are_exact_and_replayable(tmp_path, monk
             layout = _request(server, "POST", "/api/project-canvas", body={"action": "move", "id": other, "x": 17, "y": 54})
             graph = _request(server, "GET", frozen)
             direction = {"claim_id": claim, "question": "What is the proposed scope premise?"}
-            run = _finish(server, direction, [pin])
+            note_draft = {"claim_id": claim, "node_id": "goal:" + claim, "expected_revision": None,
+                          "text": "Which hypothesis should we consider for this goal?"}
+            saved = _request(server, "POST", "/api/proof-drafts", body=note_draft)["draft"]
+            note = {"claim_id": claim, "node_id": note_draft["node_id"], "draft_revision": saved["revision"]}
+            mode = "scope_premise_v1"
+            document, consent = preview_run(server, inputs=[pin], direction={"proof_note": note}, output=mode)
+            target = consent["plan"]["scope_target"]
+            assert consent["plan"]["output"] == mode and target["claim_id"] == claim
+            assert target["frame_sha256"] == graph["claim"]["premise_review"]["frame_sha256"]
+            assert "source_directory" not in consent["plan"] and "scope_target" not in consent["outgoing"]
+            route = "/api/squad-runs"
+            ordinary = {key: value for key, value in document.items() if key != "output"}
+            _request(server, "POST", route + "/approve", body=ordinary, status=409)
+            assert calls == []
+            approved = _request(server, "POST", route + "/approve", body=document)["run"]
+            assert approved["plan"] == consent["plan"]
+            run = approved["id"]
+            terminal = wait_run(server, run, lambda row: row["state"] == "completed")
+            assert [step["stage"] for step in terminal["steps"]] == ["execute", "review", "rework", "review-rework"]
+            assert _request(server, "POST", route + "/approve", body=document)["run"]["id"] == run
+            _request(server, "POST", route + "/approve", body=ordinary, status=409)
+            assert calls == ["execute", "review", "rework", "review-rework"]
+            alternate = {**note_draft, "claim_id": other, "node_id": "goal:" + other}
+            first = _request(server, "POST", "/api/proof-drafts", body=alternate)["draft"]
+            outdated, _ = preview_run(server, output=mode, direction={"proof_note": {
+                "claim_id": other, "node_id": alternate["node_id"], "draft_revision": first["revision"],
+            }})
+            _request(server, "POST", "/api/proof-drafts", body={**alternate, "expected_revision": first["revision"],
+                                                                "text": "A revised question."})
+            _request(server, "POST", route + "/approve", body=outdated, status=409)
+            assert _request(server, "GET", route + "?offer=" + outdated["offer_id"])["runs"] == []
+            abstain, zero = preview_run(server, output=mode, direction={**direction, "question": "Is there enough evidence?"})
+            assert zero["plan"]["scope_target"] == target and zero["outgoing"]["input_pins"] == []
+            _request(server, "POST", route + "/approve", body=abstain)
+            wait_run(server, abstain["run_id"], lambda row: row["state"] == "completed")
+            assert _request(server, "GET", _PREVIEW + abstain["run_id"])["proposal_sha256"] is None
+            non_goal = next(node["id"] for node in graph["nodes"] if node["kind"] == "hypothesis")
+            unrelated_note = _request(server, "POST", "/api/proof-drafts", body={**note_draft, "node_id": non_goal})["draft"]
+            unrelated = propose_run(server, direction={"proof_note": {
+                **note, "node_id": non_goal, "draft_revision": unrelated_note["revision"],
+            }})
+            _request(server, "POST", route + "/preview", body={**unrelated, "output": mode}, status=409)
+            unbound_request = {**propose_run(server), "output": mode}
+            _request(server, "POST", route + "/preview", body=unbound_request, status=409)
+            _request(server, "POST", route + "/preview", body={**unbound_request, "source_mode": "direct"}, status=400)
+
             other_run = _finish(server, direction, [pin])
             plain = _finish(server, {**direction, "question": "Plain prose?"})
             unbound = _finish(server, {"question": "Which scope?"})
@@ -79,6 +148,9 @@ def test_reviewed_premise_and_scope_edge_are_exact_and_replayable(tmp_path, monk
             assert preview["decision"] is None and preview["placement"]["status"] == "candidate"
             assert preview["proposal"]["relation"]["source"].endswith(preview["delivery"]["delivery_sha256"])
             proposal = preview["proposal"]
+            assert proposal["basis"]["proof_note"] == note
+            assert proposal["basis"]["delivery"]["task_id"] == terminal["steps"][-2]["task_id"]
+            assert proposal["basis"]["accepting_review"]["task_id"] == terminal["steps"][-1]["task_id"]
             assert proposal["statement"]["lean"] == DOCUMENT["lean"]
             assert proposal["basis"]["inputs"] == [{**pin, "source_id": observations["source_id"]}]
             assert proposal["basis"]["delivery"] == preview["delivery"]
@@ -146,7 +218,7 @@ def test_reviewed_premise_and_scope_edge_are_exact_and_replayable(tmp_path, monk
                     assert historical["decision"] == a and historical["proposal_sha256"] is None
                     assert _request(server, "GET", _PREVIEW + other_run)["decision"] == rejected
                     _request(server, "POST", _DECIDE, body=body, status=409)
-        assert calls == ["execute", "review"] * 4
+        assert calls == ["execute", "review", "rework", "review-rework"] + ["execute", "review"] * 4
         assert user_file.read_bytes() == original_bytes
     with project(tmp_path / "other", monkeypatch) as (outside, _), fixture_workbench(outside) as server:
         _request(server, "GET", _PREVIEW + run, status=404)

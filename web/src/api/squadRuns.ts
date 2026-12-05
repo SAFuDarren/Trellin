@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "./client";
+import { workspaceId as isUuid } from "./workspaceEvents";
 import { useFallbackInterval } from "./liveUpdates";
 import type { Squad, SquadRole, SquadTemplate } from "./teamSquads";
 
@@ -30,8 +31,10 @@ export type SourceDirectory = {
   base?: string;
   repository?: string;
 };
+export type PremiseGoal = { claim_id: string; frame_sha256: string; wording: string };
 type Plan = {
-  output?: "patch";
+  output?: "patch" | "scope_premise_v1";
+  scope_target?: { claim_id: string; frame_sha256: string; goal_id: string; contract_sha256: string };
   source_directory?: SourceDirectory;
   id: string;
   workspace_id: string;
@@ -50,7 +53,7 @@ type RunScope = {
   connection: { id: string; provider: string; model: string; fingerprint: string };
   limits: { wall_seconds: number; max_output_tokens: number; output_token_limit_enforced: boolean };
 };
-type RunOutput = { output?: undefined; source_mode?: never } | { output: "patch"; source_mode?: SourceMode };
+type RunOutput = { output?: "scope_premise_v1"; source_mode?: never } | { output: "patch"; source_mode?: SourceMode };
 export type SquadRunRequest = { run_id: string; squad_id: string; offer_id: string } & RunOutput;
 export type SquadRunApproval = SquadRunRequest & { token: string; confirm_external: boolean };
 export type SquadRunPreview = SquadRunRequest & {
@@ -120,9 +123,8 @@ export const squadRunKey = (session: string, id: string) => [...squadRunsKey(ses
 export const runActive = (run: Pick<SquadRun, "state" | "progress">) =>
   !run.progress.archived && (run.state === "ready" || run.state === "running");
 
-export function reviewedPatchTask(run: SquadRun): string | undefined {
-  if (run.plan.output !== "patch" || run.state !== "completed" || run.stage !== "report" || run.outcome !== "passed")
-    return;
+function acceptedSteps(run: SquadRun) {
+  if (run.state !== "completed" || run.stage !== "report" || run.outcome !== "passed") return;
   const delivery = run.steps.at(-2);
   const review = run.steps.at(-1);
   if (
@@ -134,7 +136,68 @@ export function reviewedPatchTask(run: SquadRun): string | undefined {
     review.predecessor_id === delivery.task_id &&
     review.predecessor_sha256 === delivery.result_sha256
   )
-    return delivery.task_id;
+    return { delivery, review };
+}
+
+export function reviewedPatchTask(run: SquadRun): string | undefined {
+  return run.plan.output === "patch" ? acceptedSteps(run)?.delivery.task_id : undefined;
+}
+
+export function reviewedPremiseSelection(run: SquadRun) {
+  if (
+    run.plan.output !== "scope_premise_v1" ||
+    run.progress.archived ||
+    run.archived_workspace_id ||
+    run.report?.id !== run.id ||
+    run.report.offer_id !== run.offer_id ||
+    run.report.outcome !== "passed" ||
+    run.plan.workspace_id !== run.workspace_id ||
+    run.plan.offer.id !== run.offer_id
+  )
+    return;
+  const target = run.plan.scope_target;
+  if (
+    !target ||
+    !isUuid(target.goal_id) ||
+    !isUuid(target.claim_id) ||
+    !/^[a-f0-9]{64}$/.test(target.frame_sha256) ||
+    !/^[a-f0-9]{64}$/.test(target.contract_sha256)
+  )
+    return;
+  const steps = acceptedSteps(run);
+  if (!steps) return;
+  const { delivery, review } = steps;
+  const receipts = run.report.receipts;
+  if (receipts.length !== run.steps.length) return;
+  function matches(step: SquadStep, recorded: RunReceipt | undefined, role: SquadRole) {
+    return (
+      recorded &&
+      recorded.task_id === step.task_id &&
+      recorded.generation === step.generation &&
+      recorded.stage === step.stage &&
+      recorded.decision === step.verdict &&
+      recorded.receipt_sha256 === step.result_sha256 &&
+      recorded.agent_id === run.scopes[role].agent_id
+    );
+  }
+  if (!matches(delivery, receipts.at(-2), "executor") || !matches(review, receipts.at(-1), "reviewer")) return;
+  const identity = (step: SquadStep) => ({
+    task_id: step.task_id,
+    generation: step.generation,
+    delivery_sha256: step.result_sha256!,
+  });
+  return {
+    ...identity(delivery),
+    acceptingReview: identity(review),
+    approvedTarget: target,
+    squad: {
+      run_id: run.id,
+      offer_id: run.offer_id,
+      stage: delivery.stage,
+      outcome: run.outcome,
+      verdict: delivery.verdict,
+    },
+  };
 }
 
 export function useResearchOffers(session: string, workspace?: string) {
@@ -179,11 +242,23 @@ export function useSquadRun(session: string, id: string) {
   });
 }
 
-export async function previewSquadRun(session: string, data: SquadRunRequest, workspace?: string, revision?: string) {
+export async function previewSquadRun(
+  session: string,
+  data: SquadRunRequest,
+  workspace?: string,
+  revision?: string,
+  goal?: PremiseGoal,
+) {
   const preview = await api<SquadRunPreview>(session, ROOT + "/preview", { data });
   if (
     (workspace !== undefined && preview.plan.workspace_id !== workspace) ||
     (revision !== undefined && preview.plan.source_directory?.source_revision !== revision) ||
+    (data.output === "scope_premise_v1" &&
+      (!goal ||
+        preview.plan.scope_target?.claim_id !== goal.claim_id ||
+        preview.plan.scope_target.frame_sha256 !== goal.frame_sha256 ||
+        !isUuid(preview.plan.scope_target.goal_id) ||
+        !/^[a-f0-9]{64}$/.test(preview.plan.scope_target.contract_sha256))) ||
     preview.output !== data.output ||
     preview.source_mode !== data.source_mode ||
     preview.plan.output !== data.output ||

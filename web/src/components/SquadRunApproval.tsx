@@ -12,6 +12,7 @@ import {
   type SourceModePreference,
   previewSquadRun,
   type InputPin,
+  type PremiseGoal,
   type ResearchDirection,
   type SourceDirectory,
   type SquadRun,
@@ -196,12 +197,14 @@ export function SquadRunApproval({
   workspace,
   offer,
   hasInputs,
+  goal,
   onApproved,
 }: {
   session: string;
   workspace: string;
   offer: string;
   hasInputs: boolean;
+  goal?: PremiseGoal;
   onApproved: (run: SquadRun) => void;
 }) {
   const { t } = useTranslation();
@@ -216,6 +219,13 @@ export function SquadRunApproval({
   const busy = useRef(false);
 
   const patch = request?.output === "patch";
+  const premise = request?.output === "scope_premise_v1";
+  const staleGoal =
+    premise &&
+    (!goal ||
+      (preview &&
+        (preview.plan.scope_target?.claim_id !== goal.claim_id ||
+          preview.plan.scope_target.frame_sha256 !== goal.frame_sha256)));
   const preference = useProjectSourceMode(session, workspace, patch);
   const current = preference.isSuccess && !preference.isFetching ? preference.data : undefined;
   const mode = request?.source_mode ?? (current !== undefined ? (current?.source_mode ?? "isolated") : undefined);
@@ -241,7 +251,7 @@ export function SquadRunApproval({
       current?.source_mode !== saveMode.variables.source_mode);
 
   async function prepare() {
-    if (!request || busy.current || (patch && !mode)) return;
+    if (!request || busy.current || (premise && !goal) || (patch && !mode)) return;
     busy.current = true;
     setPending("preview");
     setConfirmed(false);
@@ -249,7 +259,7 @@ export function SquadRunApproval({
     setFailure(undefined);
     try {
       const draft: SquadRunRequest = patch ? { ...request, output: "patch", source_mode: mode } : request;
-      setPreview(await previewSquadRun(session, draft, workspace, patch ? current?.source_revision : undefined));
+      setPreview(await previewSquadRun(session, draft, workspace, patch ? current?.source_revision : undefined, goal));
       setRequest(draft);
     } catch (error) {
       setFailure({ stage: "preview", error });
@@ -261,7 +271,7 @@ export function SquadRunApproval({
   }
 
   async function authorize() {
-    if (!request || !preview || busy.current || (preview.external && !confirmed)) return;
+    if (!request || !preview || busy.current || (staleGoal && !uncertain) || (preview.external && !confirmed)) return;
     busy.current = true;
     setPending("approve");
     setFailure(undefined);
@@ -287,10 +297,11 @@ export function SquadRunApproval({
     }
   }
 
-  function changeRequest(squad: string, output?: "patch", choice?: SourceMode) {
+  function changeRequest(squad: string, output?: SquadRunRequest["output"], choice?: SourceMode) {
     saveMode.reset();
     const identity = { run_id: crypto.randomUUID(), offer_id: offer, squad_id: squad };
-    const selected: SquadRunRequest = output ? { ...identity, output, source_mode: choice } : identity;
+    const selected: SquadRunRequest =
+      output === "patch" ? { ...identity, output, source_mode: choice } : { ...identity, output };
     setRequest(squad ? selected : undefined);
     setPreview(undefined);
     setConfirmed(false);
@@ -334,18 +345,26 @@ export function SquadRunApproval({
                 ))}
               </select>
             </label>
-            {hasInputs && request && (
+            {(hasInputs || goal || premise) && request && (
               <label>
                 {t("squadRun.output")}
                 <select
-                  value={patch ? "patch" : "text"}
+                  value={request.output ?? "text"}
                   disabled={Boolean(pending) || uncertain || saveMode.isPending}
                   onChange={({ target }) =>
-                    changeRequest(request.squad_id, target.value === "patch" ? "patch" : undefined)
+                    changeRequest(
+                      request.squad_id,
+                      target.value === "patch" || target.value === "scope_premise_v1" ? target.value : undefined,
+                    )
                   }
                 >
                   <option value="text">{t("squadRun.outputs.text")}</option>
-                  <option value="patch">{t("squadRun.outputs.patch")}</option>
+                  {hasInputs && <option value="patch">{t("squadRun.outputs.patch")}</option>}
+                  {(goal || premise) && (
+                    <option disabled={!goal} value="scope_premise_v1">
+                      {t("squadRun.outputs.premise")}
+                    </option>
+                  )}
                 </select>
               </label>
             )}
@@ -367,6 +386,8 @@ export function SquadRunApproval({
               </label>
             )}
           </div>
+          {premise && goal && <p>{t("squadRun.premiseGoal", { goal: goal.wording })}</p>}
+          {staleGoal && <p role="status">{t("squadRun.premiseChanged")}</p>}
           {patch && current && mode && (
             <div className="project-entry-buttons">
               {current.source_mode === mode ? (
@@ -401,7 +422,7 @@ export function SquadRunApproval({
               <button
                 type="button"
                 className="button"
-                disabled={!request || Boolean(pending) || (patch && !mode)}
+                disabled={!request || Boolean(pending) || (premise && !goal) || (patch && !mode)}
                 onClick={() => void prepare()}
               >
                 {t("squadRun.preview")}
@@ -434,7 +455,7 @@ export function SquadRunApproval({
             <button
               type="button"
               className="button primary"
-              disabled={Boolean(pending) || (preview.external && !confirmed)}
+              disabled={Boolean(pending) || Boolean(staleGoal && !uncertain) || (preview.external && !confirmed)}
               onClick={() => void authorize()}
             >
               {t(uncertain ? "squadRun.retryApproval" : "squadRun.approve")}

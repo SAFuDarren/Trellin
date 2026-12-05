@@ -319,3 +319,136 @@ it("keeps the final review accessible in an archived isolated run without a reti
   expect(screen.getByRole("link", { name: "Open reviewed patch task" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Retire isolated directory" })).toBeNull();
 });
+
+it("offers a hypothesis for an eligible goal without files and retires consent when the goal changes", async () => {
+  const client = new QueryClient();
+  const onApproved = vi.fn();
+  const goal = { claim_id: executionTask, frame_sha256: sourceDigest, wording: "Synthetic goal" };
+  const requests: SquadRunRequest[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init: RequestInit) => {
+      if (url === "/api/team-squads") return Response.json({ templates: [], squads: [sampleSquad] });
+      expect(url).toBe("/api/squad-runs/preview");
+      const body: SquadRunRequest = JSON.parse(String(init.body));
+      requests.push(body);
+      const preview = previewFixture(body, true);
+      preview.plan.output = "scope_premise_v1";
+      preview.plan.scope_target = {
+        claim_id: goal.claim_id,
+        frame_sha256: goal.frame_sha256,
+        goal_id: fixtureRunId,
+        contract_sha256: executionDigest,
+      };
+      return Response.json(preview);
+    }),
+  );
+  function form(current?: typeof goal) {
+    return (
+      <QueryClientProvider client={client}>
+        <SquadRunApproval
+          session="fixture"
+          workspace={workspace}
+          offer={researchIssue.id}
+          hasInputs={false}
+          goal={current}
+          onApproved={onApproved}
+        />
+      </QueryClientProvider>
+    );
+  }
+  const view = render(form());
+  fireEvent.change(await screen.findByRole("combobox", { name: "Squad" }), { target: { value: sampleSquad.id } });
+  expect(screen.queryByRole("combobox", { name: "Delivery" })).toBeNull();
+  view.rerender(form(goal));
+  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "scope_premise_v1" } });
+  expect(screen.queryByRole("option", { name: "Patch" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Source directory" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Preview Squad scope" }));
+  const authorize = await screen.findByRole<HTMLButtonElement>("button", { name: "Authorize Squad run" });
+  expect(authorize.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(authorize.disabled).toBe(false);
+  view.rerender(form({ ...goal, frame_sha256: executionDigest }));
+  expect(authorize.disabled).toBe(true);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ output: "scope_premise_v1", offer_id: researchIssue.id });
+  expect(requests[0]).not.toHaveProperty("source_mode");
+  expect(onApproved).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("binds the report review to both final receipts (matching review %s)", async (matching) => {
+  const approvedTarget = {
+    goal_id: fixtureRunId,
+    claim_id: executionTask,
+    contract_sha256: sourceDigest,
+    frame_sha256: executionDigest,
+  };
+  const typed = { ...run, plan: { ...run.plan, output: "scope_premise_v1" as const, scope_target: approvedTarget } };
+  const receipt = (index: number) => {
+    const step = typed.steps.at(index)!;
+    return { task_id: step.task_id, generation: step.generation, delivery_sha256: step.result_sha256! };
+  };
+  const delivery = receipt(-2);
+  const review = receipt(-1);
+  const proposal = {
+    kind: "scope_premise",
+    version: 1,
+    statement: {
+      wording: "Synthetic additional hypothesis.",
+      lean: "True",
+      question: "Allow it?",
+      impact: "The revised goal assumes it.",
+    },
+    target: { ...approvedTarget, node_id: "goal:" + approvedTarget.claim_id },
+    basis: { workspace_id: workspace, run_id: run.id, offer_id: run.offer_id, delivery, accepting_review: review },
+    relation: {
+      kind: "proposed_scope_premise",
+      source: "proposed-hypothesis:" + delivery.delivery_sha256,
+      target: "proposed-revision:fixture",
+    },
+  };
+  const fetch = vi.fn((url: string, init: RequestInit) => {
+    expect(init.method).toBe("GET");
+    if (url === "/api/work-results/scope-premise-preview?run=" + run.id)
+      return Response.json({
+        available: true,
+        run: { id: run.id, offer_id: run.offer_id },
+        delivery,
+        accepting_review: matching ? review : receipt(1),
+        proposal,
+        placement: { status: "candidate", reason: "reviewed_scope_premise" },
+        decision: null,
+        proposal_sha256: "e".repeat(64),
+      });
+    expect(url).toContain(approvedTarget.claim_id + "/graph");
+    return Response.json({
+      claim: {
+        id: approvedTarget.claim_id,
+        title: "Original goal",
+        premise_review: { frame_sha256: approvedTarget.frame_sha256 },
+      },
+      nodes: [],
+      edges: [],
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SquadRunTimeline session="fixture" run={typed} />
+    </QueryClientProvider>,
+  );
+  const button = screen.getByRole("button", { name: "Review hypothesis outcome" });
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  if (matching) {
+    await screen.findByText("Synthetic additional hypothesis.");
+    await screen.findByRole("link", { name: "Original goal" });
+    const reason = screen.getByRole("textbox");
+    fireEvent.change(reason, { target: { value: "A bounded synthetic extension." } });
+    expect((screen.getByRole("button", { name: /revise/i }) as HTMLButtonElement).disabled).toBe(false);
+  } else {
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  }
+});

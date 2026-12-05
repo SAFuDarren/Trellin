@@ -1764,7 +1764,12 @@
     "exportInstruction": "在 macOS 版 Trellin 的此任务中，选择「文件 → 导出已审核补丁…」。",
     "directHint": "关联文件夹只读。补丁通过审阅后，可从对应的工作任务导出。",
     "output": "交付方式",
+    "reviewPremise": "查看假设审阅结果",
+    "premiseAbstained": "Squad 未提出假设，可以在已审阅的交付中查看原因。",
+    "premiseGoal": "Squad 将审阅针对“{{goal}}”的假设建议，由你决定是否修订目标。",
+    "premiseChanged": "目标已发生变化，请在授权运行前核对当前目标。",
     "outputs": {
+      "premise": "为这个目标提出假设",
       "text": "书面答复",
       "isolated": "在隔离目录中生成补丁",
       "direct": "从关联文件夹生成补丁",

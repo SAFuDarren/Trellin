@@ -1764,7 +1764,12 @@
     "exportInstruction": "In Trellin for macOS, choose File → Export Reviewed Patch… from this task.",
     "directHint": "The linked folder is read-only. After review, export the patch from its Work task.",
     "output": "Delivery",
+    "reviewPremise": "Review hypothesis outcome",
+    "premiseAbstained": "The Squad did not propose a hypothesis. The accepted delivery explains why.",
+    "premiseGoal": "The Squad will review a possible hypothesis for “{{goal}}”. You decide whether to revise the goal.",
+    "premiseChanged": "The goal changed. Check the current goal before authorizing this run.",
     "outputs": {
+      "premise": "Propose a hypothesis for this goal",
       "text": "Written response",
       "isolated": "Patch in an isolated directory",
       "direct": "Patch from the linked folder",

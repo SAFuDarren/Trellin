@@ -508,9 +508,21 @@ function validPremiseDecision(receipt: PremiseDecision) {
   );
 }
 
-export function useScopePremise(scope: ResultsScope, selected: DeliveryResult) {
+export type PremiseSelection = DeliveryReceipt &
+  Pick<DeliveryResult, "squad" | "archived_workspace_id"> & {
+    placement?: { reason: string };
+    acceptingReview?: DeliveryReceipt;
+    approvedTarget?: Omit<ScopePremise["target"], "node_id">;
+  };
+
+export function useScopePremise(scope: ResultsScope, selected: PremiseSelection) {
   const squad = selected.squad;
-  const queryKey = [...queryScope(scope), "scope-premise", deliveryKey(selected), squad?.run_id, squad?.offer_id];
+  const receiptKey = [...queryScope(scope), "scope-premise", deliveryKey(selected), squad?.run_id, squad?.offer_id];
+  const queryKey = [
+    ...receiptKey,
+    selected.acceptingReview && deliveryKey(selected.acceptingReview),
+    selected.approvedTarget,
+  ];
   const client = useQueryClient();
   const preview = useQuery({
     queryKey,
@@ -521,7 +533,7 @@ export function useScopePremise(scope: ResultsScope, selected: DeliveryResult) {
       scope.workspace &&
         squad?.outcome === "passed" &&
         ["execute", "rework"].includes(squad.stage) &&
-        selected.placement.reason !== "superseded_by_rework",
+        selected.placement?.reason !== "superseded_by_rework",
     ),
     queryFn: async ({ signal }) => {
       const result = await api<PremisePreview>(
@@ -535,7 +547,8 @@ export function useScopePremise(scope: ResultsScope, selected: DeliveryResult) {
         run?.id !== squad!.run_id ||
         run.offer_id !== squad!.offer_id ||
         (run.archived_workspace_id ?? scope.workspace) !== (selected.archived_workspace_id ?? scope.workspace) ||
-        (delivery && !sameDelivery(selected, delivery))
+        (delivery && !sameDelivery(selected, delivery)) ||
+        (selected.acceptingReview && !sameDelivery(selected.acceptingReview, accepting_review))
       )
         throw exact();
       const item = proposal ?? decision?.basis;
@@ -543,6 +556,11 @@ export function useScopePremise(scope: ResultsScope, selected: DeliveryResult) {
         item &&
         (!sameDelivery(selected, delivery) ||
           !accepting_review ||
+          (selected.approvedTarget &&
+            (item.target.claim_id !== selected.approvedTarget.claim_id ||
+              item.target.goal_id !== selected.approvedTarget.goal_id ||
+              item.target.frame_sha256 !== selected.approvedTarget.frame_sha256 ||
+              item.target.contract_sha256 !== selected.approvedTarget.contract_sha256)) ||
           item.kind !== "scope_premise" ||
           item.version !== 1 ||
           item.basis.run_id !== run.id ||
@@ -590,6 +608,7 @@ export function useScopePremise(scope: ResultsScope, selected: DeliveryResult) {
         !candidate.proposal_sha256 ||
         candidate.decision ||
         !sameDelivery(selected, candidate.delivery) ||
+        (selected.acceptingReview && !sameDelivery(selected.acceptingReview, candidate.accepting_review)) ||
         candidate.run?.id !== squad?.run_id
       )
         throw exact();
@@ -607,7 +626,7 @@ export function useScopePremise(scope: ResultsScope, selected: DeliveryResult) {
       return decision;
     },
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey });
+      void client.invalidateQueries({ queryKey: receiptKey });
     },
   });
   return { preview, mutation };
