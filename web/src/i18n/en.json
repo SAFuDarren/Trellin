@@ -1030,6 +1030,19 @@
     "previewAction": "Preview placement",
     "previewNote": "Read-only preview of the proposed map placement.",
     "verificationUnrecorded": "No formal verification recorded for this delivery",
+    "premise": {
+      "title": "Proposed hypothesis",
+      "original": "Original goal",
+      "reviewSource": "Read the delivery and its independent review",
+      "openOriginal": "Open the original goal",
+      "openRevised": "Open the revised goal",
+      "effect": "Creating a revised goal adds this hypothesis to its assumptions. The original goal keeps its proof record.",
+      "reason": "Reason for your decision",
+      "revise": "Create revised goal",
+      "dismiss": "Dismiss hypothesis",
+      "revised": "You created a revised goal with this hypothesis.",
+      "dismissed": "You dismissed this hypothesis."
+    },
     "placementDecision": {
       "previewNote": "Review the exact delivery, target, and pinned inputs before deciding.",
       "explain": "Attach records a contextual link to this node. Dismiss records a decision to leave the delivery unattached.",
@@ -1063,6 +1076,10 @@
       "dismissed": "Placement dismissed"
     },
     "reasons": {
+      "scope_premise_duplicate": "This hypothesis is already present in the goal or its assumptions.",
+      "scope_premise_unavailable": "This goal does not support premise revision.",
+      "scope_premise_changed": "The proposal has changed. Review the current goal and Work delivery.",
+      "offer_not_bound_to_goal": "This Work refers to another map node. A premise proposal requires a Work offer linked to the goal.",
       "unknown": "Placement basis unavailable.",
       "claim_binding_unavailable": "No recorded attachment for this delivery.",
       "review_of_delivery": "Review of another recorded delivery.",

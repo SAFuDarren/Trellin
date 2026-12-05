@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { useLearningGraph } from "../api/sections";
 import { ApiError } from "../api/client";
 import {
   deliveryKey,
@@ -15,6 +16,8 @@ import {
   useEvidenceResult,
   useEvidenceResults,
   useWorkOffers,
+  useScopePremise,
+  type PremiseChoice,
   type CanvasDelivery,
   type DeliveryPlacementChoice,
   type DeliveryPlacementReceipt,
@@ -29,7 +32,7 @@ import {
 import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
-import { EVIDENCE_RESULTS_PATH, href, parseEvidenceResultId, workbenchHref } from "../shell/route";
+import { EVIDENCE_RESULTS_PATH, href, parseEvidenceResultId, squadRunHref, workbenchHref } from "../shell/route";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
 
@@ -445,6 +448,11 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
           <div className="work-results-links">
             {query.data.taskAvailable && <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>}
           </div>
+          <ScopePremiseReview
+            key={JSON.stringify([scope.session, scope.workspace, selected.squad?.run_id])}
+            {...scope}
+            selected={selected}
+          />
           {canPreview ? (
             <DeliveryPreview {...scope} selected={{ ...selected, placement_decision: recordedDecision }} />
           ) : (
@@ -466,6 +474,101 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
         ]}
       />
     </>
+  );
+}
+
+function ScopePremiseReview({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
+  const { t } = useTranslation();
+  const { preview, mutation } = useScopePremise(scope, selected);
+  const [reason, setReason] = useState("");
+  const current = preview.data;
+  const decision = current?.decision ?? mutation.data;
+  const proposal = decision?.basis ?? current?.proposal;
+  const target = proposal?.target;
+  const graph = useLearningGraph(scope.session, scope.workspace ?? "", target?.claim_id ?? null);
+  const original = target && graph.data?.claim.id === target.claim_id ? graph.data : null;
+  const originalStatement = original?.nodes?.find((node) => node.id === target?.node_id)?.statement;
+  if (preview.isError) return <Fault error={preview.error} fallback="preview" retry={() => void preview.refetch()} />;
+  if (!current || (!proposal && current.placement.reason === "structured_scope_premise_required")) return null;
+  const fresh = Boolean(current.proposal && original && !decision && !preview.isFetching && mutation.isIdle);
+  const review = (choice: PremiseChoice) => {
+    if (fresh && reason.trim()) mutation.mutate({ candidate: current, choice, reason: reason.trim() });
+  };
+  function refresh() {
+    mutation.reset();
+    void preview.refetch();
+  }
+  return (
+    <section className="work-results-subsection" aria-label={t("workResults.premise.title")}>
+      <h5>{t("workResults.premise.title")}</h5>
+      {proposal && target && (
+        <>
+          <p className="work-results-statement">{proposal.statement.wording}</p>
+          <p>
+            {t("workResults.premise.original")}{" "}
+            <a href={workbenchHref({ claimId: target.claim_id, nodeId: target.node_id })}>
+              {original?.claim.title || t("workResults.premise.openOriginal")}
+            </a>
+          </p>
+          {originalStatement && <p>{originalStatement}</p>}
+          {graph.isError && !decision && (
+            <Fault error={graph.error} fallback="detail" retry={() => void graph.refetch()} />
+          )}
+          <p>{proposal.statement.question}</p>
+          <p>{proposal.statement.impact}</p>
+          <a href={squadRunHref(proposal.basis.run_id)}>{t("workResults.premise.reviewSource")}</a>
+          <TechnicalDetails>
+            <pre className="code-block">{proposal.statement.lean}</pre>
+          </TechnicalDetails>
+        </>
+      )}
+      {decision && (
+        <div role="status">
+          <p>{t(decision.decision === "revise" ? "workResults.premise.revised" : "workResults.premise.dismissed")}</p>
+          <p>{decision.reason}</p>
+          {decision.revised_claim_id && (
+            <a href={workbenchHref({ claimId: decision.revised_claim_id })}>{t("workResults.premise.openRevised")}</a>
+          )}
+        </div>
+      )}
+      {!current.proposal && !["revised", "dismissed"].includes(current.placement.status) && (
+        <p>{reasonLabel(t, current.placement.reason)}</p>
+      )}
+      {current.proposal && !decision && !mutation.isError && (
+        <>
+          <p>{t("workResults.premise.effect")}</p>
+          <label className="work-results-picker">
+            {t("workResults.premise.reason")}
+            <textarea
+              maxLength={2000}
+              value={reason}
+              disabled={!fresh}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+          <div className="work-results-placement-actions">
+            <button
+              type="button"
+              className="button primary-button"
+              disabled={!fresh || !reason.trim()}
+              onClick={() => review("revise")}
+            >
+              {t("workResults.premise.revise")}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={!fresh || !reason.trim()}
+              onClick={() => review("reject")}
+            >
+              {t("workResults.premise.dismiss")}
+            </button>
+          </div>
+        </>
+      )}
+      {mutation.isPending && <p role="status">{t("workResults.placementDecision.recording")}</p>}
+      {mutation.isError && <Fault error={mutation.error} fallback="decisionUnknown" retry={refresh} />}
+    </section>
   );
 }
 
