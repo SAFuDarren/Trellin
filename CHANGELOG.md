@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.232
+
+- Update the workbench development dependency `@types/node` to 26.6.11.
+
 ## 1.0.231
 
 - Local Squad patch runs can bind an approved source folder directly or stage their exact deliveries in a run-specific Git worktree or selected-file copy. Resumed review checks the recorded directory and delivery before dispatch.
