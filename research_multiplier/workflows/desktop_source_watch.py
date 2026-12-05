@@ -62,6 +62,12 @@ class SourceObserver:
         """Read only the offer's selected files in their registered source."""
         return self._library.capture_source_inputs(self._project, pins, byte_budget)
 
+    def describe_run_directory(self, mode, revision, files):
+        return self._library.describe_run_directory(self._project, mode, revision, files)
+
+    def use_run_directory(self, run, directory, files, previous, **output):
+        return self._library.use_run_directory(self._project, run, directory, files, previous, **output)
+
     def check_pinned_source(self, expected_revision, files):
         return self._library.check_pinned_source(self._project, expected_revision, files)
 

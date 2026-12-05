@@ -116,7 +116,7 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.agent_work = workbench_agent_work.AgentWork(self.connections, self.team_agents)
         self.squad_runs = workbench_squad_runs.SquadRuns(
             self.team_squads, self.agent_work, self._offer_source_inputs, self._capture_source_inputs,
-            self._check_reviewed_source,
+            self._check_reviewed_source, self._describe_run_directory, self._use_run_directory,
         )
         self._squad_wakeup = threading.Event()
         self._agent_work_lock = threading.Lock()
@@ -194,6 +194,22 @@ class WorkbenchServer(ThreadingHTTPServer):
             return self.source_observer.capture_inputs(pins, byte_budget)
         except LibraryError:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
+
+    def _describe_run_directory(self, mode, revision, files):
+        if self.source_observer is None:
+            raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable")
+        try:
+            return self.source_observer.describe_run_directory(mode, revision, files)
+        except (OSError, ValueError):
+            raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
+
+    def _use_run_directory(self, run, directory, files, previous, **output):
+        if self.source_observer is None:
+            raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable")
+        try:
+            return self.source_observer.use_run_directory(run, directory, files, previous, **output)
+        except (OSError, ValueError):
+            raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_changed") from None
 
     def _check_reviewed_source(self, revision, files):
         try:
