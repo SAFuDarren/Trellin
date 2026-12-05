@@ -815,7 +815,7 @@ export function AgentWorkDetail({ session, id, tasks }: { session: string; id: s
           <TaskAssignments session={session} task={task} />
         ) : (
           <>
-            <dt>{t(task.mode === "review" ? "teamSquads.roles.reviewer" : "teamSquads.roles.executor")}</dt>
+            <dt>{t("agentWork.agent")}</dt>
             <dd>{task.agent_name}</dd>
           </>
         )}
