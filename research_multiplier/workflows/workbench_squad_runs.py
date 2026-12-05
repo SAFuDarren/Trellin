@@ -21,6 +21,7 @@ from .agent_work_handoffs import publish_delivery
 from .agent_work_runner import build_delivery, build_source_patch, validate_source_patch_base
 from .desktop_source import MAX_FILE_CHECKS
 from .intake import MAX_MODEL_NOTES_BYTES
+from .source_run_directory import delivery_file_versions
 from .workbench_agents import AgentProfileError
 from .workbench_squads import SquadError, require_template_capabilities
 
@@ -142,13 +143,17 @@ def reconcile(store, document):
 def _request(document, *, approve=False):
     keys = {"run_id", "squad_id", "offer_id"}
     required = keys | ({"token", "confirm_external"} if approve else set())
-    if not isinstance(document, dict) or document.keys() - {"output"} != required:
+    if not isinstance(document, dict) or document.keys() - {"output", "source_mode"} != required:
         raise work.AgentWorkError("invalid")
     request = {key: work._uuid(document[key]) for key in keys}
     if "output" in document:
         if document["output"] != "patch":
             raise work.AgentWorkError("invalid")
         request["output"] = "patch"
+    if "source_mode" in document:
+        if document.get("output") != "patch" or document["source_mode"] not in ("direct", "isolated"):
+            raise work.AgentWorkError("invalid")
+        request["source_mode"] = document["source_mode"]
     return request
 
 
@@ -367,12 +372,15 @@ def reviewed_patch_bytes(store, identifier):
 
 
 class SquadRuns:
-    def __init__(self, squads, agents, verified_inputs, capture_inputs=None, check_source=None):
+    def __init__(self, squads, agents, verified_inputs, capture_inputs=None, check_source=None,
+                 describe_directory=None, use_directory=None):
         self.squads = squads
         self.agents = agents
         self.verified_inputs = verified_inputs
         self.capture_inputs = capture_inputs
         self.check_source = check_source
+        self.describe_directory = describe_directory
+        self.use_directory = use_directory
 
     def _capture(self, store, request, pins):
         if self.capture_inputs is None:
@@ -447,6 +455,17 @@ class SquadRuns:
             plan["source_snapshot"] = snapshot
             if patch:
                 plan["output"] = "patch"
+            if "source_mode" in request:
+                if self.describe_directory is None or self.use_directory is None:
+                    raise work.AgentWorkError("capabilityUnavailable")
+                if approved_plan is None:
+                    directory = self.describe_directory(request["source_mode"], envelope["source_revision"],
+                                                        envelope["source_files"])
+                else:
+                    directory = approved_plan.get("source_directory")
+                    if not isinstance(directory, dict) or directory.get("version") != 1:
+                        raise work.AgentWorkError("protocolUnavailable")
+                plan["source_directory"] = directory
             plan["id"] = fingerprint(plan)
         elif "input-content.read" in direction["required_capabilities"]:
             raise work.AgentWorkError("capabilityUnavailable")
@@ -487,6 +506,7 @@ class SquadRuns:
             if (existing["plan"]["squad"]["id"] != request["squad_id"]
                     or existing["plan"]["offer"]["id"] != request["offer_id"]
                     or existing["plan"].get("output") != request.get("output")
+                    or existing["plan"].get("source_directory", {}).get("mode") != request.get("source_mode")
                     or any(s["external"] for s in existing["scopes"].values()) is not document["confirm_external"]):
                 raise work.AgentWorkError("stale")
             return {"run": _present(existing)}
@@ -526,6 +546,8 @@ class SquadRuns:
         request = {"run_id": run["id"], "squad_id": plan["squad"]["id"], "offer_id": plan["offer"]["id"]}
         if "output" in plan:
             request["output"] = plan["output"]
+        if "source_directory" in plan:
+            request["source_mode"] = plan["source_directory"]["mode"]
         current, scopes, direction, instructions, _ = self._resolve(
             store, request, approved_plan=plan, frozen=run["stage"] != "execute",
         )
@@ -586,6 +608,15 @@ class SquadRuns:
         result = verdict = error_code = None
         usage = _usage({})
         files = None
+        directory = run["plan"].get("source_directory")
+        previous = None
+        versions = None
+        if directory is not None:
+            prior = next((item for item in reversed(payload["user"]["deliveries"])
+                          if item["stage"] in ("execute", "rework")), None)
+            if prior is not None:
+                previous = prior["receipt_sha256"]
+                versions = prior["delivery"].get("directory_files_sha256")
 
         def mark_sent(reservation_store, reservation):
             nonlocal submitted
@@ -605,6 +636,8 @@ class SquadRuns:
                     if not _local_source_route(config):
                         raise work.AgentWorkError("stale")
                     files = _approved_snapshot(run)["source_files"]
+                    if directory is not None:
+                        files = self.use_directory(run["id"], directory, files, previous, expected_versions=versions)
                     outgoing = {**outgoing, "source_files": _source_text(files)}
                 remaining = min(scope["limits"]["wall_seconds"],
                                 datetime.fromisoformat(task["attempt"]["expires_at"]).timestamp() - time() - 5)
@@ -616,10 +649,20 @@ class SquadRuns:
             usage = _usage(response.metadata)
             if run["plan"].get("output") == "patch" and stage in ("execute", "rework"):
                 delivery = build_source_patch(files, response.output)
+                if directory is not None and directory["mode"] == "isolated":
+                    delivery["directory_files_sha256"] = fingerprint(delivery_file_versions(files, response.output["changes"]))
             else:
                 delivery, verdict = _delivery(scope["mode"], response.output)
             artifacts = work._artifacts()
             result = publish_delivery(artifacts, work._attempt(task), artifacts.put(delivery))["sha256"]
+            if directory is not None and directory["mode"] == "isolated" and stage in ("execute", "rework"):
+                try:
+                    self.use_directory(run["id"], directory, files, previous, expected_versions=versions,
+                                       result=result, changes=response.output["changes"])
+                except issues.ResearchIssuePreviewError:
+                    # Preserve the versioned executor delivery even on a concurrent local
+                    # edit. Review checks the on-disk receipt before its provider can run.
+                    pass
         except _AUTH_ERRORS as error:
             error_code = getattr(error, "code", str(error))
         except ModelFailure as error:

@@ -24,7 +24,7 @@ def _git_directory(path, *, create=False):
     except FileNotFoundError:
         if not create:
             return False
-        path.mkdir(mode=0o700)
+        path.mkdir(mode=0o700, exist_ok=True)
         observed = path.lstat()
     if not stat.S_ISDIR(observed.st_mode) or path.resolve() != path:
         raise LibraryError("worktree-unsafe-path")
@@ -209,12 +209,14 @@ def _state(git, root, checkout, base, expected_identity=None):
     return "changed" if changes else "clean"
 
 
-def manage(anchor, project_id, binding, action, identifier, expected_revision, label=None):
+def manage(anchor, project_id, binding, action, identifier, expected_revision, label=None, *, pinned_base=None):
     """Create, inspect or retire one checkout under the caller's library lease."""
     if action not in ("create", "inspect", "remove"):
         raise LibraryError("storage-invalid")
     if label is not None and action != "create":
         raise LibraryError("storage-invalid")
+    if pinned_base is not None:
+        validate_code_revision(pinned_base)
     name = _label(label) if label is not None else None
     identifier, project_id = uuid_text(identifier), uuid_text(project_id)
     if uuid_text(expected_revision) != binding["source_revision"]:
@@ -226,7 +228,8 @@ def manage(anchor, project_id, binding, action, identifier, expected_revision, l
     record = _read_record(manifest) if existing_namespace else None
     if record is None and action != "create":
         raise LibraryError("worktree-missing")
-    if record is not None and record["source_revision"] != expected_revision:
+    if record is not None and (record["source_revision"] != expected_revision
+                               or (pinned_base is not None and record["base"] != pinned_base)):
         raise LibraryError("storage-stale")
     if record is not None and record["state"] == "removed":
         if action == "create":
@@ -245,7 +248,7 @@ def manage(anchor, project_id, binding, action, identifier, expected_revision, l
     git = _Git()
     git.check_repository(root)
     if record is None:
-        base = git.resolve_head(root)
+        base = pinned_base or git.resolve_head(root)
         if _state(git, root, checkout, base) != "absent":
             raise LibraryError("worktree-needs-recovery")
         check_source()

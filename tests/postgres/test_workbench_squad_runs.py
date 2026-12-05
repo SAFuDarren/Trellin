@@ -1470,3 +1470,61 @@ def test_unselected_reference_cannot_be_published_as_a_patch(linked_source_proje
             _request(server, "GET", _patch_download_path(document["run_id"]), status=404)
     assert [task["stage"] for task, _ in requests] == ["execute"]
     assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["worktree", "copy", "folder"])
+def test_per_run_directory_survives_review_restart_and_matches_final_receipt(
+    linked_source_project, monkeypatch, kind,
+):
+    workspace, library, source, pin = linked_source_project
+    mode = "direct" if kind == "folder" else "isolated"
+    if kind == "worktree":
+        for command in (["init"], ["add", "--all"], ["commit", "-m", "Synthetic base"]):
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
+                            "-c", "commit.gpgsign=false", *command], cwd=source.parent,
+                           env=isolated_git_environment(), check=True, capture_output=True, timeout=10)
+    first, second = "Synthetic first version\n", "Synthetic accepted version\n"
+    deliveries = {stage: {"summary": "Synthetic " + stage,
+                          "changes": [{"reference_id": pin["reference_id"], "content": text}]}
+                  for stage, text in (("execute", first), ("rework", second))}
+    with recorded_local_ollama(monkeypatch, deliveries=deliveries) as requests:
+        with linked_workbench(linked_source_project, pause=lambda: bool(requests)) as server:
+            connect_local_agents(server)
+            request = {**propose_run(server, inputs=[pin], capabilities=("work.read", "input-content.read")),
+                       "output": "patch", "source_mode": mode}
+            preview = _request(server, "POST", _ROUTE + "/preview", body=request)
+            assert preview["plan"]["source_directory"]["kind"] == kind
+            home = library.anchor / "SquadDirectories"
+            assert not home.exists()
+            confirm = {**request, "token": preview["token"], "confirm_external": False}
+            switched = {**confirm, "source_mode": "direct" if mode == "isolated" else "isolated"}
+            _request(server, "POST", _ROUTE + "/approve", body=switched, status=409)
+            _request(server, "POST", _ROUTE + "/approve", body=confirm)
+            run = wait_run(server, request["run_id"], lambda row: row["stage"] in ("review", "report"))
+            assert run["stage"] == "review" and run["state"] == "ready", run["outcome"]
+            if mode == "isolated":
+                checkout, = home.rglob("checkout")
+                assert (checkout / source.name).read_bytes() == first.encode()
+                if kind == "copy":
+                    assert list(checkout.iterdir()) == [checkout / source.name]
+            else:
+                assert not home.exists()
+            assert source.read_bytes() == _ORIGINAL.encode()
+        with linked_workbench(linked_source_project) as server:
+            run = wait_run(server, request["run_id"], lambda row: row["stage"] == "report")
+            assert run["outcome"] == "passed"
+            _request(server, "POST", _ROUTE + "/approve", body=switched, status=409)
+            reviewed = _request(server, "GET", _ROUTE + "/reviewed-patch?run=" + request["run_id"])
+            if mode == "isolated":
+                assert (checkout / source.name).read_bytes() == second.encode()
+                manifest = json.loads((checkout.parent / "delivery.json").read_text())
+                assert manifest["receipt"] == reviewed["delivery_receipt_sha256"] == run["steps"][-2]["result_sha256"]
+            else:
+                assert not home.exists()
+            expected = reviewed["patch"]["body"].encode()
+            assert second.encode() in expected and expected == _assert_patch_download(server, reviewed)
+            assert [body["stage"] for body, _ in requests] == ["execute", "review", "rework", "review-rework"]
+            assert all(body["source_files"] == [{**pin, "text": _ORIGINAL}] for body, _ in requests)
+            assert all(_UNSELECTED not in json.dumps(body) and str(source.parent) not in json.dumps(body)
+                       for body, _ in requests)
+            assert source.read_bytes() == _ORIGINAL.encode()
