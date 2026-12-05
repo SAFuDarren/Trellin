@@ -165,11 +165,11 @@ def _after_results_cursor(item, cursor_ts, cursor_id):
     return item_ts < target_ts or (item_ts == target_ts and item_id > cursor_id)
 
 
-def _results_page(items, counts, limit, scope, *, available=True):
+def _results_page(items, counts, limit, scope, *, available=True, kind="results"):
     has_more = len(items) > limit
     page_items = items[:limit]
     next_cursor = (
-        _encode_cursor("results", scope, page_items[-1]["delivered_at"], page_items[-1]["task_id"])
+        _encode_cursor(kind, scope, page_items[-1]["delivered_at"], page_items[-1]["task_id"])
         if has_more else None
     )
     return {
@@ -178,7 +178,7 @@ def _results_page(items, counts, limit, scope, *, available=True):
     }
 
 
-def _stored_results_page(store, limit, scope, cursor_ts, cursor_id, *, linked):
+def _stored_results_page(store, limit, scope, cursor_ts, cursor_id, *, linked, kind="results"):
     query = (
         "SELECT rm.read_work_result_linked_page(%s, %s, %s) AS result" if linked
         else "SELECT rm.read_work_result_page(%s, %s, %s) AS result"
@@ -201,7 +201,7 @@ def _stored_results_page(store, limit, scope, cursor_ts, cursor_id, *, linked):
                     "delivery_sha256": previous["attempt"]["result_sha256"],
                 }
         items.append(item)
-    return _results_page(items, page["counts"], limit, scope)
+    return _results_page(items, page["counts"], limit, scope, kind=kind)
 
 
 def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
@@ -246,6 +246,59 @@ def _recorded_task_placement(store, task_id):
     return workbench_agent_work._query(
         store, "human", "SELECT rm.read_work_result_task_placement(%s) AS result", task_id,
     ) or {}
+
+
+_CANVAS_DECISIONS = """
+    WITH signed AS MATERIALIZED (
+        SELECT id, rm.read_work_result_placement(id, false)->'decision' AS decision
+        FROM unnest(%s::uuid[]) selected(id)
+    )
+    SELECT signed.id::text AS run_id, signed.decision->>'recorded_at' AS recorded_at,
+           signed.decision #> '{basis,accepting_review}' AS accepting_review,
+           signed.decision #> '{basis,proposal,basis,proof_note}' AS proof_note,
+           signed.decision #> '{basis,inputs}' AS inputs,
+           CASE WHEN claim.status IN ('archived', 'superseded') THEN claim.status::text
+                ELSE effective.status::text END AS target_claim_status
+    FROM signed
+    LEFT JOIN rm.claims claim ON claim.id = (signed.decision->>'claim_id')::uuid
+        AND claim.contract_sha256 = signed.decision #>> '{basis,proposal,target,contract_sha256}'
+    LEFT JOIN rm.claim_foundation_status effective ON effective.id = claim.id
+"""
+
+
+def canvas_work_results(store, limit, cursor, current_observations):
+    """Page the recorded Work dispositions with their exact contextual map references."""
+    kind, scope = "canvas_work_results", _workspace_scope(store)
+    limit = parse_page_limit(limit)
+    after_time, after_id = _decode_cursor(cursor, kind, scope) if cursor is not None else (None, None)
+    installed, = store.query("human", """
+        SELECT to_regprocedure('rm.read_work_result_linked_page(timestamptz,uuid,integer)') IS NOT NULL AS linked
+    """)
+    if not installed["linked"]:
+        return _results_page([], {}, limit, scope, available=False, kind=kind)
+    if after_time is not None and after_time.tzinfo is None:
+        after_time = after_time.replace(tzinfo=timezone.utc)
+    page = _stored_results_page(store, limit, scope, after_time, after_id, linked=True, kind=kind)
+    run_ids = [UUID(item["placement_decision"]["run_id"]) for item in page["items"] if "placement_decision" in item]
+    metadata = {row["run_id"]: row for row in store.query("human", _CANVAS_DECISIONS, run_ids)} if run_ids else {}
+    files = None
+    for item in page["items"]:
+        # A researcher can sign a contextual attachment without adopting the research claim.
+        item.update(formal_verification="not_recorded", adoption="not_recorded", source_fidelity="not_recorded")
+        if not (decision := item.get("placement_decision")):
+            continue
+        detail = metadata[decision["run_id"]]
+        decision.update(detail)
+        pins = detail["inputs"]
+        if not pins:
+            item["source_fidelity"] = "not_pinned"
+        elif item.get("archived_workspace_id"):
+            item["source_fidelity"] = "historical"
+        else:
+            if files is None:
+                files = workbench_research_issues._observed_files(store.workspace_id, current_observations())
+            item["source_fidelity"] = workbench_research_issues._inputs_status(pins, store.workspace_id, files)
+    return page
 
 
 def result_detail(store, task_id):

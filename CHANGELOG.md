@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.231
+
+- Local Squad patch runs can bind an approved source folder directly or stage their exact deliveries in a run-specific Git worktree or selected-file copy. Resumed review checks the recorded directory and delivery before dispatch.
+
+## 1.0.230
+
+- The private project-map query now pages Work results with their recorded placements, exact delivery and review references, and current source-pin and claim status.
+
+## 1.0.229
+
+- Reuse an on-demand local PostgreSQL test instance with isolated regression data.
+
 ## 1.0.228
 
 - Manage separate Git worktrees for linked project folders from Trellin’s File menu, with safe cleanup.
