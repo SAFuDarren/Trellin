@@ -223,7 +223,7 @@ Several people and coding agents may work on the repository at once. The rules b
   ```
 - Keep one active issue per worker. Use the claim command's `--human` for physical work and `--fit-exception` for an explicit owner exception with its evidence. Retry the same claim or release after an interrupted label update. Only the recorded claim decides ownership.
 - Use `python scripts/tasks.py board` in an upstream checkout for holders, branches and linked PRs. Claims older than 48 hours need a progress review. The owner records releases and resolves conflicting requests.
-- Link the issue in the PR using `Closes #N` when complete and `Refs #N` for partial work. Task link verifies the PR author, source repository and branch against the owner-confirmed fork claim. A trivial PR without a task uses the owner-assigned `no-issue` label.
+- Use the [issue closing rules](#closing-issues) for PR links. Task link verifies the PR author, source repository and branch against the owner-confirmed fork claim. A trivial PR without a task uses the owner-assigned `no-issue` label.
 - Keep the claim through review. For a handoff, post the tested SHA, evidence, remaining work and next verification command before `tasks.py release`. Record scope or model changes before continuing.
 
 **Isolation**
@@ -247,7 +247,8 @@ Several people and coding agents may work on the repository at once. The rules b
 
 - Add one release note file at `changes/<issue>.md` (with optional YAML front matter `bump: minor` or `bump: major` for an approved release increment), leave `[project].version`, `PACKAGE_VERSION`, and `CHANGELOG.md` untouched, and push the task branch. Submit from the clean branch with `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`. A fork supplies `--head-repo CONTRIBUTOR/FORK`.
 - The command checks current main, the pushed head, the `changes/<issue>.md` release note, and the linked claim. If the create response is uncertain, rerun the same command to read back the existing PR. Parallel PRs opened from the same main write separate `changes/<issue>.md` files and never conflict on version markers or `CHANGELOG.md`.
-- Deliver one independently usable or verifiable outcome per PR. Group its implementation, tests and affected documentation. Use a milestone or linked tracking issue for work with several independently acceptable outcomes.
+- Define the complete outcome by the claimed issue's acceptance criteria. Keep related steps on the task branch until the outcome works through its normal entry. Use focused checks during implementation. Before opening the review PR, exercise the completed outcome and include its implementation, tests and affected documentation together. When a larger issue has several outcomes that deliver independent value, give each its own acceptance criteria and linked task.
+- Exercise full signed Mac first-use and upgrade flows for a usable release candidate and for issues that affect those paths. For routine changes, verify the affected behavior through the relevant test lane.
 - Squash-merge with a Conventional Commit title.
 - Issues found outside the task become new issues, not extra changes in the branch.
 
@@ -351,8 +352,8 @@ Apply `status:in-review` when a reviewable PR is open. Keep the claim while you 
 
 The original issue holds the acceptance criteria. The owner reviews evidence for those criteria before approving completion.
 
-- **Complete delivery.** In the final PR, use `Closes #N` when the owner can verify all criteria from this PR and any linked earlier PRs. GitHub closes the issue on merge. If no final PR remains, close the issue with the evidence for each criterion.
-- **Partial delivery.** Use `Refs #N`. Keep the completed evidence and the remaining acceptance step on the original issue. Split a distinct outcome into a linked task when it can be accepted independently.
+- **Complete delivery.** Open the review PR once its claimed outcome works and start its body with `Closes #N`. The owner verifies all criteria from this PR and any linked earlier PRs before merging. GitHub closes the issue on merge. If no final PR remains, close the issue with the evidence for each criterion.
+- **Partial delivery.** When a completed, independently valuable outcome needs to land before its issue can close, start the PR body with `Refs #N` and pass `--partial-reason` to `submit_pr.py` with what works and why it needs to land separately. Keep the evidence and remaining acceptance on the original issue. Relate other issues using `Related to #N`.
 - **Merge and recovery.** The [owner merge command](#owner-merge-preflight) records the verified merge, finishes the matching claim and reconciles task labels. If it reports that closeout is pending, rerun the same command with the same reviewed head. It resumes closeout of the recorded merge. Use `tasks.py release` for a handoff or abandonment.
 - **Not planned.** Close an issue that will not be done as "not planned", with the reason.
 - **Reopen** an issue when a regression shows it was not done, and link the regression.

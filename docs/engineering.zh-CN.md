@@ -226,7 +226,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
   ```
 - 同一执行者一次领一个任务。实操使用 `--human`，所有者批准的例外用 `--fit-exception` 记录证据。更新标签中断时重跑同一条认领或释放命令。归属以有效认领记录为准。
 - 在上游检出运行 `python scripts/tasks.py board`，核对持有者、分支和关联 PR。认领超过 48 小时后检查进展。所有者记录释放并处理认领冲突。
-- PR 用 `Closes #N` 关联已满足全部验收的 issue，部分实现用 `Refs #N`。Task link 核对 PR 作者、来源仓库和分支是否与所有者确认的 fork 认领一致。没有对应任务的小改动由所有者添加 `no-issue` 标签。
+- PR 按[关闭 issue 的规则](#关闭-issue)关联任务。Task link 核对 PR 作者、来源仓库和分支是否与所有者确认的 fork 认领一致。没有对应任务的小改动由所有者添加 `no-issue` 标签。
 - 保留认领直到评审结束。交接时先在 issue 留下已测试的提交号、证据、剩余项和下一条验证命令，再运行 `tasks.py release`。范围或模型改变后重新确认。
 
 **隔离**
@@ -250,7 +250,8 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 - 在任务分支新增一条变更说明文件 `changes/<issue>.md`（经批准递增次版本或主版本时在 front matter 中写 `bump: minor` 或 `bump: major`），保持 `[project].version`、`PACKAGE_VERSION` 和 `CHANGELOG.md` 不变并推送分支。从干净的任务分支运行 `python scripts/submit_pr.py --repo OWNER/REPO --title TITLE --body-file PR.md`。使用 fork 时补 `--head-repo CONTRIBUTOR/FORK`。
 - 命令核对当前 main、已推送提交、`changes/<issue>.md` 变更文件和关联认领。创建请求结果不明时，重跑同一条命令可读回已有 PR。基于同一 `main` 并行开启的多个 PR 各自写独立的 `changes/<issue>.md`，不会在版本标记或 `CHANGELOG.md` 上冲突。
-- 每个 PR 交付一个可独立使用或验收的结果，包含对应的实现、测试和受影响的文档。多个可独立验收的结果用里程碑或关联的跟踪 issue 管理。
+- 以认领 issue 的验收标准确定完整的交付结果。相关步骤在同一任务分支上实现，开发期间做针对性检查。通过正常入口跑通完整结果后再提评审 PR，一并提交实现、测试和受影响的文档。大 issue 只有在各个结果能独立产生价值时，才按各自的验收标准拆成关联任务。
+- 在可试用的发布候选上跑签名 Mac 包的完整首用和升级验收。影响这些流程的任务按自身验收要求验证，常规改动通过对应测试层验证受影响的行为。
 - 用 squash 合并，标题采用 Conventional Commits 格式。
 - 在任务范围之外发现的问题，另开 issue，不要顺手改在当前分支里。
 
@@ -354,8 +355,8 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 原 issue 保存验收标准。所有者核对各条标准的证据后确认完成。
 
-- **完整交付。** 当当前 PR 和关联的早期 PR 已满足全部验收标准时，在最后一个 PR 写 `Closes #N`。GitHub 在合并时关闭 issue。没有最后一个 PR 的情况，附上逐条验收证据后结案。
-- **部分交付。** 使用 `Refs #N`，把已交付证据和下一项验收写回原 issue。能独立验收的剩余结果拆成关联任务。
+- **完整交付。** 认领的功能跑通后提评审 PR，正文第一行写 `Closes #N`。所有者在合并前核对该 PR 和关联的早期 PR 是否满足全部验收标准。GitHub 在合并时关闭 issue。没有最后一个 PR 的情况，附上逐条验收证据后结案。
+- **部分交付。** 已完成且可独立产生价值的结果确实需要提前合入时，在 PR 正文第一行写 `Refs #N`，用 `submit_pr.py` 的 `--partial-reason` 说明已完成什么、为什么需要单独合入。把证据和剩余验收写回原 issue。仅作背景引用的 issue 使用 `Related to #N`。
 - **合并与恢复。** [所有者的合并命令](#所有者合并前检查)记录已验证的合并、完成对应认领并同步任务标签。若提示结案待处理，用同一个已评审提交重跑原命令，继续收尾已记录的合并。交接或放弃任务时使用 `tasks.py release`。
 - **不再做。** 决定不做的 issue，以 "not planned" 关闭，并写明原因。
 - **重新打开。** 如果出现回归，说明其实没有完成，就重新打开 issue，并链接到回归问题。
