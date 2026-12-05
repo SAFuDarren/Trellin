@@ -137,3 +137,111 @@ def test_interrupted_copy_resumes_before_directory_publication(tmp_path, monkeyp
     assert runs.use(*args, None) == files
     checkout, = anchor.rglob("checkout")
     assert (checkout / files[0]["path"]).read_bytes() == b"Original\r\n"
+
+
+def _delivered(tmp_path, git):
+    anchor, project, run, binding, files = _fixture(tmp_path, git)
+    directory = runs.describe(binding, "isolated", binding["source_revision"], files)
+    args = anchor, project, run, binding, directory, files
+    changes = [{"reference_id": files[0]["reference_id"], "content": "Accepted"}]
+    runs.use(*args, None, result="a" * 64, changes=changes)
+    checkout, = anchor.rglob("checkout")
+    return (*args, "a" * 64, fingerprint(runs.delivery_file_versions(files, changes)), "b" * 64), checkout
+
+
+@pytest.mark.parametrize("git", [False, True])
+def test_retirement_preserves_concurrent_writes_and_recovers_after_publication(tmp_path, monkeypatch, git):
+    args, checkout = _delivered(tmp_path, git)
+    target = checkout / args[5][0]["path"]
+    directory_identity = source_identity(checkout)
+    assert runs.retire(*args, confirm=False) == "ready" and target.is_file()
+    publish = runs.publish_metadata
+
+    def interrupt(path, doc):
+        if doc.get("retirement", {}).get("state") == "retired":
+            raise OSError("interrupted after move")
+        publish(path, doc)
+
+    with target.open("ab") as writer, monkeypatch.context() as patch:
+        patch.setattr(runs, "publish_metadata", interrupt)
+        with pytest.raises(OSError, match="interrupted after move"):
+            runs.retire(*args, confirm=True)
+        writer.write(b" concurrent change")
+    assert not checkout.exists()
+    preserved = checkout.with_name("retired-checkout")
+    assert source_identity(preserved) == directory_identity
+    assert (preserved / args[5][0]["path"]).read_bytes() == b"Accepted concurrent change"
+    if git:
+        registration = _git(args[3]["source_root"], "worktree", "list", "--porcelain").stdout
+        assert os.fsencode(preserved) in registration and os.fsencode(checkout) not in registration
+    assert runs.retire(*args, confirm=True) == runs.retire(*args, confirm=True) == "retired_preserved"
+    with pytest.raises(LibraryError, match="storage-stale"):
+        runs.use(*args[:6], None)
+    assert (args[3]["source_root"] / args[5][0]["path"]).read_bytes() == b"Original\r\n"
+
+
+@pytest.mark.parametrize("git", [False, True])
+@pytest.mark.parametrize("conflict", ["edited", "foreign", "directory", "destination", "receipt", "binding"])
+def test_retirement_leaves_foreign_data_and_wrong_receipts_in_place(tmp_path, git, conflict):
+    args, checkout = _delivered(tmp_path, git)
+    target = checkout / args[5][0]["path"]
+    if conflict == "edited":
+        target.write_text("Foreign")
+    elif conflict == "foreign":
+        (checkout / "foreign.txt").write_text("Foreign")
+        if git:
+            (args[3]["source_root"] / ".git" / "info" / "exclude").write_text("foreign.txt\n")
+    elif conflict == "directory":
+        (checkout / "empty").mkdir()
+    elif conflict == "destination":
+        checkout.with_name("retired-checkout").mkdir()
+    elif conflict == "receipt":
+        args = (*args[:6], "c" * 64, *args[7:])
+    else:
+        args = (*args[:3], {**args[3], "source_revision": str(uuid4())}, *args[4:])
+    with pytest.raises(LibraryError):
+        runs.retire(*args, confirm=True)
+    assert target.is_file()
+    if conflict == "edited":
+        assert target.read_text() == "Foreign"
+    elif conflict == "foreign":
+        assert (checkout / "foreign.txt").read_text() == "Foreign"
+    assert "retirement" not in runs.read_metadata(checkout.parent / "delivery.json")
+
+
+def test_recovers_git_move_interrupted_before_backlink(tmp_path, monkeypatch):
+    args, checkout = _delivered(tmp_path, True)
+    run_git = runs.worktree._Git.run
+
+    def stop_after_rename(self, root, *command, **options):
+        if command[:2] == ("worktree", "move"):
+            runs._preserve_copy(checkout, checkout.with_name("retired-checkout"))
+            raise OSError("after native rename")
+        return run_git(self, root, *command, **options)
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(runs.worktree._Git, "run", stop_after_rename)
+        with pytest.raises(OSError, match="after native rename"):
+            runs.retire(*args, confirm=True)
+    assert runs.retire(*args, confirm=False) == "retiring" and not checkout.exists()
+    assert runs.retire(*args, confirm=True) == "retired_preserved"
+    assert (checkout.with_name("retired-checkout") / args[5][0]["path"]).read_bytes() == b"Accepted"
+
+
+@pytest.mark.parametrize("git", [False, True])
+def test_destination_claimed_during_retirement_stays_with_its_owner(tmp_path, monkeypatch, git):
+    args, checkout = _delivered(tmp_path, git)
+    destination = checkout.with_name("retired-checkout")
+    publish = runs.publish_metadata
+
+    def claim_destination(path, doc):
+        publish(path, doc)
+        if doc.get("retirement", {}).get("state") == "retiring":
+            destination.mkdir()
+            (destination / "foreign").write_text("Other work")
+
+    monkeypatch.setattr(runs, "publish_metadata", claim_destination)
+    with pytest.raises(LibraryError):
+        runs.retire(*args, confirm=True)
+    assert (checkout / args[5][0]["path"]).read_bytes() == b"Accepted"
+    assert list(destination.iterdir()) == [destination / "foreign"]

@@ -137,6 +137,9 @@ def _get_system_or_team(handler, route):
     if path == "/api/model-connections/native":
         _no_query(route, "connection.invalid")
         return {"providers": handler.server.connections.native()}
+    if path == SQUAD_RUNS_ROUTE + "/source-mode":
+        _no_query(route)
+        return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
     if path == SQUAD_RUNS_ROUTE + "/source-snapshot":
         return handler.server.read(workbench_squad_runs.read_source_snapshot, *uuid_parameters(route.query, "run"))
     if path == SQUAD_RUNS_ROUTE + "/reviewed-patch":
@@ -405,6 +408,11 @@ def _post_team_or_system(handler):
         if type(fetch_mathlib) is not bool:
             raise BadRequest("lean_setup.invalid")
         return handler.server.prepare_lean_setup(fetch_mathlib=fetch_mathlib)
+    if path == SQUAD_RUNS_ROUTE + "/source-mode":
+        return handler.server.write(workbench_squad_runs.project_source_mode, handler.server.source_observer,
+                                    handler._body(1024))
+    if path in (SQUAD_RUNS_ROUTE + "/retire-directory/preview", SQUAD_RUNS_ROUTE + "/retire-directory"):
+        return handler.server.retire_run_directory(handler._body(1024), confirm=path.endswith("/retire-directory"))
     if path == SQUAD_RUNS_ROUTE + "/preview":
         return handler.server.read(handler.server.squad_runs.preview, handler._body())
     if path == SQUAD_RUNS_ROUTE + "/reconcile":

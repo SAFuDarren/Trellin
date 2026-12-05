@@ -371,6 +371,19 @@ def reviewed_patch_bytes(store, identifier):
     return result["patch"]["body"].encode("utf-8")
 
 
+def project_source_mode(store, observer, *update):
+    if not store.local_user():
+        raise work.AgentWorkError("identity")
+    if observer is None or observer.project_id != str(store.workspace_id):
+        raise work.AgentWorkError("stale")
+    if update and not isinstance(update[0], dict):
+        raise work.AgentWorkError("invalid")
+    try:
+        return observer.source_mode(*update)
+    except (OSError, ValueError) as error:
+        raise work.AgentWorkError("invalid" if getattr(error, "code", None) == "storage-invalid" else "stale") from None
+
+
 class SquadRuns:
     def __init__(self, squads, agents, verified_inputs, capture_inputs=None, check_source=None,
                  describe_directory=None, use_directory=None):
@@ -536,6 +549,47 @@ class SquadRuns:
         else:
             status, conflicts = self.check_source(snapshot["source_revision"], snapshot["source_files"])
         return {**result, "source_status": status, "source_conflicts": conflicts}
+
+    def retire_directory(self, store, observer, document, *, confirm=False):
+        required = {"run_id", "token", "confirm_external"} if confirm else {"run_id"}
+        if not isinstance(document, dict) or document.keys() != required:
+            raise work.AgentWorkError("invalid")
+        identifier = UUID(work._uuid(document["run_id"]))
+        run, snapshot, result = _reviewed_patch(store, identifier)
+        user = store.local_user()
+        if (run.get("archived_workspace_id") or run["workspace_id"] != str(store.workspace_id)
+                or not user or run["user_id"] != str(user["id"])):
+            raise work.AgentWorkError("missing")
+        if observer is None or observer.project_id != run["workspace_id"]:
+            raise work.AgentWorkError("stale")
+        issues.read_offer_direction(store, UUID(run["offer_id"]))
+        directory = run["plan"].get("source_directory")
+        versions = result["patch"].get("directory_files_sha256")
+        if (not isinstance(directory, dict) or directory.get("mode") != "isolated"
+                or directory.get("source_revision") != snapshot["source_revision"] or not versions):
+            raise work.AgentWorkError("stale")
+        receipt, review = result["delivery_receipt_sha256"], result["review_receipt_sha256"]
+        scope = {"action": "retire_directory", "run_id": run["id"], "plan": run["plan"]["id"],
+                 "source_revision": snapshot["source_revision"], "delivery": receipt, "review": review,
+                 "directory_files": versions, "external": False}
+        if confirm:
+            self.agents._verify_approval(store, document, scope)
+            # Reuse the exact existing approval. Its replay checks the current human's
+            # database write grant and holds the physical binding through retirement.
+            current = work._query(store, "human", "SELECT rm.approve_squad_run(%s,%s,%s) AS result",
+                                  identifier, store.json(run["plan"]), store.json(run["scopes"]))
+            if current != run:
+                raise work.AgentWorkError("stale")
+        try:
+            state = observer.retire_run_directory(run["id"], directory, snapshot["source_files"], receipt, versions,
+                                                  review, confirm=confirm)
+        except (OSError, ValueError):
+            raise work.AgentWorkError("stale") from None
+        response = {"run_id": run["id"], "state": state}
+        if not confirm:
+            expiry = int(time()) + work._TOKEN_SECONDS
+            response["token"] = f"{expiry}.{self.agents._signature(expiry, store, scope)}"
+        return response
 
     def _current(self, store, run):
         plan = run["plan"]

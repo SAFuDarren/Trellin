@@ -892,6 +892,37 @@ class Library:
             status = source_status(binding["source_root"], binding["source_identity"])
             return _source_reply(project_id, binding, status)
 
+    def source_mode(self, project_id, document=None):
+        """Store an advisory mode beside managed project metadata, scoped to the current binding."""
+        # The open Workbench holds a shared library lease. It pins the source binding;
+        # atomic metadata publication orders concurrent preference changes.
+        with self._lease_linked_source(project_id) as (catalog, project, binding):
+            revision = _source_revision(project, binding)
+            if source_status(binding["source_root"], binding["source_identity"]) != "available":
+                raise LibraryError("storage-stale")
+            path = catalog / ".trellin-source-mode.json"
+            if document is not None:
+                if (not isinstance(document, dict) or document.keys() != {"source_revision", "source_mode"}
+                        or document["source_mode"] not in (None, "direct", "isolated")):
+                    raise LibraryError("storage-invalid")
+                _require_source_revision(project, binding, document["source_revision"])
+                publish_metadata(path, document)
+                return dict(document)
+            try:
+                saved = read_metadata(path)
+            except FileNotFoundError:
+                saved = {}
+            if saved and (saved.keys() != {"format_version", "source_revision", "source_mode"}
+                          or saved["source_mode"] not in (None, "direct", "isolated")):
+                raise LibraryError("storage-invalid")
+            return {"source_revision": revision,
+                    "source_mode": saved.get("source_mode") if saved.get("source_revision") == revision else None}
+
+    def retire_run_directory(self, project_id, run, directory, files, receipt, versions, review, *, confirm):
+        with self._lease_linked_source(project_id) as (_, project, binding):
+            return source_run_directory.retire(self.anchor, project, run, binding, directory, files, receipt, versions,
+                                               review, confirm=confirm)
+
     def describe_run_directory(self, project_id, mode, revision, files):
         with self._lease_linked_source(project_id) as (_, _, binding):
             return source_run_directory.describe(binding, mode, revision, files)

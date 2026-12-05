@@ -201,6 +201,11 @@ def use(anchor, project, run, binding, directory, files, previous, **output):
             if not worktree._git_directory(namespace, create=previous is None):
                 raise LibraryError("storage-stale")
         with library_lock(namespace, exclusive=True):
+            try:
+                if "retirement" in read_metadata(namespace / "delivery.json"):
+                    raise LibraryError("storage-stale")
+            except FileNotFoundError:
+                pass
             return _use(anchor, project, run, binding, directory, files, previous, **output)
     return _use(anchor, project, run, binding, directory, files, previous, **output)
 
@@ -258,3 +263,139 @@ def _use(anchor, project, run, binding, directory, files, previous, *, expected_
         raise LibraryError("storage-stale") from None
     _require_files(checkout, identity, hashes)
     publish_metadata(record, {**current, "receipt": result, "files": hashes})
+
+
+def _retirement_tree(checkout, identity, files):
+    """Bound the traversal to the expected directory tree, including empty foreign directories."""
+    children = {}
+    for name in files:
+        path = Path(name)
+        for child in (path, *path.parents):
+            if child.parts:
+                children.setdefault(child.parent, set()).add(child.name)
+    with source._source_directory(checkout) as root:
+        if source._descriptor_status(root, identity) != "available":
+            raise LibraryError("storage-stale")
+        for parent, expected in children.items():
+            with source._directory(".", parent.parts, parent=root) as fd, os.scandir(fd) as entries:
+                seen = set()
+                for entry in entries:
+                    if entry.name not in expected:
+                        raise LibraryError("worktree-has-changes")
+                    seen.add(entry.name)
+                    path = parent / entry.name
+                    info = entry.stat(follow_symlinks=False)
+                    if path in children:
+                        valid = stat.S_ISDIR(info.st_mode)
+                    else:
+                        executable = files[str(path)]
+                        valid = stat.S_ISREG(info.st_mode) and (
+                            executable is None or bool(info.st_mode & stat.S_IXUSR) == executable
+                        )
+                    if not valid:
+                        raise LibraryError("worktree-has-changes")
+                if seen != expected:
+                    raise LibraryError("worktree-has-changes")
+
+
+def _preserve_copy(checkout, destination):
+    # A concurrent empty directory at the destination belongs to its creator too.
+    # Use the kernel's no-replace move, and fail closed on unsupported platforms.
+    import ctypes
+    import sys
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    old, new = os.fsencode(checkout), os.fsencode(destination)
+    if sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+        result = libc.renamex_np(old, new, 4)  # RENAME_EXCL
+    elif sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
+        result = libc.renameat2(-100, old, -100, new, 1)  # AT_FDCWD, RENAME_NOREPLACE
+    else:
+        raise LibraryError("worktree-needs-recovery")
+    if result != 0:
+        raise LibraryError("worktree-needs-recovery")
+
+
+def retire(anchor, project, run, binding, directory, files, receipt, versions, review, *, confirm):
+    """Retire the active location, retaining its complete contents and immutable shipment."""
+    project, run = uuid_text(project), uuid_text(run)
+    kind = directory["kind"]
+    if (directory.get("version") != 1 or directory.get("mode") != "isolated" or kind not in ("worktree", "copy")
+            or binding["source_revision"] != directory["source_revision"]
+            or source.source_status(binding["source_root"], binding["source_identity"]) != "available"):
+        raise LibraryError("storage-stale")
+    namespace = anchor
+    for component in ("SquadDirectories", "Worktrees" if kind == "worktree" else "Copies", project, run):
+        namespace /= component
+        if not worktree._git_directory(namespace):
+            raise LibraryError("storage-stale")
+    with library_lock(namespace, exclusive=confirm):
+        base = {row["path"]: row["sha256"] for row in files}
+        marker = namespace / "delivery.json"
+        delivery = read_metadata(marker)
+        binding_hash = fingerprint({"directory": directory, "files": base, "project": project, "run": run})
+        if (delivery.get("binding") != binding_hash or delivery.get("receipt") != receipt
+                or not isinstance(delivery.get("files"), dict) or delivery["files"].keys() != base.keys()
+                or fingerprint(delivery["files"]) != versions):
+            raise LibraryError("storage-stale")
+        identity = delivery.get("checkout")
+        if not isinstance(identity, dict):
+            raise LibraryError("storage-stale")
+        checkout, preserved = namespace / "checkout", namespace / "retired-checkout"
+        retirement = delivery.get("retirement", {})
+        if retirement and (retirement.get("review") != review or retirement.get("state") not in ("retiring", "retired")):
+            raise LibraryError("storage-stale")
+        if kind == "worktree":
+            allocation = worktree._read_record(namespace / "worktree.json")
+            repo = worktree._repo_identity(binding)
+            if (not allocation or allocation["state"] != "ready" or allocation["checkout_identity"] != identity
+                    or allocation["source_revision"] != directory["source_revision"]
+                    or allocation["base"] != directory["base"] or allocation["git_identity"] != repo
+                    or fingerprint(repo) != directory["repository"]):
+                raise LibraryError("storage-stale")
+        else:
+            allocation = read_metadata(namespace / "copy.json")
+            if (allocation.get("state") != "ready" or allocation.get("identity") != identity
+                    or os.path.lexists(binding["source_root"] / ".git")):
+                raise LibraryError("storage-stale")
+        if worktree._git_directory(preserved):
+            if (not retirement or os.path.lexists(checkout) or source.source_identity(preserved) != identity):
+                raise LibraryError("worktree-needs-recovery")
+            if kind == "worktree" and worktree._Git().registration(binding["source_root"], preserved) is None:
+                # Git can stop after renaming the directory but before writing its backlink.
+                # Undo only that verified rename, then retry through native Git after validation.
+                if retirement["state"] != "retiring" or not worktree._Git().registration(binding["source_root"], checkout):
+                    raise LibraryError("worktree-needs-recovery")
+                worktree._require_managed_registration(binding["source_root"], preserved, registered_checkout=checkout)
+                if not confirm:
+                    return "retiring"
+                _preserve_copy(preserved, checkout)
+            else:
+                if kind == "worktree":
+                    worktree._require_managed_registration(binding["source_root"], preserved)
+                if confirm and retirement["state"] == "retiring":
+                    publish_metadata(marker, {**delivery, "retirement": {"review": review, "state": "retired"}})
+                return "retired_preserved"
+        if retirement.get("state") == "retired" or source.source_identity(checkout) != identity:
+            raise LibraryError("worktree-needs-recovery")
+        expected = (worktree.retirement_tree(binding, checkout, directory["base"], identity, base)
+                    if kind == "worktree" else dict.fromkeys(base, False))
+        _retirement_tree(checkout, identity, expected)
+        _require_files(checkout, identity, delivery["files"])
+        if not confirm:
+            return "ready"
+        publish_metadata(marker, {**delivery, "retirement": {"review": review, "state": "retiring"}})
+        if (os.path.lexists(preserved) or source.source_identity(checkout) != identity
+                or source.source_status(binding["source_root"], binding["source_identity"]) != "available"):
+            raise LibraryError("worktree-needs-recovery")
+        if kind == "worktree":
+            if worktree._repo_identity(binding) != repo:
+                raise LibraryError("storage-stale")
+            worktree._Git().run(binding["source_root"], "worktree", "move", "--", str(checkout), str(preserved))
+            worktree._require_managed_registration(binding["source_root"], preserved)
+        else:
+            _preserve_copy(checkout, preserved)
+        if os.path.lexists(checkout) or source.source_identity(preserved) != identity:
+            raise LibraryError("worktree-needs-recovery")
+        publish_metadata(marker, {**delivery, "retirement": {"review": review, "state": "retired"}})
+        return "retired_preserved"
