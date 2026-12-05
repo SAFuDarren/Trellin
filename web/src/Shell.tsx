@@ -323,6 +323,7 @@ export function Shell({ session }: { session: string }) {
                   <AgentWorkPage
                     session={session}
                     sub={sub}
+                    onOpenClaim={open}
                     activity={
                       showsActivity && (
                         <WorkspaceActivityList

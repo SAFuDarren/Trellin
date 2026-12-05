@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.240
+
+- Create a research issue directly in Work, optionally link a claim, and return to that claim on the project map.
+
 ## 1.0.239
 
 - Return from an Agent delivery to the same task queue, with its selection, scroll position and keyboard focus restored.

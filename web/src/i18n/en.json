@@ -659,6 +659,23 @@
     "visibilityFailed": "Could not save pinned note visibility.",
     "nodeUnavailable": "The original proof node is unavailable."
   },
+  "researchIssueCreate": {
+    "scope": "Issue scope",
+    "claimUnavailable": "Claim unavailable",
+    "reselectClaim": "The selected claim is no longer in the project list. Choose a claim or make this a project issue.",
+    "new": "New research issue",
+    "title": "Issue title",
+    "question": "Research question",
+    "linkClaim": "Link a claim",
+    "project": "Project issue",
+    "locateClaim": "Locate claim on project map",
+    "deliveryDefault": "A concise answer with supporting evidence and any unresolved points.",
+    "criteriaDefault": "Address the question, link the supporting evidence, and identify what remains uncertain.",
+    "save": "Save research issue",
+    "capabilities": "Required Agent capabilities",
+    "scopeChanged": "The research question or linked claim changed. Check the direction and preview it again.",
+    "claimsUnavailable": "Could not load project claims. You can retry or save a project issue."
+  },
   "proofOffer": {
     "open": "Offer a research direction",
     "direction": "Research direction",
