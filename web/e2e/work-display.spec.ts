@@ -155,3 +155,76 @@ test("Agent work remembers its layout separately and opens the same handoff reco
   await expect(page.getByText("The lemma was checked.")).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+test("returning from a delivery restores the review queue, selection, scroll and keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  const input: AgentWorkTask = {
+    ...queued,
+    id: "11000000-0000-4000-8000-000000000042",
+    title: "Draft the input to this review",
+    status: "accepted",
+    delivery_sha256: "b".repeat(64),
+    delivery: { kind: "draft", summary: "Prepared the proof draft.", body: "Recorded proof draft.", checks: [] },
+  };
+  const review = { ...delivered, predecessor_id: input.id, predecessor_sha256: input.delivery_sha256 };
+  const fillers = Array.from({ length: 40 }, (_, index) => ({
+    ...delivered,
+    id: `11000000-0000-4000-8000-${String(100 + index).padStart(12, "0")}`,
+    title: `Review fixture ${index + 1}`,
+  }));
+  await page.route(/\/api\/agent-work(?:\?task=[^/]+)?$/, (route) => {
+    const task = new URL(route.request().url()).searchParams.get("task");
+    return route.fulfill({
+      json: task
+        ? { task: task === input.id ? input : review }
+        : { tasks: [queued, input, ...fillers, review], available: true },
+    });
+  });
+  await page.goto("/#session=fixture");
+  await section(page, "Agent work");
+  await layout(page, "Table");
+  await page
+    .locator(".section-nav")
+    .getByRole("link", { name: /^Awaiting review/ })
+    .click();
+  const waiting = page.getByRole("table", { name: "Awaiting review" });
+  const delivery = waiting.getByRole("link", { name: delivered.title, exact: true });
+  const selected = waiting.getByRole("checkbox", { name: `Select ${delivered.title}`, exact: true });
+  const scroll = page.locator(".agent-work-scroll");
+  await selected.check();
+  await delivery.focus();
+  await expect(delivery).toBeInViewport();
+  const top = await scroll.evaluate((element) => element.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await delivery.press("Enter");
+  await expect(page.getByRole("heading", { name: delivered.title })).toBeVisible();
+  const breadcrumb = page.getByRole("navigation", { name: "Current location" });
+  await breadcrumb.getByRole("link", { name: input.title }).press("Enter");
+  await expect(page.getByRole("heading", { name: input.title })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Current location" })
+    .getByRole("link", { name: "Awaiting review" })
+    .press("Enter");
+  await expect(delivery).toBeFocused();
+  await expect(selected).toBeChecked();
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBe(top);
+  await expect(page.getByText(queued.title, { exact: true })).toHaveCount(0);
+
+  await delivery.press("Enter");
+  await expect(page.getByRole("heading", { name: delivered.title })).toBeVisible();
+  await page.goBack();
+  await expect(delivery).toBeFocused();
+  await expect(selected).toBeChecked();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: delivered.title })).toBeVisible();
+  await page.goBack();
+  await expect(delivery).toBeFocused();
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBe(top);
+
+  // An old shared detail URL still has a route to all tasks.
+  await page.evaluate((id) => {
+    window.location.hash = `#agent-work/${id}`;
+  }, delivered.id);
+  await page.getByRole("navigation", { name: "Current location" }).getByRole("link", { name: "All tasks" }).click();
+  await expect(page.getByRole("table", { name: "All tasks" }).getByText(queued.title, { exact: true })).toBeVisible();
+});
