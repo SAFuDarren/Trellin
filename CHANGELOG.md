@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.240
+
+- Open review PRs for completed functional outcomes and record the reason for any partial submission.
+
 ## 1.0.239
 
 - Return from an Agent delivery to the same task queue, with its selection, scroll position and keyboard focus restored.
