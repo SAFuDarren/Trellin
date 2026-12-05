@@ -226,7 +226,7 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
     assert results["counts"] == {"unplaced": 2, "supporting": 2}
     result_detail = "/api/work-results/detail?task="
     for task_id, item in items.items():
-        assert _request(server, "GET", result_detail + task_id) == {"available": True, "item": item}
+        assert _request(server, "GET", result_detail + task_id) == {"available": True, "item": item, "original_available": True}
     for work, parent in ((accepted, first), (returned, written)):
         item = items[work["id"]]
         assert item["status"] == work["status"]
@@ -267,8 +267,11 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
                 "error": "agentWork.deliveryUnavailable",
             }
             assert _request(restarted, "GET", "/api/work-results") == results
+            assert _request(restarted, "GET", result_detail + first["id"]) == {
+                "available": True, "item": items[first["id"]], "original_available": False,
+            }
             assert _request(restarted, "GET", result_detail + accepted["id"]) == {
-                "available": True, "item": items[accepted["id"]],
+                "available": True, "item": items[accepted["id"]], "original_available": True,
             }
         finally:
             restarted.shutdown()

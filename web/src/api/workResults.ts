@@ -305,9 +305,9 @@ export const useEvidenceResults = (scope: ResultsScope) => usePages<EvidenceRece
 export function useDeliveryResult(scope: ResultsScope, selected: DeliveryResult) {
   const run = selected.squad?.run_id ?? selected.placement_decision?.run_id;
   return useQuery({
-    queryKey: [...queryScope(scope), "delivery-detail", deliveryKey(selected), run],
+    queryKey: [...queryScope(scope), "delivery-detail", deliveryKey(selected), selected.archived_workspace_id, run],
     queryFn: async ({ signal }) => {
-      const current = await api<{ available: boolean; item: DeliveryResult | null }>(
+      const current = await api<{ available: boolean; item: DeliveryResult | null; original_available?: boolean }>(
         scope.session,
         ROOT + "/detail" + params({ task: selected.task_id }),
         { signal },
@@ -316,19 +316,30 @@ export function useDeliveryResult(scope: ResultsScope, selected: DeliveryResult)
         throw error;
       });
       if (current && !current.available) return null;
-      if (current?.item && sameDelivery(selected, current.item)) return { item: current.item, taskAvailable: true };
+      if (current?.item && sameDelivery(selected, current.item)) {
+        if (selected.archived_workspace_id === current.item.archived_workspace_id) {
+          return { item: current.item, originalAvailable: current.original_available };
+        }
+        // Earlier detail responses omitted the archive binding. Keep only the listed historical receipt.
+        if (
+          selected.archived_workspace_id &&
+          !current.item.archived_workspace_id &&
+          current.original_available === undefined
+        ) {
+          return { item: selected, originalAvailable: undefined };
+        }
+      }
       // The task endpoint reads the current generation. The recorded run can still carry the selected receipt.
       if (run) {
-        const recorded = await api<{ run: { id: string } | null; items: DeliveryResult[] }>(
-          scope.session,
-          ROOT + "/squad-run" + params({ run }),
-          { signal },
-        );
+        const recorded = await api<{
+          run: { id: string; archived_workspace_id?: string } | null;
+          items: DeliveryResult[];
+        }>(scope.session, ROOT + "/squad-run" + params({ run }), { signal });
         const item =
-          recorded.run?.id === run
-            ? recorded.items.find((item) => sameDelivery(selected, item) && item.status !== "unavailable")
+          recorded.run?.id === run && selected.archived_workspace_id === recorded.run.archived_workspace_id
+            ? recorded.items.find((item) => sameDelivery(selected, item))
             : undefined;
-        if (item) return { item, taskAvailable: false };
+        if (item) return { item, originalAvailable: undefined };
       }
       throw exact();
     },
@@ -448,7 +459,7 @@ export function useDeliveryPlacementDecision(scope: ResultsScope, selected: Deli
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: [...queryScope(scope), "", "pages"] });
       void client.invalidateQueries({
-        queryKey: [...queryScope(scope), "delivery-detail", deliveryKey(selected), run],
+        queryKey: [...queryScope(scope), "delivery-detail", deliveryKey(selected), selected.archived_workspace_id, run],
       });
     },
     retry: false,

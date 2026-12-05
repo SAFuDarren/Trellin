@@ -985,6 +985,8 @@
     "unknown": "未知",
     "recordDetail": "记录版本",
     "closeDetail": "关闭详情",
+    "originalUnavailable": "交付原件不可用。你仍可查看这次交付的收据。",
+    "originalUnverified": "无法核实这张收据对应的交付原件。",
     "openTask": "打开 Agent 任务",
     "openClaim": "打开记录中的声明",
     "openEvidence": "打开核验证据",
@@ -1132,6 +1134,8 @@
       "undetermined": "未确定"
     },
     "fields": {
+      "originWorkspace": "原工作区 ID",
+      "taskStatus": "任务状态",
       "task": "Agent 任务 ID",
       "generation": "交付代次",
       "deliveryDigest": "交付 SHA-256",

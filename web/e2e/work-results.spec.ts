@@ -124,7 +124,8 @@ test("Work Results keeps recorded placements, unbound deliveries and historical 
     placement: { status: "historical", reason: "superseded_by_rework" },
   };
   const requests = await mockReads(page, (url) => {
-    if (url.pathname.endsWith("/detail")) return { available: true, item: { ...attached, squad: undefined } };
+    if (url.pathname.endsWith("/detail"))
+      return { available: true, original_available: true, item: { ...attached, squad: undefined } };
     if (url.pathname.endsWith("/delivery-placement-preview")) return decidedPreview(recorded);
     const counts = { attached: 1, unplaced: 1, supporting: 1, historical: 1 };
     if (url.searchParams.has("cursor")) return resultPage([historical], counts);
@@ -164,7 +165,7 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
       case "/api/work-results":
         return resultPage([delivery], { unplaced: 1 });
       case "/api/work-results/detail":
-        return { available: true, item: { ...delivery, squad: undefined } };
+        return { available: true, original_available: true, item: { ...delivery, squad: undefined } };
       case "/api/work-results/delivery-placement-preview":
         return DELIVERY_PREVIEW;
       case "/api/work-results/evidence":
@@ -453,7 +454,7 @@ test("locates an attached delivery on its existing map card in a compact window"
     if (url.pathname.endsWith("/delivery-placement-preview")) return decidedPreview(receipt);
     expect(url.pathname).toBe("/api/work-results/detail");
     expect(url.searchParams.get("task")).toBe(row.task_id);
-    return { available: true, item: row };
+    return { available: true, original_available: true, item: row };
   });
   const reads: string[] = [];
   await page.route("**/api/project-canvas/work-results?*", (route) => {
@@ -480,7 +481,9 @@ test("locates an attached delivery on its existing map card in a compact window"
 test("a researcher can review and dismiss a scope premise with the keyboard", async ({ page }) => {
   const writes: unknown[] = [];
   await mockReads(page, (url) =>
-    url.pathname.endsWith("/detail") ? { available: true, item: delivery } : resultPage([delivery], { unplaced: 1 }),
+    url.pathname.endsWith("/detail")
+      ? { available: true, original_available: true, item: delivery }
+      : resultPage([delivery], { unplaced: 1 }),
   );
   await page.route("**/api/work-results/scope-premise-preview?*", (route) => route.fulfill({ json: SCOPE_PREVIEW }));
   await page.route("**/api/v1/workspaces/*/claims/*/graph", (route) =>

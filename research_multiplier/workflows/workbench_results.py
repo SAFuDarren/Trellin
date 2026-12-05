@@ -130,22 +130,41 @@ def _review_receipt(task):
     return None
 
 
-def _result(task, deliveries):
+def _predecessor_id(spec):
+    identifier = spec.get("predecessor_id")
+    if not isinstance(identifier, str):
+        return None
+    # Match PostgreSQL's UUID input syntax used by the historical result page.
+    if identifier.startswith("{") and identifier.endswith("}"):
+        identifier = identifier[1:-1]
+    if not re.fullmatch(r"[0-9a-fA-F]{4}(?:-?[0-9a-fA-F]{4}){7}", identifier):
+        return None
+    return str(UUID(identifier))
+
+
+def _result(task, deliveries, *, stage=None):
     spec = task["spec"]
     attempt = task["attempt"]
     status, reason = "unplaced", "claim_binding_unavailable"
     predecessor = None
-    if spec["mode"] == "review":
-        previous = deliveries.get(spec.get("predecessor_id"))
-        if previous and previous["attempt"]["result_sha256"] == spec.get("predecessor_sha256"):
-            status, reason = "supporting", "review_of_delivery"
+    if spec["mode"] == "review" or stage == "rework":
+        previous = deliveries.get(_predecessor_id(spec))
+        if (previous and previous["workspace_id"] == task["workspace_id"] and previous["user_id"] == task["user_id"]
+                and previous["generation"] == previous["attempt"]["generation"]
+                and previous["attempt"]["result_sha256"] == spec.get("predecessor_sha256")):
+            if spec["mode"] == "review":
+                status, reason = "supporting", "review_of_delivery"
             predecessor = {
                 "task_id": previous["id"], "generation": previous["generation"],
                 "delivery_sha256": previous["attempt"]["result_sha256"],
             }
-        else:
+        elif spec["mode"] == "review":
             reason = "predecessor_unavailable"
+    archived = task.get("archived_workspace_id")
+    if archived:
+        status, reason = "historical", "archived_delivery"
     return {
+        **({"archived_workspace_id": archived} if archived else {}),
         "task_id": task["id"], "generation": task["generation"], "title": spec["title"], "mode": spec["mode"],
         "agent_id": spec["agent_id"], "agent_name": spec.get("agent_name") or spec["name"],
         "delivery_sha256": attempt["result_sha256"], "delivered_at": attempt["finished_at"], "status": task["state"],
@@ -187,19 +206,13 @@ def _stored_results_page(store, limit, scope, cursor_ts, cursor_id, *, linked, k
     items = []
     for row in page["rows"]:
         task, previous = row["task"], row["predecessor"]
-        item = _result(task, {previous["id"]: previous} if previous else {})
+        squad = row["squad"]
+        item = _result(task, {previous["id"]: previous} if previous else {}, stage=squad["stage"] if squad else None)
         item["placement"] = row["placement"]
         if decision := row.get("placement_decision"):
             item["placement_decision"] = decision
-        if archived := task.get("archived_workspace_id"):
-            item["archived_workspace_id"] = archived
-        if squad := row["squad"]:
+        if squad:
             item["squad"] = squad
-            if squad["stage"] == "rework" and previous:
-                item["predecessor"] = {
-                    "task_id": previous["id"], "generation": previous["generation"],
-                    "delivery_sha256": previous["attempt"]["result_sha256"],
-                }
         items.append(item)
     return _results_page(items, page["counts"], limit, scope, kind=kind)
 
@@ -225,7 +238,8 @@ def list_results(store, limit=DEFAULT_PAGE_SIZE, cursor=None):
     items = []
     for task in deliveries.values():
         item = _result(task, deliveries)
-        counts[item["placement"]["status"]] += 1
+        status = item["placement"]["status"]
+        counts[status] = counts.get(status, 0) + 1
         items.append(item)
     non_null = [item for item in items if item["delivered_at"] is not None]
     null_items = [item for item in items if item["delivered_at"] is None]
@@ -309,15 +323,52 @@ def result_detail(store, task_id):
     if selected is None or not workbench_agent_work._has_delivery(selected):
         return None
 
+    workbench_agent_work._add_squad_origins(store, [selected])
+    origin = selected.get("squad_run")
+    # The bounded origin lookup is installed after read_squad_run. A hidden run returns NULL.
+    run = workbench_agent_work._query(store, "human", "SELECT rm.read_squad_run(%s) AS result",
+                                      UUID(origin["run_id"])) if origin else None
+    step = next((entry for entry in run["steps"] if entry["task_id"] == selected["id"]
+                 and _matches_squad_receipt(selected, run, entry)), None) if run else None
+
     deliveries = {}
+    stage = step["stage"] if step else None
     spec = selected["spec"]
-    if spec["mode"] == "review" and spec.get("predecessor_id"):
-        previous = workbench_agent_work._get(store, spec["predecessor_id"])
+    if (spec["mode"] == "review" or stage == "rework") and (parent := _predecessor_id(spec)):
+        previous = workbench_agent_work._get(store, parent)
         if previous is not None and workbench_agent_work._has_delivery(previous):
             deliveries[previous["id"]] = previous
-    item = _result(selected, deliveries)
+    item = _result(selected, deliveries, stage=stage)
+    if step:
+        item["squad"] = {"run_id": run["id"], "offer_id": run["offer_id"], "stage": stage,
+                         "verdict": step["verdict"], "outcome": run["outcome"]}
+        _squad_history_placement(item, run, step)
     item.update(_recorded_task_placement(store, task_id))
-    return {"available": True, "item": item}
+    try:
+        workbench_agent_work._delivery(selected)
+    except AgentWorkError as error:
+        if error.code != "agentWork.deliveryUnavailable":
+            raise
+        original_available = False
+    else:
+        original_available = True
+    return {"available": True, "item": item, "original_available": original_available}
+
+
+def _squad_history_placement(item, run, step):
+    stage = step["stage"]
+    if run.get("archived_workspace_id"):
+        item["placement"] = {"status": "historical", "reason": "archived_run"}
+    elif stage in ("execute", "review") and any(
+        entry["stage"] == "rework" and entry["result_sha256"] for entry in run["steps"]
+    ):
+        item["placement"] = {"status": "historical", "reason": "superseded_by_rework"}
+    elif stage in ("execute", "rework") and any(
+        entry["stage"] == ("review" if stage == "execute" else "review-rework") and entry["verdict"] == "return"
+        and (entry["predecessor_id"], entry["predecessor_sha256"]) == (step["task_id"], step["result_sha256"])
+        for entry in run["steps"]
+    ):
+        item["placement"] = {"status": "unplaced", "reason": "squad_review_returned"}
 
 
 def _squad_receipt(step):
@@ -362,21 +413,11 @@ def squad_results(store, run_id, *, recorded_placement=True, approved_plan=None)
 
     items = []
     archived = run.get("archived_workspace_id")
-    reworked = any(step["stage"] == "rework" for step in steps)
-    returned = {step["predecessor_id"] for step in steps if step["verdict"] == "return"}
     for step in steps:
         identifier = step["task_id"]
         if identifier in tasks:
-            item = _result(tasks[identifier], tasks)
-            parent = step["predecessor_id"]
-            if parent in tasks and recorded[parent]["result_sha256"] == step["predecessor_sha256"]:
-                item["predecessor"] = _squad_receipt(recorded[parent])
-            if archived:
-                item["placement"] = {"status": "historical", "reason": "archived_run"}
-            elif reworked and step["stage"] in ("execute", "review"):
-                item["placement"] = {"status": "historical", "reason": "superseded_by_rework"}
-            elif identifier in returned:
-                item["placement"] = {"status": "unplaced", "reason": "squad_review_returned"}
+            item = _result(tasks[identifier], tasks, stage=step["stage"])
+            _squad_history_placement(item, run, step)
         else:
             item = {**_squad_receipt(step), "status": "unavailable", "review": None, "predecessor": None,
                     "placement": {"status": "unplaced", "reason": "delivery_record_unavailable"}}

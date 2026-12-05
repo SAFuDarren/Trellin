@@ -985,6 +985,8 @@
     "unknown": "Unknown",
     "recordDetail": "Recorded version",
     "closeDetail": "Close detail",
+    "originalUnavailable": "The original delivery is unavailable. You can still inspect its receipt.",
+    "originalUnverified": "The original delivery could not be verified for this receipt.",
     "openTask": "Open Agent task",
     "openClaim": "Open recorded claim",
     "openEvidence": "Open verification evidence",
@@ -1132,6 +1134,8 @@
       "undetermined": "Undetermined"
     },
     "fields": {
+      "originWorkspace": "Original workspace ID",
+      "taskStatus": "Task status",
       "task": "Agent task ID",
       "generation": "Delivery generation",
       "deliveryDigest": "Delivery SHA-256",

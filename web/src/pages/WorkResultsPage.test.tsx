@@ -257,7 +257,7 @@ function openDeliveryLedger({
       expect(url.searchParams.get("run")).toBe(RUN);
       return Response.json(preview(session));
     }
-    if (url.pathname.endsWith("/detail")) return Response.json({ available: true, item });
+    if (url.pathname.endsWith("/detail")) return Response.json({ available: true, original_available: true, item });
     expect(url.pathname).toBe("/api/work-results");
     return Response.json({
       available: true,
@@ -442,7 +442,7 @@ it.each(["active", "archived", null])(
       }
       if (url.pathname === "/api/work-results/detail") {
         expect(url.searchParams.get("task")).toBe(recorded.task_id);
-        return Response.json({ available: true, item: recorded });
+        return Response.json({ available: true, original_available: true, item: recorded });
       }
       expect(url.pathname).toBe("/api/project-canvas/work-results");
       expect(url.searchParams.get("limit")).toBe("25");
@@ -616,3 +616,77 @@ it("refreshes a changed scope after a rejected decision without resubmitting", a
   expect(panel.queryByRole("button", { name: labels.premise.revise })).toBeNull();
   expect(submit).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  [true, CHECK, 2, null],
+  [false, CHECK, 2, labels.originalUnavailable],
+  [undefined, CHECK, 2, labels.originalUnverified],
+  [undefined, undefined, 2, labels.originalUnverified],
+  [true, CHECK, 3, "mismatch"],
+  [true, EVIDENCE, 2, "mismatch"],
+] as const)(
+  "shows the archived receipt and gates the task link on original verification (%s)",
+  async (available, origin, generation, message) => {
+    const item = {
+      ...REVIEWED_DELIVERY,
+      archived_workspace_id: CHECK,
+      squad: undefined,
+      placement: { status: "historical", reason: "archived_delivery" },
+      review: {
+        id: EVIDENCE,
+        decision: "accept",
+        delivery_sha256: REVIEWED_DELIVERY.delivery_sha256,
+        reviewed_at: DATE,
+      },
+    };
+    const fetch = vi.fn((path: string, init: RequestInit) => {
+      expect(init.method).toBe("GET");
+      if (path.endsWith("/detail?task=" + item.task_id))
+        return Response.json({
+          available: true,
+          item: { ...item, archived_workspace_id: origin, generation },
+          original_available: available,
+        });
+      expect(path).toMatch(/^\/api\/work-results\?limit=/);
+      return Response.json({
+        available: true,
+        items: [item],
+        counts: { historical: 1 },
+        page: { limit: 25, has_more: false, next_cursor: null },
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkResultsPage session="fixture" workspace={WORKSPACE} sub="results" />
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByRole("button", { name: /Reviewed draft.*Historical/ });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(row);
+    const region = within(await screen.findByRole("region", { name: labels.recordDetail }));
+    if (message === "mismatch") {
+      expect(await region.findByRole("alert")).toBeTruthy();
+      expect(region.queryByRole("link", { name: labels.openTask })).toBeNull();
+      return;
+    }
+    await region.findByText(labels.fields.reviewDecision);
+    expect(region.getByText(labels.fields.reviewDecision).nextElementSibling?.textContent).toBe(
+      en.agentWork.decision.accept,
+    );
+    expect(region.getByText(labels.fields.taskStatus).nextElementSibling?.textContent).toBe(
+      en.agentWork.status.accepted,
+    );
+    expect(region.getByText(labels.reasons.archived_delivery)).toBeTruthy();
+    expect(region.getByText(CHECK)).toBeTruthy();
+    if (message) {
+      expect(region.getByText(message)).toBeTruthy();
+      expect(region.queryByRole("link", { name: labels.openTask })).toBeNull();
+    } else {
+      expect(region.getByRole("link", { name: labels.openTask }).getAttribute("href")).toBe(
+        "#agent-work/" + item.task_id,
+      );
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
+  },
+);
