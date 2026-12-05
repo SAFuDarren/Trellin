@@ -14,6 +14,7 @@ from research_multiplier.storage.migrate import upgrade
 from research_multiplier.storage.postgres import Store
 from research_multiplier.workbench.server import WorkbenchServer
 from research_multiplier.workflows.agent_work_handoffs import publish_delivery
+from research_multiplier.workflows.agent_work_runner import build_delivery
 from tests._native_db import disposable_database, project_logins
 from tests.postgres.test_agent_work import value
 from tests.postgres.test_workbench_batch_reads import project, running_server
@@ -168,7 +169,7 @@ def test_restored_solo_receipt_preserves_origin_review_and_exact_predecessor(tmp
     from psycopg.conninfo import conninfo_to_dict
     from sqlalchemy.engine import make_url
 
-    draft, review, decision = uuid4(), uuid4(), uuid4()
+    draft, review, malformed, decision = uuid4(), uuid4(), uuid4(), uuid4()
     archive, restored = tmp_path / "archive", tmp_path / "restored"
     with project(tmp_path / "origin", monkeypatch) as (workspace, logins):
         origin = paths.workspace_id(workspace)
@@ -179,13 +180,21 @@ def test_restored_solo_receipt_preserves_origin_review_and_exact_predecessor(tmp
             _deliver(owner, origin, actor, [draft])
             artifacts = Artifacts(paths.object_store())
             context = artifacts.put({"title": "Synthetic review"})
-            output = artifacts.put({"summary": "Synthetic review", "body": "Checked the recorded draft."})
+            raw_result = {"summary": "Synthetic review", "body": "Checked the recorded draft."}
+            delivery = build_delivery("review", {}, raw_result)
+            output = artifacts.put(delivery)
             receipt = publish_delivery(artifacts, {
                 "workspace_id": str(origin), "task_id": str(review), "generation": 1, "context": context,
             }, output)
-            spec = {"mode": "review", "criteria": "Inspect the draft.", "context_sha256": context["sha256"],
+            spec = {"mode": "review", "name": "Historical reviewer", "agent_name": None,
+                    "criteria": "Inspect the draft.", "context_sha256": context["sha256"],
                     "predecessor_id": str(draft), "predecessor_sha256": _DIGEST}
             _deliver(owner, origin, actor, [review], spec=spec, digest=receipt["sha256"])
+            # A valid envelope can reference schema-invalid JSON with a perfectly matching digest.
+            unreadable = publish_delivery(artifacts, {
+                "workspace_id": str(origin), "task_id": str(malformed), "generation": 1, "context": context,
+            }, artifacts.put(raw_result))
+            _deliver(owner, origin, actor, [malformed], spec=spec, digest=unreadable["sha256"])
             with psycopg.connect(logins["RM_HUMAN_DSN"], autocommit=True) as human:
                 value(human, "SELECT rm.review_agent_work(%s,%s,%s,'accept','Synthetic review')",
                       review, decision, receipt["sha256"])
@@ -215,13 +224,18 @@ def test_restored_solo_receipt_preserves_origin_review_and_exact_predecessor(tmp
                     assert historical["predecessor"] == {"task_id": str(draft), "generation": 1, "delivery_sha256": _DIGEST}
                     assert items[str(unrelated)]["predecessor"] is None
                     assert items[str(unrelated)]["placement"] == {"status": "unplaced", "reason": "predecessor_unavailable"}
-                    assert ledger["counts"] == {"historical": 2, "supporting": 0, "unplaced": 1}
-                    for identifier in (draft, review, unrelated):
+                    assert ledger["counts"] == {"historical": 3, "supporting": 0, "unplaced": 1}
+                    for identifier in (draft, review, malformed, unrelated):
                         assert _request(server, "GET", _ROUTE + "/detail?task=" + str(identifier)) == {
                             "available": True, "item": items[str(identifier)], "original_available": identifier == review,
                         }
                     opened = _request(server, "GET", "/api/agent-work?task=" + str(review))["task"]
                     assert opened["archived_workspace_id"] == str(origin) and opened["review"]["id"] == str(decision)
+                    assert opened["agent_name"] == historical["agent_name"] == "Historical reviewer"
+                    assert opened["delivery"] == delivery
+                    assert _request(server, "GET", "/api/agent-work?task=" + str(malformed), status=409) == {
+                        "error": "agentWork.deliveryUnavailable",
+                    }
                     for ref in (receipt, context, output):
                         path = restored / "objects" / ref["sha256"]
                         original = path.read_bytes()

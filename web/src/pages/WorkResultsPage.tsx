@@ -390,6 +390,7 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
   const record = query.data?.item ?? selected;
+  const taskStatus = record.status === "delivered" ? "deliveryRecorded" : record.status;
   const recordedDecision = record.placement_decision ?? selected.placement_decision;
   // Older databases expose the exact Squad binding only on the paged history row.
   const listedSquad = selected.squad && !record.squad;
@@ -419,7 +420,7 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
         <>
           <Fields
             rows={[
-              ["taskStatus", t(`agentWork.status.${record.status}`, { defaultValue: t("workResults.unknown") })],
+              ["taskStatus", t(`agentWork.status.${taskStatus}`, { defaultValue: t("workResults.unknown") })],
               [
                 "reviewDecision",
                 record.review

@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from research_multiplier.workflows import workbench_results
+from research_multiplier.workflows import workbench_agent_work, workbench_results
 from tests.offline.test_workbench_server import agent_work_polling, request, server  # noqa: F401
 
 
@@ -78,6 +78,20 @@ def test_canvas_work_results_requires_session_and_linked_projection(agent_work_p
     assert json.loads(body) == {"available": False, "counts": {}, "items": [],
                                 "page": {"limit": 3, "has_more": False, "next_cursor": None}}
     assert reads == [("human", True)] * 3
+
+
+@pytest.mark.parametrize("change", [
+    {"kind": "other"}, {"kind": []}, {"summary": []}, {"body": None}, {"checks": None}, {"checks": [1]},
+])
+def test_delivery_requires_renderable_persisted_fields_and_preserves_squad_extensions(monkeypatch, change):
+    task = _task(context_sha256=_DIGEST)
+    delivery = {"kind": "review", "body": "A review.", "summary": "Reviewed", "checks": [], "decision": "return"}
+    monkeypatch.setattr(workbench_agent_work, "_artifacts", lambda: None)
+    monkeypatch.setattr(workbench_agent_work, "read_delivery", lambda *_: json.dumps(delivery))
+    assert workbench_agent_work._delivery(task) == delivery
+    delivery.update(change)
+    with pytest.raises(workbench_agent_work.AgentWorkError, match="agentWork.deliveryUnavailable"):
+        workbench_agent_work._delivery(task)
 
 
 def test_old_page_keeps_archived_review_and_rejects_an_unrelated_or_invalid_predecessor():
