@@ -195,6 +195,12 @@ class WorkbenchServer(ThreadingHTTPServer):
         except LibraryError:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable") from None
 
+    def retire_run_directory(self, document, *, confirm):
+        def retire(store):
+            return self.squad_runs.retire_directory(store, self.source_observer, document, confirm=confirm)
+
+        return (self.write if confirm else self.read)(retire)
+
     def _describe_run_directory(self, mode, revision, files):
         if self.source_observer is None:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable")

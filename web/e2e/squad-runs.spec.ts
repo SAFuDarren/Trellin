@@ -195,3 +195,73 @@ test("opens an archived blocked run by its ID and keeps the record read-only", a
   await expect(page.getByRole("button", { name: "Authorize Squad run" })).toHaveCount(0);
   expect(runRequests).toEqual([`GET /api/squad-runs?run=${fixtureRunId}`]);
 });
+
+test("uses the project mode only for patch work and explicitly retires the accepted directory", async ({ page }) => {
+  const revision = "6eb78d36-9674-4864-ae6d-4ed90e2dfef2";
+  const request = {
+    run_id: fixtureRunId,
+    offer_id: researchIssue.id,
+    squad_id: sampleSquad.id,
+    output: "patch" as const,
+    source_mode: "isolated" as const,
+  };
+  const preview = previewFixture(request);
+  preview.plan.output = "patch";
+  preview.plan.source_directory = { version: 1, mode: "isolated", kind: "copy", source_revision: revision };
+  const final = completedFixture(preview);
+  const base = "/api/squad-runs";
+  let preferred = "direct";
+  let saved = 0;
+  let checked = 0;
+  let retired = 0;
+  await mockResearchOffers(page);
+  await mockSquadReads(page, () => [sampleSquad]);
+  await page.route(/\/api\/squad-runs\?offer=/, (route) => route.fulfill({ json: { available: true, runs: [] } }));
+  await page.route("**" + base + "/source-mode", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ source_revision: revision, source_mode: "isolated" });
+      preferred = "isolated";
+      saved += 1;
+    }
+    return route.fulfill({ json: { source_revision: revision, source_mode: preferred } });
+  });
+  await page.route("**" + base + "?run=" + fixtureRunId, (route) => route.fulfill({ json: { run: final } }));
+  await page.route("**" + base + "/retire-directory/preview", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ run_id: fixtureRunId });
+    checked += 1;
+    return route.fulfill({
+      json: { run_id: fixtureRunId, state: retired ? "retired_preserved" : "ready", token: "fixture-token" },
+    });
+  });
+  await page.route("**" + base + "/retire-directory", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      run_id: fixtureRunId,
+      token: "fixture-token",
+      confirm_external: false,
+    });
+    retired += 1;
+    return route.fulfill({ json: { run_id: fixtureRunId, state: "retired_preserved" } });
+  });
+  await openOffer(page);
+  const output = page.getByRole("combobox", { name: "Delivery" });
+  await expect(output).toHaveValue("text");
+  await output.selectOption("patch");
+  const directory = page.getByRole("combobox", { name: "Source directory" });
+  await expect(directory).toHaveValue("direct");
+  await directory.selectOption("isolated");
+  expect(saved).toBe(0);
+  await page.getByRole("button", { name: "Use this directory mode for future patches" }).click();
+  await expect(page.getByText("Project default for patches")).toBeVisible();
+  expect(saved).toBe(1);
+  await expect(page.getByRole("button", { name: "Authorize Squad run" })).toHaveCount(0);
+  await page.goto("/#agent-work/research-issues/run/" + fixtureRunId);
+  const link = page.getByRole("link", { name: "Open reviewed patch task" });
+  await expect(link).toHaveAttribute("href", "#agent-work/" + final.steps.at(-2)!.task_id);
+  await page.getByRole("button", { name: "Retire isolated directory" }).click();
+  await expect(page.getByRole("button", { name: "Confirm retirement" })).toBeVisible();
+  expect([checked, retired]).toEqual([1, 0]);
+  await page.getByRole("button", { name: "Confirm retirement" }).click();
+  await expect(page.getByText(/files are retained for recovery/)).toBeVisible();
+  await expect(link).toBeVisible();
+  expect(retired).toBe(1);
+});

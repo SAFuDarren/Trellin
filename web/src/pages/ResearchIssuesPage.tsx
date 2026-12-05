@@ -51,7 +51,7 @@ function RunRead({ session, id }: { session: string; id: string }) {
   );
 }
 
-function OfferWork({ session, offer }: { session: string; offer: ResearchOffer }) {
+function OfferWork({ session, workspace, offer }: { session: string; workspace: string; offer: ResearchOffer }) {
   const { t, i18n } = useTranslation();
   const runs = useOfferRuns(session, offer.id);
   const queries = useQueryClient();
@@ -100,6 +100,7 @@ function OfferWork({ session, offer }: { session: string; offer: ResearchOffer }
           ) : (
             <SquadRunApproval
               session={session}
+              workspace={workspace}
               offer={offer.id}
               hasInputs={offer.inputs.length > 0}
               onApproved={approved}
@@ -137,7 +138,10 @@ function OffersRead({ session, id }: { session: string; id?: string }) {
   const workspace = workspaceId(candidate) ? candidate : undefined;
   const offers = useResearchOffers(session, workspace);
   const selected = offers.data?.items.find((offer) => offer.id === id);
-  if (!offers.isError && selected) return <OfferWork key={selected.id} session={session} offer={selected} />;
+  if (!offers.isError && selected && workspace)
+    return (
+      <OfferWork key={session + workspace + selected.id} session={session} workspace={workspace} offer={selected} />
+    );
   return (
     <>
       <PageHead title={t("spaces.entries.researchIssues")} />

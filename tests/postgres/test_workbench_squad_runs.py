@@ -1372,6 +1372,7 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
     assert reviewed["receipt_sha256"] == reply["delivery_receipt_sha256"] and reviewed["delivery"] == patch
 
     with project(tmp_path / "unrelated", monkeypatch) as (unrelated, _), fixture_workbench(unrelated) as server:
+        _request(server, "POST", _ROUTE + "/retire-directory/preview", body={"run_id": reply["run_id"]}, status=404)
         foreign = _request(server, "GET", route, status=404)
         assert accepted_text.strip() not in json.dumps(foreign, ensure_ascii=False)
         foreign_download = _request(server, "GET", download, status=404)
@@ -1385,13 +1386,17 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
     _assert_archived_reviewed_patch(workspace, library, source.parent, tmp_path, monkeypatch, route, reply, final_tasks)
 
 
-def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, monkeypatch, route, expected, final_tasks):
+def _fixture_admin_dsn():
     from psycopg.conninfo import conninfo_to_dict
     from sqlalchemy.engine import make_url
 
-    archive, restored = tmp_path / "patch archive", tmp_path / "restored patch"
     database = conninfo_to_dict(os.environ["RM_HUMAN_DSN"])["dbname"]
-    original_dsn = make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
+    return make_url(os.environ["RM_TEST_DSN"]).set(database=database).render_as_string(hide_password=False)
+
+
+def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, monkeypatch, route, expected, final_tasks):
+    archive, restored = tmp_path / "patch archive", tmp_path / "restored patch"
+    original_dsn = _fixture_admin_dsn()
     with monkeypatch.context() as backup_env, paths.use_workspace(workspace, strict=True):
         backup_env.setenv("RM_MIGRATION_DSN", original_dsn)
         project_archive.backup(archive)
@@ -1412,6 +1417,10 @@ def _assert_archived_reviewed_patch(workspace, library, source_root, tmp_path, m
             attached = library.attach_source(restored_id, str(source_root), selected_files)
             assert attached["source"]["status"] == "available"
             with _registered_session(restored_id) as native:
+                action = {"run_id": expected["run_id"]}
+                _request(native, "POST", _ROUTE + "/retire-directory/preview", body=action, status=404)
+                _request(native, "POST", _ROUTE + "/retire-directory",
+                         body={**action, "token": "0.invalid", "confirm_external": False}, status=404)
                 archived = {**expected, "source_status": "archived"}
                 assert _request(native, "GET", route) == archived
                 for task in final_tasks:
@@ -1492,6 +1501,15 @@ def test_per_run_directory_survives_review_restart_and_matches_final_receipt(
             connect_local_agents(server)
             request = {**propose_run(server, inputs=[pin], capabilities=("work.read", "input-content.read")),
                        "output": "patch", "source_mode": mode}
+            mode_route = _ROUTE + "/source-mode"
+            preference = _request(server, "GET", mode_route)
+            assert preference["source_mode"] is None
+            preferred = {**preference, "source_mode": "direct" if mode == "isolated" else "isolated"}
+            assert _request(server, "POST", mode_route, body=preferred) == preferred
+            _request(server, "POST", mode_route, body={**preferred, "source_revision": str(uuid4())}, status=409)
+            legacy = _request(server, "POST", _ROUTE + "/preview", body={k: v for k, v in request.items()
+                                                                      if k != "source_mode"})
+            assert "source_directory" not in legacy["plan"]
             preview = _request(server, "POST", _ROUTE + "/preview", body=request)
             assert preview["plan"]["source_directory"]["kind"] == kind
             home = library.anchor / "SquadDirectories"
@@ -1502,6 +1520,9 @@ def test_per_run_directory_survives_review_restart_and_matches_final_receipt(
             _request(server, "POST", _ROUTE + "/approve", body=confirm)
             run = wait_run(server, request["run_id"], lambda row: row["stage"] in ("review", "report"))
             assert run["stage"] == "review" and run["state"] == "ready", run["outcome"]
+            retire = _ROUTE + "/retire-directory"
+            action = {"run_id": run["id"]}
+            _request(server, "POST", retire + "/preview", body=action, status=404)
             if mode == "isolated":
                 checkout, = home.rglob("checkout")
                 assert (checkout / source.name).read_bytes() == first.encode()
@@ -1523,6 +1544,38 @@ def test_per_run_directory_survives_review_restart_and_matches_final_receipt(
                 assert not home.exists()
             expected = reviewed["patch"]["body"].encode()
             assert second.encode() in expected and expected == _assert_patch_download(server, reviewed)
+            assert _request(server, "GET", mode_route) == preferred
+            if mode == "isolated":
+                proposal = _request(server, "POST", retire + "/preview", body=action)
+                assert proposal["state"] == "ready"
+                approve = {**action, "confirm_external": False, "token": proposal["token"]}
+                _request(server, "POST", retire, body={**approve, "token": confirm["token"]}, status=409)
+                _request(server, "POST", retire, body=approve, headers={"X-RM-Session": "invalid"}, status=403)
+                if kind == "copy":
+                    import psycopg
+
+                    with psycopg.connect(_fixture_admin_dsn(), autocommit=True) as admin:
+                        admin.execute("REVOKE EXECUTE ON FUNCTION rm.approve_squad_run(uuid,jsonb,jsonb) FROM rm_human")
+                        try:
+                            assert _request(server, "POST", retire, body=approve, status=403)["error"] == "agentWork.identity"
+                            assert _assert_patch_download(server, reviewed) == expected
+                        finally:
+                            admin.execute("GRANT EXECUTE ON FUNCTION rm.approve_squad_run(uuid,jsonb,jsonb) TO rm_human")
+                assert checkout.exists()
+                with monkeypatch.context() as other_workspace:
+                    other_workspace.setattr(server.source_observer, "_project", str(uuid4()))
+                    _request(server, "POST", retire, body=approve, status=409)
+                foreign = checkout / "private.tmp"
+                foreign.write_text("Concurrent")
+                _request(server, "POST", retire, body=approve, status=409)
+                assert foreign.read_text() == "Concurrent"
+                foreign.unlink()
+                retired = {"run_id": run["id"], "state": "retired_preserved"}
+                assert _request(server, "POST", retire, body=approve) == retired
+                assert _request(server, "POST", retire, body=approve) == retired
+                assert not checkout.exists() and expected == _assert_patch_download(server, reviewed)
+            else:
+                _request(server, "POST", retire + "/preview", body=action, status=409)
             assert [body["stage"] for body, _ in requests] == ["execute", "review", "rework", "review-rework"]
             assert all(body["source_files"] == [{**pin, "text": _ORIGINAL}] for body, _ in requests)
             assert all(_UNSELECTED not in json.dumps(body) and str(source.parent) not in json.dumps(body)

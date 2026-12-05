@@ -1,8 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWorkTask } from "../api/agentWork";
+import { ApiError } from "../api/client";
 import { href } from "../shell/route";
-import { reviewedPatchTask, useRunSource, type SquadRun, type SquadStep } from "../api/squadRuns";
+import {
+  confirmRetirement,
+  previewRetirement,
+  type RetirementPreview,
+  reviewedPatchTask,
+  useRunSource,
+  type SquadRun,
+  type SquadStep,
+} from "../api/squadRuns";
 import { DirectoryFact, InputPins, squadRunError } from "./SquadRunApproval";
 import { TechnicalDetails } from "./TechnicalDetails";
 
@@ -109,6 +118,61 @@ export function RunAssignments({ run }: { run: SquadRun }) {
   );
 }
 
+function RetireDirectory({ session, run }: { session: string; run: string }) {
+  const { t } = useTranslation();
+  const [preview, setPreview] = useState<RetirementPreview>();
+  const [complete, setComplete] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<"held" | "unavailable" | "unknown">();
+  const busy = useRef(false);
+
+  async function act() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError(undefined);
+    try {
+      if (preview) {
+        await confirmRetirement(session, run, preview);
+        setComplete(true);
+      } else {
+        const checked = await previewRetirement(session, run);
+        if (checked.state === "retired_preserved") setComplete(true);
+        else setPreview(checked);
+      }
+    } catch (err) {
+      setPreview(undefined);
+      const held = err instanceof ApiError && err.status === 409 && err.message === "agentWork.stale";
+      setError(held ? "held" : preview ? "unknown" : "unavailable");
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  if (complete) return <p role="status">{t("squadRun.retirement.preserved")}</p>;
+  return (
+    <div className="squad-stack">
+      {error && <p role="alert">{t(`squadRun.retirement.${error}`)}</p>}
+      {preview && (
+        <p>{t(preview.state === "retiring" ? "squadRun.retirement.interrupted" : "squadRun.retirement.explain")}</p>
+      )}
+      <div className="project-entry-buttons">
+        <button type="button" className="button" disabled={pending} onClick={() => void act()}>
+          {t(
+            preview ? "squadRun.retirement.confirm" : error ? "squadRun.retirement.retry" : "squadRun.retirement.open",
+          )}
+        </button>
+        {preview && (
+          <button type="button" className="button" disabled={pending} onClick={() => setPreview(undefined)}>
+            {t("common.cancel")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function SquadRunTimeline({ session, run }: { session: string; run: SquadRun }) {
   const { t } = useTranslation();
   const [showSnapshot, setShowSnapshot] = useState(false);
@@ -165,6 +229,26 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
           <p>{run.report.outcome === "passed" ? t("squadRun.passed") : t("squadRun.stopped")}</p>
           <p>{t("squadRun.receiptCount", { count: run.report.receipts.length })}</p>
           {patchTask && <a href={href("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
+          {patchTask &&
+            !run.progress.archived &&
+            !run.archived_workspace_id &&
+            run.report.id === run.id &&
+            run.report.offer_id === run.offer_id &&
+            run.plan.workspace_id === run.workspace_id &&
+            run.plan.source_directory?.mode === "isolated" && (
+              <RetireDirectory
+                key={[
+                  session,
+                  run.workspace_id,
+                  run.id,
+                  run.plan.id,
+                  run.plan.source_directory.source_revision,
+                  patchTask,
+                ].join(":")}
+                session={session}
+                run={run.id}
+              />
+            )}
         </section>
       )}
       {snapshot && (

@@ -1,9 +1,15 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ApiError } from "../api/client";
 import {
   approveSquadRun,
+  saveProjectSourceMode,
+  sourceModeKey,
+  useProjectSourceMode,
+  type SourceMode,
+  type SourceModePreference,
   previewSquadRun,
   type InputPin,
   type ResearchDirection,
@@ -187,11 +193,13 @@ function PreviewScope({ preview }: { preview: SquadRunPreview }) {
 
 export function SquadRunApproval({
   session,
+  workspace,
   offer,
   hasInputs,
   onApproved,
 }: {
   session: string;
+  workspace: string;
   offer: string;
   hasInputs: boolean;
   onApproved: (run: SquadRun) => void;
@@ -207,17 +215,45 @@ export function SquadRunApproval({
   const [uncertain, setUncertain] = useState(false);
   const busy = useRef(false);
 
+  const patch = request?.output === "patch";
+  const preference = useProjectSourceMode(session, workspace, patch);
+  const current = preference.isSuccess && !preference.isFetching ? preference.data : undefined;
+  const mode = request?.source_mode ?? (current !== undefined ? (current?.source_mode ?? "isolated") : undefined);
+  const queries = useQueryClient();
+  const saveMode = useMutation({
+    mutationFn: (choice: { source_mode: SourceMode; source_revision: string }) =>
+      saveProjectSourceMode(session, choice),
+    onSuccess: (saved) => {
+      const key = sourceModeKey(session, workspace);
+      if (queries.getQueryData<SourceModePreference | null>(key)?.source_revision === saved.source_revision)
+        queries.setQueryData(key, saved);
+      else void queries.invalidateQueries({ queryKey: key });
+    },
+    onError: () => {
+      void preference.refetch();
+    },
+    retry: false,
+  });
+
+  const saveUnconfirmed =
+    saveMode.isError &&
+    (current?.source_revision !== saveMode.variables.source_revision ||
+      current?.source_mode !== saveMode.variables.source_mode);
+
   async function prepare() {
-    if (!request || busy.current) return;
+    if (!request || busy.current || (patch && !mode)) return;
     busy.current = true;
     setPending("preview");
     setConfirmed(false);
     setPreview(undefined);
     setFailure(undefined);
     try {
-      setPreview(await previewSquadRun(session, request));
+      const draft: SquadRunRequest = patch ? { ...request, output: "patch", source_mode: mode } : request;
+      setPreview(await previewSquadRun(session, draft, workspace, patch ? current?.source_revision : undefined));
+      setRequest(draft);
     } catch (error) {
       setFailure({ stage: "preview", error });
+      if (patch && error instanceof ApiError && error.status === 409) void preference.refetch();
     } finally {
       busy.current = false;
       setPending(undefined);
@@ -251,9 +287,10 @@ export function SquadRunApproval({
     }
   }
 
-  function changeRequest(squad: string, mode?: "direct" | "isolated") {
+  function changeRequest(squad: string, output?: "patch", choice?: SourceMode) {
+    saveMode.reset();
     const identity = { run_id: crypto.randomUUID(), offer_id: offer, squad_id: squad };
-    const selected: SquadRunRequest = mode ? { ...identity, output: "patch", source_mode: mode } : identity;
+    const selected: SquadRunRequest = output ? { ...identity, output, source_mode: choice } : identity;
     setRequest(squad ? selected : undefined);
     setPreview(undefined);
     setConfirmed(false);
@@ -301,29 +338,70 @@ export function SquadRunApproval({
               <label>
                 {t("squadRun.output")}
                 <select
-                  value={request.source_mode ?? "text"}
-                  disabled={Boolean(pending) || uncertain}
+                  value={patch ? "patch" : "text"}
+                  disabled={Boolean(pending) || uncertain || saveMode.isPending}
                   onChange={({ target }) =>
-                    changeRequest(
-                      request.squad_id,
-                      target.value === "direct" || target.value === "isolated" ? target.value : undefined,
-                    )
+                    changeRequest(request.squad_id, target.value === "patch" ? "patch" : undefined)
                   }
                 >
                   <option value="text">{t("squadRun.outputs.text")}</option>
+                  <option value="patch">{t("squadRun.outputs.patch")}</option>
+                </select>
+              </label>
+            )}
+            {patch && request && (
+              <label>
+                {t("squadRun.directory")}
+                <select
+                  value={mode ?? ""}
+                  disabled={Boolean(pending) || uncertain || saveMode.isPending}
+                  onChange={({ target }) => {
+                    if (target.value === "direct" || target.value === "isolated")
+                      changeRequest(request.squad_id, "patch", target.value);
+                  }}
+                >
+                  {!mode && <option value="">{t("squadRun.chooseDirectory")}</option>}
                   <option value="isolated">{t("squadRun.outputs.isolated")}</option>
                   <option value="direct">{t("squadRun.outputs.direct")}</option>
                 </select>
               </label>
             )}
           </div>
-          {request?.source_mode === "direct" && <p>{t("squadRun.directHint")}</p>}
+          {patch && current && mode && (
+            <div className="project-entry-buttons">
+              {current.source_mode === mode ? (
+                <span role="status">{t("squadRun.preferredDirectory")}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={saveMode.isPending || Boolean(pending) || uncertain}
+                  onClick={() => saveMode.mutate({ source_revision: current.source_revision, source_mode: mode })}
+                >
+                  {t("squadRun.saveDirectory")}
+                </button>
+              )}
+            </div>
+          )}
+          {patch && (preference.isError || saveUnconfirmed) && (
+            <div className="project-entry-buttons">
+              <p role="alert">
+                {t(saveUnconfirmed ? "squadRun.preferenceSaveFailed" : "squadRun.preferenceReadFailed")}
+              </p>
+              {preference.isError && (
+                <button type="button" className="button" onClick={() => void preference.refetch()}>
+                  {t("teamAgents.retry")}
+                </button>
+              )}
+            </div>
+          )}
+          {patch && mode === "direct" && <p>{t("squadRun.directHint")}</p>}
           {!uncertain && (
             <div className="project-entry-buttons">
               <button
                 type="button"
                 className="button"
-                disabled={!request || Boolean(pending)}
+                disabled={!request || Boolean(pending) || (patch && !mode)}
                 onClick={() => void prepare()}
               >
                 {t("squadRun.preview")}

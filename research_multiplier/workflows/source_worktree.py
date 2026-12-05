@@ -166,7 +166,7 @@ def _pointer(file):
     return file.read_bytes().rstrip(b"\r\n")
 
 
-def _require_managed_registration(root, checkout):
+def _require_managed_registration(root, checkout, *, registered_checkout=None):
     marker = checkout / ".git"
     admin_root = root / ".git" / "worktrees"
     try:
@@ -176,13 +176,13 @@ def _require_managed_registration(root, checkout):
         admin = Path(os.fsdecode(pointer.removeprefix(b"gitdir: ")))
         if admin.parent != admin_root or not _git_directory(admin):
             raise ValueError
-        if _pointer(admin / "commondir") != b"../.." or _pointer(admin / "gitdir") != os.fsencode(marker):
+        if _pointer(admin / "commondir") != b"../.." or _pointer(admin / "gitdir") != os.fsencode((registered_checkout or checkout) / ".git"):
             raise ValueError
     except (FileNotFoundError, ValueError):
         raise LibraryError("worktree-needs-recovery") from None
 
 
-def _state(git, root, checkout, base, expected_identity=None):
+def _state(git, root, checkout, base, expected_identity=None, *, permitted_edits=()):
     registered = git.registration(root, checkout)
     if not _git_directory(checkout):
         if registered is not None:
@@ -205,8 +205,11 @@ def _state(git, root, checkout, base, expected_identity=None):
     # an external tool marked a path assume-unchanged or skip-worktree.
     if any(entry[:1].islower() or entry.startswith(b"S ") for entry in entries):
         return "changed"
-    changes = git.run(checkout, "status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=matching")
-    return "changed" if changes else "clean"
+    changes = git.run(checkout, "status", "--porcelain=v1", "--no-renames", "-z", "--untracked-files=normal", "--ignored=matching")
+    for entry in changes.split(b"\x00"):
+        if entry and (not entry.startswith(b" M ") or os.fsdecode(entry[3:]) not in permitted_edits):
+            return "changed"
+    return "clean"
 
 
 def manage(anchor, project_id, binding, action, identifier, expected_revision, label=None, *, pinned_base=None):
@@ -299,3 +302,18 @@ def manage(anchor, project_id, binding, action, identifier, expected_revision, l
 
     check_source()
     return {"id": identifier, "state": state, "base": base, "directory": str(checkout)}
+
+
+def retirement_tree(binding, checkout, base, identity, selected):
+    """Allow unstaged edits only to delivery files. Return every expected checkout file."""
+    git = _Git()
+    root = binding["source_root"]
+    git.check_repository(root)
+    if _state(git, root, checkout, base, identity, permitted_edits=selected) != "clean":
+        raise LibraryError("worktree-has-changes")
+    files = {".git": None}
+    for row in git.run(root, "ls-tree", "-r", "-z", base).split(b"\x00"):
+        if row:
+            spec, name = row.split(b"\t", 1)
+            files[os.fsdecode(name)] = spec.startswith(b"100755 ")
+    return files

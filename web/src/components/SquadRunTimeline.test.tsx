@@ -10,6 +10,7 @@ import {
   previewFixture,
   researchIssue,
   sourceDigest,
+  workspace,
 } from "../../e2e/squad-run-fixture";
 import { sampleSquad } from "../../e2e/squad-fixture";
 import { SquadRunApproval } from "./SquadRunApproval";
@@ -17,6 +18,7 @@ import { AgentWorkDetail } from "../pages/AgentWorkPage";
 import type { SquadRunRequest } from "../api/squadRuns";
 import { SquadRunTimeline } from "./SquadRunTimeline";
 
+const revision = "6eb78d36-9674-4864-ae6d-4ed90e2dfef2";
 const run = completedFixture(
   previewFixture({
     run_id: fixtureRunId,
@@ -85,8 +87,17 @@ it.each([true, false])(
 
 it("retires patch consent when the researcher changes the output and omits the directory for a written response", async () => {
   const sends: SquadRunRequest[] = [];
+  let preferred = "direct";
   const fetch = vi.fn((url: string, init: RequestInit) => {
     if (url === "/api/team-squads") return Response.json({ templates: [], squads: [sampleSquad] });
+    if (url === "/api/squad-runs/source-mode") {
+      if (init.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        expect(body).toEqual({ source_revision: revision, source_mode: "isolated" });
+        preferred = body.source_mode;
+      }
+      return Response.json({ source_revision: revision, source_mode: preferred });
+    }
     expect(url).toBe("/api/squad-runs/preview");
     const request: SquadRunRequest = JSON.parse(String(init.body));
     sends.push(request);
@@ -97,7 +108,7 @@ it("retires patch consent when the researcher changes the output and omits the d
         version: 1,
         mode: request.source_mode,
         kind: "copy",
-        source_revision: "fixture",
+        source_revision: revision,
       };
     }
     return Response.json(preview);
@@ -105,11 +116,28 @@ it("retires patch consent when the researcher changes the output and omits the d
   vi.stubGlobal("fetch", fetch);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SquadRunApproval session="fixture" offer={researchIssue.id} hasInputs onApproved={vi.fn()} />
+      <SquadRunApproval
+        session="fixture"
+        workspace={workspace}
+        offer={researchIssue.id}
+        hasInputs
+        onApproved={vi.fn()}
+      />
     </QueryClientProvider>,
   );
   fireEvent.change(await screen.findByRole("combobox", { name: "Squad" }), { target: { value: sampleSquad.id } });
-  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "isolated" } });
+  expect((screen.getByRole("combobox", { name: "Delivery" }) as HTMLSelectElement).value).toBe("text");
+  expect(fetch.mock.calls.map(([url]) => url)).not.toContain("/api/squad-runs/source-mode");
+  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "patch" } });
+  await screen.findByText("Project default for patches");
+  const directory = screen.getByRole("combobox", { name: "Source directory" }) as HTMLSelectElement;
+  expect(directory.value).toBe("direct");
+  fireEvent.change(directory, { target: { value: "isolated" } });
+  expect(preferred).toBe("direct");
+  fireEvent.click(screen.getByRole("button", { name: "Use this directory mode for future patches" }));
+  await screen.findByText("Project default for patches");
+  expect(preferred).toBe("isolated");
+  expect(sends).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Preview Squad scope" }));
   expect(await screen.findByText("Isolated copy")).toBeTruthy();
   fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "text" } });
@@ -161,4 +189,133 @@ it("opens the named review for the exact execution delivery from normal Work det
   expect(screen.getByText(run.scopes.reviewer.agent_name)).toBeTruthy();
   expect(screen.getByText("Linked folder (read-only)")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the accepted patch accessible through a held retirement, lost confirmation and a fresh check", async () => {
+  const source = { version: 1, mode: "isolated", kind: "copy", source_revision: revision } as const;
+  const isolated = { ...run, plan: { ...run.plan, output: "patch" as const, source_directory: source } };
+  const calls: string[] = [];
+  let state = "held";
+  const fetch = vi.fn((url: string, init: RequestInit) => {
+    const data = JSON.parse(String(init.body));
+    calls.push(url);
+    if (url.endsWith("/preview")) {
+      expect(data).toEqual({ run_id: run.id });
+      if (state === "held") return Response.json({ error: "agentWork.stale" }, { status: 409 });
+      return Response.json({ run_id: run.id, state, token: "fixture-token" });
+    }
+    expect(data).toEqual({ run_id: run.id, token: "fixture-token", confirm_external: false });
+    state = "retired_preserved";
+    throw new TypeError("response lost");
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SquadRunTimeline session="fixture" run={isolated} />
+    </QueryClientProvider>,
+  );
+  const patch = screen.getByRole("link", { name: "Open reviewed patch task" });
+  expect(patch.getAttribute("href")).toBe("#agent-work/" + run.steps.at(-2)!.task_id);
+  expect(calls).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Retire isolated directory" }));
+  await screen.findByText(/Retirement is on hold/);
+  state = "retiring";
+  fireEvent.click(screen.getByRole("button", { name: "Check directory again" }));
+  await screen.findByText(/previous move was interrupted/);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(calls.every((url) => url.endsWith("/preview"))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Retire isolated directory" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm retirement" }));
+  await screen.findByText(/status could not be confirmed/);
+  fireEvent.click(screen.getByRole("button", { name: "Check directory again" }));
+  await screen.findByText(/files are retained for recovery/);
+  expect(calls.filter((url) => !url.endsWith("/preview"))).toHaveLength(1);
+  expect(patch.isConnected).toBe(true);
+});
+
+it("allows a per-run choice on an older server without a preference endpoint", async () => {
+  const fetch = vi.fn((url: string) =>
+    url === "/api/team-squads"
+      ? Response.json({ templates: [], squads: [sampleSquad] })
+      : Response.json({ error: "Page unavailable." }, { status: 404 }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SquadRunApproval
+        session="fixture"
+        workspace={workspace}
+        offer={researchIssue.id}
+        hasInputs
+        onApproved={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByRole("combobox", { name: "Squad" }), { target: { value: sampleSquad.id } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "patch" } });
+  await screen.findByDisplayValue("Patch in an isolated directory");
+  expect(screen.queryByText("Use this directory mode for future patches")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Authorize Squad run" })).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("reloads the authoritative project preference after a write response is lost without authorizing a run", async () => {
+  let preferred = "direct";
+  let reads = 0;
+  let writes = 0;
+  const fetch = vi.fn((url: string, init: RequestInit) => {
+    if (url === "/api/team-squads") return Response.json({ templates: [], squads: [sampleSquad] });
+    expect(url).toBe("/api/squad-runs/source-mode");
+    if (init.method === "POST") {
+      writes++;
+      preferred = JSON.parse(String(init.body)).source_mode;
+      throw new TypeError("lost response");
+    }
+    if (++reads === 1) return Response.json({ error: "storage unavailable" }, { status: 503 });
+    return Response.json({ source_mode: preferred, source_revision: revision });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const onApproved = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SquadRunApproval
+        session="fixture"
+        workspace={workspace}
+        offer={researchIssue.id}
+        hasInputs
+        onApproved={onApproved}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByRole("combobox", { name: "Squad" }), { target: { value: sampleSquad.id } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Delivery" }), { target: { value: "patch" } });
+  await screen.findByText(/could not be loaded/);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByText("Project default for patches");
+  fireEvent.change(screen.getByRole("combobox", { name: "Source directory" }), { target: { value: "isolated" } });
+  fireEvent.click(screen.getByRole("button", { name: "Use this directory mode for future patches" }));
+  await screen.findByText("Project default for patches");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect([reads, writes]).toEqual([3, 1]);
+  expect(onApproved).not.toHaveBeenCalled();
+});
+
+it("keeps the final review accessible in an archived isolated run without a retirement action", () => {
+  const archived = {
+    ...run,
+    progress: { ...run.progress, archived: true },
+    archived_workspace_id: workspace,
+    plan: {
+      ...run.plan,
+      output: "patch" as const,
+      source_directory: { version: 1, mode: "isolated", kind: "copy", source_revision: revision } as const,
+    },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SquadRunTimeline session="fixture" run={archived} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("link", { name: "Open reviewed patch task" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Retire isolated directory" })).toBeNull();
 });
