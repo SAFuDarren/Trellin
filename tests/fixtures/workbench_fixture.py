@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Serve the built React workbench with synthetic API data for end-to-end tests and visual checks.
 
-Usage: python tests/fixtures/workbench_fixture.py [--port 4174], then open /#session=fixture
+Usage: python tests/fixtures/workbench_fixture.py [--port PORT], then open the printed URL
 
 The data is synthetic: five claims, one graph with running model work, a blocker, an assumption with an
 impact preview, conversation records and guidance channels for both local models and Codex. Guidance
@@ -391,7 +391,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--port", type=int, default=4174)
-    port = parser.parse_args().port
-    print(f"Workbench fixture: http://127.0.0.1:{port}/#session=fixture", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    parser.add_argument("--port", type=int, default=0)
+    with ThreadingHTTPServer(("127.0.0.1", parser.parse_args().port), Handler) as server:
+        print(f"Workbench fixture: http://127.0.0.1:{server.server_port}/#session=fixture", flush=True)
+        server.serve_forever()
