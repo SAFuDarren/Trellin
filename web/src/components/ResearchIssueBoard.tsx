@@ -30,9 +30,10 @@ export function statusOf(offer: ResearchOffer, run: SquadRun | undefined, histor
     if (historyIncomplete) return "unavailable";
     return offer.input_status === "ready" ? "backlog" : "blocked";
   }
+  if (!run.progress.archived && offer.input_status !== "ready") return "blocked";
   if (run.state === "completed" && run.outcome === "passed") return "done";
   if (run.progress.archived) return "unavailable";
-  if (run.state === "blocked" || run.progress.blocker || offer.input_status !== "ready") return "blocked";
+  if (run.state === "blocked" || run.progress.blocker) return "blocked";
   if (run.stage === "review" || run.stage === "review-rework") return "review";
   if (run.state === "ready" && run.stage === "execute") return "todo";
   return run.state === "running" || run.state === "ready" ? "active" : "blocked";
@@ -243,6 +244,9 @@ export function ResearchIssueBoard({
                       <strong className="title">{offer.direction.title}</strong>
                       <span className="meta">{claimTitle}</span>
                       {owner && <span className="meta">{owner.agent_name}</span>}
+                      {offer.input_status !== "ready" && (
+                        <span className="meta">{t(`squadRun.inputStatus.${offer.input_status}`)}</span>
+                      )}
                       {run?.steps.some((step) => Boolean(step.result_sha256)) && (
                         <span className="meta">{t("researchIssueBoard.deliveryRecorded")}</span>
                       )}

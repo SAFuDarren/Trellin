@@ -1151,7 +1151,23 @@ describe("App", () => {
           headers: { "Content-Type": "text/event-stream" },
         });
       }
-      if (path === "/api/squad-runs") return Response.json({ available: true, runs: [] });
+      if (path === "/api/squad-runs") {
+        return Response.json({
+          available: true,
+          runs: [
+            {
+              workspace_id: WORKSPACE,
+              offer_id: CLAIM,
+              state: "completed",
+              outcome: "passed",
+              stage: "report",
+              progress: { archived: false, responsible_agent_id: null },
+              scopes: {},
+              steps: [],
+            },
+          ],
+        });
+      }
       if (path === offers) {
         return Response.json({
           items: [{ id: CLAIM, direction: { title: "Tracked offer", claim_id: null }, input_status: status }],
@@ -1165,7 +1181,7 @@ describe("App", () => {
     renderApp("active", client);
     await waitFor(() =>
       expect(
-        within(screen.getByRole("region", { name: "Backlog" })).getByRole("link", { name: /Tracked offer/ }),
+        within(screen.getByRole("region", { name: "Done" })).getByRole("link", { name: /Tracked offer/ }),
       ).toBeTruthy(),
     );
     const emit = (control: string) => stream.enqueue(new TextEncoder().encode(`: ${control}\n\n`));
