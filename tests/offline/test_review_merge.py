@@ -86,8 +86,31 @@ def test_read_only_preflight_and_explicit_owner_merge(review, candidate, capsys,
     assert review.main(["4", "--head", HEAD, "--merge"]) == 0
     writes = [call for call in api_calls if "--method" in call]
     assert writes == [(f"{PR}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={HEAD}")]
-    assert modes == ["pr", "stamped"]
+    assert modes == ["pr", "merge"]
     assert "Issue is open" in capsys.readouterr().out
+
+
+def test_single_pass_unstamped_pr_merges_directly_without_stamp(review, candidate, monkeypatch, capsys):
+    _, _, api_calls, _ = candidate
+    finished = []
+    monkeypatch.setattr(review, "is_release_stamp_commit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(review, "finish_merged_claim", lambda upstream, pull, issue: finished.append((upstream, pull["merge_commit_sha"], issue)) or "CLOSED")
+
+    assert review.main(["4", "--head", HEAD, "--merge"]) == 0
+    writes = [call for call in api_calls if "--method" in call]
+    assert writes == [(f"{PR}/merge", "--method", "PUT", "-f", "merge_method=squash", "-f", f"sha={HEAD}")]
+    assert finished == [(UPSTREAM, MERGED, 12)]
+    assert "Issue is closed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("changes", ["", "changes/12.md\nchanges/13.md", "changes/0.md"])
+def test_unstamped_pr_merge_requires_exactly_one_issue_change_file(review, candidate, monkeypatch, changes):
+    git = review.git
+    monkeypatch.setattr(review, "is_release_stamp_commit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(review, "git", lambda *args: changes if args[-1] == "changes" else git(*args))
+    with pytest.raises(SystemExit, match="exactly one issue change file"):
+        review.main(["4", "--head", HEAD, "--merge"])
+    assert not any("--method" in call for call in candidate[2])
 
 
 def test_merge_retry_repairs_closeout_without_merging_again(review, candidate, monkeypatch, capsys):
