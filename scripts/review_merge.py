@@ -175,15 +175,24 @@ def fetch_pull_head(upstream: str, pr: int) -> None:
         "refs/heads/main", f"refs/pull/{pr}/head")
 
 
-def stamped_issue(head: str, pull: dict) -> int | None:
+def stamped_issue(head: str, pull: dict, *, base: str | None = None, merged: str | None = None) -> int | None:
     if "no-issue" in label_names(pull):
         return None
-    if not is_release_stamp_commit(head, cwd=ROOT):
-        raise SystemExit("The reviewed head must be a release stamp. Use --stamp before merging.")
-    changes = git("diff", "--no-renames", "--diff-filter=D", "--name-only", f"{head}^1", head, "--", "changes")
+    if is_release_stamp_commit(head, cwd=ROOT):
+        changes = git("diff", "--no-renames", "--diff-filter=D", "--name-only", f"{head}^1", head, "--", "changes")
+        match = CHANGE_FILE_PATTERN.fullmatch(changes)
+        if not match:
+            raise SystemExit("The release stamp must consume exactly one issue change file.")
+        return int(match.group(1))
+    if merged:
+        changes = git("diff", "--no-renames", "--diff-filter=AM", "--name-only", f"{merged}^1", merged, "--", "changes")
+    elif base:
+        changes = git("diff", "--no-renames", "--diff-filter=AM", "--name-only", f"{base}...{head}", "--", "changes")
+    else:
+        raise SystemExit("Cannot resolve issue change file without base or merge commit.")
     match = CHANGE_FILE_PATTERN.fullmatch(changes)
     if not match:
-        raise SystemExit("The release stamp must consume exactly one issue change file.")
+        raise SystemExit("The pull request must add or update exactly one issue change file.")
     return int(match.group(1))
 
 
@@ -202,7 +211,7 @@ def finish_merge(upstream: str, pr: int, head: str, merged: str, *, pull: dict |
             return 0
         if issue_number is None:
             fetch_pull_head(upstream, pr)
-            issue_number = stamped_issue(head, pull)
+            issue_number = stamped_issue(head, pull, base=pull["base"].get("sha"), merged=merged)
         state = finish_merged_claim(upstream, pull, issue_number)
         print(f"Recorded claim completion on #{issue_number}. Issue is {state.lower()}.")
     except (OSError, SystemExit) as error:
@@ -222,7 +231,10 @@ def check_candidate(
     mode: str = "pr",
 ) -> None:
     fetch_pull_head(upstream, pr)
-    check_version(base, head, bump, mode=mode)
+    resolved_mode = mode
+    if mode == "merge":
+        resolved_mode = "stamped" if is_release_stamp_commit(head, cwd=ROOT) else "pr"
+    check_version(base, head, bump, mode=resolved_mode)
 
 
 def push_stamped_head(upstream: str, pull: dict, stamped_sha: str) -> None:
@@ -241,8 +253,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pr", type=int)
     parser.add_argument("--head", type=str.lower, help="The full commit SHA reviewed by the owner.")
-    parser.add_argument("--stamp", action="store_true", help="Fold changes/<issue>.md into the next version and push a signed-off stamp commit to the PR branch.")
-    parser.add_argument("--merge", action="store_true", help="Apply the verified squash merge on a stamped PR head.")
+    parser.add_argument("--stamp", action="store_true", help="Optional: fold pending changes/<issue>.md into the next version and push a signed-off stamp commit to the PR branch.")
+    parser.add_argument("--merge", action="store_true", help="Apply the verified squash merge on a task PR (with changes/<issue>.md) or a stamped release PR.")
     parser.add_argument("--bump", choices=("patch", "minor", "major"), default=None)
     parser.add_argument("--reviewed-workflow-changes", action="store_true",
                         help="Confirm separate owner review of an outside PR's workflow or merge-check changes.")
@@ -277,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
         license_review = api(f"repos/{upstream}/issues/24")
         if license_review["state"] != "closed" or license_review.get("state_reason") != "completed":
             raise SystemExit("Confirm and close the license review in issue #24 as completed before merging outside work.")
-    version_mode = "stamped" if args.merge else "pr"
+    version_mode = "merge" if args.merge else "pr"
     check_candidate(upstream, args.pr, base, head, args.bump, mode=version_mode)
     if outside and not args.reviewed_workflow_changes:
         changed = git("diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", base, head).split("\0")
@@ -295,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     if pull_snapshot(latest, upstream) != (head, outside) or api(base_ref)["object"]["sha"] != base:
         raise SystemExit("The candidate or main changed during preflight. Review the new state and retry.")
     review = json.loads(gh("pr", "view", str(args.pr), "--json", "reviewDecision"))
-    issue_number = stamped_issue(head, latest) if args.merge else None
+    issue_number = stamped_issue(head, latest, base=base) if args.merge else None
     if review["reviewDecision"] == "CHANGES_REQUESTED" or check_pull_request(upstream, latest, issue_number=issue_number):
         raise SystemExit("The review or current issue claim must be resolved before merging.")
     print(f"#{args.pr} {head} passed preflight with {count} required checks on main {base}.")

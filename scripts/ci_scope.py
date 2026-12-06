@@ -31,13 +31,41 @@ LEAN_MARKED_POSTGRES_TESTS: frozenset[str] = frozenset({
 })
 
 # Fail-closed allowlist of non-SAFE paths that still run PostgreSQL regressions on PRs
-# but cannot affect Lean proof checking or tests/lean/ (which imports research_multiplier/*).
+# but cannot affect Lean proof checking or tests/lean/.
 LEAN_SAFE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^scripts/(?!ci_scope\.py$).+"),
     re.compile(r"^tests/offline/"),
     re.compile(r"^tests/fixtures/"),
     re.compile(r"^\.github/workflows/(?!checks\.yml$).+"),
     re.compile(r"^tests/postgres/"),
+    # Non-Lean CLI commands (exclude lean/formalization/doctor/advance/eval/trust CLIs).
+    re.compile(
+        r"^research_multiplier/cli/(?:"
+        r"agent_cli|goal_cli|intake_cli|literature_cli|plan_cli|"
+        r"research_cli|review_cli|scope_cli|setup_cli|workbench_cli"
+        r")\.py$"
+    ),
+    # Non-Lean workbench UI, desktop, collaboration, and source-folder workflows.
+    re.compile(
+        r"^research_multiplier/workflows/workbench_(?:"
+        r"agent_work|agents|clarification|conversations|goal_review|"
+        r"intake|library|project_canvas|results|review|sections|squads"
+        r")\.py$"
+    ),
+    re.compile(
+        r"^research_multiplier/workflows/(?:"
+        r"agent_guide|agent_work_git|agent_work_handoffs|agent_work_runner|"
+        r"claim_references|claim_withdrawal|"
+        r"desktop_intake|desktop_intake_confirm|desktop_intake_draft|"
+        r"desktop_library|desktop_pdf|desktop_references|"
+        r"desktop_source|desktop_source_watch|desktop_workspace|"
+        r"goal_suggestions|handoff_renderers|literature|literature_vectors|"
+        r"release_updates|research_handoff|research_metrics|"
+        r"research_plans|research_resume|research_review|"
+        r"source_run_directory|source_worktree|source_writeback|workspace_events"
+        r")\.py$"
+    ),
+    re.compile(r"^research_multiplier/workbench/(?:desktop|runtime_updates)\.py$"),
 )
 
 _VERSION_LINE = re.compile(r'^[+-]version = "[0-9.]+"$')
@@ -109,7 +137,10 @@ def classify_scope(
             full=True,
             lean=False,
             full_reason=full_reason,
-            lean_reason="changes stay within non-Lean scripts, offline/fixture/non-Lean PostgreSQL tests, or non-checks workflows",
+            lean_reason=(
+                "changes stay within non-Lean scripts, CLI/workbench/desktop workflows, "
+                "offline/fixture/non-Lean PostgreSQL tests, or non-checks workflows"
+            ),
         )
     return ScopeDecision(
         full=True,

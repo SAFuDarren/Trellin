@@ -191,3 +191,67 @@ def test_minor_and_major_increments_work_through_change_file_front_matter(repo, 
     stamped_check = check(repo, "--base", base, "--candidate", stamped_sha, "--mode", "stamped")
     assert stamped_check.returncode == 0, stamped_check.stderr
     assert f"stamped at {version} ({bump}" in stamped_check.stdout
+
+
+def test_parallel_unstamped_prs_merge_directly_and_cut_release_folds_batch(repo):
+    checker = _load_checker()
+    # Merge first unstamped PR directly onto main, leaving changes/401.md pending.
+    git(repo, "switch", "-c", "pr-401", "main")
+    (repo / "a.txt").write_text("first\n", encoding="utf-8")
+    (repo / "changes").mkdir(exist_ok=True)
+    (repo / "changes/401.md").write_text("- First single-pass change.\n", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-s", "-m", "feat: first change")
+    head_401 = git(repo, "rev-parse", "HEAD")
+    assert check(repo, "--base", "main", "--candidate", head_401, "--mode", "pr", "--issue", "401").returncode == 0
+
+    git(repo, "switch", "main")
+    git(repo, "merge", "--squash", head_401)
+    git(repo, "commit", "-s", "-m", "feat: first change (#401)")
+    git(repo, "update-ref", "refs/remotes/origin/main", "main")
+
+    # Second PR branched from main (which already contains changes/401.md) adds changes/402.md (minor).
+    git(repo, "switch", "-c", "pr-402", "main")
+    (repo / "b.txt").write_text("second\n", encoding="utf-8")
+    (repo / "changes/402.md").write_text("---\nbump: minor\n---\n\n- Second feature change.\n", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-s", "-m", "feat: second change")
+    head_402 = git(repo, "rev-parse", "HEAD")
+    res_402 = check(repo, "--base", "main", "--candidate", head_402, "--mode", "pr", "--issue", "402")
+    assert res_402.returncode == 0, res_402.stderr
+    assert "valid minor change file changes/402.md (#402)" in res_402.stdout
+
+    # Deleting an existing pending change file on a task PR is rejected.
+    git(repo, "switch", "-c", "bad-delete", "main")
+    (repo / "changes/401.md").unlink()
+    (repo / "changes/403.md").write_text("- Should fail.\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-s", "-m", "chore: bad delete")
+    bad_res = check(repo, "--base", "main", "--candidate", "HEAD", "--mode", "pr")
+    assert bad_res.returncode != 0
+    assert "must not delete existing change file" in bad_res.stderr
+
+    # Merge second PR directly onto main as well.
+    git(repo, "switch", "main")
+    git(repo, "merge", "--squash", head_402)
+    git(repo, "commit", "-s", "-m", "feat: second change (#402)")
+    git(repo, "update-ref", "refs/remotes/origin/main", "main")
+    assert sorted(checker.change_files_in_tree("main", cwd=repo)) == ["changes/401.md", "changes/402.md"]
+
+    # Cut one release folding both pending change files (highest bump: minor -> 1.1.0).
+    base = git(repo, "rev-parse", "main")
+    release_sha, next_version, resolved_bump, pending = checker.cut_release_worktree(
+        repo, base, git_config=GIT_CONFIG,
+    )
+    assert (next_version, resolved_bump) == ("1.1.0", "minor")
+    assert pending == ["changes/401.md", "changes/402.md"]
+    assert check(repo, "--base", base, "--candidate", release_sha, "--mode", "pr").returncode == 0
+    assert check(repo, "--base", base, "--candidate", release_sha, "--mode", "stamped").returncode == 0
+
+    git(repo, "merge", "--squash", release_sha)
+    git(repo, "commit", "-s", "-m", "chore(release): 1.1.0")
+    assert (repo / MARKER).read_text(encoding="ascii").strip() == "1.1.0"
+    assert 'version = "1.1.0"' in (repo / "pyproject.toml").read_text(encoding="utf-8")
+    changelog = (repo / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.startswith("# Changes\n\n## 1.1.0\n\n- First single-pass change.\n- Second feature change.\n")
+    assert checker.change_files_in_tree("main", cwd=repo) == []

@@ -75,6 +75,9 @@ def test_pr_with_non_version_pyproject_edit_runs_full_and_lean():
         [".github/workflows/tests.yml"],
         ["tests/postgres/test_workbench_routes.py"],
         ["tests/fixtures/workbench_fixture.py", "CHANGELOG.md"],
+        ["research_multiplier/workflows/workbench_project_canvas.py", "research_multiplier/cli/research_cli.py"],
+        ["research_multiplier/workflows/source_writeback.py", "research_multiplier/workbench/desktop.py"],
+        ["research_multiplier/workflows/workbench_conversations.py", "research_multiplier/workflows/workbench_squads.py"],
     ],
 )
 def test_pr_in_lean_safe_paths_runs_postgres_and_skips_lean(paths):
@@ -91,6 +94,12 @@ def test_pr_in_lean_safe_paths_runs_postgres_and_skips_lean(paths):
         "research_multiplier/models/connections.py",
         "research_multiplier/proof/lean_reductions.py",
         "research_multiplier/storage/migrate.py",
+        "research_multiplier/cli/lean_cli.py",
+        "research_multiplier/cli/advance_cli.py",
+        "research_multiplier/workflows/lean_workflow.py",
+        "research_multiplier/workflows/workbench_activity.py",
+        "research_multiplier/workflows/workbench_guidance.py",
+        "research_multiplier/workflows/workbench_research_issues.py",
         "lean/lake-manifest.json",
         "tests/lean/test_source_scope.py",
         "tests/postgres/test_claim_assurance.py",
@@ -106,6 +115,26 @@ def test_pr_touching_package_lean_or_checks_runs_full_and_lean(path):
     decision = mod.classify_scope("pull_request", [path])
     assert decision.full is True
     assert decision.lean is True
+
+
+def test_lean_safe_package_modules_do_not_import_lean_or_proof_paths():
+    """Fail closed if a module matched by LEAN_SAFE_PATTERNS starts importing Lean or proof code."""
+    mod = _load_scope_module()
+    forbidden_import = re.compile(r"^\s*(?:from|import)\b.*(?:lean|proof_draft|proof_task|lemma_plan|premises)")
+    checked = 0
+    for path in sorted((ROOT / "research_multiplier").rglob("*.py")):
+        rel = path.relative_to(ROOT).as_posix()
+        decision = mod.classify_scope("pull_request", [rel])
+        if decision.lean:
+            continue
+        checked += 1
+        offenders = [
+            line.strip()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if forbidden_import.search(line)
+        ]
+        assert not offenders, f"{rel} skips Lean on PRs but imports Lean/proof modules: {offenders}"
+    assert checked > 0, "Expected at least one Lean-safe package module to be audited."
 
 
 def test_every_repo_file_with_lean_marker_triggers_lean_regressions():
