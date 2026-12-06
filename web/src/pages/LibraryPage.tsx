@@ -7,14 +7,10 @@ import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDial
 import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { href } from "../shell/route";
+import { itemName } from "../workbench/libraryText";
 import { summarize, timeText } from "../workbench/text";
 
-export function itemName(t: TFunction, item: LibraryItem): string {
-  if (item.declaration) return item.declaration;
-  const firstLine = item.natural?.split("\n", 1)[0]?.trim();
-  if (firstLine) return firstLine;
-  return t(`library.kinds.${item.kind ?? "item"}`, { defaultValue: item.kind ?? item.logical_key });
-}
+export { itemName };
 
 const STATE_TONES = {
   withdrawn: "bad",

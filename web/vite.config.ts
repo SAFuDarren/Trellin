@@ -12,8 +12,18 @@ export default defineConfig({
     // The server's content security policy allows only same-origin files:
     // no inline scripts, no data: URLs.
     assetsInlineLimit: 0,
+    // Keep one stylesheet so split JS chunks never alter CSS cascade order.
+    cssCodeSplit: false,
     modulePreload: { polyfill: false },
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/node_modules/")) return "vendor";
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     proxy: {
@@ -23,6 +33,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["./src/i18n/testSetup.ts"],
     globals: true,
   },
 });
