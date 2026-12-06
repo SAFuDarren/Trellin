@@ -18,6 +18,7 @@ type OfferSource =
   | {
       kind: "inline";
       claims: readonly Claim[];
+      initialClaim?: string;
       onCancel: () => void;
       onRecorded: (id: string) => void;
     };
@@ -259,7 +260,7 @@ export function ResearchIssueOfferForm({
   const { t } = useTranslation();
   const inline = source.kind === "inline";
   const [open, setOpen] = useState(inline);
-  const [claimId, setClaimId] = useState("");
+  const [claimId, setClaimId] = useState(inline ? (source.initialClaim ?? "") : "");
   const titleField = useRef<HTMLInputElement>(null);
   const previewRegion = useRef<HTMLElement>(null);
   const [preview, setPreview] = useState<Preview>();

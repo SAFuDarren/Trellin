@@ -659,6 +659,35 @@
     "visibilityFailed": "无法保存笔记图层的显示设置。",
     "nodeUnavailable": "原证明节点不可用。"
   },
+  "researchIssueBoard": {
+    "filters": "筛选科研议题",
+    "all": "全部工作",
+    "waiting": "待审核",
+    "claim": "命题",
+    "linkedClaim": "已关联命题",
+    "projectIssue": "项目议题",
+    "owner": "负责人",
+    "find": "搜索筛选项",
+    "anyClaim": "全部命题与项目议题",
+    "anyOwner": "全部负责人",
+    "properties": "属性",
+    "statusLabel": "状态",
+    "unassigned": "未分配",
+    "activity": "运行活动",
+    "backToIssue": "返回议题",
+    "statusUnavailable": "暂时无法读取运行状态。",
+    "deliveryRecorded": "已记录交付",
+    "noMatches": "没有符合筛选条件的议题。",
+    "status": {
+      "backlog": "待规划",
+      "todo": "待执行",
+      "active": "进行中",
+      "review": "审核中",
+      "blocked": "受阻",
+      "done": "已完成",
+      "unavailable": "状态不可用"
+    }
+  },
   "researchIssueCreate": {
     "scope": "议题范围",
     "claimUnavailable": "命题不可用",

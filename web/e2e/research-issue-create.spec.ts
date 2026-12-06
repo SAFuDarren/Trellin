@@ -1,8 +1,25 @@
 import { expect, test } from "@playwright/test";
-import type { ResearchDirection, ResearchOffer } from "../src/api/squadRuns";
+import type {
+  ResearchDirection,
+  ResearchOffer,
+  SquadRun,
+  SquadRunPreview,
+  SquadRunRequest,
+} from "../src/api/squadRuns";
 import { openDestination } from "./navigation";
 import { FIXTURE_CLAIM_TITLE } from "./project-map";
-import { workspace } from "./squad-run-fixture";
+import {
+  completedFixture,
+  executed,
+  executionDigest,
+  executionTask,
+  previewFixture,
+  returned,
+  runFixture,
+  workspace,
+} from "./squad-run-fixture";
+import { mockSquadReads, sampleSquad } from "./squad-fixture";
+import { mockWorkspaceEvents } from "./workspace-events";
 
 const PATH = `/api/v1/workspaces/${workspace}/research-issues`;
 const FIRST_CLAIM = { id: "11111111-1111-4111-8111-111111111111", title: FIXTURE_CLAIM_TITLE };
@@ -14,12 +31,20 @@ test("Work creates and reopens independent research issues for exact claims and 
   const submissions: { id: string; direction: ResearchDirection }[] = [];
   const previews: ResearchDirection[] = [];
   const execution: string[] = [];
+  let current: SquadRun | undefined;
+  let prepared: SquadRunPreview | undefined;
+  await mockSquadReads(page, () => [sampleSquad]);
+  const emit = await mockWorkspaceEvents(page, workspace);
 
   await page.route("**/api/inbox", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
-      json: { ...(await response.json()), review_identity: { workspace_id: workspace } },
+      json: {
+        ...(await response.json()),
+        review_identity: { workspace_id: workspace },
+        workspace_events: { workspace_id: workspace, cursor: "0", coverage: "workspace-writes-v1" },
+      },
     });
   });
   await page.route("**/api/project-canvas/claims", async (route) => {
@@ -34,7 +59,41 @@ test("Work creates and reopens independent research issues for exact claims and 
       },
     });
   });
-  await page.route("**/api/squad-runs?offer=*", (route) => route.fulfill({ json: { available: true, runs: [] } }));
+  await page.route("**/api/squad-runs", (route) =>
+    route.fulfill({ json: { available: true, runs: current ? [current] : [] } }),
+  );
+  await page.route("**/api/squad-runs?offer=*", (route) => {
+    const offer = new URL(route.request().url()).searchParams.get("offer");
+    return route.fulfill({ json: { available: true, runs: current?.offer_id === offer ? [current] : [] } });
+  });
+  await page.route("**/api/squad-runs?run=*", (route) => route.fulfill({ json: { run: current } }));
+  await page.route("**/api/squad-runs/preview", (route) => {
+    const request = route.request().postDataJSON() as SquadRunRequest;
+    const issue = issues.get(request.offer_id)!;
+    const preview = previewFixture(request, false, false);
+    prepared = {
+      ...preview,
+      plan: { ...preview.plan, offer: { ...preview.plan.offer, id: issue.id, inputs: [] } },
+      outgoing: { ...preview.outgoing, direction: issue.direction, input_pins: [] },
+    };
+    return route.fulfill({ json: prepared });
+  });
+  await page.route("**/api/squad-runs/approve", (route) => {
+    current = runFixture(prepared!);
+    return route.fulfill({ json: { run: current } });
+  });
+  await page.route("**/api/agent-work?task=" + executionTask, (route) =>
+    route.fulfill({
+      json: {
+        task: {
+          id: executionTask,
+          status: "delivered",
+          delivery_sha256: executionDigest,
+          delivery: { summary: "Exact execution receipt", body: "The original synthetic delivery.", checks: [] },
+        },
+      },
+    }),
+  );
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
     if (request.method() === "POST" && ![PATH, PATH + "/preview"].includes(path)) execution.push(path);
@@ -141,6 +200,20 @@ test("Work creates and reopens independent research issues for exact claims and 
         "true",
       );
       await expect(page.locator(".proof-return")).toHaveCount(0);
+      if (index === 0) {
+        const inspector = page.locator(".inspector-disclosure").filter({
+          has: page.getByText("Research issues", { exact: true }),
+        });
+        await inspector.getByText("Research issues", { exact: true }).press("Enter");
+        await expect(inspector.getByRole("link", { name: title, exact: true })).toHaveAttribute(
+          "href",
+          `#agent-work/research-issues/offer/${[...issues.keys()][0]}`,
+        );
+        await inspector.getByRole("link", { name: "New research issue" }).press("Enter");
+        const claimForm = page.getByRole("form", { name: "New research issue" });
+        await expect(claimForm.getByRole("button", { name: "Link a claim" })).toContainText(label);
+        await claimForm.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+      }
       await openDestination(page, "Research issues");
     } else {
       await expect(locate).toHaveCount(0);
@@ -157,4 +230,58 @@ test("Work creates and reopens independent research issues for exact claims and 
     );
   }
   expect(execution).toEqual([]);
+  const board = page.getByRole("region", { name: "Research issues", exact: true });
+  const first = [...issues.values()][0]!;
+  const title = first.direction.title;
+  const card = board.getByRole("link", { name: new RegExp(title) });
+  const claim = page.getByRole("button", { name: "Claim", exact: true });
+  await claim.press("Enter");
+  const filter = page.getByRole("combobox", { name: "Find a filter" });
+  await filter.fill(FIXTURE_CLAIM_TITLE + " · " + FIRST_CLAIM.id.slice(-8).toUpperCase());
+  await filter.press("Enter");
+  await expect(board.getByRole("link")).toHaveCount(2);
+  await page.getByRole("button", { name: "Agent chat", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Collapse Agent panel" }).press("Enter");
+  await expect(board.getByRole("link")).toHaveCount(2);
+  await card.press("Enter");
+  await page.getByText("Properties", { exact: true }).press("Enter");
+  await expect(page.getByText("Unassigned", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "All research issues" }).press("Enter");
+  await expect(board.getByRole("link")).toHaveCount(2);
+  await expect(card).toBeFocused();
+
+  await card.press("Enter");
+  await page.getByRole("combobox", { name: "Squad", exact: true }).selectOption(sampleSquad.id);
+  await page.getByRole("button", { name: "Preview Squad scope" }).press("Enter");
+  await page.getByRole("button", { name: "Authorize Squad run" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Run progress" })).toBeVisible();
+
+  async function advance(id: string, run: SquadRun) {
+    current = run;
+    await emit({
+      id,
+      type: "squad.changed",
+      schema_version: 1,
+      workspace_id: workspace,
+      occurred_at: "2026-01-09T09:00:10Z",
+      actor: { kind: "system", id: null },
+      subject: { kind: "research_issue", id: first.id },
+      data: { run_id: run.id, stage: run.stage, state: run.state, outcome: run.outcome },
+    });
+  }
+
+  await advance("1", runFixture(prepared!, { stage: "rework", steps: [executed, returned] }));
+  await expect(page.getByText("Returned for rework", { exact: true })).toBeVisible();
+  await advance("2", completedFixture(prepared!));
+  await expect(page.getByRole("heading", { name: "Final report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Review of rework · Review Agent/ })).toBeVisible();
+  await page.getByRole("button", { name: "View Execution delivery" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Exact execution receipt" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to issue" }).press("Enter");
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Final report" })).toBeVisible();
+  expect(current?.offer_id).toBe(first.id);
+  expect(execution).toEqual(["/api/squad-runs/preview", "/api/squad-runs/approve"]);
 });

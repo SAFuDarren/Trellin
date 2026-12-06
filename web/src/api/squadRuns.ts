@@ -224,6 +224,16 @@ export function useResearchOffers(session: string, workspace?: string) {
   });
 }
 
+export function useResearchBoardRuns(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...squadRunsKey(session), "research-board"],
+    enabled,
+    queryFn: ({ signal }) => api<{ available: boolean; runs: SquadRun[] }>(session, ROOT, { signal }),
+    refetchInterval: useFallbackInterval(8000),
+    retry: false,
+  });
+}
+
 export function useOfferRuns(session: string, offer: string) {
   return useQuery({
     queryKey: offerRunsKey(session, offer),

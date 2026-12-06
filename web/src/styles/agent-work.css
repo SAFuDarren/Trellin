@@ -121,3 +121,81 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.research-issue-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.research-issue-filters [aria-pressed="true"] {
+  background: var(--track);
+  border-color: var(--edge);
+  font-weight: var(--type-semibold);
+}
+
+.research-issue-strip {
+  min-width: 0;
+  overflow: auto;
+}
+
+.research-issue-columns {
+  width: max-content;
+  min-width: 100%;
+  overflow: visible;
+}
+
+.research-issue-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.research-issue-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  align-items: start;
+  gap: 18px;
+  max-width: 1080px;
+}
+
+.research-issue-main {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.research-issue-properties {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+
+.research-issue-properties summary {
+  cursor: pointer;
+  font-weight: var(--type-semibold);
+}
+
+.research-issue-properties .squad-facts {
+  margin-top: 12px;
+}
+
+@media (max-width: 980px) {
+  .research-issue-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .research-issue-properties,
+  .research-issue-main {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
