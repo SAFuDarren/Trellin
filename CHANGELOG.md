@@ -2,7 +2,7 @@
 
 ## 1.0.240
 
-- Create a research issue directly in Work, optionally link a claim, and return to that claim on the project map.
+- Open review PRs for completed functional outcomes and record the reason for any partial submission.
 
 ## 1.0.239
 
