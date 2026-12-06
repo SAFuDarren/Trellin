@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.246
+
+- Locate the exact live placement of an accepted result or adopted scope revision from the project map, while keeping stale attachments readable in Work history.
+
 ## 1.0.245
 
 - Add **Flip direction** on selected project map links and **Reset layout** (UI + `POST /api/project-canvas` `reset-layout` + `research map reset-layout` CLI) to clear saved card positions for the current workspace while keeping display links intact.
