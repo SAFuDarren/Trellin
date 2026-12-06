@@ -633,6 +633,20 @@ export function ProjectCanvas({
     onLayout({ action: "unlink", source: link.source, target: link.target, directed: isDirectedResearchLink(link) });
   }
 
+  function flipLink(link: ResearchLink) {
+    if (editingDisabled) return;
+    const flipped: ResearchLink = { source: link.target, target: link.source, directed: true };
+    setSelectedLink(flipped);
+    setLinkNotice("");
+    onLayout({ action: "link", ...flipped });
+  }
+
+  function resetLayout() {
+    if (editingDisabled || Object.keys(layout.positions).length === 0) return;
+    setLinkNotice(t("projectCanvas.layoutReset"));
+    onLayout({ action: "reset-layout" });
+  }
+
   function startLinkDrag(event: PointerEvent<HTMLButtonElement>, source: string) {
     if (event.button !== 0 || event.ctrlKey || editingDisabled || gesture.current || linkGesture.current) return;
     event.preventDefault();
@@ -967,6 +981,16 @@ export function ProjectCanvas({
         className="button"
         disabled={editingDisabled}
         onClick={() => {
+          flipLink(activeLink);
+        }}
+      >
+        {t("projectCanvas.flipDirection")}
+      </button>
+      <button
+        type="button"
+        className="button"
+        disabled={editingDisabled}
+        onClick={() => {
           removeLink(activeLink);
           stage.current?.focus({ preventScroll: true });
         }}
@@ -1067,6 +1091,19 @@ export function ProjectCanvas({
               },
             ]}
           />
+        )}
+        {Object.keys(layout.positions).length > 0 && (
+          <button
+            type="button"
+            className="button"
+            disabled={editingDisabled}
+            onClick={() => {
+              resetLayout();
+              stage.current?.focus({ preventScroll: true });
+            }}
+          >
+            {t("projectCanvas.resetLayout")}
+          </button>
         )}
         <button
           ref={resultsToggle}

@@ -329,6 +329,8 @@ class Handler(BaseHTTPRequestHandler):
             action = body["action"]
             if action == "move":
                 PROJECT_CANVAS["positions"][body["id"]] = {"x": body["x"], "y": body["y"]}
+            elif action == "reset-layout":
+                PROJECT_CANVAS["positions"].clear()
             elif action in {"link", "unlink"}:
                 directed = body.get("directed", True)
                 if type(directed) is not bool:

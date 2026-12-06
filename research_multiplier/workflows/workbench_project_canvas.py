@@ -73,6 +73,8 @@ def _operation(document):
         if not isinstance(document, dict):
             raise ValueError
         action = document.get("action")
+        if action == "reset-layout" and document.keys() == {"action"}:
+            return action, (), ()
         if action == "move" and document.keys() == {"action", "id", "x", "y"}:
             identifier, x, y = uuid_text(document["id"]), document["x"], document["y"]
             if all(type(value) in (int, float) and -_MAX_COORDINATE <= value <= _MAX_COORDINATE for value in (x, y)):
@@ -150,10 +152,12 @@ class ProjectCanvas:
 
     def apply(self, document, eligible_claim_ids):
         action, endpoints, coordinates = _operation(document)
-        if action != "unlink" and not set(endpoints).issubset(eligible_claim_ids(endpoints)):
+        if action not in {"unlink", "reset-layout"} and not set(endpoints).issubset(eligible_claim_ids(endpoints)):
             raise ProjectCanvasError("project_canvas.missing")
         with self._database(write=True) as database:
-            if action == "move":
+            if action == "reset-layout":
+                database.execute("DELETE FROM canvas_positions WHERE workspace_id = ?", (self._workspace,))
+            elif action == "move":
                 database.execute("""
                     INSERT INTO canvas_positions (workspace_id, claim_id, x, y) VALUES (?, ?, ?, ?)
                     ON CONFLICT (workspace_id, claim_id) DO UPDATE SET x = excluded.x, y = excluded.y

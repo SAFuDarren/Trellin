@@ -31,7 +31,8 @@ export type ClaimAssurance = { kind: string | null; review: string | null; suppo
 export type ProjectClaim = Claim & { obligations?: ObligationCount; assurance?: ClaimAssurance; uses?: string[] };
 export type ProjectCanvasOperation =
   | ({ action: "move"; id: string } & Point)
-  | ({ action: "link" | "unlink" } & ResearchLink);
+  | ({ action: "link" | "unlink" } & ResearchLink)
+  | { action: "reset-layout" };
 
 const PATH = "/api/project-canvas";
 const EMPTY: ProjectCanvasLayout = { positions: {}, links: [] };
@@ -49,6 +50,9 @@ export function sameResearchLink(a: ResearchLink | null, b: ResearchLink): boole
 }
 
 function preview(layout: ProjectCanvasLayout, operation: ProjectCanvasOperation): ProjectCanvasLayout {
+  if (operation.action === "reset-layout") {
+    return { ...layout, positions: {} };
+  }
   if (operation.action === "move") {
     return { ...layout, positions: { ...layout.positions, [operation.id]: { x: operation.x, y: operation.y } } };
   }
