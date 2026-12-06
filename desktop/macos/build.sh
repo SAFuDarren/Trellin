@@ -75,7 +75,7 @@ esac
 [[ "$(uname -s)" == "Darwin" && "$(uname -m)" == "arm64" ]] || fail "build on an Apple Silicon Mac"
 xcrun --find swiftc >/dev/null || fail "install the Xcode Command Line Tools"
 [[ ! -e "$output/Trellin.app" && ! -L "$output/Trellin.app" ]] || fail "Trellin.app already exists in the output directory"
-[[ -f "$repo/research_multiplier/workbench/app/index.html" ]] || fail "build the workbench interface first"
+[[ -f "$repo/research_multiplier/workbench/app/index.html" ]] || fail "build the workbench interface first (run: pnpm --dir web build)"
 swift_sources=("$desktop"/Sources/*.swift)
 [[ -f "${swift_sources[0]}" ]] || fail "the native Swift sources are missing"
 
@@ -98,6 +98,9 @@ while IFS= read -r -d '' file; do
 done |
     tar -c -f - -C "$repo" --no-recursion --null -T - |
     tar -x -f - -C "$source"
+# Include the ignored, locally built React workbench assets in the staged wheel source.
+mkdir -p "$source/research_multiplier/workbench"
+cp -R "$repo/research_multiplier/workbench/app" "$source/research_multiplier/workbench/app"
 
 python_url='https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only_stripped.tar.gz'
 python_sha256='2f11b8aa3726bdbd87dd9eb76568412faddf4f47e26913fa45d6a2e424972acd'

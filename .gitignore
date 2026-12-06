@@ -12,6 +12,7 @@ runs/
 node_modules/
 test-results/
 playwright-report/
+research_multiplier/workbench/app/
 
 # Personal tools and Agent skills live outside this checkout.
 /.claude/skills/

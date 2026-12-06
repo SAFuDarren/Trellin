@@ -1,1 +1,0 @@
-import{c,j as s}from"./vendor-Dtuho2Ns.js";function n({summary:t,className:a,children:e}){const{t:i}=c();return s.jsxs("details",{className:a?`technical-details ${a}`:"technical-details",children:[s.jsx("summary",{children:t??i("common.technicalDetails")}),s.jsx("div",{className:"technical-details-body",children:e})]})}export{n as T};

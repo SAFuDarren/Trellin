@@ -1430,6 +1430,14 @@ def test_unknown_interface_files_are_not_found(server):
     assert response.status in {400, 404}
 
 
+def test_missing_interface_assets_fail_closed(tmp_path, monkeypatch):
+    empty_app = tmp_path / "empty-app"
+    empty_app.mkdir()
+    monkeypatch.setenv("RM_WORKBENCH_APP_DIR", str(empty_app))
+    with pytest.raises(workbench_server._MissingAssets, match="workbench interface is missing"):
+        WorkbenchServer(tmp_path, port=0)
+
+
 def test_local_lemma_plan_requires_trusted_write_and_bounds_request(server, monkeypatch):
     calls = []
 
