@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.244
+
+- Group research issues by recorded Work status and restore compact board navigation, scope, properties and handoff activity.
+
 ## 1.0.243
 
 - Code-split Workbench pages and secondary panels with `React.lazy` + `Suspense` and dynamically load inactive i18n locale bundles (`en` / `zh-CN`) on demand, reducing the initial entry JS chunk below Vite's 500 KB threshold without changing CSP or runtime asset serving.
