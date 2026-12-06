@@ -24,7 +24,7 @@ Use the current layout below when placing new files. Keep the root for project-w
 | `research_multiplier/` | Python package: CLI, workflows, storage, policy, models, plugins shipped with the core, workbench server | Python |
 | `research_multiplier/storage/`, `research_multiplier/migrations/` | Persistence code, Alembic revisions and the SQL they apply | Python, SQL |
 | `research_multiplier/schemas/` | Machine-readable schemas for records and interfaces | JSON |
-| `research_multiplier/workbench/app/` | Interface files built from `web/` and checked into the package. Regenerate from source when the frontend changes | Generated |
+| `research_multiplier/workbench/app/` | Git-ignored Vite bundle built from `web/` before packaging the Workbench | Generated |
 | `research_multiplier/*/_pinned/`, `research_multiplier/_compat/` | Exact verifier and adapter sources behind recorded fingerprints (B7) | Python |
 | `lean/` | Generic Lean support and pinned Lean and Mathlib configuration | Lean |
 | `web/` | React source under `src/`, browser tests under `e2e/`, frontend configuration and lockfile | TypeScript |
@@ -97,7 +97,7 @@ Rules by language:
    - The scope is a layer or area, for example `kernel`, `lean`, `web` or `migrations`.
    - Keep each commit to one purpose.
 4. **Pull request.** Fill in the template and the change checklist. The owner reviews submissions from other contributors and checks the evidence for their own PRs.
-5. **Merge.** Only the GitHub repository owner squash-merges upstream PRs, including their own, after every required check passes. Keep the Conventional Commit title for the changelog.
+5. **Merge.** Only the GitHub repository owner squash-merges upstream PRs, including their own, after every required check passes. Keep the Conventional Commit title.
 6. **Decisions.** If a change needs a new architectural decision, or a change to a settled one, update `architecture.md` and `architecture.zh-CN.md` in the same pull request.
    - Give the decision the next number in its section.
    - When replacing a decision, mark the old one "superseded by X" instead of deleting it.
@@ -162,9 +162,9 @@ All tasks, bugs and milestones are tracked in **GitHub Issues** and a **GitHub P
 
 ## Versioning and compatibility
 
-Version 1.0.0 is the first public release. By default, each PR merged into main takes the next patch version, for example `1.0.22` → `1.0.23`. A maintainer-approved feature milestone takes the next minor version and resets the patch. An approved major milestone that opens the next generation, or a breaking change to the package's public behavior, takes the next major version and resets the minor and patch. Package version increments, tag creation, and release publication are separate actions.
+Version 1.0.0 is the first public release. By default, a release cut takes one patch increment for its pending changes, for example `1.0.22` → `1.0.23`. A maintainer-approved feature milestone takes the next minor version and resets the patch. An approved major milestone that opens the next generation, or a breaking change to the package's public behavior, takes the next major version and resets the minor and patch. Package version increments, tag creation, and release publication are separate actions.
 
-Use the static `[project].version` in [pyproject.toml](../pyproject.toml) as the package version source and keep [the compatibility suite's version marker](../tests/compat_validation/PACKAGE_VERSION) aligned with it. Preserve its [original provenance](../tests/compat_validation/PROVENANCE.md) and archived baseline. Pull requests do **not** edit `[project].version`, `PACKAGE_VERSION`, or `CHANGELOG.md` directly; instead, each task PR adds one `changes/<issue>.md` file (with optional YAML front matter `bump: minor` or `bump: major`; default `patch`) and merges in a single CI pass via `scripts/review_merge.py PR --head FULL_REVIEWED_SHA --merge`. Pending `changes/<issue>.md` files accumulate cleanly on `main` without conflicting across parallel PRs and are batch-folded into `pyproject.toml`, `PACKAGE_VERSION`, and `CHANGELOG.md` when cutting a release via `python scripts/check_package_version.py --cut-release` (or on an individual PR via `scripts/review_merge.py --stamp`). The required release regressions verify the marker against the installed wheel.
+Use the static `[project].version` in [pyproject.toml](../pyproject.toml) as the package version source and keep [the compatibility suite's version marker](../tests/compat_validation/PACKAGE_VERSION) aligned with it. Preserve its [original provenance](../tests/compat_validation/PROVENANCE.md) and archived baseline. Pull requests do **not** edit `[project].version`, `PACKAGE_VERSION`, or `CHANGELOG.md` directly; instead, each task PR adds one `changes/<issue>.md` file (with optional YAML front matter `bump: minor` or `bump: major`; default `patch`) and merges in a single CI pass via `scripts/review_merge.py PR --head FULL_REVIEWED_SHA --merge`. Pending `changes/<issue>.md` files accumulate on `main` until the [release cut](#owner-merge-preflight) updates both version markers and the changelog. The required release regressions verify the marker against the installed wheel.
 
 Each public interface also carries its own version.
 
@@ -188,11 +188,11 @@ Deprecations warn for at least one minor release before removal.
 | Lane | Needs | Runs | Covers |
 | --- | --- | --- | --- |
 | `offline` | Python only | Every pull request | CLI parsing, offline briefs, replay, pure logic, server request validation |
-| `postgres` | Disposable PostgreSQL with pgvector | Every pull request | Migrations from empty and from the previous release, invariants, workflows, API routes, row-level security (after P3.1) |
-| `lean` | Pinned Lean and Mathlib | Scheduled, and before every release | Lean verification, replay, upgrade paths |
-| `web` | Node | Every pull request touching `web/` or the API | Vitest units, Playwright parity and section flows against the fixture server, and the layout sweep (`web/e2e/layout-sweep.spec.ts`), which checks every destination at three window sizes in both themes for page scroll, clipped text, cards outside or under canvas controls, a narrow canvas, underlined link buttons and small targets. A new destination is covered by adding it to `SECTIONS`. |
+| `postgres` | Disposable PostgreSQL with pgvector | PRs with `full=true`, pushes to main, scheduled and manual Checks runs | Migrations from empty and from the previous release, invariants, workflows, API routes, row-level security (after P3.1) |
+| `lean` | Pinned Lean and Mathlib | PRs with `lean=true`, pushes to main, scheduled and manual Checks runs | Lean verification, replay, upgrade paths |
+| `web` | Node | Every pull request | Vitest units, Playwright parity and section flows through `pnpm --dir web e2e` with a per-run fixture server on an assigned port, and the layout sweep (`web/e2e/layout-sweep.spec.ts`), which checks every destination at three window sizes in both themes for page scroll, clipped text, cards outside or under canvas controls, a narrow canvas, underlined link buttons and small targets. A new destination is covered by adding it to `SECTIONS`. |
 | `plugins` | Per-plugin environments | Every pull request touching the runner or plugins | Conformance suite for reference plugins |
-| package smoke | Built wheel on Linux, macOS and Windows | Every pull request | Installation and first-use commands from an installed wheel (existing) |
+| package smoke | Built wheel on Linux, macOS and Windows | Every pull request | Build the Vite bundle before the wheel. Exercise first-use commands and load the installed Workbench page, JavaScript and CSS over HTTP |
 
 Rules:
 
@@ -238,7 +238,7 @@ Several people and coding agents may work on the repository at once. The rules b
 | Hot spot | Rule | Enforced by |
 | --- | --- | --- |
 | Alembic migrations | Maintainer approval. Number the revision when the PR opens; renumber and fix `down_revision` if `main` moved | `tests/offline/test_migrations.py` (unique revisions, a single head, numbering matches file names) |
-| Built interface `research_multiplier/workbench/app/` | Ignored by Git; built on demand via `pnpm --dir web build` in CI, Playwright, and desktop packaging | Web CI job & `.gitignore` |
+| Built interface `research_multiplier/workbench/app/` | Build from source with `pnpm --dir web build` before packaging. Git ignores the output | Web CI job & `.gitignore` |
 | Generated API types (after P1.2) | Regenerate after every rebase | CI diff check (P1.2) |
 | Translation catalogs | Keep both sides' keys on conflict | Catalog parity test |
 | Architecture decisions, interface contracts, schemas | Changed only in their own PR, approved by the maintainer | CODEOWNERS review routing and the owner's merge decision |
@@ -337,7 +337,7 @@ Each kind of record has one home. Update it in the same pull request that change
 | Tracking issues (for example the publication gate, #18) | The checklist in that issue | Tick an item when the PR that completes it is merged |
 | Decisions and open questions | `docs/architecture.md` and `.zh-CN.md` | When a question is answered: move it from section G to the "Decided" line, add or change the numbered decision, close its `needs-decision` issue |
 | Interface contracts | `docs/interfaces.md` and the schemas | Follow "Changing a contract" in that document |
-| User-visible changes | `changes/<issue>.md` → `CHANGELOG.md` | Add `changes/<issue>.md` in the PR (optional front matter `bump: minor|major`); `review_merge.py --stamp` folds it into `CHANGELOG.md` at merge time |
+| User-visible changes | `changes/<issue>.md` → `CHANGELOG.md` | Add the note in the task PR. The release cut folds pending notes into the changelog |
 | Package version | `pyproject.toml` | Choose the candidate against current main using the [versioning rules](#versioning-and-compatibility), and update the compatibility marker together. Follow [Prepare a release](release.md) when publishing |
 | User guides | `docs/` (both languages), both quickstarts, `research_multiplier/agent_guide.md` | Whenever a command, screen, decision, model use or network use that researchers see changes |
 | Audit findings | The audit record in `docs/audits/` (never edited afterwards) | The next audit reports each finding's status. Progress happens in the issue or task the finding names |
@@ -365,7 +365,7 @@ The original issue holds the acceptance criteria. The owner reviews evidence for
 - **Every job has a time limit.** Set `timeout-minutes` at two to three times the measured usual duration. The [workflow files](../.github/workflows/) hold the active limits and Actions history gives observed timings.
 - **Keep the pull request open while checks appear.** Read back the PR and exact head, then follow its Actions runs. Closing and reopening can launch a duplicate suite. The owner check recognizes an earlier cancellation only when a newer run of the same workflow passed for the current PR, head and base.
 
-- **Long regressions run where they can matter.** Every PR checks the installed package, version marker and CLI compatibility. [Checks](../.github/workflows/checks.yml) owns the path policy for PostgreSQL and Lean. Its job summary records the decision. Changes to that policy need proof that the paths cannot affect the database or proof boundary.
+- **Long regressions run where they can matter.** Every PR checks the installed package, version marker and CLI compatibility. [Checks](../.github/workflows/checks.yml) owns the path policy for PostgreSQL and Lean. Its job summary records the decision. The required gate checks that the classifier succeeded, both flags are explicit, Lean implies PostgreSQL, and every selected lane succeeded. Changes to that policy need proof that the paths cannot affect the database or proof boundary.
 - **Do not wait on a hung job.** A job that runs well past its usual time with no new log output is hung. Cancel the run (`gh run cancel ID`), read its log (`gh run view ID --log`), and either fix the cause or rerun once (`gh run rerun ID --failed`). If it hangs again, treat it as an incident (below) and fix the cause before merging.
 - **Do not download what the runner already has.** Prefer tools on the runner image (for example its Google Chrome for the end-to-end tests) and pinned versions over downloads during the run.
 - **Merge only on green.** Never merge with a required check pending or failed, and never disable, skip or loosen a check to make it pass. A flaky check gets an issue and a fix.
@@ -390,7 +390,7 @@ Close the review when its fix is merged and every follow-up is an issue of its o
 
 Follow [Prepare a release](release.md). In addition:
 
-- The changelog is drafted from merged Conventional Commit titles, then edited for users.
+- Write task release notes for users. The release cut collects them in the changelog.
 - Release notes list:
   - database revisions: predecessor and new head;
   - supported Python, PostgreSQL and Lean versions;

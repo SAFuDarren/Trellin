@@ -24,7 +24,7 @@
 | `research_multiplier/` | Python 包：CLI、各类流程、存储、策略、模型适配、随核心发布的插件、工作台服务端 | Python |
 | `research_multiplier/storage/`、`research_multiplier/migrations/` | 持久化代码、Alembic 迁移版本及其执行的 SQL | Python、SQL |
 | `research_multiplier/schemas/` | 记录和接口的机器可读 schema | JSON |
-| `research_multiplier/workbench/app/` | 从 `web/` 构建并提交到软件包里的界面文件。前端改动时从源码重新生成 | 生成文件 |
+| `research_multiplier/workbench/app/` | 打包工作台之前从 `web/` 构建的 Vite 产物，Git 忽略此目录 | 生成文件 |
 | `research_multiplier/*/_pinned/`、`research_multiplier/_compat/` | 已记录指纹对应的验证器和适配器源码（B7） | Python |
 | `lean/` | 通用 Lean 支持文件，以及固定版本的 Lean 和 Mathlib 配置 | Lean |
 | `web/` | `src/` 中的 React 源码、`e2e/` 中的浏览器测试、前端配置和锁文件 | TypeScript |
@@ -100,7 +100,7 @@
    - 范围填所属的层或模块，例如 `kernel`、`lean`、`web`、`migrations`。
    - 每次提交只做一件事。
 4. **提 PR。** 填写模板和提交前检查清单。仓库所有者评审其他贡献者的 PR，并核对自己 PR 的验收证据。
-5. **合并。** 所有必需检查通过后，只由 GitHub 仓库所有者 squash 合并上游 PR，包括自己开的 PR。保留 Conventional Commits 格式的标题，供更新日志使用。
+5. **合并。** 所有必需检查通过后，只由 GitHub 仓库所有者 squash 合并上游 PR，包括自己开的 PR。保留 Conventional Commits 格式的标题。
 6. **涉及架构决定。** 如果改动需要新增一条架构决定，或者修改已定的决定，就在同一个 PR 里同时更新 `architecture.md` 和 `architecture.zh-CN.md`：
    - 新决定按所在章节顺延编号。
    - 被取代的旧决定不删除，标注「已被某某取代」。
@@ -165,9 +165,9 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 ## 版本与兼容性
 
-1.0.0 是第一个公开发布版本。每个合并到 main 的 PR 默认使用下一个补丁版本号，例如 `1.0.22` → `1.0.23`。经维护者批准的功能里程碑递增次版本号，并将补丁版本号归零。经批准的主要里程碑开启下一代版本，或包的公开行为出现不兼容的改动时，递增主版本号，并将次版本号和补丁版本号归零。递增包版本号、创建标签和发布版本是独立操作。
+1.0.0 是第一个公开发布版本。每次发布时，待发布的变更默认合用下一个补丁版本号，例如 `1.0.22` → `1.0.23`。经维护者批准的功能里程碑递增次版本号，并将补丁版本号归零。经批准的主要里程碑开启下一代版本，或包的公开行为出现不兼容的改动时，递增主版本号，并将次版本号和补丁版本号归零。递增包版本号、创建标签和发布版本是独立操作。
 
-包版本以 [pyproject.toml](../pyproject.toml) 中固定的 `[project].version` 为准，[兼容回归套件的版本标记](../tests/compat_validation/PACKAGE_VERSION) 与之保持同步，并保留[原始来源记录](../tests/compat_validation/PROVENANCE.md)和归档基线。PR **不直接修改** `[project].version`、`PACKAGE_VERSION` 或 `CHANGELOG.md`，而是新增 `changes/<issue>.md`（可选 YAML front matter `bump: minor` 或 `bump: major`，默认 `patch`）。合并前由所有者运行 `scripts/review_merge.py --stamp` 从最新 `main` 分配下一版本号、将 `changes/<issue>.md` 折入 `CHANGELOG.md` 并删除该变更文件。必需的发布回归会核对该标记与实际安装的 wheel 版本。
+包版本以 [pyproject.toml](../pyproject.toml) 中固定的 `[project].version` 为准，[兼容回归套件的版本标记](../tests/compat_validation/PACKAGE_VERSION) 与之保持同步，并保留[原始来源记录](../tests/compat_validation/PROVENANCE.md)和归档基线。每个任务 PR 新增一份 `changes/<issue>.md`，默认递增补丁版本；经批准递增次版本或主版本时，填写 YAML front matter `bump: minor` 或 `bump: major`。所有者在所审提交通过 CI 后直接合并。变更说明保留在 `main`，到[准备发布时](#所有者合并前检查)统一更新版本标记和 `CHANGELOG.md`。必需的发布回归会核对该标记与实际安装的 wheel 版本。
 
 每个公开接口也各自带版本。
 
@@ -191,11 +191,11 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 | 测试线 | 需要什么 | 何时运行 | 覆盖什么 |
 | --- | --- | --- | --- |
 | `offline` | 只需要 Python | 每个 PR | CLI 参数解析、离线研究简报、重放、纯逻辑、服务端的输入校验 |
-| `postgres` | 一个用完即弃、装有 pgvector 的 PostgreSQL | 每个 PR | 从空库执行迁移、从上一个发布版本升级、不变量、各类流程、API 接口、行级安全（P3.1 之后） |
-| `lean` | 固定版本的 Lean 和 Mathlib | 定时运行，并在每次发布前运行 | Lean 核验、重放、升级流程 |
-| `web` | Node | 改动涉及 `web/` 或 API 的 PR | Vitest 单元测试；用 Playwright 在测试服务器上测功能对齐和各分区的操作流程；版面巡检（`web/e2e/layout-sweep.spec.ts`）在三种窗口尺寸和浅色、深色下检查每个导航入口：页面横向滚动、文字被截断、卡片跑出画布或被画布控件遮挡、画布过窄、按钮样式的链接带下划线、点击区域过小。新增入口只要加进 `SECTIONS` 就会被覆盖。 |
+| `postgres` | 一个用完即弃、装有 pgvector 的 PostgreSQL | `full=true` 的 PR、推送到 main、定时和手动触发的 Checks | 从空库执行迁移、从上一个发布版本升级、不变量、各类流程、API 接口、行级安全（P3.1 之后） |
+| `lean` | 固定版本的 Lean 和 Mathlib | `lean=true` 的 PR、推送到 main、定时和手动触发的 Checks | Lean 核验、重放、升级流程 |
+| `web` | Node | 每个 PR | Vitest 单元测试；用 `pnpm --dir web e2e` 运行 Playwright，测试功能对齐和各分区的操作流程。每次运行在系统分配的端口启动独立的测试服务器；版面巡检（`web/e2e/layout-sweep.spec.ts`）在三种窗口尺寸和浅色、深色下检查每个导航入口：页面横向滚动、文字被截断、卡片跑出画布或被画布控件遮挡、画布过窄、按钮样式的链接带下划线、点击区域过小。新增入口只要加进 `SECTIONS` 就会被覆盖。 |
 | `plugins` | 每个插件自己的环境 | 改动涉及运行器或插件的 PR | 参考插件的一致性测试 |
-| 安装包冒烟测试 | 构建好的安装包，在 Linux、macOS、Windows 上运行 | 每个 PR | 从安装包运行安装和首次使用的命令（现已有） |
+| 安装包冒烟测试 | 构建好的安装包，在 Linux、macOS、Windows 上运行 | 每个 PR | 先构建 Vite 产物，再构建 wheel。用已安装的包运行首次使用命令，并通过 HTTP 加载工作台页面、JavaScript 和 CSS |
 
 规则：
 
@@ -241,7 +241,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 | 位置 | 规则 | 由什么强制 |
 | --- | --- | --- |
 | Alembic 迁移 | 需要维护者批准。开 PR 时再确定编号；如果 `main` 已经有了新迁移，就改用下一个编号并更新 `down_revision` | `tests/offline/test_migrations.py`（版本号不重复、只有一个最新版本、编号与文件名一致） |
-| 构建好的界面 `research_multiplier/workbench/app/` | 每次 rebase 后重新生成，不手动合并 | 前端 CI 任务（提交的构建必须与源码一致） |
+| 构建好的界面 `research_multiplier/workbench/app/` | 打包前用 `pnpm --dir web build` 从源码构建，Git 忽略产物 | 前端 CI 和 `.gitignore` |
 | 生成的 API 类型（P1.2 之后） | 每次 rebase 后重新生成 | CI 差异检查（P1.2） |
 | 翻译文件 | 冲突时双方的条目都保留 | 中英文条目一致性测试 |
 | 架构决定、接口契约、schema | 只能在单独的 PR 里修改，并经维护者批准 | CODEOWNERS 请求评审，仓库所有者决定合并 |
@@ -257,9 +257,11 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 #### 所有者合并前检查
 
-贡献者使用各自的 `changes/<issue>.md` 并行开发；由所有者在合并前逐个盖章并串行合入，无需手工重编号或解决 `CHANGELOG.md` 冲突。
+贡献者在各自的任务 PR 中添加 `changes/<issue>.md`。所审提交通过一轮 CI 后，所有者即可合并。
 
-所有者先在 GitHub 审核差异，再从当前上游 `main` 的干净检出运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA` 做只读预检。准备合并时运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA --stamp`：命令核对所审提交、检查结果、隐私扫描和有效认领，必要时无冲突合入最新 `main`，将 `pyproject.toml` 和 `tests/compat_validation/PACKAGE_VERSION` 更新到下一版本，把 `changes/<issue>.md` 折入 `CHANGELOG.md` 并删除该文件，向 PR 分支推送带 `Trellin-Release-Stamp` 标记的签名提交。待盖章提交的 CI 全部通过后，再运行 `python scripts/review_merge.py PR --head STAMPED_SHA --merge` 完成 squash 合并。GitHub 的现有保护规则全程生效，不绕过规则。
+所有者审阅差异后，从当前上游 `main` 的干净检出运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA` 做只读预检。所审提交通过 CI 后，运行 `python scripts/review_merge.py PR --head FULL_REVIEWED_SHA --merge`，核对提交号、必需检查、隐私、变更说明和有效认领，再按 GitHub 保护规则 squash 合并。
+
+准备发布时，运行 `python scripts/check_package_version.py --cut-release --branch chore/release-cut`，把 `main` 上待发布的说明汇入 `CHANGELOG.md`，同步更新 `pyproject.toml` 和 `tests/compat_validation/PACKAGE_VERSION`。以带签署提交的发布 PR 提交，使用 `no-issue` 标签。单个 PR 确需立即更新版本时，所有者也可选用 `scripts/review_merge.py --stamp`。
 
 首次贡献者的 CI 由所有者审核变更文件后批准。首次合入外部贡献前，在 [#24](https://github.com/SAFuDarren/Trellin/issues/24) 完成许可证复核。外部 PR 变更工作流定义或合并校验时，单独审阅后才使用 `--reviewed-workflow-changes`。合并检查从受保护的检出运行，只读取候选提交与元数据。候选代码的测试在隔离的 PR CI 中运行。
 
@@ -338,7 +340,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 | 跟踪类 issue（例如公开条件，#18） | 该 issue 里的勾选清单 | 完成某项的 PR 合并后，勾掉对应条目 |
 | 架构决定和待定问题 | `docs/architecture.md` 和 `.zh-CN.md` | 某个问题有了结论时：把它从 G 节移到「已决定」那一行，新增或修改对应编号的决定，并关闭它的 `needs-decision` issue |
 | 接口契约 | `docs/interfaces.md` 和 schema | 按该文档「修改契约」一节的流程办 |
-| 用户能感知的变化 | `changes/<issue>.md` → `CHANGELOG.md` | PR 中添加 `changes/<issue>.md`（可选 front matter `bump: minor|major`）；合入前由 `review_merge.py --stamp` 折入 `CHANGELOG.md` |
+| 用户能感知的变化 | `changes/<issue>.md` → `CHANGELOG.md` | 任务 PR 中添加变更说明，准备发布时汇入更新日志 |
 | 包版本号 | `pyproject.toml` | 按照[版本规则](#版本与兼容性)以最新的 main 确定候选版本，同时更新兼容套件的版本标记。发布时遵循[发布准备](release.md) |
 | 用户文档 | `docs/`（中英文）、两份快速入门、`research_multiplier/agent_guide.md` | 研究者能看到的命令、界面、决策、模型使用或联网行为有变化时 |
 | 审计发现 | `docs/audits/` 里的审计记录（写完后不再修改） | 由下一次审计报告每条发现的进展；实际进展记在该发现指向的 issue 或任务里 |
@@ -366,7 +368,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 - **每个任务都有时间上限。** `timeout-minutes` 取实测常规耗时的两到三倍。当前上限见[工作流文件](../.github/workflows/)，实测耗时见 Actions 历史。
 - **等检查出现时保持 PR 开放。** 先读回 PR 和完整提交号，再跟踪该提交的工作流。关闭重开会触发重复检查。只有同一工作流的新一轮已为当前 PR、提交和基线通过时，所有者预检才会把更早的取消记录识别为已替代。
 
-- **长回归只在可能受影响时运行。** 每个 PR 都检查安装包、版本标记和 CLI 兼容性。PostgreSQL 和 Lean 的路径判断以 [Checks 工作流](../.github/workflows/checks.yml) 为准，job 摘要记录本次决定。改变路径判断前需证明相关文件不会影响数据库或证明边界。
+- **长回归只在可能受影响时运行。** 每个 PR 都检查安装包、版本标记和 CLI 兼容性。PostgreSQL 和 Lean 的路径判断以 [Checks 工作流](../.github/workflows/checks.yml) 为准，job 摘要记录本次决定。必需检查确认分类成功、两个标志均有效、选择 Lean 时也选择了 PostgreSQL，并核对每条选中的测试线均已通过。改变路径判断前需证明相关文件不会影响数据库或证明边界。
 - **卡住了就别等。** 一个 job 远远超过平时耗时、日志又没有新输出，就是卡住了。取消这次运行（`gh run cancel ID`），读日志（`gh run view ID --log`），然后修掉原因，或者重跑一次（`gh run rerun ID --failed`）。如果重跑又卡住，按下面的事故复盘处理，修好原因再合并。
 - **运行环境里已有的东西不要再下载。** 优先用 runner 镜像自带的工具（例如端到端测试用镜像里的 Google Chrome），并固定版本，不要在运行时下载。
 - **全绿才合并。** 有必需的检查还在等待或已失败时，不要合并；也不要为了通过而关闭、跳过或放宽检查。时好时坏的检查要开 issue 修好。
@@ -391,7 +393,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 按[发布准备](release.md)执行，另外：
 
-- 更新日志先根据已合并的 Conventional Commits 标题起草，再改写成用户看得懂的说明。
+- 任务变更说明写给用户，准备发布时汇入更新日志。
 - 发布说明列出：
   - 数据库版本：从哪个版本升级而来，升级到哪个版本；
   - 支持的 Python、PostgreSQL 和 Lean 版本；

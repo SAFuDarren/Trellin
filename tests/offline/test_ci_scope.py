@@ -154,6 +154,66 @@ def test_every_repo_file_with_lean_marker_triggers_lean_regressions():
         assert decision.full is True and decision.lean is True, f"{rel} contains pytest.mark.lean but skipped Lean!"
 
 
+@pytest.mark.parametrize(
+    ("full", "lean", "pg_result", "lean_result", "accept"),
+    [
+        ("false", "false", "skipped", "skipped", True),
+        ("true", "false", "success", "skipped", True),
+        ("true", "true", "success", "success", True),
+        ("false", "false", "success", "success", True),
+        (None, "false", "skipped", "skipped", False),
+        ("false", None, "skipped", "skipped", False),
+        ("", "false", "skipped", "skipped", False),
+        ("false", "", "skipped", "skipped", False),
+        ("False", "false", "skipped", "skipped", False),
+        ("false", "0", "skipped", "skipped", False),
+        ("false", "true", "skipped", "success", False),
+        ("false", "true", "skipped", "skipped", False),
+        ("true", "false", "success", "failure", False),
+    ],
+)
+def test_gate_classifications(monkeypatch, full, lean, pg_result, lean_result, accept):
+    monkeypatch.setenv("SCOPE_RESULT", "success")
+    for key, flag in (("FULL_REQUIRED", full), ("LEAN_REQUIRED", lean)):
+        if flag is None:
+            monkeypatch.delenv(key, raising=False)
+        else:
+            monkeypatch.setenv(key, flag)
+    for lane in ("PG_INREPO_RESULT", "PG_COMPAT_RESULT"):
+        monkeypatch.setenv(lane, pg_result)
+    for lane in ("LEAN_INREPO_RESULT", "LEAN_COMPAT_RESULT"):
+        monkeypatch.setenv(lane, lean_result)
+    gate = _load_scope_module().main
+    if accept:
+        assert gate(["gate"]) == 0
+    else:
+        with pytest.raises(SystemExit):
+            gate(["gate"])
+
+
+@pytest.mark.parametrize("bad_result", ["failure", "cancelled", "skipped", ""])
+@pytest.mark.parametrize("lane", ["PG_INREPO_RESULT", "PG_COMPAT_RESULT", "LEAN_INREPO_RESULT", "LEAN_COMPAT_RESULT"])
+def test_gate_requires_each_selected_lane_to_succeed(monkeypatch, lane, bad_result):
+    monkeypatch.setenv("SCOPE_RESULT", "success")
+    monkeypatch.setenv("FULL_REQUIRED", "true")
+    monkeypatch.setenv("LEAN_REQUIRED", "true")
+    for key in ("PG_INREPO_RESULT", "PG_COMPAT_RESULT", "LEAN_INREPO_RESULT", "LEAN_COMPAT_RESULT"):
+        monkeypatch.setenv(key, "success")
+    monkeypatch.setenv(lane, bad_result)
+    with pytest.raises(SystemExit, match="Required release regressions failed"):
+        _load_scope_module().main(["gate"])
+
+
+def test_gate_rejects_failed_classifier_even_when_all_lanes_skip(monkeypatch):
+    monkeypatch.setenv("SCOPE_RESULT", "failure")
+    monkeypatch.setenv("FULL_REQUIRED", "false")
+    monkeypatch.setenv("LEAN_REQUIRED", "false")
+    for key in ("PG_INREPO_RESULT", "PG_COMPAT_RESULT", "LEAN_INREPO_RESULT", "LEAN_COMPAT_RESULT"):
+        monkeypatch.setenv(key, "skipped")
+    with pytest.raises(SystemExit, match="classification did not succeed"):
+        _load_scope_module().main(["gate"])
+
+
 def test_shard_plugin_partitions_items_without_overlap_or_loss():
     mod = _load_scope_module()
 

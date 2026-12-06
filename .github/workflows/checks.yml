@@ -271,6 +271,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Verify all required regression lanes succeeded
         env:
           SCOPE_RESULT: ${{ needs.scope.result }}
@@ -280,34 +283,7 @@ jobs:
           PG_COMPAT_RESULT: ${{ needs.postgres-compat.result }}
           LEAN_INREPO_RESULT: ${{ needs.lean-inrepo.result }}
           LEAN_COMPAT_RESULT: ${{ needs.lean-compat.result }}
-        run: |
-          python3 - <<'PYCODE'
-          import os
-
-          errors = []
-          if os.environ["SCOPE_RESULT"] != "success":
-              errors.append(f"scope={os.environ['SCOPE_RESULT']}")
-          full_req = os.environ["FULL_REQUIRED"] == "true"
-          lean_req = os.environ["LEAN_REQUIRED"] == "true"
-          for name, required, result in (
-              ("postgres-inrepo", full_req, os.environ["PG_INREPO_RESULT"]),
-              ("postgres-compat", full_req, os.environ["PG_COMPAT_RESULT"]),
-              ("lean-inrepo", lean_req, os.environ["LEAN_INREPO_RESULT"]),
-              ("lean-compat", lean_req, os.environ["LEAN_COMPAT_RESULT"]),
-          ):
-              if required:
-                  if result != "success":
-                      errors.append(f"{name}={result} (required)")
-              elif result not in ("skipped", "success"):
-                  errors.append(f"{name}={result}")
-          if errors:
-              raise SystemExit("Required release regressions failed: " + ", ".join(errors))
-          print("All required release regression lanes passed.")
-          PYCODE
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        with:
-          persist-credentials: false
+        run: python3 scripts/ci_scope.py gate
       - uses: ./.github/actions/install-wheel
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:

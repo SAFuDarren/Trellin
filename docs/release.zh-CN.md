@@ -6,7 +6,7 @@
 
 ## 核对发布物
 
-在独立的工作区构建 wheel 和源码包。在干净的环境中安装 wheel 的 PostgreSQL 附加依赖，用一次性数据库和固定的 Lean 环境跑[仓库回归与兼容回归](../CONTRIBUTING.md#run-the-compatibility-regressions)。在源码目录外确认已安装命令可以准备通用 Lean 环境。从上一受支持的数据库修订号检查升级，并重放一条已保存的完整运行记录。候选包应通过 PostgreSQL 套件和必跑的 `release-lean` 用例。更广的 `lean` 套件及其可选输入单独记录。
+先按[发布流程](engineering.zh-CN.md#所有者合并前检查)汇总待发布的任务说明，同步更新两个版本标记。在独立工作区使用 `.nvmrc` 指定的 Node 版本，依次运行 `npx pnpm@9.15.4 --dir web install --frozen-lockfile` 和 `npx pnpm@9.15.4 --dir web build`。Git 忽略生成的工作台界面，前端构建成功后再构建 wheel 和源码包。在干净的环境中安装 wheel 的 PostgreSQL 附加依赖，用一次性数据库和固定的 Lean 环境跑[仓库回归与兼容回归](../CONTRIBUTING.md#run-the-compatibility-regressions)。在源码目录外清除 `PYTHONPATH` 和 `RM_WORKBENCH_APP_DIR`，用安装了 wheel 的环境运行 `python "$repo/scripts/check_installed_workbench.py" "$workspace"`；`repo` 指向源码目录，`workspace` 指向已初始化的一次性工作区。该检查通过 HTTP 加载已安装的工作台页面及其入口资源。另外确认已安装命令可以准备通用 Lean 环境。从上一受支持的数据库修订号检查升级，并重放一条已保存的完整运行记录。候选包应通过 PostgreSQL 套件和必跑的 `release-lean` 用例。更广的 `lean` 套件及其可选输入单独记录。
 
 ## 核对首次使用
 

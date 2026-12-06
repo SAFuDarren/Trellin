@@ -33,7 +33,7 @@ Each has a Chinese version (`*.zh-CN.md`). Update both when you change one.
 - **This repository and its issues, PRs and comments are public. Nothing from a contributor's machine may reach them:** no local paths, user names, temporary directories or trial builds; no personal email (commit and sign off with your GitHub noreply address); no names, statements, definitions or references from a private research project, and no screenshots of real data. Describe problems with a generic reproduction on the synthetic fixtures. Before `gh issue create`, `gh issue edit`, `gh pr create`, `gh pr comment` or a commit, run `python scripts/check_privacy.py` on the text or `--tracked`. See [keep local information out of the public repository](docs/engineering.md#keep-local-information-out-of-the-public-repository).
 - User-facing interface strings go into message catalogs, English default and Chinese (E6). This applies after the React migration (P1.4).
 - Follow the [change checklist](docs/engineering.md#change-checklist) and say in the PR why any item does not apply.
-- CI: merge only when every required check passes. The owner uses the [merge preflight](docs/engineering.md#owner-merge-preflight) from current upstream `main` to check the reviewed SHA and active claim. A job far past its usual time with no new log output is hung: cancel it, read the log, fix the cause or rerun once; do not wait it out. Every job sets `timeout-minutes`. See [CI runs](docs/engineering.md#ci-runs).
+- CI: merge only when every required check passes. The owner uses the [merge preflight](docs/engineering.md#owner-merge-preflight) from current upstream `main` to squash-merge the reviewed SHA with its active claim in one CI pass. Task PRs add `changes/<issue>.md`; the release cut folds pending notes into the changelog and advances the version markers. A job far past its usual time with no new log output is hung: cancel it, read the log, fix the cause or rerun once; do not wait it out. Every job sets `timeout-minutes`. See [CI runs](docs/engineering.md#ci-runs).
 - When something in the engineering process fails (a hung CI run, a bad merge, lost work), open an **Incident review** issue. See [engineering incident reviews](docs/engineering.md#engineering-incident-reviews).
 
 ## Engineering principles
@@ -64,7 +64,7 @@ Several agents and people may work on this repository at the same time. Follow t
 3. **Stay inside your scope.** List the files you expect to change in the issue. If you need a file that another open PR changes (`gh pr list`, then check its files), stop and coordinate in the issues instead of editing it.
 4. **Shared hot spots:**
    - **Migrations**: need the maintainer's approval. Take the next number only when you open the PR. If `main` gains a migration first, renumber yours and update `down_revision`; CI rejects duplicate revisions and multiple heads.
-   - **Generated files** (the built interface in `research_multiplier/workbench/app/`, and later generated API types): never merge them by hand. After rebasing, regenerate them and commit the result.
+   - **Generated files**: Git ignores the Vite bundle in `research_multiplier/workbench/app/`. Build it from `web/` before packaging the Workbench. Regenerate tracked API types from source after rebasing.
    - **Translation catalogs**: on a conflict keep both sides' keys; the catalog test checks that English and Chinese match.
    - **Decisions, contracts and schemas**: change them only in a PR of their own that the maintainer approves.
 5. **Local resources are not shared:**
@@ -100,26 +100,30 @@ python -m pytest -m offline
 React interface in `web/` (Node version in `.nvmrc`; pnpm through npx, no global install needed):
 
 ```sh
-cd web
-npx pnpm@9.15.4 install --frozen-lockfile
-npx pnpm@9.15.4 typecheck && npx pnpm@9.15.4 lint && npx pnpm@9.15.4 test
-npx pnpm@9.15.4 build   # writes research_multiplier/workbench/app; commit the result
+(
+  cd web || exit
+  npx pnpm@9.15.4 install --frozen-lockfile &&
+    npx pnpm@9.15.4 typecheck && npx pnpm@9.15.4 lint && npx pnpm@9.15.4 test &&
+    npx pnpm@9.15.4 build
+)
 ```
 
-`research-multiplier workbench` serves the built interface. Interface strings live in `web/src/i18n/en.json` and `zh-CN.json`; lint rejects literal text in JSX.
+For Playwright, run `npx pnpm@9.15.4 --dir web e2e` from the repository root. Each run starts its own fixture server on an assigned port. `research-multiplier workbench` serves the built interface. Interface strings live in `web/src/i18n/en.json` and `zh-CN.json`; lint rejects literal text in JSX.
 
-Build and install the wheel in a clean environment, then check offline initialization. This example uses a POSIX shell and virtual environment paths.
+After the web build succeeds, run the following from the repository root to check offline initialization and load the page and entry assets over HTTP from the installed wheel. This example uses a POSIX shell and virtual environment paths.
 
 ```sh
+repo=$PWD
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/rm-smoke.XXXXXX")
 python -m pip wheel --no-deps --wheel-dir "$scratch/wheels" .
 python -m venv "$scratch/venv"
 "$scratch/venv/bin/python" -m pip install "$scratch"/wheels/research_multiplier-*.whl
 (
   cd "$scratch" || exit
-  unset PYTHONPATH
+  unset PYTHONPATH RM_WORKBENCH_APP_DIR
   ./venv/bin/research-multiplier research init-workspace "$scratch/workspace"
   ./venv/bin/research-multiplier --workspace "$scratch/workspace" init "$scratch/workspace/inputs/question.json"
+  ./venv/bin/python "$repo/scripts/check_installed_workbench.py" "$scratch/workspace"
 )
 ```
 
@@ -136,4 +140,4 @@ research-multiplier --workspace /path/to/test-project workbench
 - Conventional Commits: `type(scope): summary`, one purpose per commit.
 - Sign off every commit with `git commit -s` (Developer Certificate of Origin, E9).
 - Branch from upstream `main` using the name recorded in your issue claim. Do not commit to `main` directly, and do not push or open a PR unless asked.
-- Commands, decisions, model or network use that researchers will see also need updates to `research_multiplier/agent_guide.md`, both quickstarts, and `CHANGELOG.md`.
+- Commands, decisions, model or network use that researchers will see also need updates to `research_multiplier/agent_guide.md`, both quickstarts, and the task release note.
