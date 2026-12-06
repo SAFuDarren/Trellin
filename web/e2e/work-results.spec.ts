@@ -450,8 +450,12 @@ test("locates an attached delivery on its existing map card in a compact window"
       target_claim_status: "open",
     },
   };
+  let changed = false;
   await mockReads(page, (url) => {
-    if (url.pathname.endsWith("/delivery-placement-preview")) return decidedPreview(receipt);
+    if (url.pathname.endsWith("/delivery-placement-preview")) {
+      const preview = decidedPreview(receipt);
+      return changed ? { ...preview, placement: { status: "needs_recheck", reason: "proof_note_changed" } } : preview;
+    }
     expect(url.pathname).toBe("/api/work-results/detail");
     expect(url.searchParams.get("task")).toBe(row.task_id);
     return { available: true, original_available: true, item: row };
@@ -476,6 +480,59 @@ test("locates an attached delivery on its existing map card in a compact window"
   await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toHaveAttribute("aria-pressed", "true");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(reads).toHaveLength(1);
+
+  await toggle.press("Enter");
+  await canvas.getByRole("button", { name: /Reviewed draft.*Attached/ }).press("Enter");
+  await expect(locate).toBeVisible();
+  changed = true;
+  await locate.press("Enter");
+  const recorded = canvas.getByRole("region", { name: "Recorded placement decision" });
+  await expect(recorded.getByRole("status")).toContainText("Needs recheck");
+  await expect(locate).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+});
+
+test("locates a reviewed revised goal from its original delivery", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  const revised = "11111111-1111-4111-8111-111111111111";
+  await mockReads(page, (url) => {
+    expect(url.pathname).toBe("/api/work-results/detail");
+    return { available: true, original_available: true, item: delivery };
+  });
+  await page.route("**/api/project-canvas/work-results?*", (route) =>
+    route.fulfill({ json: resultPage([delivery], { unplaced: 1 }) }),
+  );
+  await page.route("**/api/v1/workspaces/*/claims/*/graph", (route) =>
+    route.fulfill({ json: { claim: { id: CLAIM, title: "Original synthetic goal" } } }),
+  );
+  await page.route("**/api/work-results/scope-premise-preview?*", (route) =>
+    route.fulfill({
+      json: {
+        ...SCOPE_PREVIEW,
+        placement: { status: "revised", reason: "recorded_scope_premise_decision" },
+        proposal: null,
+        proposal_sha256: null,
+        decision: {
+          condition_id: CHECK,
+          condition_sha256: DIGEST,
+          proposal_sha256: PROPOSAL_DIGEST,
+          decision: "revise",
+          reason: "Confirmed the revised scope.",
+          basis: SCOPE_PREMISE,
+          revised_claim_id: revised,
+          version_id: CHECK,
+          relation: { kind: "scope", source: "item:" + CHECK, target: "goal:" + revised },
+        },
+      },
+    }),
+  );
+  await page.goto("/#session=fixture");
+  const canvas = page.locator(".project-canvas");
+  await canvas.getByRole("button", { name: "Results", exact: true }).press("Enter");
+  await canvas.getByRole("button", { name: /Reviewed draft/ }).press("Enter");
+  await canvas.getByRole("button", { name: `Locate ${FIXTURE_CLAIM_TITLE} on the map` }).press("Enter");
+  await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toBeFocused();
+  await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a researcher can review and dismiss a scope premise with the keyboard", async ({ page }) => {

@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   ScopePremiseReview,
+  type LocatePlacement,
   WorkResultFault as Fault,
   resultReasonLabel as reasonLabel,
 } from "../components/ScopePremiseReview";
@@ -187,30 +188,35 @@ export function CanvasWorkResults({
         empty={t("workResults.deliveriesEmpty")}
         renderRow={(item) => <DeliveryRow item={item} />}
         renderDetail={(item) => {
-          const decision = item.placement_decision;
-          const claim = decision?.target.claim_id;
-          const title = claim && claimTitle(claim);
-          const current =
-            decision?.target_claim_status && !["archived", "superseded"].includes(decision.target_claim_status);
+          const locatePlacement: LocatePlacement = (id, verify, pending) => {
+            const title = claimTitle(id);
+            return title ? (
+              <button
+                type="button"
+                className="button"
+                disabled={pending}
+                onClick={async (event) => {
+                  const button = event.currentTarget;
+                  if ((await verify()) && button.isConnected) onLocate(id);
+                }}
+              >
+                {t("workResults.locateClaim", { title })}
+              </button>
+            ) : null;
+          };
+          const recordedTarget = item.placement_decision?.target_claim_status;
+          const locateAttachment =
+            recordedTarget && !["archived", "superseded"].includes(recordedTarget) ? locatePlacement : undefined;
           return (
             <>
-              {decision?.decision === "attach" && item.placement.status === "attached" && current && title && claim && (
-                <button type="button" className="button" onClick={() => onLocate(claim)}>
-                  {t("workResults.locateClaim", { title })}
-                </button>
-              )}
-              {item.formal_verification === "not_recorded" && item.adoption === "not_recorded" && (
-                <p className="work-results-muted">
-                  {t(
-                    item.placement.status === "attached"
-                      ? "workResults.attachedAssurance"
-                      : "workResults.canvasAssurance",
-                  )}
-                </p>
-              )}
               {item.source_fidelity === "needs_recheck" && <p>{t("squadRun.inputStatus.needs_recheck")}</p>}
               {item.source_fidelity === "source_unavailable" && <p>{t("squadRun.inputStatus.source_unavailable")}</p>}
-              <DeliveryDetail {...scope} selected={item} />
+              <DeliveryDetail
+                {...scope}
+                selected={item}
+                locateAttachment={locateAttachment}
+                locateRevision={locatePlacement}
+              />
             </>
           );
         }}
@@ -386,7 +392,16 @@ function AuditFields({ rows, children }: { rows: Field[]; children?: ReactNode }
 const readableActor = (value?: string | null) => (isUuid(value) ? null : value);
 const actorId = (value?: string | null) => (isUuid(value) ? code(value) : null);
 
-function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
+function DeliveryDetail({
+  selected,
+  locateAttachment,
+  locateRevision,
+  ...scope
+}: ResultsScope & {
+  selected: DeliveryResult;
+  locateAttachment?: LocatePlacement;
+  locateRevision?: LocatePlacement;
+}) {
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
   const record = query.data?.item ?? selected;
@@ -447,9 +462,14 @@ function DeliveryDetail({ selected, ...scope }: ResultsScope & { selected: Deliv
             key={JSON.stringify([scope.session, scope.workspace, selected.squad?.run_id])}
             {...scope}
             selected={selected}
+            locateRevision={locateRevision}
           />
           {canPreview ? (
-            <DeliveryPreview {...scope} selected={{ ...selected, placement_decision: recordedDecision }} />
+            <DeliveryPreview
+              {...scope}
+              selected={{ ...selected, placement_decision: recordedDecision }}
+              locateAttachment={locateAttachment}
+            />
           ) : (
             <p>{t("workResults.noRunContext")}</p>
           )}
@@ -794,7 +814,14 @@ function DeliveryPlacementContext({
   );
 }
 
-function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: DeliveryResult }) {
+function DeliveryPreview({
+  selected,
+  locateAttachment,
+  ...scope
+}: ResultsScope & {
+  selected: DeliveryResult;
+  locateAttachment?: LocatePlacement;
+}) {
   const query = useDeliveryPlacementPreview(scope, selected);
   const decision = useDeliveryPlacementDecision(scope, selected);
   const { t, i18n } = useTranslation();
@@ -825,13 +852,24 @@ function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: Deli
     return query.refetch();
   }
 
+  async function verifyAttachment() {
+    const fresh = await query.refetch();
+    return Boolean(
+      fresh.isSuccess &&
+        fresh.data?.placement.status === "attached" &&
+        fresh.data.decision?.action_id === receipt?.action_id,
+    );
+  }
+
   if (receipt) {
     const status = receipt.decision === "attach" ? "attached" : "dismissed";
     return (
       <section className="work-results-subsection" aria-label={t("workResults.placementDecision.receipt")}>
         <h5>{t("workResults.placementDecision.receipt")}</h5>
         {result?.decision && result.placement.status !== status && (
-          <PlacementState status={result.placement.status} reason={result.placement.reason} />
+          <div role="status">
+            <PlacementState status={result.placement.status} reason={result.placement.reason} />
+          </div>
         )}
         <Fields
           rows={[
@@ -839,6 +877,11 @@ function DeliveryPreview({ selected, ...scope }: ResultsScope & { selected: Deli
             ["placementRecorded", timeText(i18n.language, receipt.recorded_at, true)],
           ]}
         />
+        {result?.available &&
+          result.placement.status === "attached" &&
+          !query.isError &&
+          receipt.decision === "attach" &&
+          locateAttachment?.(receipt.claim_id, verifyAttachment, query.isFetching)}
         <DeliveryPlacementContext
           proposal={receipt.basis.proposal}
           review={receipt.basis.accepting_review}
