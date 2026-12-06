@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   DELIVERY_PREVIEW,
@@ -413,9 +413,14 @@ it("does not carry decision controls or late receipts into a different Workspace
   expect(post).toHaveBeenCalledTimes(1);
 });
 
-it.each(["active", "archived", null])(
-  "locates only the current signed claim for the selected canvas delivery (%s)",
-  async (claimStatus) => {
+it.each([
+  ["active", "attached"],
+  ["active", "needs_recheck"],
+  ["archived", "historical"],
+  [null, "attached"],
+])(
+  "locates only the current signed claim for the selected canvas delivery (%s, %s)",
+  async (claimStatus, placementStatus) => {
     const receipt = recordedPlacement({
       run_id: RUN,
       action_id: RUN,
@@ -438,7 +443,10 @@ it.each(["active", "archived", null])(
       if (url.pathname.endsWith("/scope-premise-preview")) return Response.json({ available: false });
       if (url.pathname.endsWith("/delivery-placement-preview")) {
         expect(url.searchParams.get("run")).toBe(RUN);
-        return Response.json(decidedPreview(receipt));
+        return Response.json({
+          ...decidedPreview(receipt),
+          placement: { status: placementStatus, reason: "proof_note_changed" },
+        });
       }
       if (url.pathname === "/api/work-results/detail") {
         expect(url.searchParams.get("task")).toBe(recorded.task_id);
@@ -472,19 +480,19 @@ it.each(["active", "archived", null])(
     expect(await screen.findByText(labels.noPageMatches)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: labels.more }));
     fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft.*Attached/ }));
-    expect(await screen.findByText(labels.attachedAssurance)).toBeTruthy();
+    await screen.findByRole("region", { name: labels.placementDecision.receipt });
     const region = await screen.findByRole("region", { name: labels.recordDetail });
     expect(within(region).getByText(en.squadRun.inputStatus.needs_recheck)).toBeTruthy();
-    if (claimStatus === "active") {
+    if (claimStatus === "active" && placementStatus === "attached") {
       fireEvent.click(within(region).getByRole("button", { name: "Locate Synthetic claim on the map" }));
-      expect(locate).toHaveBeenCalledWith(receipt.claim_id);
+      await waitFor(() => expect(locate).toHaveBeenCalledWith(receipt.claim_id));
     } else {
       expect(within(region).queryByRole("button", { name: /Locate/ })).toBeNull();
     }
     await screen.findByRole("link", { name: labels.openTask });
     await screen.findByRole("region", { name: labels.placementDecision.receipt });
     expect(fetch.mock.calls.filter(([path]) => path.includes("/scope-premise-preview"))).toHaveLength(1);
-    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(fetch).toHaveBeenCalledTimes(claimStatus === "active" && placementStatus === "attached" ? 6 : 5);
   },
 );
 

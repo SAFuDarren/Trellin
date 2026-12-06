@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
@@ -28,13 +28,31 @@ export function WorkResultFault({ error, retry, fallback }: { error: unknown; re
   );
 }
 
-export function ScopePremiseReview({ selected, ...scope }: ResultsScope & { selected: PremiseSelection }) {
+export type LocatePlacement = (claim: string, verify: () => Promise<boolean>, pending: boolean) => ReactNode;
+
+export function ScopePremiseReview({
+  selected,
+  locateRevision,
+  ...scope
+}: ResultsScope & { selected: PremiseSelection; locateRevision?: LocatePlacement }) {
   const { t } = useTranslation();
   const { preview, mutation } = useScopePremise(scope, selected);
   const [reason, setReason] = useState("");
   const current = preview.data;
   const decision = current?.decision ?? mutation.data;
   const proposal = decision?.basis ?? current?.proposal;
+  const revisedClaim = decision?.revised_claim_id;
+  async function verifyRevision() {
+    const fresh = await preview.refetch();
+    const recorded = fresh.data?.decision;
+    return Boolean(
+      fresh.isSuccess &&
+        !fresh.data?.run?.archived_workspace_id &&
+        recorded?.condition_id === decision?.condition_id &&
+        recorded?.revised_claim_id === revisedClaim,
+    );
+  }
+
   const target = proposal?.target;
   const graph = useLearningGraph(scope.session, scope.workspace ?? "", target?.claim_id ?? null);
   const original = target && graph.data?.claim.id === target.claim_id ? graph.data : null;
@@ -95,9 +113,11 @@ export function ScopePremiseReview({ selected, ...scope }: ResultsScope & { sele
         <div role="status">
           <p>{t(decision.decision === "revise" ? "workResults.premise.revised" : "workResults.premise.dismissed")}</p>
           <p>{decision.reason}</p>
-          {decision.revised_claim_id && (
-            <a href={workbenchHref({ claimId: decision.revised_claim_id })}>{t("workResults.premise.openRevised")}</a>
-          )}
+          {revisedClaim &&
+            ((!current.run?.archived_workspace_id &&
+              locateRevision?.(revisedClaim, verifyRevision, preview.isFetching)) || (
+              <a href={workbenchHref({ claimId: revisedClaim })}>{t("workResults.premise.openRevised")}</a>
+            ))}
         </div>
       )}
       {!current.proposal && !["revised", "dismissed"].includes(current.placement.status) && (
