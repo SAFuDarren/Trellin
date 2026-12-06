@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../api/client";
 import { useProjectCanvasClaims } from "../api/projectCanvas";
 import { useTranslation } from "react-i18next";
 import { useInbox, useLearningGraph } from "../api/sections";
@@ -9,6 +10,7 @@ import {
   runActive,
   squadRunKey,
   useOfferRuns,
+  useResearchOffer,
   useResearchOffers,
   useSquadRun,
   type ResearchOffer,
@@ -227,11 +229,14 @@ function OffersRead({
     inbox.data?.review_identity?.workspace_id ??
     inbox.data?.clarification_review?.workspace_id;
   const workspace = workspaceId(candidate) ? candidate : undefined;
-  const offers = useResearchOffers(session, creating ? undefined : workspace);
+  const offers = useResearchOffers(session, creating || id ? undefined : workspace);
+  const detail = useResearchOffer(session, workspace, id);
+  const result = id ? detail : offers;
+  const missingIssue = id && detail.error instanceof ApiError && detail.error.code === "research_issue.not_found";
   if (creating && workspace)
     return <NewIssue key={`${session}/${workspace}`} session={session} workspace={workspace} />;
-  const selected = offers.data?.items.find((offer) => offer.id === id);
-  if (!offers.isError && selected && workspace)
+  const selected = detail.data;
+  if (!detail.isError && selected && workspace)
     return (
       <OfferWork
         key={session + workspace + selected.id}
@@ -255,30 +260,30 @@ function OffersRead({
         }
       />
       <div className="agent-work-scroll">
-        {workspace && !id && <OfferRecovery session={session} workspace={workspace} />}
-        {inbox.isPending || (workspace && (offers.isPending || (id && offers.isFetching))) ? (
+        {workspace && !id && <OfferRecovery key={workspace} session={session} workspace={workspace} />}
+        {inbox.isPending || (workspace && result.isPending) ? (
           <Empty>{t("common.loading")}</Empty>
-        ) : !workspace || offers.isError ? (
-          <div className="page-body project-entry-buttons">
-            <p role="alert">
-              {!workspace && !inbox.isError
-                ? t("squadRun.errors.identity")
-                : squadRunError(t, offers.error, "issues_failed")}
-            </p>
-            <button
-              type="button"
-              className="button"
-              onClick={() => void (workspace ? offers.refetch() : inbox.refetch())}
-            >
-              {t("teamAgents.retry")}
-            </button>
-          </div>
-        ) : id ? (
+        ) : missingIssue ? (
           <div className="page-body squad-stack">
             <p role="alert">{t("squadRun.issueUnavailable")}</p>
             <a className="button" href={BASE}>
               {t("squadRun.back")}
             </a>
+          </div>
+        ) : !workspace || result.isError ? (
+          <div className="page-body project-entry-buttons">
+            <p role="alert">
+              {!workspace && !inbox.isError
+                ? t("squadRun.errors.identity")
+                : squadRunError(t, result.error, "issues_failed")}
+            </p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => void (workspace ? result.refetch() : inbox.refetch())}
+            >
+              {t("teamAgents.retry")}
+            </button>
           </div>
         ) : offers.data?.items.length ? (
           <div className="page-body agent-work-body">

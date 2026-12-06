@@ -192,7 +192,10 @@ def test_offer_exact_proof_note_and_retry_after_edit(project):
 
 
 def test_research_offers_http_round_trip_against_upgraded_database(project):
-    workspace, _, _ = project
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    workspace, _, logins = project
     workspace_id = str(paths.workspace_id(workspace))
     endpoint = f"/api/v1/workspaces/{workspace_id}/research-issues"
     reference = str(uuid4())
@@ -214,6 +217,20 @@ def test_research_offers_http_round_trip_against_upgraded_database(project):
             assert {row["id"]: row["input_status"] for row in rows} == {
                 linked["id"]: "needs_recheck", unlinked["id"]: "ready",
             }
+            with psycopg.connect(logins["RM_HUMAN_DSN"], autocommit=True) as human:
+                human.execute(
+                    "SELECT rm.offer_research_issue(%s, gen_random_uuid(), %s, '[]'::jsonb) FROM generate_series(1,99)",
+                    (workspace_id, Jsonb(unlinked["direction"])),
+                )
+            recent = _request(server, "GET", endpoint)
+            assert recent["next_cursor"] is None and len(recent["items"]) == 100
+            assert linked["id"] not in {issue["id"] for issue in recent["items"]}
+            exact_url = endpoint + "/" + linked["id"]
+            assert _request(server, "GET", exact_url) == {"issue": {**linked, "input_status": "needs_recheck"}}
+            hidden = _request(server, "GET", exact_url.replace(workspace_id, str(uuid4())), status=404)
+            missing = _request(server, "GET", endpoint + "/" + str(uuid4()), status=404)
+            assert hidden["error"]["code"] == missing["error"]["code"] == "research_issue.not_found"
+            assert _request(server, "GET", endpoint) == recent
             replay = _request(server, "POST", endpoint, body=document, status=201, headers=key)["issue"]
             assert replay == linked
             invalid = _request(server, "POST", endpoint, body=document, status=409,

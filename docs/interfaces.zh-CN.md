@@ -170,6 +170,8 @@ v1 草案，P1.2 完成时转为稳定。P1.2 生成的 OpenAPI 文档必须遵�
 
 认证后的 `GET /api/v1/workspaces/{workspace_id}/research-issues` 在 `items` 返回已绑定研究者最近 100 条议题，`next_cursor` 为 `null`。每条议题的 `input_status` 为 `ready`、文件确认变化或缺失后的 `needs_recheck`，或者当前无法观测时的 `source_unavailable`。比对以各议题保存的输入摘要为准，只读取当前观察状态，保留原议题和历史审核。
 
+经身份验证的 `GET /api/v1/workspaces/{workspace_id}/research-issues/{offer_id}` 在 `{issue}` 中返回指定的已保存议题，超出最近列表的记录也可读取。沿用相同的研究者、工作区、数据库版本及输入状态规则。议题不存在或无权读取时返回 `research_issue.not_found`（404）。读取不会派工或改动记录。
+
 ### 耗时操作
 
 预计超过一秒左右的操作返回 `202 Accepted` 和一个任务资源：`{"job": {"id": "…", "state": "queued"}}`。客户端通过事件或 `GET …/jobs/{id}` 跟进度。

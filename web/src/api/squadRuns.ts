@@ -3,24 +3,10 @@ import { ApiError, api } from "./client";
 import { workspaceId as isUuid } from "./workspaceEvents";
 import { useFallbackInterval } from "./liveUpdates";
 import type { Squad, SquadRole, SquadTemplate } from "./teamSquads";
+import type { InputPin, ResearchDirection, ResearchOffer, ResearchOfferDetail } from "./claims.generated";
 
-export type InputPin = { source_id: string; reference_id: string; sha256: string };
-export type ResearchDirection = {
-  title: string;
-  question: string;
-  deliverable: string;
-  acceptance_criteria: string;
-  required_capabilities: string[];
-  claim_id: string | null;
-  proof_note: { claim_id: string; node_id: string; draft_revision: string } | null;
-};
-export type ResearchOffer = {
-  id: string;
-  direction: ResearchDirection;
-  inputs: InputPin[];
-  input_status: "ready" | "needs_recheck" | "source_unavailable";
-  created_at: string;
-};
+export type { InputPin, ResearchDirection, ResearchOffer } from "./claims.generated";
+
 type SourceSnapshot = { format_version: number; sha256: string; file_count: number; byte_count: number };
 export type SourceMode = "direct" | "isolated";
 export type SourceDirectory = {
@@ -203,16 +189,36 @@ export function reviewedPremiseSelection(run: SquadRun) {
   };
 }
 
+export function researchIssuesPath(workspace: string) {
+  return `/api/v1/workspaces/${encodeURIComponent(workspace)}/research-issues`;
+}
+
+export async function readResearchOffer(session: string, workspace: string, id: string, signal?: AbortSignal) {
+  const { issue } = await api<ResearchOfferDetail>(
+    session,
+    `${researchIssuesPath(workspace)}/${encodeURIComponent(id)}`,
+    { signal },
+  );
+  if (issue?.id !== id) throw new ApiError(409, "squadRun.mismatched_record");
+  return issue;
+}
+
+export function useResearchOffer(session: string, workspace?: string, id?: string) {
+  return useQuery({
+    queryKey: [...researchIssuesKey(session), workspace, "offer", id],
+    enabled: Boolean(workspace && id),
+    queryFn: ({ signal }) => readResearchOffer(session, workspace ?? "", id ?? "", signal),
+    refetchInterval: useFallbackInterval(8000),
+    retry: false,
+  });
+}
+
 export function useResearchOffers(session: string, workspace?: string) {
   return useQuery({
     queryKey: [...researchIssuesKey(session), workspace],
     enabled: Boolean(workspace),
     queryFn: ({ signal }) =>
-      api<{ items: ResearchOffer[]; next_cursor: null }>(
-        session,
-        `/api/v1/workspaces/${encodeURIComponent(workspace ?? "")}/research-issues`,
-        { signal },
-      ),
+      api<{ items: ResearchOffer[]; next_cursor: null }>(session, researchIssuesPath(workspace ?? ""), { signal }),
     refetchInterval: useFallbackInterval(8000),
     retry: false,
   });

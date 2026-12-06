@@ -117,7 +117,7 @@ it("recovers a lost receipt only from an authorized exact match, after rotating 
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof window.fetch>(async (url, init) => {
-      expect([endpoint, endpoint + "/preview"]).toContain(url);
+      expect([endpoint, endpoint + "/preview", endpoint + "/" + issueId]).toContain(url);
       if (url === endpoint + "/preview") return Response.json({ draft: { ...direction, question } });
       const headers = new Headers(init?.headers);
       if (init?.method === "POST") {
@@ -125,12 +125,14 @@ it("recovers a lost receipt only from an authorized exact match, after rotating 
         issueId = headers.get("Idempotency-Key")!;
         throw new TypeError("Lost receipt");
       }
+      expect(url).toBe(endpoint + "/" + issueId);
       expect(init?.method).toBe("GET");
       expect(headers.get("X-RM-Session")).toBe("rotated");
       expect(init?.body).toBeUndefined();
       reads++;
       if (reads === 1) return Response.json({ error: { code: "request.forbidden" } }, { status: 403 });
-      return Response.json({ items: [{ id: reads === 2 ? wsB : issueId }] });
+      if (reads === 2) return Response.json({ error: { code: "research_issue.not_found" } }, { status: 404 });
+      return Response.json({ issue: { id: issueId, direction } });
     }),
   );
 
@@ -402,9 +404,9 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   window.sessionStorage.setItem(key, JSON.stringify(ids.map((id) => ({ id, expires: Date.now() + 60_000 }))));
   const fetch = vi
     .fn<typeof window.fetch>()
-    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[0], direction: { title: "Check the first case" } }] }))
-    .mockResolvedValueOnce(Response.json({ items: [] }))
-    .mockResolvedValueOnce(Response.json({ items: [{ id: ids[1], direction: { title: "Compare results" } }] }));
+    .mockResolvedValueOnce(Response.json({ issue: { id: ids[0], direction: { title: "Check the first case" } } }))
+    .mockResolvedValueOnce(Response.json({ error: { code: "research_issue.not_found" } }, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ issue: { id: ids[1], direction: { title: "Compare results" } } }));
   vi.stubGlobal("fetch", fetch);
   render(<OfferRecovery session="fixture" workspace={workspace} />);
   fireEvent.click(byButton(labels.recovery.check));
@@ -413,12 +415,16 @@ it("keeps earlier confirmed Work links when further receipt checks recover other
   await waitFor(() =>
     expect(JSON.parse(window.sessionStorage.getItem(key)!).map((row: { id: string }) => row.id)).toEqual([ids[1]]),
   );
-  fireEvent.click(byButton(labels.recovery.check));
   await screen.findByText(labels.recovery.missing);
   expect(first.isConnected).toBe(true);
   fireEvent.click(byButton(labels.recovery.check));
   const second = await screen.findByRole("link", { name: "Open Compare results" });
   expect(second.getAttribute("href")).toBe("#agent-work/research-issues/offer/" + ids[1]);
   expect(first.isConnected).toBe(true);
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    endpoint + "/" + ids[0],
+    endpoint + "/" + ids[1],
+    endpoint + "/" + ids[1],
+  ]);
   await waitFor(() => expect(window.sessionStorage.getItem(key)).toBeNull());
 });

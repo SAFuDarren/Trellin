@@ -12,6 +12,8 @@ function scalar(type) {
 }
 
 function fieldType(field) {
+  if (field.enum) return field.enum.map((value) => JSON.stringify(value)).join(" | ");
+  if (field.anyOf) return field.anyOf.map(fieldType).join(" | ");
   if (field.$ref) {
     const match = /^#\/components\/schemas\/([A-Za-z]+)$/.exec(field.$ref);
     if (match && Object.hasOwn(schemas, match[1])) return match[1];
