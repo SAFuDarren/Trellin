@@ -206,3 +206,29 @@ def test_project_canvas_loads_and_migrates_legacy_undirected_links(projects):
     assert canvas.apply({"action": "unlink", "source": SECOND, "target": FIRST}, lambda _: set())["links"] == [
         {"source": third, "target": SECOND, "directed": True},
     ]
+
+
+def test_map_cli_reset_layout_clears_only_current_workspace_positions(projects, monkeypatch, capsys):
+    first, second = projects
+    first_canvas = workbench_project_canvas.ProjectCanvas(first.folder)
+    second_canvas = workbench_project_canvas.ProjectCanvas(second.folder)
+    assert _cli(first, "move", FIRST, "120", "80") == 0
+    assert _cli(first, "link", FIRST, SECOND) == 0
+    monkeypatch.setenv("RM_HUMAN_DSN", "second")
+    assert _cli(second, "move", FIRST, "40", "60") == 0
+    monkeypatch.setenv("RM_HUMAN_DSN", "first")
+    capsys.readouterr()
+
+    assert _cli(first, "reset-layout") == 0
+    reset_output = json.loads(capsys.readouterr().out)
+    assert reset_output == {
+        "positions": {},
+        "links": [{"source": FIRST, "target": SECOND, "directed": True}],
+    }
+    assert first_canvas.snapshot() == reset_output
+    assert second_canvas.snapshot() == {
+        "positions": {FIRST: {"x": 40.0, "y": 60.0}},
+        "links": [],
+    }
+    with pytest.raises(workbench_project_canvas.ProjectCanvasError, match="project_canvas.invalid"):
+        first_canvas.apply({"action": "reset-layout", "extra": True}, lambda _: set())

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.245
+
+- Add **Flip direction** on selected project map links and **Reset layout** (UI + `POST /api/project-canvas` `reset-layout` + `research map reset-layout` CLI) to clear saved card positions for the current workspace while keeping display links intact.
+
 ## 1.0.244
 
 - Group research issues by recorded Work status and restore compact board navigation, scope, properties and handoff activity.

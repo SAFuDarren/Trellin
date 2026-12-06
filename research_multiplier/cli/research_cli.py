@@ -53,6 +53,7 @@ def _add_map(actions):
     move.add_argument("claim_id", metavar="CLAIM_ID")
     move.add_argument("x", type=float, metavar="X")
     move.add_argument("y", type=float, metavar="Y")
+    register(modes, "reset-layout", help="Clear saved card positions and restore derivation layout.")
 
 
 def add_commands(commands):
@@ -177,7 +178,9 @@ def _map(store, args):
     action = args.map_action
     if action == "show":
         return workbench_project_canvas.show(store, canvas)
-    if action == "move":
+    if action == "reset-layout":
+        document = {"action": action}
+    elif action == "move":
         document = {"action": action, "id": args.claim_id, "x": args.x, "y": args.y}
     else:
         document = {"action": action, "source": args.source, "target": args.target}
