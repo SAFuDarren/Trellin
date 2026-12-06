@@ -1,14 +1,14 @@
-import { useCallback } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { useProjectCanvasClaims } from "../api/projectCanvas";
 import { useTranslation } from "react-i18next";
 import { useInbox, useLearningGraph } from "../api/sections";
 import {
-  offerRunsKey,
   researchIssuesKey,
   runActive,
   squadRunKey,
+  squadRunsKey,
   useOfferRuns,
   useResearchOffer,
   useResearchOffers,
@@ -20,15 +20,24 @@ import { workspaceId } from "../api/workspaceEvents";
 import { OfferRecovery, ResearchIssueOfferForm } from "../components/ProofNoteOffer";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { InputPins, OfferDirection, SquadRunApproval, squadRunError } from "../components/SquadRunApproval";
+import {
+  ResearchIssueBoard,
+  ownerOf,
+  shortId,
+  statusOf,
+  type ResearchBoardMemory,
+} from "../components/ResearchIssueBoard";
 import { SquadRunTimeline } from "../components/SquadRunTimeline";
-import { squadRunHref } from "../shell/route";
+import { TechnicalDetails } from "../components/TechnicalDetails";
+import {
+  RESEARCH_ISSUES_HREF as BASE,
+  newResearchIssueHref,
+  researchIssueHref as offerHref,
+  squadRunHref,
+} from "../shell/route";
 import { timeText } from "../workbench/text";
 import "../styles/agent-work.css";
 import "../components/squad-runs.css";
-
-const BASE = "#agent-work/research-issues";
-const NEW = `${BASE}/new`;
-const offerHref = (id: string) => `${BASE}/offer/${encodeURIComponent(id)}`;
 
 function RunRead({ session, id }: { session: string; id: string }) {
   const { t } = useTranslation();
@@ -38,8 +47,8 @@ function RunRead({ session, id }: { session: string; id: string }) {
       <PageHead
         title={detail.data?.scopes.executor.title ?? t("squadRun.run")}
         actions={
-          <a className="button" href={BASE}>
-            {t("squadRun.back")}
+          <a className="button" href={detail.data ? offerHref(detail.data.offer_id) : BASE}>
+            {t(detail.data ? "researchIssueBoard.backToIssue" : "squadRun.back")}
           </a>
         }
       />
@@ -73,7 +82,12 @@ function OfferWork({
   const runs = useOfferRuns(session, offer.id);
   const queries = useQueryClient();
   const running = runs.data?.runs.find(runActive);
+  const latest = runs.data?.runs[0];
+  const status = statusOf(offer, latest, runs.isPending || runs.isError || !runs.data?.available);
+  const owner = ownerOf(latest);
   const { claim_id: claim, proof_note: note } = offer.direction;
+  const claims = useProjectCanvasClaims(session, Boolean(claim));
+  const claimTitle = claims.data?.claims.find(({ id }) => id === claim)?.title;
   const goalBound = claim && (!note || (note.claim_id === claim && note.node_id === "goal:" + claim));
   const graph = useLearningGraph(
     session,
@@ -84,7 +98,7 @@ function OfferWork({
 
   function approved(run: SquadRun) {
     queries.setQueryData(squadRunKey(session, run.id), run);
-    void queries.invalidateQueries({ queryKey: offerRunsKey(session, offer.id) });
+    void queries.invalidateQueries({ queryKey: squadRunsKey(session) });
     if (window.location.hash === offerHref(offer.id)) window.location.hash = squadRunHref(run.id);
   }
 
@@ -99,73 +113,99 @@ function OfferWork({
         }
       />
       <div className="agent-work-scroll">
-        <div className="page-body agent-work-body squad-stack">
-          <section className="agent-work-section squad-stack" aria-label={t("squadRun.issue")}>
-            <OfferDirection direction={offer.direction} />
-            {claim && (
+        <div className="page-body research-issue-detail">
+          <aside className="research-issue-properties">
+            <details>
+              <summary>{t("researchIssueBoard.properties")}</summary>
+              <dl className="squad-facts">
+                <dt>{t("researchIssueBoard.statusLabel")}</dt>
+                <dd>{t("researchIssueBoard.status." + status)}</dd>
+                <dt>{t("researchIssueBoard.owner")}</dt>
+                <dd>{owner?.agent_name ?? t("researchIssueBoard.unassigned")}</dd>
+                <dt>{t("researchIssueBoard.claim")}</dt>
+                <dd>{claimTitle || t(claim ? "researchIssueBoard.linkedClaim" : "researchIssueBoard.projectIssue")}</dd>
+                <dt>{t("squadRun.issue")}</dt>
+                <dd>{shortId(offer.id)}</dd>
+              </dl>
+              <TechnicalDetails>
+                <code>{offer.id}</code>
+              </TechnicalDetails>
+            </details>
+          </aside>
+          <div className="research-issue-main squad-stack">
+            <section className="agent-work-section squad-stack" aria-label={t("squadRun.issue")}>
+              <OfferDirection direction={offer.direction} />
+              {claim && (
+                <div className="project-entry-buttons">
+                  <button type="button" className="button" onClick={() => onOpenClaim(claim)}>
+                    {t("researchIssueCreate.locateClaim")}
+                  </button>
+                </div>
+              )}
+              <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
+              {offer.inputs.length > 0 && <InputPins pins={offer.inputs} />}
+            </section>
+            {runs.isPending ? (
+              <p role="status">{t("common.loading")}</p>
+            ) : runs.isError ? (
               <div className="project-entry-buttons">
-                <button type="button" className="button" onClick={() => onOpenClaim(claim)}>
-                  {t("researchIssueCreate.locateClaim")}
+                <p role="alert">{squadRunError(t, runs.error, "run_failed")}</p>
+                <button type="button" className="button" onClick={() => void runs.refetch()}>
+                  {t("teamAgents.retry")}
                 </button>
               </div>
+            ) : !runs.data.available ? (
+              <p>{t("squadRun.errors.upgrade")}</p>
+            ) : running ? (
+              <div className="project-entry-buttons">
+                <a className="button primary" href={squadRunHref(running.id)}>
+                  {t("squadRun.openActive")}
+                </a>
+              </div>
+            ) : (
+              <SquadRunApproval
+                session={session}
+                workspace={workspace}
+                offer={offer.id}
+                hasInputs={offer.inputs.length > 0}
+                goal={
+                  claim && scope?.available && !graph.isError
+                    ? { claim_id: claim, frame_sha256: scope.frame_sha256, ...scope.target }
+                    : undefined
+                }
+                onApproved={approved}
+              />
             )}
-            <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
-            {offer.inputs.length > 0 && <InputPins pins={offer.inputs} />}
-          </section>
-          {runs.isPending ? (
-            <p role="status">{t("common.loading")}</p>
-          ) : runs.isError ? (
-            <div className="project-entry-buttons">
-              <p role="alert">{squadRunError(t, runs.error, "run_failed")}</p>
-              <button type="button" className="button" onClick={() => void runs.refetch()}>
-                {t("teamAgents.retry")}
-              </button>
-            </div>
-          ) : !runs.data.available ? (
-            <p>{t("squadRun.errors.upgrade")}</p>
-          ) : running ? (
-            <div className="project-entry-buttons">
-              <a className="button primary" href={squadRunHref(running.id)}>
-                {t("squadRun.openActive")}
-              </a>
-            </div>
-          ) : (
-            <SquadRunApproval
-              session={session}
-              workspace={workspace}
-              offer={offer.id}
-              hasInputs={offer.inputs.length > 0}
-              goal={
-                claim && scope?.available && !graph.isError
-                  ? { claim_id: claim, frame_sha256: scope.frame_sha256, ...scope.target }
-                  : undefined
-              }
-              onApproved={approved}
-            />
-          )}
-          {runs.data?.runs.length ? (
-            <section className="agent-work-section squad-stack" aria-label={t("squadRun.recentRuns")}>
-              <h3>{t("squadRun.recentRuns")}</h3>
-              <ul className="agent-work-list">
-                {runs.data.runs.map((run) => (
-                  <li key={run.id}>
-                    <a href={squadRunHref(run.id)}>
-                      <strong>{run.plan.squad.name}</strong>
-                      <span>{t(`squadRun.states.${run.state}`)}</span>
-                      <time dateTime={run.created_at}>{timeText(i18n.language, run.created_at, true)}</time>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+            {latest && (
+              <section className="agent-work-section squad-stack" aria-label={t("researchIssueBoard.activity")}>
+                <h3>{t("researchIssueBoard.activity")}</h3>
+                <SquadRunTimeline session={session} run={latest} />
+              </section>
+            )}
+            {runs.data && runs.data.runs.length > 1 ? (
+              <section className="agent-work-section squad-stack" aria-label={t("squadRun.recentRuns")}>
+                <h3>{t("squadRun.recentRuns")}</h3>
+                <ul className="agent-work-list">
+                  {runs.data.runs.slice(1).map((run) => (
+                    <li key={run.id}>
+                      <a href={squadRunHref(run.id)}>
+                        <strong>{run.plan.squad.name}</strong>
+                        <span>{t(`squadRun.states.${run.state}`)}</span>
+                        <time dateTime={run.created_at}>{timeText(i18n.language, run.created_at, true)}</time>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
         </div>
       </div>
     </>
   );
 }
 
-function NewIssue({ session, workspace }: { session: string; workspace: string }) {
+function NewIssue({ session, workspace, claim }: { session: string; workspace: string; claim?: string }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const claims = useProjectCanvasClaims(session, true);
@@ -175,9 +215,9 @@ function NewIssue({ session, workspace }: { session: string; workspace: string }
   const recorded = useCallback(
     (id: string) => {
       void queryClient.invalidateQueries({ queryKey: researchIssuesKey(session) });
-      if (window.location.hash === NEW) window.location.hash = offerHref(id);
+      if (window.location.hash === newResearchIssueHref(claim)) window.location.hash = offerHref(id);
     },
-    [queryClient, session],
+    [queryClient, session, claim],
   );
   return (
     <>
@@ -199,6 +239,7 @@ function NewIssue({ session, workspace }: { session: string; workspace: string }
             source={{
               kind: "inline",
               claims: selectable,
+              initialClaim: claim,
               onCancel: () => {
                 window.location.hash = BASE;
               },
@@ -215,15 +256,20 @@ function OffersRead({
   session,
   id,
   creating = false,
+  claim,
+  boardMemory,
   onOpenClaim,
 }: {
   session: string;
   id?: string;
   creating?: boolean;
+  claim?: string;
+  boardMemory: RefObject<ResearchBoardMemory | undefined>;
   onOpenClaim: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const inbox = useInbox(session);
+  const scroll = useRef<HTMLDivElement>(null);
   const candidate =
     inbox.data?.workspace_events?.workspace_id ??
     inbox.data?.review_identity?.workspace_id ??
@@ -234,7 +280,9 @@ function OffersRead({
   const result = id ? detail : offers;
   const missingIssue = id && detail.error instanceof ApiError && detail.error.code === "research_issue.not_found";
   if (creating && workspace)
-    return <NewIssue key={`${session}/${workspace}`} session={session} workspace={workspace} />;
+    return (
+      <NewIssue key={`${session}/${workspace}/${claim ?? ""}`} session={session} workspace={workspace} claim={claim} />
+    );
   const selected = detail.data;
   if (!detail.isError && selected && workspace)
     return (
@@ -253,13 +301,13 @@ function OffersRead({
         actions={
           workspace &&
           !id && (
-            <a href={NEW} className="button primary">
+            <a href={newResearchIssueHref()} className="button primary">
               {t("researchIssueCreate.new")}
             </a>
           )
         }
       />
-      <div className="agent-work-scroll">
+      <div className="agent-work-scroll" ref={scroll}>
         {workspace && !id && <OfferRecovery key={workspace} session={session} workspace={workspace} />}
         {inbox.isPending || (workspace && result.isPending) ? (
           <Empty>{t("common.loading")}</Empty>
@@ -285,22 +333,17 @@ function OffersRead({
               {t("teamAgents.retry")}
             </button>
           </div>
-        ) : offers.data?.items.length ? (
-          <div className="page-body agent-work-body">
-            <ul className="agent-work-list" aria-label={t("spaces.entries.researchIssues")}>
-              {offers.data.items.map((offer) => (
-                <li key={offer.id}>
-                  <a href={offerHref(offer.id)}>
-                    <strong>{offer.direction.title}</strong>
-                    <span>{t(`squadRun.inputStatus.${offer.input_status}`)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <Empty>{t("squadRun.noIssues")}</Empty>
-        )}
+        ) : !id && offers.data ? (
+          <ResearchIssueBoard
+            key={workspace}
+            session={session}
+            workspace={workspace}
+            offers={offers.data.items}
+            href={offerHref}
+            memory={boardMemory}
+            scroll={scroll}
+          />
+        ) : null}
       </div>
     </>
   );
@@ -317,13 +360,21 @@ export function ResearchIssuesPage({
 }) {
   const { t } = useTranslation();
   const [, view, id, ...extra] = sub.split("/");
+  const boardMemory = useRef<ResearchBoardMemory>(undefined);
   return (
     <SectionLayout space="work" title={t("spaces.entries.researchIssues")} groups={[]}>
       <div className="agent-work-view">
         {!view ? (
-          <OffersRead key={session} session={session} onOpenClaim={onOpenClaim} />
-        ) : view === "new" && !id && !extra.length ? (
-          <OffersRead key={session + "/new"} session={session} creating onOpenClaim={onOpenClaim} />
+          <OffersRead key={session} session={session} boardMemory={boardMemory} onOpenClaim={onOpenClaim} />
+        ) : view === "new" && (!id || workspaceId(id)) && !extra.length ? (
+          <OffersRead
+            key={session + "/new/" + (id ?? "")}
+            session={session}
+            creating
+            claim={id}
+            boardMemory={boardMemory}
+            onOpenClaim={onOpenClaim}
+          />
         ) : !workspaceId(id) || extra.length || (view !== "offer" && view !== "run") ? (
           <>
             <PageHead
@@ -339,7 +390,13 @@ export function ResearchIssuesPage({
         ) : view === "run" ? (
           <RunRead key={`${session}/${id}`} session={session} id={id} />
         ) : (
-          <OffersRead key={`${session}/${id}`} session={session} id={id} onOpenClaim={onOpenClaim} />
+          <OffersRead
+            key={`${session}/${id}`}
+            session={session}
+            id={id}
+            boardMemory={boardMemory}
+            onOpenClaim={onOpenClaim}
+          />
         )}
       </div>
     </SectionLayout>

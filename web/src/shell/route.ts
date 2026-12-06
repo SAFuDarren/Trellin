@@ -43,6 +43,16 @@ export function href(section: Section, sub = ""): string {
   return "#" + section + (sub ? "/" + encodeURIComponent(sub) : "");
 }
 
+export const RESEARCH_ISSUES_HREF = "#agent-work/research-issues";
+
+export function researchIssueHref(id: string) {
+  return `${RESEARCH_ISSUES_HREF}/offer/${encodeURIComponent(id)}`;
+}
+
+export function newResearchIssueHref(claim?: string) {
+  return `${RESEARCH_ISSUES_HREF}/new${claim ? "/" + encodeURIComponent(claim) : ""}`;
+}
+
 export function squadRunHref(id: string): string {
   return `#agent-work/research-issues/run/${encodeURIComponent(id)}`;
 }

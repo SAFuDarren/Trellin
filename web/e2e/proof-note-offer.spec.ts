@@ -234,7 +234,7 @@ test("a saved proof note can offer independent Work directions after reopening t
   }
   expect(recoveryReads).toBeGreaterThanOrEqual(3);
   await page.goto("/#agent-work/research-issues");
-  const recent = page.getByRole("list", { name: "Research issues" });
+  const recent = page.getByRole("region", { name: "Research issues", exact: true });
   await expect(recent.getByRole("link")).toHaveCount(100);
   await expect(recent.getByRole("link", { name: /Trace the assumption/ })).toHaveCount(0);
   expect(postCount).toBe(2);

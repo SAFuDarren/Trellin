@@ -1151,8 +1151,27 @@ describe("App", () => {
           headers: { "Content-Type": "text/event-stream" },
         });
       }
+      if (path === "/api/squad-runs") {
+        return Response.json({
+          available: true,
+          runs: [
+            {
+              workspace_id: WORKSPACE,
+              offer_id: CLAIM,
+              state: "completed",
+              outcome: "passed",
+              stage: "report",
+              progress: { archived: false, responsible_agent_id: null },
+              scopes: {},
+              steps: [],
+            },
+          ],
+        });
+      }
       if (path === offers) {
-        return Response.json({ items: [{ id: CLAIM, direction: { title: "Tracked offer" }, input_status: status }] });
+        return Response.json({
+          items: [{ id: CLAIM, direction: { title: "Tracked offer", claim_id: null }, input_status: status }],
+        });
       }
       return Response.json(responses[path.split("?")[0]!] ?? {});
     });
@@ -1160,14 +1179,22 @@ describe("App", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     renderApp("active", client);
-    await screen.findByText(en.squadRun.inputStatus.ready);
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("region", { name: "Done" })).getByRole("link", { name: /Tracked offer/ }),
+      ).toBeTruthy(),
+    );
     const emit = (control: string) => stream.enqueue(new TextEncoder().encode(`: ${control}\n\n`));
     emit("connected");
     await waitFor(() => expect(fetch.mock.calls.filter(([path]) => path === offers)).toHaveLength(2));
     invalidate.mockClear();
     status = "needs_recheck";
     emit("workbench-source-changed");
-    await screen.findByText(en.squadRun.inputStatus.needs_recheck);
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("region", { name: "Blocked" })).getByRole("link", { name: /Tracked offer/ }),
+      ).toBeTruthy(),
+    );
     expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([["research-issues", "active"]]);
   });
 

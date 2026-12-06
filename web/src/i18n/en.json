@@ -659,6 +659,35 @@
     "visibilityFailed": "Could not save pinned note visibility.",
     "nodeUnavailable": "The original proof node is unavailable."
   },
+  "researchIssueBoard": {
+    "filters": "Filter research issues",
+    "all": "All work",
+    "waiting": "Waiting for review",
+    "claim": "Claim",
+    "linkedClaim": "Linked claim",
+    "projectIssue": "Project issue",
+    "owner": "Owner",
+    "find": "Find a filter",
+    "anyClaim": "Any claim or project issue",
+    "anyOwner": "Any owner",
+    "properties": "Properties",
+    "statusLabel": "Status",
+    "unassigned": "Unassigned",
+    "activity": "Run activity",
+    "backToIssue": "Back to issue",
+    "statusUnavailable": "Run status is temporarily unavailable.",
+    "deliveryRecorded": "Delivery recorded",
+    "noMatches": "No issues match these filters.",
+    "status": {
+      "backlog": "Backlog",
+      "todo": "Todo",
+      "active": "In progress",
+      "review": "In review",
+      "blocked": "Blocked",
+      "done": "Done",
+      "unavailable": "Status unavailable"
+    }
+  },
   "researchIssueCreate": {
     "scope": "Issue scope",
     "claimUnavailable": "Claim unavailable",

@@ -24,6 +24,7 @@ import type { FloatingGroup, FloatingOption } from "./components/FloatingControl
 import { ProjectCanvas } from "./components/ProjectCanvas";
 import { ProofNotePins } from "./components/ProofNotePins";
 import { ProjectActions } from "./components/project/ProjectActions";
+import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
 import { Splitter } from "./components/Splitter";
@@ -1020,6 +1021,14 @@ export function Workbench({
             onReviewPremise={(id) => setPremiseDialog({ id })}
             onClose={closeInspector}
           >
+            {claimId && isWorkspaceId(workspace) && view !== "impact" && (
+              <ClaimResearchIssues
+                key={JSON.stringify([session, workspace, claimId])}
+                session={session}
+                workspace={workspace}
+                claim={claimId}
+              />
+            )}
             {graph && claimId && (
               <details
                 className="inspector-disclosure inspector-activity"
