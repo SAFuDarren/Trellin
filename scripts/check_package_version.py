@@ -15,6 +15,7 @@ COMPAT_MARKER = "tests/compat_validation/PACKAGE_VERSION"
 CHANGELOG_FILE = "CHANGELOG.md"
 CHANGES_DIR = "changes"
 BUMP_CHOICES = ("patch", "minor", "major")
+BUMP_RANK = {"patch": 0, "minor": 1, "major": 2}
 
 VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 CHANGE_FILE_PATTERN = re.compile(r"^changes/([1-9][0-9]*)\.md$")
@@ -23,8 +24,8 @@ BUMP_TRAILER = re.compile(r"(?m)^Trellin-Release-Bump:\s*(patch|minor|major)\s*$
 PR_FIX_HINT = (
     "Add exactly one release note file at changes/<issue>.md (optional YAML front matter: "
     "'bump: minor' or 'bump: major') and do not edit pyproject.toml version, "
-    "tests/compat_validation/PACKAGE_VERSION, or CHANGELOG.md directly; the owner stamps the "
-    "release version at merge time with scripts/review_merge.py --stamp."
+    "tests/compat_validation/PACKAGE_VERSION, or CHANGELOG.md directly; release metadata is "
+    "folded when cutting a release (scripts/check_package_version.py --cut-release or scripts/review_merge.py --stamp)."
 )
 
 
@@ -136,6 +137,36 @@ def change_files_in_tree(commit: str, *, cwd: Path | None = None) -> list[str]:
     return [line.strip() for line in output.splitlines() if line.strip()]
 
 
+def resolve_highest_bump(bumps: list[str]) -> str:
+    if not bumps:
+        return "patch"
+    return max(bumps, key=lambda item: BUMP_RANK[item])
+
+
+def _change_issue_sort_key(path: str) -> tuple[int, str]:
+    match = CHANGE_FILE_PATTERN.fullmatch(path)
+    return (int(match.group(1)), path) if match else (sys.maxsize, path)
+
+
+def pr_change_files(base: str, candidate: str, *, cwd: Path | None = None) -> tuple[list[str], list[str]]:
+    """Return `(added_or_modified, deleted)` paths under `changes/` between `merge-base(base, candidate)` and `candidate`."""
+    merge_base = git("merge-base", base, candidate, cwd=cwd).strip()
+    output = git("diff", "--no-renames", "--name-status", merge_base, candidate, "--", CHANGES_DIR, cwd=cwd)
+    added_or_modified: list[str] = []
+    deleted: list[str] = []
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = line.split("\t")
+        status, path = parts[0], parts[-1]
+        if status.startswith("D"):
+            deleted.append(path)
+        else:
+            added_or_modified.append(path)
+    return added_or_modified, deleted
+
+
 def is_release_stamp_commit(commit: str, *, cwd: Path | None = None) -> tuple[str, str] | None:
     """Return `(version, bump)` if `commit` is a clean release-stamp commit."""
     message = git("show", "-s", "--format=%B", commit, cwd=cwd)
@@ -149,7 +180,7 @@ def is_release_stamp_commit(commit: str, *, cwd: Path | None = None) -> tuple[st
     if parent_check.returncode != 0:
         return None
     parent = parent_check.stdout.strip()
-    status_lines = git("diff", "--name-status", parent, commit, cwd=cwd).splitlines()
+    status_lines = git("diff", "--no-renames", "--name-status", parent, commit, cwd=cwd).splitlines()
     if not status_lines:
         return None
     deleted_changes: list[str] = []
@@ -164,13 +195,23 @@ def is_release_stamp_commit(commit: str, *, cwd: Path | None = None) -> tuple[st
         return None
     bump_match = BUMP_TRAILER.search(message)
     bump = bump_match.group(1) if bump_match else "patch"
-    if len(deleted_changes) == 1:
-        file_bump, _ = parse_change_file(git("show", f"{parent}:{deleted_changes[0]}", cwd=cwd), path=deleted_changes[0])
-        if bump_match and file_bump != bump:
-            raise SystemExit(
-                f"Stamp trailer bump {bump!r} does not match {deleted_changes[0]} front matter {file_bump!r}."
-            )
-        bump = file_bump
+    if deleted_changes:
+        file_bumps = [
+            parse_change_file(git("show", f"{parent}:{path}", cwd=cwd), path=path)[0]
+            for path in sorted(deleted_changes, key=_change_issue_sort_key)
+        ]
+        required_bump = resolve_highest_bump(file_bumps)
+        if bump_match:
+            if len(deleted_changes) == 1 and required_bump != bump:
+                raise SystemExit(
+                    f"Stamp trailer bump {bump!r} does not match {deleted_changes[0]} front matter {required_bump!r}."
+                )
+            if BUMP_RANK[bump] < BUMP_RANK[required_bump]:
+                raise SystemExit(
+                    f"Stamp trailer bump {bump!r} is lower than required bump {required_bump!r} from folded change files."
+                )
+        else:
+            bump = required_bump
     return stamp.group(1), bump
 
 
@@ -206,15 +247,17 @@ def validate_unstamped_pr(
     if forbidden:
         raise SystemExit(f"Direct release metadata edit is not allowed ({', '.join(forbidden)}). {PR_FIX_HINT}")
 
-    change_files = change_files_in_tree(candidate, cwd=cwd)
-    bad_names = [path for path in change_files if not CHANGE_FILE_PATTERN.fullmatch(path)]
+    added_or_modified, deleted = pr_change_files(base, candidate, cwd=cwd)
+    if deleted:
+        raise SystemExit(f"Task PR must not delete existing change file(s): {', '.join(deleted)}. {PR_FIX_HINT}")
+    bad_names = [path for path in added_or_modified if not CHANGE_FILE_PATTERN.fullmatch(path)]
     if bad_names:
         raise SystemExit(f"Invalid file(s) under {CHANGES_DIR}/: {', '.join(bad_names)}. {PR_FIX_HINT}")
-    if len(change_files) != 1:
-        found = ", ".join(change_files) if change_files else "none"
+    if len(added_or_modified) != 1:
+        found = ", ".join(added_or_modified) if added_or_modified else "none"
         raise SystemExit(f"Expected exactly one change file under {CHANGES_DIR}/, found {found}. {PR_FIX_HINT}")
 
-    change_path = change_files[0]
+    change_path = added_or_modified[0]
     match = CHANGE_FILE_PATTERN.fullmatch(change_path)
     assert match is not None
     change_issue = int(match.group(1))
@@ -271,6 +314,83 @@ def validate_stamped_candidate(
     return candidate_version
 
 
+def _fold_change_files_in_worktree(
+    worktree: Path,
+    base: str,
+    *,
+    requested_bump: str | None = None,
+    commit_subject: str = "chore(release): stamp {version}",
+    git_config: tuple[tuple[str, str], ...] = (),
+) -> tuple[str, str, str, list[str]]:
+    """Fold all pending `changes/<issue>.md` files in `worktree` into a single signed-off release commit."""
+    changes_root = worktree / CHANGES_DIR
+    pending = sorted(
+        (
+            path.relative_to(worktree).as_posix()
+            for path in (changes_root.rglob("*") if changes_root.exists() else ())
+            if path.is_file()
+        ),
+        key=_change_issue_sort_key,
+    )
+    if not pending:
+        raise SystemExit("No pending changes/<issue>.md files found to fold into a release.")
+    bad_names = [path for path in pending if not CHANGE_FILE_PATTERN.fullmatch(path)]
+    if bad_names:
+        raise SystemExit(f"Invalid file(s) under {CHANGES_DIR}/: {', '.join(bad_names)}. {PR_FIX_HINT}")
+
+    bumps: list[str] = []
+    bodies: list[str] = []
+    for path in pending:
+        file_bump, body = parse_change_file((worktree / path).read_text(encoding="utf-8"), path=path)
+        bumps.append(file_bump)
+        bodies.append(body.strip())
+
+    required_bump = resolve_highest_bump(bumps)
+    if requested_bump is not None:
+        if len(pending) == 1 and requested_bump != required_bump:
+            raise SystemExit(
+                f"Requested --bump {requested_bump} does not match {pending[0]} (which declares {required_bump})."
+            )
+        if BUMP_RANK[requested_bump] < BUMP_RANK[required_bump]:
+            raise SystemExit(
+                f"Requested --bump {requested_bump} is lower than required bump {required_bump} from pending change files."
+            )
+        resolved_bump = requested_bump
+    else:
+        resolved_bump = required_bump
+
+    next_version = increment(package_version(base, cwd=worktree), resolved_bump)
+    combined_body = "\n".join(bodies)
+
+    pyproject_path = worktree / PACKAGE_FILE
+    pyproject_path.write_text(
+        set_pyproject_version(pyproject_path.read_text(encoding="utf-8"), next_version),
+        encoding="utf-8",
+    )
+    (worktree / COMPAT_MARKER).write_text(f"{next_version}\n", encoding="ascii")
+    changelog_path = worktree / CHANGELOG_FILE
+    changelog_path.write_text(
+        format_changelog_section(changelog_path.read_text(encoding="utf-8"), next_version, combined_body),
+        encoding="utf-8",
+    )
+    for path in pending:
+        (worktree / path).unlink()
+
+    config_args: list[str] = []
+    for key, value in git_config:
+        config_args.extend(["-c", f"{key}={value}"])
+
+    git("add", PACKAGE_FILE, COMPAT_MARKER, CHANGELOG_FILE, *pending, cwd=worktree)
+    message = (
+        f"{commit_subject.format(version=next_version)}\n\n"
+        f"Trellin-Release-Stamp: {next_version}\n"
+        f"Trellin-Release-Bump: {resolved_bump}"
+    )
+    git(*config_args, "commit", "-s", "-m", message, cwd=worktree)
+    release_sha = git("rev-parse", "HEAD", cwd=worktree).strip()
+    return release_sha, next_version, resolved_bump, pending
+
+
 def stamp_worktree(
     repo_root: Path,
     base: str,
@@ -280,14 +400,11 @@ def stamp_worktree(
     bump: str | None = None,
     git_config: tuple[tuple[str, str], ...] = (),
 ) -> tuple[str, str, str]:
-    """Fold `changes/<issue>.md` into release metadata in a clean temporary worktree.
+    """Fold `changes/<issue>.md` (and any pending change files on base) into release metadata in a clean worktree.
 
     Returns `(stamped_sha, next_version, resolved_bump)`.
     """
-    resolved_bump, _, change_path = validate_unstamped_pr(base, head, issue=issue, bump=bump, cwd=repo_root)
-    change_text = git("show", f"{head}:{change_path}", cwd=repo_root)
-    _, body = parse_change_file(change_text, path=change_path)
-    next_version = increment(package_version(base, cwd=repo_root), resolved_bump)
+    validate_unstamped_pr(base, head, issue=issue, bump=bump, cwd=repo_root)
 
     config_args: list[str] = []
     for key, value in git_config:
@@ -314,32 +431,47 @@ def stamp_worktree(
             elif ancestry.returncode != 0:
                 raise SystemExit(ancestry.stderr.strip() or "Could not compare ancestry while stamping.")
 
-            pyproject_path = worktree / PACKAGE_FILE
-            pyproject_path.write_text(
-                set_pyproject_version(pyproject_path.read_text(encoding="utf-8"), next_version),
-                encoding="utf-8",
+            stamped_sha, next_version, resolved_bump, _ = _fold_change_files_in_worktree(
+                worktree,
+                base,
+                requested_bump=bump,
+                commit_subject="chore(release): stamp {version}",
+                git_config=git_config,
             )
-            (worktree / COMPAT_MARKER).write_text(f"{next_version}\n", encoding="ascii")
-            changelog_path = worktree / CHANGELOG_FILE
-            changelog_path.write_text(
-                format_changelog_section(changelog_path.read_text(encoding="utf-8"), next_version, body),
-                encoding="utf-8",
-            )
-            (worktree / change_path).unlink()
-
-            git("add", PACKAGE_FILE, COMPAT_MARKER, CHANGELOG_FILE, change_path, cwd=worktree)
-            message = (
-                f"chore(release): stamp {next_version}\n\n"
-                f"Trellin-Release-Stamp: {next_version}\n"
-                f"Trellin-Release-Bump: {resolved_bump}"
-            )
-            git(*config_args, "commit", "-s", "-m", message, cwd=worktree)
-            stamped_sha = git("rev-parse", "HEAD", cwd=worktree).strip()
         finally:
             subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=repo_root, capture_output=True, text=True)
 
     validate_stamped_candidate(base, stamped_sha, bump=resolved_bump, base_label=base[:12], candidate_label=stamped_sha[:12], cwd=repo_root)
     return stamped_sha, next_version, resolved_bump
+
+
+def cut_release_worktree(
+    repo_root: Path,
+    base: str,
+    *,
+    bump: str | None = None,
+    git_config: tuple[tuple[str, str], ...] = (),
+) -> tuple[str, str, str, list[str]]:
+    """Batch-fold all pending `changes/<issue>.md` files on `base` into a single release commit.
+
+    Returns `(release_sha, next_version, resolved_bump, folded_change_paths)`.
+    """
+    with tempfile.TemporaryDirectory(prefix="trellin-release-") as folder:
+        worktree = Path(folder) / "tree"
+        git("worktree", "add", "--detach", str(worktree), base, cwd=repo_root)
+        try:
+            release_sha, next_version, resolved_bump, pending = _fold_change_files_in_worktree(
+                worktree,
+                base,
+                requested_bump=bump,
+                commit_subject="chore(release): cut {version}",
+                git_config=git_config,
+            )
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=repo_root, capture_output=True, text=True)
+
+    validate_stamped_candidate(base, release_sha, bump=resolved_bump, base_label=base[:12], candidate_label=release_sha[:12], cwd=repo_root)
+    return release_sha, next_version, resolved_bump, pending
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -354,9 +486,31 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--issue", type=int, help="Expected issue number for changes/<issue>.md.")
     parser.add_argument("--bump", choices=BUMP_CHOICES, default=None)
+    parser.add_argument(
+        "--cut-release",
+        action="store_true",
+        help="Batch-fold all pending changes/<issue>.md files on --base into a signed-off release commit.",
+    )
+    parser.add_argument(
+        "--branch",
+        help="Optional local branch name to create or update when using --cut-release.",
+    )
     args = parser.parse_args(argv)
 
     base = commit_at(args.base)
+    if args.cut_release:
+        repo_root = Path(git("rev-parse", "--show-toplevel").strip())
+        release_sha, next_version, resolved_bump, pending = cut_release_worktree(
+            repo_root, base, bump=args.bump,
+        )
+        if args.branch:
+            git("branch", "-f", args.branch, release_sha, cwd=repo_root)
+        print(
+            f"Cut release {next_version} ({resolved_bump}) at {release_sha} folding {len(pending)} change file(s): "
+            f"{', '.join(pending)}."
+        )
+        return 0
+
     candidate = commit_at(args.candidate)
 
     if args.mode == "stamped":
