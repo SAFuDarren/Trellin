@@ -75,9 +75,14 @@ function workError(t: TFunction, error: unknown, fallback: string) {
   return t(key, { defaultValue: t(`agentWork.errors.${fallback}`) });
 }
 
-export function AgentWorkPage(props: { session: string; sub: string; activity: ReactNode }) {
+export function AgentWorkPage(props: {
+  session: string;
+  sub: string;
+  activity: ReactNode;
+  onOpenClaim: (id: string) => void;
+}) {
   if (props.sub.split("/")[0] === "research-issues") {
-    return <ResearchIssuesPage session={props.session} sub={props.sub} />;
+    return <ResearchIssuesPage session={props.session} sub={props.sub} onOpenClaim={props.onOpenClaim} />;
   }
   return <AgentTasksPage {...props} />;
 }

@@ -659,6 +659,23 @@
     "visibilityFailed": "无法保存笔记图层的显示设置。",
     "nodeUnavailable": "原证明节点不可用。"
   },
+  "researchIssueCreate": {
+    "scope": "议题范围",
+    "claimUnavailable": "命题不可用",
+    "reselectClaim": "所选命题已不在项目列表中。请重新选择命题，或改为项目级议题。",
+    "new": "新建科研议题",
+    "title": "议题标题",
+    "question": "研究问题",
+    "linkClaim": "关联命题",
+    "project": "项目级议题",
+    "locateClaim": "在项目图定位命题",
+    "deliveryDefault": "给出简洁答复，列出支持证据和仍未解决的问题。",
+    "criteriaDefault": "回答研究问题，链接支持证据，并标明仍不确定的地方。",
+    "save": "保存科研议题",
+    "capabilities": "所需 Agent 能力",
+    "scopeChanged": "研究问题或关联命题已变化。请核对议题并重新预览。",
+    "claimsUnavailable": "无法加载项目命题。可以重试，也可以保存项目级议题。"
+  },
   "proofOffer": {
     "open": "发布研究方向",
     "direction": "研究方向",
