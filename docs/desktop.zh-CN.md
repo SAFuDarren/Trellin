@@ -84,6 +84,14 @@ Agent 对话悬浮在内容区右下，避开详情栏和图谱控件。拖动�
 
 本机认证接口 `/api/squad-runs/preview` 显示拟运行的范围。通过 `/api/squad-runs/approve` 授权，再通过 `/api/squad-runs?run=…` 查看阶段、负责人、精确收据和报告。重开课题后，已授权任务可从保存的状态继续。提交结果不明的调用会暂停。核对供应方记录后，通过 `/api/squad-runs/reconcile` 记录这次调用的处理结果，再单独授权新一轮。首个模板使用有明确上限的结构化模型调用，最多返工一次。
 
+工作台集成可以在绑定到依赖方主张目标的普通小队文字任务中请求依赖建议。调用方在已授权的任务上下文中提供前置主张的 UUID 和冻结契约的 SHA-256，验收标准可要求执行 Agent 以下列版本化 JSON 对象作为完整交付正文。这是私有读取接口使用的 Agent 格式。目前界面尚未提供面向研究者的前置主张选择器。
+
+```json
+{"type":"trellin.claim-dependency","version":1,"prerequisite":{"claim_id":"11111111-2222-4333-8444-555555555555","contract_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"reason":"该估计使用前置主张给出的上界。"}
+```
+
+经独立审阅接受后，本地已认证的 `GET /api/work-results/delivery-placement-preview?run=UUID` 可返回 `relation_preview`，列出 `proposed` 状态、`depends_on` 类型、两端冻结版本以及交付、审阅和输入记录。此读取需要数据库版本 0089 或更高。输入或端点失效、正文有歧义或依赖已存在时不返回该建议。单独的附件决定只签署交付物的归属。建议本身不产生证明、采纳或图谱写入。
+
 执行和审阅角色都使用已校验的本机 Ollama 连接时，带固定来源的运行还会授权读取这些文件的确切 UTF-8 文本，上限为 16 个所选文件、合计 18,000 字节。现有的本机认证模型连接接口 `POST /api/model-connections/add` 可接收 `{"provider":"ollama-native","model":"<已安装的模型>"}`，无需密钥。连接在固定的回环服务上解析明确的 `:local` 模型，并在派工前校验其本地生成能力。小队客户端可以通过 `GET /api/model-connections?scope=squad` 查询这类连接。
 
 预览将选定的文件版本和快照摘要绑定到本次批准。首次派工前会再核对现场版本。交付后即使原文件改动或课题重开，审阅仍使用这份快照，当前 Work 同时继续反映文件变化。获授权的研究者可以通过 `/api/squad-runs/source-snapshot?run=…` 读回已归档的输入。旧运行及使用外部连接的运行沿用只提供输入引用和摘要的格式。

@@ -45,7 +45,7 @@ _WORK_DETAIL = _WORK_HISTORY + "/detail?task="
 
 
 @contextmanager
-def recorded_provider(*, disconnect=False, return_first=True):
+def recorded_provider(*, disconnect=False, return_first=True, written_body="Recorded response."):
     requests = []
     next_review = Event()
 
@@ -65,6 +65,8 @@ def recorded_provider(*, disconnect=False, return_first=True):
                 self.close_connection = True
                 return
             delivery = {"summary": "A synthetic " + stage, "body": "Recorded response."}
+            if stage in {"execute", "rework"}:
+                delivery["body"] = written_body
             if stage in {"review", "review-rework"}:
                 delivery["decision"] = "return" if return_first and stage == "review" else "accept"
             response = json.dumps({
@@ -142,8 +144,8 @@ def propose_run(server, *, inputs=(), capabilities=("work.read",), direction=Non
     direction = {"question": "Does the fixture preserve each receipt?"} if direction is None else direction
     work = _request(server, "POST", f"/api/v1/workspaces/{workspace_id}/research-issues", status=201,
                     headers={"Idempotency-Key": str(uuid4())}, body={"direction": {
-                        "title": "Synthetic research Work", **direction,
-                        "deliverable": "A small comparison.", "acceptance_criteria": "Check the recorded version.",
+                        "title": "Synthetic research Work", "deliverable": "A small comparison.",
+                        "acceptance_criteria": "Check the recorded version.", **direction,
                         "required_capabilities": list(capabilities),
                     }, "inputs": list(inputs)})["issue"]["id"]
     return {"run_id": str(uuid4()), "offer_id": work, "squad_id": save_fixture_squad(server)}
@@ -474,6 +476,75 @@ def test_squad_dispatches_exact_review_once_and_resumes_on_workbench_reopen(tmp_
             assert step["predecessor_id"] == previous["task_id"]
             assert step["predecessor_sha256"] == previous["result_sha256"] == task["deliveries"][-1]["receipt_sha256"]
             assert step["usage"]["request_id"] == "fixture-" + step["stage"]
+
+
+def test_reviewed_claim_dependency_preview_is_read_only_and_rechecks_both_endpoints(tmp_path, monkeypatch):
+    with project(tmp_path, monkeypatch) as (workspace, _):
+        with paths.use_workspace(workspace, strict=True), Store() as store:
+            dependent, _ = _approved_statement()
+            required, _ = _approved_statement(title="Prerequisite", sensitivity="public")
+            required_hash = store.frozen(required)["contract_sha256"]
+            dependent_hash = store.frozen(dependent)["contract_sha256"]
+        pin = {"reference_id": str(uuid4()), "sha256": "b" * 64}
+        observations = {"source_id": str(paths.workspace_id(workspace)), "revision": str(uuid4()),
+                        "status": "available", "files": [{**pin, "status": "unchanged"}]}
+        envelope = {"type": "trellin.claim-dependency", "version": 1,
+                    "prerequisite": {"claim_id": required, "contract_sha256": required_hash},
+                    "reason": "The bound claim uses the prerequisite's conclusion."}
+        body = json.dumps(envelope)
+        with recorded_provider(written_body=body) as (endpoint, calls, _):
+            roles, registry = fixture_roles(endpoint)
+            with fixture_workbench(workspace, roles, registry, observations=observations) as server:
+                layout = _request(server, "POST", "/api/project-canvas",
+                                  body={"action": "move", "id": required, "x": 91, "y": 42})
+                approved = approve(server, inputs=[pin], direction={
+                    "claim_id": dependent, "question": "Which prerequisite should we consider?",
+                    "acceptance_criteria": "Return the exact justified dependency as a JSON draft: " + body})
+                run = approved["run_id"]
+                wait_run(server, run, lambda item: item["state"] == "completed")
+                assert [entry[0]["stage"] for entry in calls] == ["execute", "review", "rework", "review-rework"]
+                _request(server, "GET", _PLACEMENT + run, headers={"X-RM-Session": ""}, status=403)
+                state = _request(server, "GET", _PLACEMENT + run)
+                relation = state["relation_preview"]
+                assert relation["status"] == "proposed" and relation["kind"] == "depends_on"
+                assert relation["reason"] == envelope["reason"]
+                assert relation["dependent"] == {"claim_id": dependent, "contract_sha256": dependent_hash,
+                                                  "node_id": "goal:" + dependent}
+                assert relation["prerequisite"] == {**envelope["prerequisite"], "node_id": "goal:" + required}
+                assert relation["basis"] == {
+                    "workspace_id": observations["source_id"], "offer_id": approved["offer_id"], "run_id": run,
+                    "inputs": [{**pin, "source_id": observations["source_id"]}], "proof_note": None,
+                    "delivery": state["delivery"], "accepting_review": state["accepting_review"]}
+                assert state["proposal"]["kind"] == "contextual_attachment" and state["decision"] is None
+                assert state["formal_verification"] == state["adoption"] == "not_recorded"
+                assert _request(server, "GET", "/api/project-canvas") == layout
+                observations["files"][0]["sha256"] = "c" * 64
+                assert "relation_preview" not in _request(server, "GET", _PLACEMENT + run)
+                observations["files"][0]["sha256"] = pin["sha256"]
+                # A contextual decision has its own basis and signs only the attachment.
+                signed = _request(server, "POST", _DECISION, body={
+                    "run_id": run, "action_id": str(uuid4()), "decision": "attach",
+                    "proposal_sha256": state["proposal_sha256"]})["decision"]
+                assert signed["basis"]["proposal"] == state["proposal"]
+        with fixture_workbench(workspace, observations=observations) as reopened:
+            restored = _request(reopened, "GET", _PLACEMENT + run)
+            assert restored["relation_preview"] == relation and restored["decision"] == signed
+            with paths.use_workspace(workspace, strict=True), Store() as store:
+                store.query("human", "SELECT rm.withdraw_claim(%s,%s,%s)", required, ACTOR, REASON)
+            withdrawn = _request(reopened, "GET", _PLACEMENT + run)
+            assert "relation_preview" not in withdrawn
+            assert withdrawn["decision"] == signed and withdrawn["delivery"] == state["delivery"]
+            with paths.use_workspace(workspace, strict=True), Store() as store:
+                store.query("human", "SELECT rm.restore_claim(%s,%s,%s)", required, ACTOR, REASON)
+            assert _request(reopened, "GET", _PLACEMENT + run)["relation_preview"] == relation
+            # Model an already recorded dependency in the disposable fixture.
+            import psycopg
+            with psycopg.connect(_fixture_admin_dsn()) as owner:
+                owner.execute("INSERT INTO rm.claim_edges (source_id, target_id, kind) VALUES (%s,%s,'depends_on')",
+                              (dependent, required))
+            assert "relation_preview" not in _request(reopened, "GET", _PLACEMENT + run)
+    with project(tmp_path / "other", monkeypatch) as (unrelated, _), fixture_workbench(unrelated) as server:
+        _request(server, "GET", _PLACEMENT + run, status=404)
 
 
 def test_delivery_placement_upgrade_isolates_and_pages_recorded_decisions(tmp_path, monkeypatch):

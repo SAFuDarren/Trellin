@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from research_multiplier.workflows import workbench_agent_work, workbench_results
+from research_multiplier.workflows import work_result_relation, workbench_agent_work, workbench_results
 from tests.offline.test_workbench_server import agent_work_polling, request, server  # noqa: F401
 
 
@@ -688,13 +688,14 @@ def test_squad_final_receipts_accept_the_exact_first_delivery_without_rework():
 def test_delivery_placement_withholds_pins_and_token_for_a_different_sql_input_basis(monkeypatch):
     run_id = uuid4()
     pin = {"source_id": _WORKSPACE, "reference_id": str(uuid4()), "sha256": _DIGEST}
-    basis = {"proposal": {"kind": "contextual_attachment"}, "accepting_review": {}, "inputs": [pin]}
+    basis = {"proposal": {"kind": "contextual_attachment", "delivery": {"task_id": "draft"}},
+             "accepting_review": {"task_id": "review"}, "inputs": [pin]}
     preview = {
         "available": True, "proposal": basis["proposal"], "accepting_review": basis["accepting_review"],
         "placement": {"status": "candidate", "reason": "recorded_claim"},
     }
     sql_record = {"candidate": basis, "decision": None, "proposal_sha256": "b" * 64}
-    monkeypatch.setattr(workbench_results, "_delivery_placement_preview", lambda *_: (preview.copy(), basis))
+    monkeypatch.setattr(workbench_results, "_delivery_placement_preview", lambda *_, **kwargs: (preview.copy(), basis))
     monkeypatch.setattr(workbench_results, "_placement_installed", lambda _: True)
     monkeypatch.setattr(workbench_results, "_read_placement", lambda *_, candidate: sql_record)
 
@@ -710,3 +711,31 @@ def test_delivery_placement_withholds_pins_and_token_for_a_different_sql_input_b
               "proposal_sha256": exact["proposal_sha256"]}
     with pytest.raises(workbench_results.AgentWorkError, match="agentWork.stale"):
         workbench_results.decide_delivery_placement(None, action, None, None)
+
+@pytest.mark.parametrize("case", [
+    "prose", "fenced", "duplicate", "extra", "wrong-kind", "wrong-version", "bool-version",
+    "bad-id", "bad-digest", "self", "blank-reason", "wrong-review", "wrong-target", "non-draft",
+])
+def test_claim_dependency_abstains_before_any_lookup_on_ambiguous_delivery(case):
+    dependent, required = str(uuid4()), str(uuid4())
+    endpoint = {"claim_id": required, "contract_sha256": _DIGEST}
+    doc = {"type": "trellin.claim-dependency", "version": 1, "prerequisite": endpoint, "reason": "Uses the bound."}
+    if case in {"wrong-kind", "wrong-version", "bool-version", "extra", "blank-reason"}:
+        doc.update({"wrong-kind": {"type": "trellin.scope-premise"}, "wrong-version": {"version": 2},
+                    "bool-version": {"version": True}, "extra": {"dependent": required},
+                    "blank-reason": {"reason": " "}}[case])
+    if case in {"bad-id", "bad-digest", "self"}:
+        endpoint.update({"bad-id": {"claim_id": "invalid"}, "bad-digest": {"contract_sha256": 42},
+                         "self": {"claim_id": dependent}}[case])
+    body = json.dumps(doc)
+    if case == "prose":
+        body = "Consider " + required
+    elif case == "fenced":
+        body = "```json\n" + body + "\n```"
+    elif case == "duplicate":
+        body = body.replace('"version": 1', '"version": 2, "version": 1')
+    target = {"claim_id": dependent, "node_id": ("item:" if case == "wrong-target" else "goal:") + dependent}
+    basis = {"proposal": {"delivery": {"task_id": "draft"}, "target": target}, "accepting_review": {"task_id": "review"}}
+    outputs = {"draft": {"kind": "review" if case == "non-draft" else "draft", "body": body},
+               "review": {"kind": "review", "decision": "return" if case == "wrong-review" else "accept"}}
+    assert work_result_relation.preview(None, basis, outputs) is None

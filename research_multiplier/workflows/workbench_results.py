@@ -8,7 +8,7 @@ import re
 import secrets
 from uuid import UUID
 
-from . import proof_graph, workbench_agent_work, workbench_research_issues, workbench_squad_runs
+from . import proof_graph, work_result_relation, workbench_agent_work, workbench_research_issues, workbench_squad_runs
 from .workbench_agent_work import AgentWorkError, read_task_rows
 
 
@@ -815,7 +815,8 @@ def _read_placement(store, run_id, *, candidate=False):
 
 def delivery_placement(store, run_id, current_observations):
     """Return the live placement status together with any immutable prior decision."""
-    preview, basis = _delivery_placement_preview(store, run_id, current_observations)
+    outputs = {}
+    preview, basis = _delivery_placement_preview(store, run_id, current_observations, outputs=outputs)
     if not preview["available"] or not _placement_installed(store):
         return preview
     record = _read_placement(store, run_id, candidate=basis is not None)
@@ -828,6 +829,10 @@ def delivery_placement(store, run_id, current_observations):
     token = (
         record["proposal_sha256"] if decision is None and basis is not None and basis == record["candidate"] else None
     )
+    if basis is not None and basis == (decision["basis"] if decision is not None else record["candidate"]):
+        relation = work_result_relation.preview(store, basis, outputs)
+        if relation is not None:
+            preview["relation_preview"] = relation
     if token is not None:
         preview["candidate_inputs"] = basis["inputs"]
     return {**preview, "decision": decision, "proposal_sha256": token}
