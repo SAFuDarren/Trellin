@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end parity tests for the React workbench (roadmap P1.4) against the synthetic
 // fixture server in tests/fixtures. Set PW_CHANNEL=chrome to use an installed Chrome locally.
-const PORT = 4174;
+const baseURL = process.env.PW_FIXTURE_ORIGIN;
+if (!baseURL) throw new Error("Run Playwright through pnpm e2e so each run owns its fixture server.");
 const visual = process.env.PW_VISUAL === "1";
 const visualSpec = "**/visual-baselines.spec.ts";
 
@@ -13,7 +14,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL,
     channel: process.env.PW_CHANNEL,
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
@@ -43,13 +44,4 @@ export default defineConfig({
           use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
         },
       ],
-  webServer: {
-    command: process.env.CI
-      ? `python3 ../tests/fixtures/workbench_fixture.py --port ${PORT}`
-      : `node ./node_modules/vite/bin/vite.js build && python3 ../tests/fixtures/workbench_fixture.py --port ${PORT}`,
-    url: `http://127.0.0.1:${PORT}/`,
-    env: visual ? { WORKBENCH_FIXTURE_TIME: "2026-11-20T12:00:00+00:00" } : undefined,
-    reuseExistingServer: !process.env.CI && !visual,
-    timeout: 30_000,
-  },
 });

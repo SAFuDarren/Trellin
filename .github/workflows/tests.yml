@@ -136,7 +136,7 @@ jobs:
         timeout-minutes: 10
         env:
           PW_CHANNEL: chrome
-        run: npx --yes pnpm@9.15.4 exec playwright test --shard=${{ matrix.shard }}/3
+        run: npx --yes pnpm@9.15.4 e2e --shard=${{ matrix.shard }}/3
 
   web-visual:
     name: Web visual baselines
@@ -186,7 +186,7 @@ jobs:
       - name: Compare visual baselines
         timeout-minutes: 10
         # Playwright captures missing snapshots while failing the check. Changed snapshots also fail.
-        run: npx --yes pnpm@9.15.4 exec playwright test --update-snapshots=missing
+        run: npx --yes pnpm@9.15.4 e2e --update-snapshots=missing
       - name: Upload visual comparison images
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
