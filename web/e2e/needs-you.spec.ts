@@ -188,15 +188,12 @@ test("the window's left edge resizes it within limits, double-click restores it,
   await expect(edge(page)).toHaveAttribute("aria-valuenow", "700");
   expect(Math.round((await floating(page).boundingBox())!.width)).toBe(700);
 
-  await edge(page).focus();
-  await page.keyboard.press("Shift+ArrowLeft");
-  await page.keyboard.press("Shift+ArrowLeft");
-  await page.keyboard.press("Shift+ArrowLeft");
-  await page.keyboard.press("Shift+ArrowLeft");
-  await expect(edge(page)).toHaveAttribute("aria-valuenow", "892");
-  // A further step stops at the limit.
-  await page.keyboard.press("Shift+ArrowLeft");
-  await expect(edge(page)).toHaveAttribute("aria-valuenow", "900");
+  // Each key resizes from the current value of the controlled splitter.
+  // The final step clamps to the advertised maximum.
+  for (const width of [748, 796, 844, 892, 900]) {
+    await edge(page).press("Shift+ArrowLeft");
+    await expect(edge(page)).toHaveAttribute("aria-valuenow", String(width));
+  }
 
   await page.reload();
   await expect(page.locator(".research-lanes")).toBeVisible();
