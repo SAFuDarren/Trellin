@@ -15,6 +15,7 @@ import { Mark } from "./Icons";
 import { ProofLedger } from "./ProofLedger";
 import { reviewItemHref, reviewLinkLabel, reviewOptions } from "../shell/reviewItems";
 import { evidenceResultHref } from "../shell/route";
+import "../styles/evidence-review.css";
 
 const REFERENCE_KEYS = [
   "claim_id",

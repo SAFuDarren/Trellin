@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAgentWork } from "./api/agentWork";
@@ -15,21 +15,9 @@ import type { ConversationStarterScope } from "./components/ConversationRecipien
 import { CommandPalette } from "./components/CommandPalette";
 import { Rail } from "./components/Rail";
 import { SpaceCounts } from "./components/SectionLayout";
-import { WorkPeek } from "./components/WorkPeek";
 import { ReleaseUpdateNotice } from "./components/ReleaseUpdateNotice";
 import { ShortcutSheet } from "./components/ShortcutSheet";
 import { WorkspaceActivityList } from "./components/WorkspaceActivity";
-import { AgentWorkPage } from "./pages/AgentWorkPage";
-import { WorkResultsPage } from "./pages/WorkResultsPage";
-import { ClaimsPage } from "./pages/ClaimsPage";
-import { ConversationsPage } from "./pages/ConversationsPage";
-import { HelpPage } from "./pages/HelpPage";
-import { LearningPage } from "./pages/LearningPage";
-import { LibraryPage } from "./pages/LibraryPage";
-import { ProgressPage } from "./pages/ProgressPage";
-import { ReviewPage } from "./pages/ReviewPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { TeamPage } from "./pages/TeamPage";
 import { ConversationEditors } from "./shell/ConversationEditors";
 import { usePaletteResults } from "./shell/paletteResults";
 import { href, useRoute, workbenchSub } from "./shell/route";
@@ -53,6 +41,21 @@ import { Workbench, type Focus, type WorkbenchPosition } from "./Workbench";
 import { graphAction, type ProjectActionRequest } from "./workbench/actions";
 import { buildClaimProgress } from "./workbench/claimProgress";
 import { resetLayout } from "./workbench/useLayout";
+
+const AgentWorkPage = lazy(() => import("./pages/AgentWorkPage").then((m) => ({ default: m.AgentWorkPage })));
+const WorkResultsPage = lazy(() => import("./pages/WorkResultsPage").then((m) => ({ default: m.WorkResultsPage })));
+const ClaimsPage = lazy(() => import("./pages/ClaimsPage").then((m) => ({ default: m.ClaimsPage })));
+const ConversationsPage = lazy(() =>
+  import("./pages/ConversationsPage").then((m) => ({ default: m.ConversationsPage })),
+);
+const HelpPage = lazy(() => import("./pages/HelpPage").then((m) => ({ default: m.HelpPage })));
+const LearningPage = lazy(() => import("./pages/LearningPage").then((m) => ({ default: m.LearningPage })));
+const LibraryPage = lazy(() => import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })));
+const ProgressPage = lazy(() => import("./pages/ProgressPage").then((m) => ({ default: m.ProgressPage })));
+const ReviewPage = lazy(() => import("./pages/ReviewPage").then((m) => ({ default: m.ReviewPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const TeamPage = lazy(() => import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })));
+const WorkPeek = lazy(() => import("./components/WorkPeek").then((m) => ({ default: m.WorkPeek })));
 
 /** The function rail on the left and the page it selects. */
 export function Shell({ session }: { session: string }) {
@@ -242,6 +245,19 @@ export function Shell({ session }: { session: string }) {
   const atlasById = new Map((atlas.data?.claims ?? []).map((claim) => [claim.id, claim]));
   const blockedByClaim = new Map([...atlasById].map(([id, claim]) => [id, claim.blocked ?? 0]));
   const peek = inWork && peekState?.session === session ? peekState.target : null;
+  useEffect(() => {
+    if (!peek) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (document.querySelector(".floating-popover")) return;
+      event.preventDefault();
+      setPeekState(null);
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [peek]);
   // #345: one list of waiting items; the rail badge, Needs you and its filters all count it.
   const waiting = waitingItems(activity.rows);
   const filterKind = waitingFilter?.session === session ? waitingFilter.kind : null;
@@ -272,20 +288,22 @@ export function Shell({ session }: { session: string }) {
     peek,
     setPeek: (target) => setPeekState(target ? { session, target } : null),
     renderPeek: () => (
-      <WorkPeek
-        key={peek?.kind === "claim" ? "claims" : "waiting"}
-        session={session}
-        claims={workClaimList}
-        atlas={atlasById}
-        progress={claimProgress}
-        reviews={activity.reviewItemsByClaim}
-        running={activity.runningByClaim}
-        tasks={agentWorkList.data?.tasks ?? []}
-        reviewWorkspace={inbox.data?.review_identity?.workspace_id}
-        signer={inbox.data?.review_identity?.display_name || undefined}
-        clarificationWorkspace={inbox.data?.clarification_review?.workspace_id}
-        onOpen={(claimId, nodeId) => open(claimId, nodeId, true)}
-      />
+      <Suspense fallback={null}>
+        <WorkPeek
+          key={peek?.kind === "claim" ? "claims" : "waiting"}
+          session={session}
+          claims={workClaimList}
+          atlas={atlasById}
+          progress={claimProgress}
+          reviews={activity.reviewItemsByClaim}
+          running={activity.runningByClaim}
+          tasks={agentWorkList.data?.tasks ?? []}
+          reviewWorkspace={inbox.data?.review_identity?.workspace_id}
+          signer={inbox.data?.review_identity?.display_name || undefined}
+          clarificationWorkspace={inbox.data?.clarification_review?.workspace_id}
+          onOpen={(claimId, nodeId) => open(claimId, nodeId, true)}
+        />
+      </Suspense>
     ),
   };
 
@@ -315,97 +333,105 @@ export function Shell({ session }: { session: string }) {
             <WorkContext.Provider value={work}>
               {/* #345: records carry no counts of their own; what waits is counted once, in Needs you. */}
               <SpaceCounts.Provider value={{}}>
-                {section === "review" ? (
-                  <ReviewPage session={session} sub={sub} onOpen={open} />
-                ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
-                  <WorkResultsPage session={session} sub={sub} workspace={workWorkspace} />
-                ) : section === "agent-work" ? (
-                  <AgentWorkPage
-                    session={session}
-                    sub={sub}
-                    onOpenClaim={open}
-                    activity={
-                      showsActivity && (
-                        <WorkspaceActivityList
-                          activity={activity}
-                          agents={new Map(activityAgents.data?.agents.map((agent) => [agent.id, agent]))}
-                          selectedFilter={activityFilter}
-                          onFilter={setActivityFilter}
-                          loading={activityLoading}
-                          unavailable={activityUnavailable}
-                          onOpenProof={(id, nodeId) => open(id, nodeId, true)}
-                          onOpenThread={(thread) => go("chat", thread.id)}
-                        />
-                      )
-                    }
-                  />
-                ) : section === "claims" ? (
-                  <ClaimsPage
-                    session={session}
-                    sub={sub}
-                    onOpen={open}
-                    claimProgress={claimProgress}
-                    claimReviews={activity.reviewItemsByClaim}
-                    atlasClaims={atlas.data?.claims}
-                    running={activity.runningByClaim}
-                    onNewClaim={() => runProjectAction({ id: "add-theorem" })}
-                  />
-                ) : section === "learning" ? (
-                  <LearningPage
-                    session={session}
-                    workspace={inbox.isError ? undefined : workWorkspace}
-                    workspaceLoading={inbox.isPending}
-                    sub={sub}
-                  />
-                ) : section === "library" ? (
-                  <LibraryPage session={session} sub={sub} onOpen={open} />
-                ) : section === "chat" ? (
-                  <ConversationsPage
-                    session={session}
-                    sub={sub}
-                    onOpen={open}
-                    runningByProofNode={activity.runningByProofNode}
-                  />
-                ) : section === "team" ? (
-                  <TeamPage session={session} sub={sub} onOpen={open} />
-                ) : section === "progress" ? (
-                  <ProgressPage
-                    session={session}
-                    sub={sub}
-                    onOpen={open}
-                    onProofTask={(claimId) => runProjectAction({ id: "proof-task", claimId })}
-                  />
-                ) : section === "settings" ? (
-                  <SettingsPage
-                    session={session}
-                    sub={sub}
-                    onResetLayout={resetLayout}
-                    onShowShortcuts={() => setShortcutSheetOpen(true)}
-                    updates={releaseUpdates}
-                  />
-                ) : section === "help" ? (
-                  <HelpPage sub={sub} onShowShortcuts={() => setShortcutSheetOpen(true)} />
-                ) : (
-                  <Workbench
-                    workspace={workWorkspace}
-                    key={session}
-                    session={session}
-                    claimProgress={claimProgress}
-                    claimReviews={activity.reviewItemsByClaim}
-                    focus={focus}
-                    onFocusHandled={setFocus}
-                    returnTo={position}
-                    onPositionChange={saveWorkbench}
-                    onChatAnchor={(anchor, title, starterScope) =>
-                      setChatRequest({ session, value: { anchor, title, starterScope } })
-                    }
-                    onChatStarterScope={saveChatStarterScope}
-                    actionRequest={projectAction?.session === session ? projectAction.request : undefined}
-                    onActionHandled={clearProjectAction}
-                    address={sub}
-                    onAddress={setWorkbenchAddress}
-                  />
-                )}
+                <Suspense
+                  fallback={
+                    <div className="page-body" role="status">
+                      {t("common.loading")}
+                    </div>
+                  }
+                >
+                  {section === "review" ? (
+                    <ReviewPage session={session} sub={sub} onOpen={open} />
+                  ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
+                    <WorkResultsPage session={session} sub={sub} workspace={workWorkspace} />
+                  ) : section === "agent-work" ? (
+                    <AgentWorkPage
+                      session={session}
+                      sub={sub}
+                      onOpenClaim={open}
+                      activity={
+                        showsActivity && (
+                          <WorkspaceActivityList
+                            activity={activity}
+                            agents={new Map(activityAgents.data?.agents.map((agent) => [agent.id, agent]))}
+                            selectedFilter={activityFilter}
+                            onFilter={setActivityFilter}
+                            loading={activityLoading}
+                            unavailable={activityUnavailable}
+                            onOpenProof={(id, nodeId) => open(id, nodeId, true)}
+                            onOpenThread={(thread) => go("chat", thread.id)}
+                          />
+                        )
+                      }
+                    />
+                  ) : section === "claims" ? (
+                    <ClaimsPage
+                      session={session}
+                      sub={sub}
+                      onOpen={open}
+                      claimProgress={claimProgress}
+                      claimReviews={activity.reviewItemsByClaim}
+                      atlasClaims={atlas.data?.claims}
+                      running={activity.runningByClaim}
+                      onNewClaim={() => runProjectAction({ id: "add-theorem" })}
+                    />
+                  ) : section === "learning" ? (
+                    <LearningPage
+                      session={session}
+                      workspace={inbox.isError ? undefined : workWorkspace}
+                      workspaceLoading={inbox.isPending}
+                      sub={sub}
+                    />
+                  ) : section === "library" ? (
+                    <LibraryPage session={session} sub={sub} onOpen={open} />
+                  ) : section === "chat" ? (
+                    <ConversationsPage
+                      session={session}
+                      sub={sub}
+                      onOpen={open}
+                      runningByProofNode={activity.runningByProofNode}
+                    />
+                  ) : section === "team" ? (
+                    <TeamPage session={session} sub={sub} onOpen={open} />
+                  ) : section === "progress" ? (
+                    <ProgressPage
+                      session={session}
+                      sub={sub}
+                      onOpen={open}
+                      onProofTask={(claimId) => runProjectAction({ id: "proof-task", claimId })}
+                    />
+                  ) : section === "settings" ? (
+                    <SettingsPage
+                      session={session}
+                      sub={sub}
+                      onResetLayout={resetLayout}
+                      onShowShortcuts={() => setShortcutSheetOpen(true)}
+                      updates={releaseUpdates}
+                    />
+                  ) : section === "help" ? (
+                    <HelpPage sub={sub} onShowShortcuts={() => setShortcutSheetOpen(true)} />
+                  ) : (
+                    <Workbench
+                      workspace={workWorkspace}
+                      key={session}
+                      session={session}
+                      claimProgress={claimProgress}
+                      claimReviews={activity.reviewItemsByClaim}
+                      focus={focus}
+                      onFocusHandled={setFocus}
+                      returnTo={position}
+                      onPositionChange={saveWorkbench}
+                      onChatAnchor={(anchor, title, starterScope) =>
+                        setChatRequest({ session, value: { anchor, title, starterScope } })
+                      }
+                      onChatStarterScope={saveChatStarterScope}
+                      actionRequest={projectAction?.session === session ? projectAction.request : undefined}
+                      onActionHandled={clearProjectAction}
+                      address={sub}
+                      onAddress={setWorkbenchAddress}
+                    />
+                  )}
+                </Suspense>
               </SpaceCounts.Provider>
             </WorkContext.Provider>
             <ReleaseUpdateNotice updates={releaseUpdates} />

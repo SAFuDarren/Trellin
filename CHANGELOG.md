@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.243
+
+- Code-split Workbench pages and secondary panels with `React.lazy` + `Suspense` and dynamically load inactive i18n locale bundles (`en` / `zh-CN`) on demand, reducing the initial entry JS chunk below Vite's 500 KB threshold without changing CSP or runtime asset serving.
+
 ## 1.0.242
 
 - Fix opening a saved research issue from its original link or recovered receipt after it leaves the recent Work list.

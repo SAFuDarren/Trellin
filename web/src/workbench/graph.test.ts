@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import i18n from "../i18n";
+import { beforeAll, describe, expect, it } from "vitest";
+import i18n, { loadLanguageResource } from "../i18n";
 import { buildGraph, CARD, highlights, impactItems, layoutGraph, liveWork } from "./graph";
 import { atlasShape } from "./atlas";
 import { claimCode, modelName, nodeTitle, nodeTone, normalizeReferenceCode, prettyModel } from "./text";
@@ -44,6 +44,10 @@ const snapshot: GraphSnapshot = {
 
 describe("graph model", () => {
   const graph = buildGraph(snapshot);
+
+  beforeAll(async () => {
+    await loadLanguageResource("zh-CN");
+  });
 
   it("drops self-loops and ranks dependencies below what uses them", () => {
     expect(graph.edges).toHaveLength(6);

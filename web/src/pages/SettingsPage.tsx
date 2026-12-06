@@ -74,7 +74,7 @@ export function SettingsPage({
                   lang={code}
                   className="button"
                   aria-pressed={i18n.language === code}
-                  onClick={() => setLanguage(code)}
+                  onClick={() => void setLanguage(code)}
                 >
                   {name}
                 </button>

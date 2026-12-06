@@ -9,7 +9,7 @@ import { useTeamAgents } from "../api/teamAgents";
 import { workspaceId as isWorkspaceId } from "../api/workspaceEvents";
 import type { FloatingGroup, FloatingOption } from "../components/FloatingControls";
 import { WorkbenchIcon } from "../components/Icons";
-import { itemName } from "../pages/LibraryPage";
+import { itemName } from "../workbench/libraryText";
 import { nodeTitle, normalizeReferenceCode } from "../workbench/text";
 import type { GraphNode } from "../workbench/types";
 import { paletteQuery, type PaletteScope } from "./paletteQuery";
