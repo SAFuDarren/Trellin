@@ -1,1 +1,0 @@
-import{b as o}from"./vendor-Dtuho2Ns.js";import{a}from"./SectionLayout-C38T2Itz.js";function i(e,r=!0){return o({queryKey:["project-intake-models",e],queryFn:({signal:t})=>a(e,"/api/project-intake/models",{signal:t}),retry:!1,enabled:r})}export{i as u};

@@ -245,6 +245,19 @@ export function Shell({ session }: { session: string }) {
   const atlasById = new Map((atlas.data?.claims ?? []).map((claim) => [claim.id, claim]));
   const blockedByClaim = new Map([...atlasById].map(([id, claim]) => [id, claim.blocked ?? 0]));
   const peek = inWork && peekState?.session === session ? peekState.target : null;
+  useEffect(() => {
+    if (!peek) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (document.querySelector(".floating-popover")) return;
+      event.preventDefault();
+      setPeekState(null);
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [peek]);
   // #345: one list of waiting items; the rail badge, Needs you and its filters all count it.
   const waiting = waitingItems(activity.rows);
   const filterKind = waitingFilter?.session === session ? waitingFilter.kind : null;

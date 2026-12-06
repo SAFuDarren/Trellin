@@ -1,15 +1,15 @@
 import i18n, { type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
+import en from "./en.json";
 
-// English is the default; Chinese is complete (architecture decision E6).
+// English is the default and fallback; Simplified Chinese loads on demand (architecture decision E6).
 export const LANGUAGES = { en: "English", "zh-CN": "简体中文" } as const;
 export type Language = keyof typeof LANGUAGES;
 const STORAGE_KEY = "research-multiplier-language";
 
 type LocaleResource = Record<string, unknown>;
 
-const LOCALE_LOADERS: Record<Language, () => Promise<{ default: LocaleResource }>> = {
-  en: () => import("./en.json"),
+const LAZY_LOCALE_LOADERS: Partial<Record<Language, () => Promise<{ default: LocaleResource }>>> = {
   "zh-CN": () => import("./zh-CN.json"),
 };
 
@@ -33,9 +33,11 @@ export async function loadLanguageResource(language: Language): Promise<LocaleRe
   if (i18n.hasResourceBundle(language, "translation")) {
     return i18n.getResourceBundle(language, "translation") as LocaleResource;
   }
+  const loader = LAZY_LOCALE_LOADERS[language];
+  if (!loader) return en;
   let loading = pendingLoads.get(language);
   if (!loading) {
-    loading = LOCALE_LOADERS[language]().then((mod) => {
+    loading = loader().then((mod) => {
       i18n.addResourceBundle(language, "translation", mod.default, true, true);
       return mod.default;
     });
@@ -61,21 +63,30 @@ const lazyLocaleBackend: BackendModule = {
   },
 };
 
+const startLanguage = initialLanguage();
+const needsInitialAsyncLoad = startLanguage !== "en";
+
 const initPromise: Promise<void> = i18n
   .use(lazyLocaleBackend)
   .use(initReactI18next)
   .init({
-    lng: initialLanguage(),
+    resources: { en: { translation: en } },
+    lng: startLanguage,
     fallbackLng: "en",
     ns: ["translation"],
     defaultNS: "translation",
     partialBundledLanguages: true,
+    initAsync: needsInitialAsyncLoad,
     interpolation: { escapeValue: false },
     react: { useSuspense: false },
   })
   .then(() => {
     document.documentElement.lang = i18n.language;
   });
+
+export function isI18nReadySync(): boolean {
+  return !needsInitialAsyncLoad;
+}
 
 export function i18nReady(): Promise<void> {
   return initPromise;
@@ -98,6 +109,6 @@ export async function setLanguage(language: Language): Promise<void> {
   }
 }
 
-document.documentElement.lang = initialLanguage();
+document.documentElement.lang = startLanguage;
 
 export default i18n;
