@@ -7,6 +7,7 @@ from importlib.resources import files
 import json
 import logging
 import os
+from pathlib import Path
 import secrets
 import threading
 import time
@@ -80,7 +81,8 @@ _RETAINED_MODULES = (workbench_activity, workbench_guidance, workbench_premises)
 
 def _app_assets():
     """Map the built interface to exact request paths; anything not built is simply absent."""
-    app = files("research_multiplier.workbench").joinpath("app")
+    override = os.environ.get("RM_WORKBENCH_APP_DIR", "").strip()
+    app = Path(override) if override else files("research_multiplier.workbench").joinpath("app")
     if not app.is_dir():
         return {}
     found = {}
@@ -103,7 +105,10 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.session = secrets.token_urlsafe(32)
         self.assets = _app_assets()
         if "/" not in self.assets:
-            raise _MissingAssets("The workbench interface is missing from this installation. Reinstall the package.")
+            raise _MissingAssets(
+                "The workbench interface is missing from this installation. "
+                "Run 'pnpm --dir web build' in a source checkout or reinstall the package."
+            )
         self._doctor = (0.0, None)
         self._doctor_lock = threading.Lock()
         self._intake_lock = threading.Lock()

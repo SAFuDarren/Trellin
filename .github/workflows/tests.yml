@@ -84,11 +84,21 @@ jobs:
           npx --yes pnpm@9.15.4 format:check
       - name: Unit tests
         run: npx --yes pnpm@9.15.4 test
-      - name: The committed build matches the source
+      - name: Build workbench interface and verify strict CSP output
         run: |
           npx --yes pnpm@9.15.4 build
-          git -C .. status --porcelain -- research_multiplier/workbench/app
-          test -z "$(git -C .. status --porcelain -- research_multiplier/workbench/app)"
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          import path from "node:path";
+          const appDir = path.resolve("../research_multiplier/workbench/app");
+          const html = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
+          if (!html.includes('<div id="root"></div>')) throw new Error("Missing #root mount in built index.html");
+          if (html.includes("<script>")) throw new Error("Inline <script> tag violates workbench CSP");
+          const assets = fs.readdirSync(path.join(appDir, "assets"));
+          if (!assets.some((f) => f.endsWith(".js")) || !assets.some((f) => f.endsWith(".css"))) {
+            throw new Error("Missing built JS or CSS assets in research_multiplier/workbench/app/assets");
+          }
+          JS
 
   web-e2e:
     name: Web E2E (shard ${{ matrix.shard }}/3)
@@ -118,6 +128,8 @@ jobs:
             ${{ runner.os }}-pnpm-
       - name: Install dependencies from the lock file
         run: npx --yes pnpm@9.15.4 install --frozen-lockfile --store-dir "${{ runner.temp }}/pnpm-store"
+      - name: Build workbench interface
+        run: npx --yes pnpm@9.15.4 build
       # Uses the Google Chrome that the runner image already has. Downloading Playwright's
       # Chromium has hung after the download finished, so CI no longer depends on it.
       - name: End-to-end parity tests (Playwright shard ${{ matrix.shard }}/3)
@@ -148,6 +160,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Install dependencies from the lock file
         run: npx --yes pnpm@9.15.4 install --frozen-lockfile --store-dir "${{ runner.temp }}/pnpm-store"
+      - name: Build workbench interface
+        run: npx --yes pnpm@9.15.4 build
       - name: Locate or install Python for the local fixture server
         run: |
           if ! command -v python3; then

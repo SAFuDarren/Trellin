@@ -44,7 +44,9 @@ export default defineConfig({
         },
       ],
   webServer: {
-    command: `python3 ../tests/fixtures/workbench_fixture.py --port ${PORT}`,
+    command: process.env.CI
+      ? `python3 ../tests/fixtures/workbench_fixture.py --port ${PORT}`
+      : `node ./node_modules/vite/bin/vite.js build && python3 ../tests/fixtures/workbench_fixture.py --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,
     env: visual ? { WORKBENCH_FIXTURE_TIME: "2026-11-20T12:00:00+00:00" } : undefined,
     reuseExistingServer: !process.env.CI && !visual,

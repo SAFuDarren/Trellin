@@ -238,7 +238,7 @@ Several people and coding agents may work on the repository at once. The rules b
 | Hot spot | Rule | Enforced by |
 | --- | --- | --- |
 | Alembic migrations | Maintainer approval. Number the revision when the PR opens; renumber and fix `down_revision` if `main` moved | `tests/offline/test_migrations.py` (unique revisions, a single head, numbering matches file names) |
-| Built interface `research_multiplier/workbench/app/` | Regenerate after every rebase; never merge by hand | Web CI job (the committed build must match the source) |
+| Built interface `research_multiplier/workbench/app/` | Ignored by Git; built on demand via `pnpm --dir web build` in CI, Playwright, and desktop packaging | Web CI job & `.gitignore` |
 | Generated API types (after P1.2) | Regenerate after every rebase | CI diff check (P1.2) |
 | Translation catalogs | Keep both sides' keys on conflict | Catalog parity test |
 | Architecture decisions, interface contracts, schemas | Changed only in their own PR, approved by the maintainer | CODEOWNERS review routing and the owner's merge decision |

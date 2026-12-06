@@ -21,9 +21,32 @@ inputs:
     description: Optional GitHub token for authenticating same-repository blob overrides.
     required: false
     default: ''
+  build_web:
+    description: Build the React workbench bundle into research_multiplier/workbench/app before packaging the wheel.
+    required: false
+    default: 'false'
 runs:
   using: composite
   steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      if: inputs.build_web == 'true'
+      with:
+        node-version-file: .nvmrc
+    - name: Cache pnpm store
+      if: inputs.build_web == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/pnpm-store
+        key: ${{ runner.os }}-pnpm-${{ hashFiles('web/pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-pnpm-
+    - name: Build workbench interface for the wheel
+      if: inputs.build_web == 'true'
+      shell: bash
+      working-directory: web
+      run: |
+        npx --yes pnpm@9.15.4 install --frozen-lockfile --store-dir "${{ runner.temp }}/pnpm-store"
+        npx --yes pnpm@9.15.4 build
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: '3.14'

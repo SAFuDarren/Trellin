@@ -126,6 +126,7 @@ jobs:
       - uses: ./.github/actions/install-wheel
         with:
           extras: dev,postgres
+          build_web: 'true'
       - uses: ./.github/actions/setup-postgres
       - name: Verify installed schema against disposable PostgreSQL
         if: matrix.shard == 1
@@ -215,6 +216,7 @@ jobs:
       - uses: ./.github/actions/install-wheel
         with:
           extras: dev,postgres
+          build_web: 'true'
       - uses: ./.github/actions/setup-postgres
       - uses: ./.github/actions/setup-lean
         with:
