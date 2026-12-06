@@ -238,8 +238,14 @@ def handle_get_v1(handler):
         if resource == "claims" and not references:
             _get_workspace_read(handler, workspace, resource, _claims_snapshot, handler.server.claim_id)
             return
-        if resource == "research-issues" and not references:
-            _get_workspace_read(handler, workspace, resource, handler.server._research_work_snapshot)
+        if resource == "research-issues":
+            if references:
+                _get_workspace_read(
+                    handler, workspace, resource, handler.server._research_issue_snapshot,
+                    record_id=references[0], route_path="research-issues/{offer_id}",
+                )
+            else:
+                _get_workspace_read(handler, workspace, resource, handler.server._research_work_snapshot)
             return
         if resource == "agent-work":
             if references:

@@ -831,7 +831,8 @@ def test_versioned_research_issue_preview_uses_only_current_workspace_and_note(
     output_schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
     Draft202012Validator(input_schema, format_checker=FormatChecker()).validate(document)
     Draft202012Validator(input_schema, format_checker=FormatChecker()).validate({**fields, "question": "Question."})
-    Draft202012Validator(output_schema, format_checker=FormatChecker()).validate(expected)
+    Draft202012Validator({**output_schema, "components": openapi["components"]},
+                          format_checker=FormatChecker()).validate(expected)
 
     for path, body, options, status, code in (
         (endpoint, document, {"session": False}, 401, "request.unauthenticated"),
@@ -869,6 +870,7 @@ def test_versioned_research_offers_validate_and_project_trusted_source(agent_wor
     offers = {}
     reads = []
     transactions = []
+    installed = True
     report = {
         "source_id": workspace, "revision": str(uuid4()), "status": "available",
         "files": [{"reference_id": reference, "status": "unchanged", "sha256": digest}],
@@ -877,7 +879,7 @@ def test_versioned_research_offers_validate_and_project_trusted_source(agent_wor
     def query(role, statement, *args):
         assert role == "human"
         if "to_regprocedure" in statement:
-            return [{"installed": True}]
+            return [{"installed": installed}]
         if "pg_advisory_xact_lock" in statement:
             return []
         if "rm.offer_research_issue" in statement:
@@ -945,6 +947,28 @@ def test_versioned_research_offers_validate_and_project_trusted_source(agent_wor
     response, raw = request(server, "GET", template.format(workspace_id=uuid4()))
     assert response.status == 404 and json.loads(raw)["error"]["code"] == "research_issue.not_found"
     assert transactions.count(True) == 3
+    transactions.clear()
+
+    detail_path = endpoint + "/" + offer
+    observer.current_snapshot = lambda: report
+    response, raw = request(server, "GET", detail_path)
+    detail = json.loads(raw)
+    assert response.status == 200 and response.getheader("Cache-Control") == "no-store"
+    assert detail == {"issue": projected["items"][0]}
+    for url, options, status, code in (
+        (detail_path, {"session": False}, 401, "request.unauthenticated"),
+        (detail_path + "?page=1", {}, 400, "research_issue.invalid_query"),
+        (endpoint + "/invalid", {}, 404, "research_issue.not_found"),
+        (endpoint + "/" + str(uuid4()), {}, 404, "research_issue.not_found"),
+        (template.format(workspace_id=uuid4()) + "/" + offer, {}, 404, "research_issue.not_found"),
+    ):
+        response, raw = request(server, "GET", url, **options)
+        assert (response.status, json.loads(raw)["error"]["code"]) == (status, code)
+    installed = False
+    response, raw = request(server, "GET", detail_path)
+    assert response.status == 503 and json.loads(raw)["error"]["code"] == "research_issue.storage_unavailable"
+    assert transactions and all(transactions)
+    assert len(offers) == 1 and reads == [[reference]]
 
     openapi = json.loads(files("research_multiplier").joinpath("schemas/workbench.openapi.json").read_text())
     operation = "#/paths/~1api~1v1~1workspaces~1{workspace_id}~1research-issues"
@@ -953,9 +977,12 @@ def test_versioned_research_offers_validate_and_project_trusted_source(agent_wor
         ("/post/responses/201", saved),
         ("/get/responses/200", projected),
     ):
-        schema = {"paths": openapi["paths"], "$ref": operation + pointer + "/content/application~1json/schema"}
+        schema = {**openapi, "$ref": operation + pointer + "/content/application~1json/schema"}
         Draft202012Validator(schema, format_checker=FormatChecker()).validate(value)
+    detail_schema = {**openapi, "$ref": "#/components/schemas/ResearchOfferDetail"}
+    Draft202012Validator(detail_schema, format_checker=FormatChecker()).validate(detail)
     log = capsys.readouterr().err
+    assert any(json.loads(line)["route"] == template + "/{offer_id}" for line in log.splitlines())
     assert "Synthetic" not in log and all(token not in log for token in (workspace, offer, reference, digest))
 
 

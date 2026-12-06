@@ -1806,7 +1806,7 @@
     },
     "issue": "科研议题",
     "noIssues": "当前项目还没有已发布的科研议题。",
-    "issueUnavailable": "此议题不在最近列表中，或当前项目无法访问。",
+    "issueUnavailable": "当前项目无法打开此研究议题。",
     "back": "所有科研议题",
     "question": "研究问题",
     "deliverable": "预期交付成果",

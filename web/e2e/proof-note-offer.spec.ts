@@ -30,6 +30,7 @@ test("a saved proof note can offer independent Work directions after reopening t
   const previews: string[] = [];
   const offers = new Map<string, ResearchOffer>();
   let recoveryReads = 0;
+  let newerIssues: ResearchOffer[] = [];
   let postCount = 0;
   const executionRequests: string[] = [];
   const selectedInput = { reference_id: "17111111-1111-4111-8111-111111111111", sha256: "a".repeat(64) };
@@ -84,11 +85,19 @@ test("a saved proof note can offer independent Work directions after reopening t
     previews.push(direction.title);
     await route.fulfill({ json: { draft: { ...direction, question: saved.text, claim_id: source!.claim_id } } });
   });
+  await page.route("**" + endpoint + "/*", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    expect(route.request().headers()["x-rm-session"]).toBe("fixture-rotated");
+    recoveryReads++;
+    const issue = offers.get(id);
+    if (!issue) return route.fulfill({ status: 404, json: { error: { code: "research_issue.not_found" } } });
+    return route.fulfill({ json: { issue } });
+  });
   await page.route("**" + endpoint, async (route) => {
     if (route.request().method() === "GET") {
-      expect(route.request().headers()["x-rm-session"]).toBe("fixture-rotated");
-      recoveryReads++;
-      await route.fulfill({ json: { items: [...offers.values()], next_cursor: null } });
+      const items = [...newerIssues, ...offers.values()].slice(0, 100);
+      await route.fulfill({ json: { items, next_cursor: null } });
       return;
     }
     postCount++;
@@ -108,6 +117,11 @@ test("a saved proof note can offer independent Work directions after reopening t
     };
     offers.set(id, issue);
     if (postCount === 2) {
+      newerIssues = Array.from({ length: 100 }, (_, index) => ({
+        ...issue,
+        id: crypto.randomUUID(),
+        direction: { ...issue.direction, title: "Newer issue " + (index + 1) },
+      }));
       await route.abort("connectionreset");
       return;
     }
@@ -218,7 +232,11 @@ test("a saved proof note can offer independent Work directions after reopening t
       await expect(page.getByText(saved.text, { exact: true })).toHaveCount(0);
     }
   }
-  expect(recoveryReads).toBeGreaterThanOrEqual(2);
+  expect(recoveryReads).toBeGreaterThanOrEqual(3);
+  await page.goto("/#agent-work/research-issues");
+  const recent = page.getByRole("list", { name: "Research issues" });
+  await expect(recent.getByRole("link")).toHaveCount(100);
+  await expect(recent.getByRole("link", { name: /Trace the assumption/ })).toHaveCount(0);
   expect(postCount).toBe(2);
   expect(previews).toEqual(directions);
   expect([...offers.values()].map((offer) => offer.direction.title)).toEqual(directions);

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type Claim } from "../api/client";
-import type { InputPin, ResearchDirection } from "../api/squadRuns";
+import { readResearchOffer, researchIssuesPath, type InputPin, type ResearchDirection } from "../api/squadRuns";
 import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Picker } from "./FloatingControls";
 import { TechnicalDetails } from "./TechnicalDetails";
@@ -113,8 +113,6 @@ function forgetPending(workspace: string, ids: string[]) {
   );
 }
 
-const endpointFor = (workspace: string) => `/api/v1/workspaces/${encodeURIComponent(workspace)}/research-issues`;
-
 function OfferReceipt({ id, title }: { id: string; title?: string }) {
   const { t } = useTranslation();
   return (
@@ -133,7 +131,8 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
   const [found, setFound] = useState<RecordedOffer[]>([]);
   const [outcome, setOutcome] = useState<"missing" | "unavailable">();
   const [busy, setBusy] = useState(false);
-  const checking = useRef(false);
+  const checking = useRef<AbortController | null>(null);
+  useEffect(() => () => checking.current?.abort(), [session, workspace]);
   useEffect(() => {
     const refresh = () => setRows(pendingOffers(workspace));
     savePending(workspace, pendingOffers(workspace));
@@ -154,25 +153,35 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
     if (checking.current) return;
     const expected = pendingOffers(workspace);
     if (!expected.length) return;
-    checking.current = true;
+    const request = new AbortController();
+    checking.current = request;
     setBusy(true);
     setOutcome(undefined);
+    const matches: RecordedOffer[] = [];
+    let outcome: "missing" | "unavailable" | undefined;
     try {
-      const { items } = await api<{ items: RecordedOffer[] }>(session, endpointFor(workspace));
-      const visible = new Map(items.map((item) => [item.id, item]));
-      const matches = expected.flatMap(({ id }) => {
-        const item = visible.get(id);
-        return item ? [item] : [];
-      });
-      if (matches.length) {
-        setFound((previous) => [...new Map([...previous, ...matches].map((item) => [item.id, item])).values()]);
+      for (const { id } of expected) {
+        try {
+          const { direction } = await readResearchOffer(session, workspace, id, request.signal);
+          matches.push({ id, direction: { title: direction.title } });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "research_issue.not_found") {
+            outcome = "missing";
+          } else {
+            outcome = "unavailable";
+            break;
+          }
+        }
       }
-      if (matches.length < expected.length) setOutcome("missing");
-    } catch {
-      setOutcome("unavailable");
+      if (!request.signal.aborted) {
+        if (matches.length) {
+          setFound((previous) => [...new Map([...previous, ...matches].map((item) => [item.id, item])).values()]);
+        }
+        setOutcome(outcome);
+      }
     } finally {
-      checking.current = false;
-      setBusy(false);
+      checking.current = null;
+      if (!request.signal.aborted) setBusy(false);
     }
   }
 
@@ -264,7 +273,7 @@ export function ResearchIssueOfferForm({
   const [filesRefresh, setFilesRefresh] = useState(0);
   const pending = useRef(false);
   const ambiguous = useRef(false);
-  const endpoint = endpointFor(workspace);
+  const endpoint = researchIssuesPath(workspace);
   const files = pinnableFiles(observations ?? undefined, workspace);
   const options = files?.filter(
     (file) => !selectedFiles.some((selected) => selected.reference_id === file.reference_id),

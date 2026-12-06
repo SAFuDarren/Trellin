@@ -1806,7 +1806,7 @@
     },
     "issue": "Research issue",
     "noIssues": "This project has no offered research issues.",
-    "issueUnavailable": "This issue is outside the recent list or unavailable in this project.",
+    "issueUnavailable": "This research issue is unavailable in this project.",
     "back": "All research issues",
     "question": "Question",
     "deliverable": "Requested delivery",

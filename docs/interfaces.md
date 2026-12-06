@@ -170,6 +170,8 @@ An explicit `POST /api/v1/workspaces/{workspace_id}/research-issues` saves an im
 
 The authenticated `GET /api/v1/workspaces/{workspace_id}/research-issues` returns the bound researcher's latest 100 offers in `items` with `next_cursor: null`. Each `input_status` is `ready`, `needs_recheck` for a verified mismatch or missing file, or `source_unavailable` when a current observation cannot be established. It compares each offer's exact saved digests against current observations. It does not modify the original offer or historical reviews.
 
+The authenticated detail route `GET /api/v1/workspaces/{workspace_id}/research-issues/{offer_id}` returns one exact saved offer in `{issue}`, even outside the recent list. It uses the same bound researcher, workspace, schema and input status rules. A missing or inaccessible offer returns `research_issue.not_found` (404). The read starts no Agent work and does not modify the offer.
+
 ### Long-running operations
 
 Operations that take more than about a second return `202 Accepted` with a job resource: `{"job": {"id": "…", "state": "queued"}}`. Clients follow progress through events or `GET …/jobs/{id}`.

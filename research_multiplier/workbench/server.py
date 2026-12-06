@@ -235,6 +235,10 @@ class WorkbenchServer(ThreadingHTTPServer):
         records = workbench_research_issues.list_offers(store, self.current_source_observations())
         return {"items": records["issues"], "next_cursor": None}
 
+    def _research_issue_snapshot(self, store, offer_id):
+        issue = workbench_research_issues.read_offer_status(store, offer_id, self.current_source_observations)
+        return {"issue": issue}
+
     def verify_lemma_plan(self, document):
         if self.closing.is_set() or not self._lemma_plan_lock.acquire(blocking=False):
             raise workbench_lemma_plans.LemmaPlanError("lemmaPlan.busy")

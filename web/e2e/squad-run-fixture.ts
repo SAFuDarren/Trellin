@@ -185,6 +185,10 @@ export async function mockResearchOffers(page: Page, events = false) {
     expectRequestMethod(route.request().method());
     return route.fulfill({ json: { items: [researchIssue], next_cursor: null } });
   });
+  await page.route(`**/api/v1/workspaces/${workspace}/research-issues/${researchIssue.id}`, (route) => {
+    expectRequestMethod(route.request().method());
+    return route.fulfill({ json: { issue: researchIssue } });
+  });
 }
 
 function expectRequestMethod(method: string) {

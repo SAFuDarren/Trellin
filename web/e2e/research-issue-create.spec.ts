@@ -51,6 +51,14 @@ test("Work creates and reopens independent research issues for exact claims and 
     previews.push(draft);
     return route.fulfill({ json: { draft } });
   });
+  await page.route("**" + PATH + "/*", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+
+    const issue = issues.get(id);
+    if (!issue) return route.fulfill({ status: 404, json: { error: { code: "research_issue.not_found" } } });
+    return route.fulfill({ json: { issue } });
+  });
   await page.route("**" + PATH, (route) => {
     const request = route.request();
     if (request.method() === "GET") {
