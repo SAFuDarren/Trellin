@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/* global AbortSignal */
 import { spawn } from "node:child_process";
+import console from "node:console";
 import { once } from "node:events";
 import { createRequire } from "node:module";
+import process from "node:process";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const cwd = fileURLToPath(new URL("../", import.meta.url));
