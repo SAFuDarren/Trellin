@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -189,6 +190,33 @@ def _cmd_scope(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gate() -> int:
+    """Check the classifier and the results of its four downstream jobs."""
+    if os.environ.get("SCOPE_RESULT") != "success":
+        raise SystemExit("Regression scope classification did not succeed.")
+    full = os.environ.get("FULL_REQUIRED")
+    lean = os.environ.get("LEAN_REQUIRED")
+    if full not in ("true", "false") or lean not in ("true", "false"):
+        raise SystemExit(f"Invalid regression scope: full={full!r}, lean={lean!r}.")
+    if lean == "true" and full == "false":
+        raise SystemExit("Lean regressions require PostgreSQL regressions.")
+
+    errors = []
+    for name, required, result in (
+        ("postgres-inrepo", full, os.environ.get("PG_INREPO_RESULT")),
+        ("postgres-compat", full, os.environ.get("PG_COMPAT_RESULT")),
+        ("lean-inrepo", lean, os.environ.get("LEAN_INREPO_RESULT")),
+        ("lean-compat", lean, os.environ.get("LEAN_COMPAT_RESULT")),
+    ):
+        allowed = ("success",) if required == "true" else ("success", "skipped")
+        if result not in allowed:
+            errors.append(f"{name}={result!r} (expected {' or '.join(allowed)})")
+    if errors:
+        raise SystemExit("Required release regressions failed: " + ", ".join(errors))
+    print("All required release regression lanes passed.")
+    return 0
+
+
 def _cmd_run_shard(args: argparse.Namespace) -> int:
     if args.total < 1 or not (1 <= args.shard <= args.total):
         raise SystemExit(f"Invalid shard {args.shard}/{args.total}.")
@@ -228,6 +256,8 @@ def main(argv: list[str] | None = None) -> int:
     scope_cmd.add_argument("--github-output")
     scope_cmd.add_argument("--step-summary")
 
+    subparsers.add_parser("gate", help="Verify regression scope and job results from GitHub Actions.")
+
     shard_cmd = subparsers.add_parser("run-shard", help="Run one deterministic pytest shard.")
     shard_cmd.add_argument("--shard", type=int, required=True)
     shard_cmd.add_argument("--total", type=int, required=True)
@@ -237,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "scope":
         return _cmd_scope(args)
+    if args.command == "gate":
+        return _cmd_gate()
     return _cmd_run_shard(args)
 
 
