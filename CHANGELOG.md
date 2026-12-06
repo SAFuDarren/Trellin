@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.242
+
+- Fix opening a saved research issue from its original link or recovered receipt after it leaves the recent Work list.
+
 ## 1.0.241
 
 - Create a research issue directly in Work, optionally link a claim, and return to that claim on the project map.
