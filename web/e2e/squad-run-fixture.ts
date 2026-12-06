@@ -168,6 +168,10 @@ export function completedFixture(preview: SquadRunPreview): SquadRun {
 }
 
 export async function mockResearchOffers(page: Page, events = false) {
+  await page.route("**/api/squad-runs", (route) => {
+    expectRequestMethod(route.request().method());
+    return route.fulfill({ json: { available: true, runs: [] } });
+  });
   await page.route("**/api/inbox", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
