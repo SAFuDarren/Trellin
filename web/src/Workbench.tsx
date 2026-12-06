@@ -318,7 +318,7 @@ export function Workbench({
     !canvas.layout.links.some((link) => sameResearchLink(link, removedLink));
 
   const applyCanvas = (operation: ProjectCanvasOperation) => {
-    if (operation.action === "move") return canvas.apply(operation);
+    if (operation.action === "move" || operation.action === "reset-layout") return canvas.apply(operation);
     canvas.apply(operation, (layout) => {
       const exists = layout.links.some((link) => sameResearchLink(link, operation));
       if (operation.action === "unlink" && !exists) setLinkFeedback({ session, removed: operation });

@@ -446,3 +446,56 @@ test("legacy undirected links still load without arrows alongside directed links
   await expect(details.locator(".project-canvas-link-names span")).toHaveText([FIXTURE_CLAIM_TITLE, "↔", TARGET]);
   await expect(details).toHaveAccessibleName(`${FIXTURE_CLAIM_TITLE} ↔ ${TARGET}`);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`directed links can flip direction and saved positions can reset to derivation layout in ${colorScheme} appearance`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/#session=fixture");
+    const map = getMap(page);
+    const source = mapClaim(page, FIXTURE_CLAIM_TITLE);
+    const target = mapClaim(page, TARGET);
+    await expect(target).toBeVisible();
+
+    // Draw a directed link and flip its direction in place.
+    await startLinkDrag(page);
+    await moveTo(page, target);
+    await page.mouse.up();
+    await clickLink(page);
+    const details = page.locator(".project-canvas-link-detail");
+    await expect(details).toHaveAccessibleName(`${FIXTURE_CLAIM_TITLE} → ${TARGET}`);
+    await details.getByRole("button", { name: "Flip direction", exact: true }).click();
+    await expect(details).toHaveAccessibleName(`${TARGET} → ${FIXTURE_CLAIM_TITLE}`);
+    await expect(map.locator(".project-canvas-link")).toHaveAccessibleName(
+      `Research link from ${TARGET} to ${FIXTURE_CLAIM_TITLE}`,
+    );
+
+    // Move a card via keyboard so a saved position exists, then reset layout while keeping the flipped link.
+    const position = () =>
+      source.evaluate((element) => ({ x: parseFloat(element.style.left), y: parseFloat(element.style.top) }));
+    const original = await position();
+    await source.press("Shift+F10");
+    const moveItem = page.getByRole("menuitem", { name: "Move card", exact: true });
+    await expect(moveItem).toBeEnabled();
+    await moveItem.press("Enter");
+    await expect(source).toHaveAttribute("data-moving", "true");
+    await source.press("Shift+ArrowRight");
+    await source.press("Enter");
+    await expect(source).not.toHaveAttribute("data-moving", "true");
+    const resetButton = page.getByRole("button", { name: "Reset layout", exact: true });
+    await expect(resetButton).toBeVisible();
+    await expect.poll(position).toEqual({ x: original.x + 32, y: original.y });
+
+    await resetButton.click();
+    await expect(resetButton).toBeHidden();
+    await expect.poll(position).toEqual(original);
+
+    // Both flipped link and cleared positions persist across reload.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Reset layout", exact: true })).toBeHidden();
+    await expect(map.locator(".project-canvas-link")).toHaveAccessibleName(
+      `Research link from ${TARGET} to ${FIXTURE_CLAIM_TITLE}`,
+    );
+  });
+}
