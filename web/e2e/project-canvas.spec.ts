@@ -303,6 +303,12 @@ test("keyboard moves preview without writing and save only when confirmed", asyn
   expect(await position()).toEqual(original);
   expect(layoutWrites).toHaveLength(0);
 
+  // Pressing m on a focused card also enters keyboard move directly.
+  await card.press("m");
+  await expect(card).toHaveAttribute("data-moving", "true");
+  await card.press("Escape");
+  await expect(card).not.toHaveAttribute("data-moving", "true");
+
   await begin();
   await card.press("ArrowRight");
   const saved = { x: original.x + 8, y: original.y };

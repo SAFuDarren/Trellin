@@ -40,11 +40,13 @@ test("Team groups real data views and keeps both model connection entries", asyn
   ]);
   await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText(["Runtimes", "Usage"]);
   await sidebar.getByRole("link", { name: "Runtimes", exact: true }).click();
-  await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeVisible();
   const connections = main.getByRole("region", { name: "Model connections" });
   const row = connections.getByRole("row", { name: /Research Codex/ });
   await expect(row.getByRole("button", { name: "Test connection" })).toBeEnabled();
   await expect(connections.getByRole("button", { name: "Add connection" })).toBeEnabled();
+  await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeHidden();
+  await main.getByText("System details and environment check", { exact: true }).click();
+  await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeVisible();
   const environment = main.getByRole("region", { name: "Environment check", exact: true });
   await expect(environment.getByRole("heading", { name: "Environment check", exact: true })).toBeVisible();
   await expect(connections.getByRole("region", { name: "Environment check", exact: true })).toHaveCount(0);
@@ -81,6 +83,29 @@ test("Team groups real data views and keeps both model connection entries", asyn
   await main.getByRole("button", { name: TITLE }).press("Enter");
   await expect(page.getByRole("application", { name: "Project map", exact: true })).toBeVisible();
   await expect(page.locator("#node-detail")).toContainText(TITLE);
+});
+
+test("Team Usage sets, updates, and removes the monthly allowance without CLI commands", async ({ page, request }) => {
+  await request.post("/__reset", { data: {} });
+  await openTeam(page);
+  const sidebar = page.locator(".section-nav");
+  const main = page.locator(".section-main");
+  await sidebar.getByRole("link", { name: "Usage", exact: true }).click();
+  await expect(main.getByText(/research-multiplier/)).toHaveCount(0);
+  await expect(main.getByText("No monthly allowance set", { exact: true })).toBeVisible();
+
+  const amount = main.getByLabel("Monthly limit (USD)");
+  await amount.fill("20");
+  await main.getByLabel("Note (optional)").fill("Initial research cap");
+  await main.getByRole("button", { name: "Save allowance", exact: true }).click();
+  await expect(main.getByText("of a $20.00 monthly allowance", { exact: true })).toBeVisible();
+
+  await amount.fill("45");
+  await main.getByRole("button", { name: "Save allowance", exact: true }).click();
+  await expect(main.getByText("of a $45.00 monthly allowance", { exact: true })).toBeVisible();
+
+  await main.getByRole("button", { name: "Remove limit", exact: true }).click();
+  await expect(main.getByText("No monthly allowance set", { exact: true })).toBeVisible();
 });
 
 test("Team limits long text to its table in a compact Chinese window", async ({ page }) => {

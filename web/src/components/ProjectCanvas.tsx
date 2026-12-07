@@ -541,18 +541,17 @@ export function ProjectCanvas({
     onContextClaim(id);
   }
 
+  function beginMove(id: string) {
+    const origin = byId.get(id)?.point;
+    if (!origin || editingDisabled || activeSource) return;
+    cancelPendingDetails();
+    setKeyboardMove({ id, origin, point: origin });
+    nodes.current.get(id)?.focus({ preventScroll: true });
+  }
+
   function moveAction(id: string): FloatingOption {
     const origin = byId.get(id)?.point;
-    return graphAction(
-      t,
-      "move-card",
-      origin && !editingDisabled && !activeSource
-        ? () => {
-            setKeyboardMove({ id, origin, point: origin });
-            nodes.current.get(id)?.focus({ preventScroll: true });
-          }
-        : undefined,
-    );
+    return graphAction(t, "move-card", origin && !editingDisabled && !activeSource ? () => beginMove(id) : undefined);
   }
 
   function cardUnderPointer(point: Point) {
@@ -1447,6 +1446,20 @@ export function ProjectCanvas({
                       return;
                     }
                     menu.onKeyDown(event);
+                    if (
+                      !event.defaultPrevented &&
+                      !editingDisabled &&
+                      !activeSource &&
+                      event.key.toLowerCase() === "m" &&
+                      !event.repeat &&
+                      !event.altKey &&
+                      !event.ctrlKey &&
+                      !event.metaKey &&
+                      !event.shiftKey
+                    ) {
+                      event.preventDefault();
+                      beginMove(card.id);
+                    }
                     if (
                       !event.defaultPrevented &&
                       !editingDisabled &&

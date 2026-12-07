@@ -135,3 +135,70 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+.team-diagnostics {
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--hair);
+}
+
+.team-diagnostics > summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-weight: var(--type-medium);
+}
+
+.team-diagnostics-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.team-budget-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 40rem);
+  padding-block-start: 12px;
+}
+
+.team-budget-form h3 {
+  font-size: var(--type-section-title-size);
+  font-weight: var(--type-semibold);
+}
+
+.team-budget-fields {
+  display: grid;
+  grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .team-budget-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.team-budget-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.team-budget-fields input {
+  height: var(--field-h);
+  padding: 0 8px;
+  border: 1px solid var(--node-line);
+  border-radius: 6px;
+  background: var(--node);
+  color: var(--ink);
+  font-size: var(--type-control-size);
+}
+
+.team-budget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

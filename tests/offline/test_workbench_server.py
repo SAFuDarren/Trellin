@@ -1689,3 +1689,43 @@ def test_shared_error_registry_preserves_method_and_db_mappings():
     assert errors.resolve_post_unexpected_error("/api/intake-review/confirm") == (
         HTTPStatus.INTERNAL_SERVER_ERROR, "intakeReview.unavailable",
     )
+
+
+def test_model_budget_route_validates_amount_identity_and_unlimited(server, monkeypatch):
+    recorded = []
+
+    class FakeStore:
+        def local_user(self):
+            return {"id": str(uuid4()), "display_name": "Fixture researcher"}
+
+        def query(self, role, sql, *params):
+            if "set_project_model_limit" in sql:
+                recorded.append((role, params))
+                return [{"monthly_microusd": params[0], "actor_ref": params[1], "reason": params[2]}]
+            if "project_model_limits" in sql:
+                cap = recorded[-1][1][0] if recorded else None
+                return [{"monthly_microusd": cap}] if recorded else []
+            if "project_model_months" in sql:
+                return [{"period": "2026-12-01", "reserved_microusd": 0}]
+            return []
+
+    monkeypatch.setattr(server, "write", lambda action, *values: action(FakeStore(), *values))
+    route = "/api/model-budget"
+    assert request(server, "POST", route, body={"limit_usd": "20"}, session=False)[0].status == 403
+    assert request(server, "POST", route, body={"limit_usd": "20"}, origin=False)[0].status == 403
+    assert request(server, "POST", route, body={"limit_usd": "-5"})[0].status == 400
+    assert request(server, "POST", route, body={"limit_usd": "abc"})[0].status == 400
+    assert request(server, "POST", route, body={"unlimited": True, "limit_usd": "10"})[0].status == 400
+
+    response, content = request(server, "POST", route, body={"limit_usd": "25.5", "reason": "Monthly research cap"})
+    assert response.status == 200
+    payload = json.loads(content)
+    assert payload["policy"]["limit_usd"] == "25.500000"
+    assert payload["policy"]["monthly_usd"] == "25.500000"
+    assert recorded[-1] == ("human", (25_500_000, "Fixture researcher", "Monthly research cap"))
+
+    response, content = request(server, "POST", route, body={"unlimited": True})
+    assert response.status == 200
+    payload = json.loads(content)
+    assert payload["policy"]["limit_usd"] is None
+    assert recorded[-1][1][0] is None

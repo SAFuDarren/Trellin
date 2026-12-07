@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { api } from "../api/client";
+import { ApiError, api } from "../api/client";
 import { useTeam, type Doctor, type Job, type Team } from "../api/sections";
 import { Clock, Mark, Spin } from "../components/Icons";
 import { ModelConnections } from "../components/ModelConnections";
@@ -177,7 +177,7 @@ export function TeamPage({
       ) : page === "runtimes" ? (
         <Runtimes session={session} data={data} />
       ) : page === "usage" ? (
-        <Usage data={data} />
+        <Usage session={session} data={data} />
       ) : (
         <Jobs data={data} onOpen={onOpen} />
       )}
@@ -197,80 +197,85 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
   const failing = doctor.data?.checks.filter((check) => check.status === "fail" || check.status === "warn") ?? [];
   return (
     <div className="page-body team-body">
-      <div className="table-wrap">
-        <table className="table team-table">
-          <thead>
-            <tr>
-              <th scope="col">{t("team.computer")}</th>
-              <th scope="col">{t("team.system")}</th>
-              <th scope="col">{t("team.architecture")}</th>
-              <th scope="col">{t("team.python")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">
-                <strong>{data.machine.name || t("team.unnamedMachine")}</strong>
-                <span className="team-secondary">{t("team.thisMachine")}</span>
-              </th>
-              <td>{data.machine.system || t("team.unknown")}</td>
-              <td>{data.machine.arch || t("team.unknown")}</td>
-              <td>{data.machine.python || t("team.unknown")}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
       <ModelConnections session={session} />
-      <section className="team-environment" aria-labelledby={checkHeading}>
-        <header className="team-heading">
-          <h3 id={checkHeading}>{t("team.check.title")}</h3>
-          <button
-            type="button"
-            className="button"
-            disabled={doctor.isFetching}
-            onClick={() => setFresh((value) => value + 1)}
-          >
-            {doctor.data ? t("team.check.again") : t("team.check.run")}
-          </button>
-        </header>
-        <p className="team-check-summary" role="status">
-          {doctor.isFetching
-            ? t("team.check.running")
-            : doctor.data
-              ? failing.length
-                ? t("team.check.problems", { count: failing.length })
-                : t("team.check.allGood", {
-                    count: doctor.data.checks.filter((check) => check.status === "ok").length,
-                  })
-              : doctor.isError
-                ? doctor.error.message
-                : t("team.check.hint")}
-        </p>
-        {doctor.data && (
-          <ul className="checks">
-            {doctor.data.checks.map((check) => (
-              <li key={check.id}>
-                <span
-                  className="status-dot"
-                  data-tone={
-                    check.status === "ok"
-                      ? "ok"
-                      : check.status === "fail"
-                        ? "bad"
-                        : check.status === "warn"
-                          ? "warn"
-                          : "none"
-                  }
-                />
-                <span>{check.title}</span>
-                <span className="detail">
-                  {check.status === "ok" || !check.fix ? check.detail : `${check.detail} — ${check.fix}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <details className="team-diagnostics">
+        <summary>{t("team.diagnostics.title")}</summary>
+        <div className="team-diagnostics-body">
+          <div className="table-wrap">
+            <table className="table team-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("team.computer")}</th>
+                  <th scope="col">{t("team.system")}</th>
+                  <th scope="col">{t("team.architecture")}</th>
+                  <th scope="col">{t("team.python")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <strong>{data.machine.name || t("team.unnamedMachine")}</strong>
+                    <span className="team-secondary">{t("team.thisMachine")}</span>
+                  </th>
+                  <td>{data.machine.system || t("team.unknown")}</td>
+                  <td>{data.machine.arch || t("team.unknown")}</td>
+                  <td>{data.machine.python || t("team.unknown")}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <section className="team-environment" aria-labelledby={checkHeading}>
+            <header className="team-heading">
+              <h3 id={checkHeading}>{t("team.check.title")}</h3>
+              <button
+                type="button"
+                className="button"
+                disabled={doctor.isFetching}
+                onClick={() => setFresh((value) => value + 1)}
+              >
+                {doctor.data ? t("team.check.again") : t("team.check.run")}
+              </button>
+            </header>
+            <p className="team-check-summary" role="status">
+              {doctor.isFetching
+                ? t("team.check.running")
+                : doctor.data
+                  ? failing.length
+                    ? t("team.check.problems", { count: failing.length })
+                    : t("team.check.allGood", {
+                        count: doctor.data.checks.filter((check) => check.status === "ok").length,
+                      })
+                  : doctor.isError
+                    ? doctor.error.message
+                    : t("team.check.hint")}
+            </p>
+            {doctor.data && (
+              <ul className="checks">
+                {doctor.data.checks.map((check) => (
+                  <li key={check.id}>
+                    <span
+                      className="status-dot"
+                      data-tone={
+                        check.status === "ok"
+                          ? "ok"
+                          : check.status === "fail"
+                            ? "bad"
+                            : check.status === "warn"
+                              ? "warn"
+                              : "none"
+                      }
+                    />
+                    <span>{check.title}</span>
+                    <span className="detail">
+                      {check.status === "ok" || !check.fix ? check.detail : `${check.detail} — ${check.fix}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </details>
     </div>
   );
 }
@@ -353,15 +358,43 @@ function Agents({ data }: { data: Team }) {
   );
 }
 
-function Usage({ data }: { data: Team }) {
+function Usage({ session, data }: { session: string; data: Team }) {
   const { t, i18n } = useTranslation();
+  const queries = useQueryClient();
   const count = new Intl.NumberFormat(i18n.language);
   const usd = new Intl.NumberFormat(i18n.language, { style: "currency", currency: "USD" });
   const tokens = recordedSum(data.agents.flatMap((agent) => [agent.input_tokens, agent.output_tokens]));
   const cost = recordedSum(data.agents.map((agent) => agent.cost_usd));
-  const limit = typeof data.budget.policy?.limit_usd === "string" ? measurement(data.budget.policy.limit_usd) : null;
+  const rawLimit = data.budget.policy?.monthly_usd ?? data.budget.policy?.limit_usd;
+  const limit = typeof rawLimit === "string" || typeof rawLimit === "number" ? measurement(rawLimit) : null;
   const reserved = measurement(data.budget.month.reserved_usd);
   const unknown = t("team.unknown");
+
+  const [amount, setAmount] = useState(() => (limit === null ? "" : String(limit)));
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAmount(limit === null ? "" : String(limit));
+  }, [limit]);
+
+  const updateBudget = useMutation({
+    mutationFn: (payload: { limit_usd?: string; unlimited?: boolean; reason?: string }) =>
+      api<Team["budget"]>(session, "/api/model-budget", { data: payload }),
+    onSuccess: (_updated, variables) => {
+      setFormError(null);
+      setReason("");
+      setNotice(variables.unlimited ? t("team.usage.removed") : t("team.usage.saved"));
+      void queries.invalidateQueries({ queryKey: ["team"] });
+    },
+    onError: (err) => {
+      setNotice(null);
+      const key = err instanceof ApiError ? err.message : "team.usage.unavailable";
+      setFormError(t(key, { defaultValue: t("team.usage.unavailable") }));
+    },
+  });
+
   return (
     <div className="page-body team-body">
       <dl className="team-usage">
@@ -389,10 +422,74 @@ function Usage({ data }: { data: Team }) {
           </dd>
         </div>
       </dl>
-      <p className="inline-note">{t("team.usage.howToLimit")}</p>
-      <pre className="code-block">
-        {'research-multiplier research model-budget limit --usd 20 --actor NAME --reason "..."'}
-      </pre>
+      <form
+        className="team-budget-form"
+        aria-label={t("team.usage.allowanceTitle")}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (updateBudget.isPending) return;
+          const trimmed = amount.trim();
+          const parsed = Number(trimmed);
+          if (!trimmed || !Number.isFinite(parsed) || parsed < 0) {
+            setNotice(null);
+            setFormError(t("team.usage.invalidAmount"));
+            return;
+          }
+          setFormError(null);
+          updateBudget.mutate({ limit_usd: trimmed, reason: reason.trim() || undefined });
+        }}
+      >
+        <h3>{t("team.usage.allowanceTitle")}</h3>
+        <div className="team-budget-fields">
+          <label>
+            <span>{t("team.usage.amountLabel")}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="20"
+              value={amount}
+              disabled={updateBudget.isPending}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setFormError(null);
+                setNotice(null);
+              }}
+            />
+          </label>
+          <label>
+            <span>{t("team.usage.reasonLabel")}</span>
+            <input
+              type="text"
+              placeholder={t("team.usage.reasonPlaceholder")}
+              maxLength={500}
+              value={reason}
+              disabled={updateBudget.isPending}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="team-budget-actions">
+          <button type="submit" className="button primary" disabled={!amount.trim() || updateBudget.isPending}>
+            {updateBudget.isPending ? t("team.usage.saving") : t("team.usage.save")}
+          </button>
+          {limit !== null && (
+            <button
+              type="button"
+              className="button"
+              disabled={updateBudget.isPending}
+              onClick={() => updateBudget.mutate({ unlimited: true, reason: reason.trim() || undefined })}
+            >
+              {t("team.usage.remove")}
+            </button>
+          )}
+        </div>
+        {notice && (
+          <p className="team-check-summary" role="status">
+            {notice}
+          </p>
+        )}
+        {formError && <p role="alert">{formError}</p>}
+      </form>
     </div>
   );
 }

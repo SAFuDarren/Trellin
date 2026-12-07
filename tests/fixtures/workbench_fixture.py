@@ -180,6 +180,7 @@ TEAM = {
     "machine": {"name": "fixture-host", "system": "Darwin", "arch": "arm64", "python": "3.14.4"},
     "budget": {"policy": None, "month": {"period": "2026-11-01", "reserved_microusd": 420000, "reserved_usd": "0.420000"}, "routes": []},
 }
+INITIAL_BUDGET_POLICY = None
 PROGRESS = {"policies": [
     {"id": "pol-1", "claim_id": CLAIM, "claim_title": "自然数加零的对称性", "state": "waiting_review",
      "policy_sha256": "b" * 64,
@@ -323,7 +324,33 @@ class Handler(BaseHTTPRequestHandler):
             RELEASE_STATE.update(INITIAL_RELEASE_STATE)
             PROJECT_CANVAS["positions"].clear()
             PROJECT_CANVAS["links"].clear()
+            TEAM["budget"]["policy"] = INITIAL_BUDGET_POLICY
             self.send(b'{"ok": true}', "application/json")
+            return
+        if route.path == "/api/model-budget":
+            if body.get("unlimited"):
+                TEAM["budget"]["policy"] = {
+                    "monthly_microusd": None,
+                    "monthly_usd": None,
+                    "limit_usd": None,
+                    "reason": body.get("reason") or "Removed monthly allowance in workbench",
+                }
+            else:
+                try:
+                    amount = float(body["limit_usd"])
+                    if amount < 0:
+                        raise ValueError
+                except (KeyError, TypeError, ValueError):
+                    self.send(b'{"error": "team.usage.invalidAmount"}', "application/json", 400)
+                    return
+                formatted = f"{amount:.6f}"
+                TEAM["budget"]["policy"] = {
+                    "monthly_microusd": int(round(amount * 1_000_000)),
+                    "monthly_usd": formatted,
+                    "limit_usd": formatted,
+                    "reason": body.get("reason") or "Updated monthly allowance in workbench",
+                }
+            self.send(json.dumps(TEAM["budget"]).encode(), "application/json")
             return
         if route.path == "/api/project-canvas":
             action = body["action"]

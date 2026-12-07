@@ -1117,3 +1117,25 @@ def test_placement_preview_tracks_exact_work_note_inputs_and_evidence(workbench,
     assert historical["receipt"]["issuance_sha256"] == receipt["issuance_sha256"]
     monkeypatch.setenv("RM_HUMAN_DSN", os.environ["RM_AGENT_DSN"])
     assert preview(original, status=404) == {"error": "Research record unavailable in this project."}
+
+
+def test_model_budget_route_sets_updates_and_removes_monthly_allowance(workbench):
+    server, _, _, _ = workbench
+    initial = _request(server, "GET", "/api/team")
+    assert initial["budget"]["policy"] is None
+
+    saved = _request(server, "POST", "/api/model-budget", {"limit_usd": "20", "reason": "Monthly budget"})
+    assert saved["policy"]["monthly_usd"] == "20.000000"
+    assert saved["policy"]["limit_usd"] == "20.000000"
+    assert _request(server, "GET", "/api/team")["budget"]["policy"]["limit_usd"] == "20.000000"
+
+    updated = _request(server, "POST", "/api/model-budget", {"limit_usd": "45.50", "reason": "Expand allowance"})
+    assert updated["policy"]["limit_usd"] == "45.500000"
+
+    cleared = _request(server, "POST", "/api/model-budget", {"unlimited": True, "reason": "Remove cap"})
+    assert cleared["policy"]["limit_usd"] is None
+    assert _request(server, "GET", "/api/team")["budget"]["policy"]["limit_usd"] is None
+
+    assert _request(server, "POST", "/api/model-budget", {"limit_usd": "-1"}, status=400) == {
+        "error": "team.usage.invalidAmount",
+    }

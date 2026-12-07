@@ -13,6 +13,13 @@ _MAX_THREAD_CLAIMS = 30
 _MAX_THREAD_EVENTS = 40
 _CONVERSATION_KINDS = {"agent_feedback", "verifier_feedback", "model"}
 
+BudgetError = project_budget.BudgetError
+
+
+def set_monthly_limit(store, document):
+    """Set, update, or remove the project's monthly model allowance from the workbench."""
+    return project_budget.set_monthly_limit(store, document)
+
 
 _REVIEW_RESULTS = """
 SELECT evidence.id, coalesce(nullif(checked.body ->> 'source_declaration', ''),

@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import os
 
 from research_multiplier.storage import paths
@@ -11,6 +11,11 @@ from research_multiplier.storage.postgres import DatabaseOperationError, Store
 from research_multiplier.protocol.serialization import fingerprint
 
 _ROLES = ("agent", "scheduler", "verifier", "human")
+_MAX_REASON_LENGTH = 500
+
+
+class BudgetError(ValueError):
+    """A workbench message key safe to return to the browser."""
 
 
 _submission = ContextVar("model_submission", default=None)
@@ -79,6 +84,8 @@ def _usd_fields(row):
     for key, value in list(row.items()):
         if key.endswith("_microusd"):
             row[key.replace("_microusd", "_usd")] = None if value is None else format(Decimal(value) / 1_000_000, ".6f")
+    if "monthly_usd" in row and "limit_usd" not in row:
+        row["limit_usd"] = row["monthly_usd"]
     return row
 
 
@@ -116,6 +123,50 @@ def command(args, store):
                            fingerprint(identity), store.json(identity), micros(args.maximum_usd),
                            args.max_input_bytes, args.max_output_tokens, args.actor, args.reason)
         return _usd_fields(row)
+    return status(store)
+
+
+def set_monthly_limit(store, document):
+    """Set, update, or remove the project's monthly model allowance from the workbench."""
+    if not isinstance(document, dict) or document.keys() - {"limit_usd", "unlimited", "reason"}:
+        raise BudgetError("team.usage.invalid")
+    unlimited = document.get("unlimited", False)
+    if type(unlimited) is not bool:
+        raise BudgetError("team.usage.invalid")
+    raw_reason = document.get("reason", "")
+    if raw_reason is None:
+        raw_reason = ""
+    if not isinstance(raw_reason, str) or len(raw_reason.strip()) > _MAX_REASON_LENGTH:
+        raise BudgetError("team.usage.invalid")
+    reason = raw_reason.strip() or ("Removed monthly allowance in workbench" if unlimited else "Updated monthly allowance in workbench")
+
+    if unlimited:
+        if document.get("limit_usd") not in (None, ""):
+            raise BudgetError("team.usage.invalid")
+        amount_micros = None
+    else:
+        raw_limit = document.get("limit_usd")
+        if raw_limit is None or type(raw_limit) is bool or not isinstance(raw_limit, (str, int, float)):
+            raise BudgetError("team.usage.invalidAmount")
+        text = str(raw_limit).strip()
+        if not text:
+            raise BudgetError("team.usage.invalidAmount")
+        try:
+            amount_micros = micros(Decimal(text))
+        except (InvalidOperation, ValueError):
+            raise BudgetError("team.usage.invalidAmount") from None
+
+    try:
+        identity = store.local_user()
+    except DatabaseOperationError:
+        raise
+    except ValueError:
+        raise BudgetError("team.usage.identity") from None
+    actor = (identity.get("display_name") or "").strip() if isinstance(identity, dict) else str(identity or "").strip()
+    if not actor:
+        raise BudgetError("team.usage.identity")
+
+    store.query("human", "SELECT * FROM rm.set_project_model_limit(%s,%s,%s)", amount_micros, actor, reason)
     return status(store)
 
 
