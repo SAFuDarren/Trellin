@@ -1,7 +1,18 @@
 import type { ClaimAssurance, ObligationCount, ProjectClaim } from "../api/projectCanvas";
 import type { InboxItem, Job } from "../api/sections";
+import { runActive, type ResearchOffer, type SquadRun } from "../api/squadRuns";
 
 type State = "review" | "decision" | "verifying" | "running" | "recheck" | "ready" | "queued";
+
+export type ActiveAgentActivity = {
+  agentName: string;
+  role: "executor" | "reviewer";
+  stage: SquadRun["stage"];
+  state: SquadRun["state"];
+  runId: string;
+  offerId: string;
+  issueTitle: string;
+};
 
 export type ClaimProgress = {
   state?: State;
@@ -14,6 +25,8 @@ export type ClaimProgress = {
   usedBy?: string[];
   /** #342: an open claim with every claim it relies on proved. */
   canAdvance?: boolean;
+  /** #366/#541: live named Agents currently working on research issues linked to this claim. */
+  activeAgents?: ActiveAgentActivity[];
 };
 
 const REVIEW_ITEMS = new Set([
@@ -33,11 +46,15 @@ export function buildClaimProgress({
   inbox = [],
   jobs = [],
   proofTask,
+  offers = [],
+  runs = [],
 }: {
   claims?: ProjectClaim[];
   inbox?: InboxItem[];
   jobs?: Job[];
   proofTask?: { claim_id: string; state: string; blocker?: string | null; can_start?: boolean };
+  offers?: readonly ResearchOffer[];
+  runs?: readonly SquadRun[];
 }): ReadonlyMap<string, ClaimProgress> {
   const result = new Map<string, ClaimProgress>();
 
@@ -91,6 +108,43 @@ export function buildClaimProgress({
     // An idle authorized policy can start another pass when the task snapshot explicitly allows it.
     if ((state === "ready" && can_start !== false) || (state === "authorized" && can_start === true)) {
       addState(claim_id, "ready");
+    }
+  }
+
+  if (offers.length && runs.length) {
+    const offersById = new Map(offers.map((offer) => [offer.id, offer]));
+    for (const run of runs) {
+      if (!runActive(run)) continue;
+      const offer = offersById.get(run.offer_id);
+      const claimId = offer?.direction.claim_id;
+      if (!claimId) continue;
+      const role: "executor" | "reviewer" =
+        run.progress.responsible_agent_id === run.scopes.reviewer.agent_id
+          ? "reviewer"
+          : run.progress.responsible_agent_id === run.scopes.executor.agent_id
+            ? "executor"
+            : run.stage === "review" || run.stage === "review-rework"
+              ? "reviewer"
+              : "executor";
+      const scope = run.scopes[role];
+      const existing = result.get(claimId)?.activeAgents ?? [];
+      if (!existing.some((entry) => entry.runId === run.id)) {
+        add(claimId, {
+          activeAgents: [
+            ...existing,
+            {
+              agentName: scope.agent_name,
+              role,
+              stage: run.stage,
+              state: run.state,
+              runId: run.id,
+              offerId: run.offer_id,
+              issueTitle: offer.direction.title,
+            },
+          ],
+        });
+      }
+      addState(claimId, run.state === "running" ? "running" : "queued");
     }
   }
 

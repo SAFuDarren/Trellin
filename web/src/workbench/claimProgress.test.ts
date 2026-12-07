@@ -131,4 +131,92 @@ describe("claim progress", () => {
     // A server without the relation fields leaves the claim unclassified.
     expect(progress.has("legacy")).toBe(false);
   });
+
+  it("attaches live named-Agent Squad runs onto the claim they work on", () => {
+    const progress = buildClaimProgress({
+      claims: [claim("target", "open")],
+      offers: [
+        {
+          id: "offer-1",
+          created_at: "2026-12-07T00:00:00Z",
+          input_status: "ready",
+          inputs: [],
+          direction: {
+            title: "Check boundary case",
+            question: "Does it hold at the boundary?",
+            deliverable: "Short note",
+            acceptance_criteria: "Checked",
+            required_capabilities: [],
+            claim_id: "target",
+            proof_note: null,
+          },
+        },
+      ],
+      runs: [
+        {
+          id: "run-1",
+          offer_id: "offer-1",
+          workspace_id: "ws-1",
+          stage: "review",
+          state: "running",
+          outcome: null,
+          created_at: "2026-12-07T00:00:00Z",
+          updated_at: "2026-12-07T00:00:00Z",
+          steps: [],
+          report: null,
+          reconciliation: null,
+          progress: { archived: false, blocker: null, responsible_agent_id: "rev-agent" },
+          plan: {
+            id: "plan-1",
+            workspace_id: "ws-1",
+            squad: {
+              id: "sq",
+              revision: 1,
+              name: "Squad",
+              template_id: "execute-and-review",
+              template_version: 1,
+              executor_id: "exec-agent",
+              reviewer_id: "rev-agent",
+            },
+            template: { id: "execute-and-review", version: 1, max_rework: 1, stages: [] },
+            offer: { id: "offer-1", fingerprint: "a".repeat(64), inputs: [] },
+          },
+          scopes: {
+            executor: {
+              agent_id: "exec-agent",
+              agent_name: "Methods Agent",
+              agent_revision: 1,
+              title: "Check boundary case",
+              external: false,
+              tools: [],
+              connection: { id: "c1", provider: "ollama-native", model: "local", fingerprint: "a".repeat(64) },
+              limits: { wall_seconds: 60, max_output_tokens: 1000, output_token_limit_enforced: true },
+            },
+            reviewer: {
+              agent_id: "rev-agent",
+              agent_name: "Review Agent",
+              agent_revision: 1,
+              title: "Check boundary case",
+              external: false,
+              tools: [],
+              connection: { id: "c2", provider: "ollama-native", model: "local", fingerprint: "b".repeat(64) },
+              limits: { wall_seconds: 60, max_output_tokens: 1000, output_token_limit_enforced: true },
+            },
+          },
+        },
+      ],
+    });
+    expect(progress.get("target")?.state).toBe("running");
+    expect(progress.get("target")?.activeAgents).toEqual([
+      {
+        agentName: "Review Agent",
+        role: "reviewer",
+        stage: "review",
+        state: "running",
+        runId: "run-1",
+        offerId: "offer-1",
+        issueTitle: "Check boundary case",
+      },
+    ]);
+  });
 });

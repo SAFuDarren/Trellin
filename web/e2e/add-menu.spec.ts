@@ -43,7 +43,7 @@ test("the project map has one Add menu with the import and a new theorem", async
   await expect(header.getByRole("button", { name: "Add theorem" })).toHaveCount(0);
   await header.getByRole("button", { name: ADD_MENU, exact: true }).click();
   const items = page.getByRole("menu", { name: ADD_MENU }).getByRole("menuitem");
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(3);
   await expect(items.first()).toContainText("or drop a file on the map");
   await page.keyboard.press("Escape");
 
@@ -52,6 +52,9 @@ test("the project map has one Add menu with the import and a new theorem", async
   await page.keyboard.press("Escape");
   await openAddEntry(page, THEOREM_ENTRY);
   await expect(page.getByRole("dialog", { name: THEOREM_DIALOG, exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await openAddEntry(page, "New research idea…");
+  await expect(page.getByRole("dialog", { name: "New research idea", exact: true })).toBeVisible();
 });
 
 test("the map's tools are icons that name themselves on hover", async ({ page }) => {

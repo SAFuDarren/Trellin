@@ -209,6 +209,7 @@ AVAILABLE_RELEASE = {"version": "1.10.0", "url": "https://github.com/SAFuDarren/
                      "dismissed": False}
 REVIEWS = []
 PROJECT_CANVAS = {"positions": {}, "links": []}
+PROJECT_CANVAS_IDEAS = []
 INITIAL_INBOX = [dict(item) for item in INBOX["items"]]
 
 
@@ -251,6 +252,13 @@ class Handler(BaseHTTPRequestHandler):
         if route.path == "/api/project-canvas":
             self.send(json.dumps(PROJECT_CANVAS).encode(), "application/json")
             return
+        if route.path == "/api/project-canvas/ideas":
+            self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
+                      "application/json; charset=utf-8")
+            return
+        if route.path.startswith("/api/v1/workspaces/") and route.path.endswith("/research-issues"):
+            self.send(b'{"items": [], "next_cursor": null}', "application/json")
+            return
         if route.path == "/api/project-canvas/intake":
             self.send(b'{"intake": null}', "application/json")
             return
@@ -281,6 +289,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/project-intake/grants": {"grants": []},
                 "/api/model-connections/native": {"providers": [{"provider": "codex-cli", "status": "signed_in"}]},
                 "/api/team-agents": {"agents": []},
+                "/api/squad-runs": {"available": True, "runs": []},
                 "/api/squad-runs/source-workspace": {
                     "bound": False, "folder_name": None, "is_git": False, "isolated_kind": None,
                     "source_revision": None, "source_mode": None, "status": "unbound",
@@ -332,6 +341,7 @@ class Handler(BaseHTTPRequestHandler):
             RELEASE_STATE.update(INITIAL_RELEASE_STATE)
             PROJECT_CANVAS["positions"].clear()
             PROJECT_CANVAS["links"].clear()
+            PROJECT_CANVAS_IDEAS.clear()
             TEAM["budget"]["policy"] = INITIAL_BUDGET_POLICY
             self.send(b'{"ok": true}', "application/json")
             return
@@ -380,12 +390,60 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "link":
                     if not directed:
                         source, target = sorted((source, target))
-                    PROJECT_CANVAS["links"].append({"source": source, "target": target, "directed": directed})
+                    entry = {"source": source, "target": target, "directed": directed}
+                    if body.get("relation") is not None:
+                        entry["relation"] = body["relation"]
+                    PROJECT_CANVAS["links"].append(entry)
                     PROJECT_CANVAS["links"].sort(key=lambda item: (item["source"], item["target"]))
             else:
                 self.send(b'{"error": "project_canvas.invalid"}', "application/json", 400)
                 return
             self.send(json.dumps(PROJECT_CANVAS).encode(), "application/json")
+            return
+        if route.path == "/api/project-canvas/ideas":
+            action = body.get("action")
+            if action == "create":
+                idea = {
+                    "id": f"00000000-0000-4000-8000-{len(PROJECT_CANVAS_IDEAS) + 1:012d}",
+                    "title": str(body.get("title", "")).strip(),
+                    "note": str(body.get("note", "")),
+                    "relation": body.get("relation", "note"),
+                    "anchor_claim_id": body.get("anchor_claim_id") or None,
+                    "related_claim_ids": list(body.get("related_claim_ids") or []),
+                    "x": body.get("x"),
+                    "y": body.get("y"),
+                    "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                }
+                PROJECT_CANVAS_IDEAS.insert(0, idea)
+                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS, "idea": idea}, ensure_ascii=False).encode(),
+                          "application/json; charset=utf-8")
+                return
+            if action == "update":
+                target = next((item for item in PROJECT_CANVAS_IDEAS if item["id"] == body.get("id")), None)
+                if target is None:
+                    self.send(b'{"error": "project_canvas.missing"}', "application/json", 409)
+                    return
+                for field in ("title", "note", "relation", "anchor_claim_id", "related_claim_ids", "x", "y"):
+                    if field in body:
+                        target[field] = body[field]
+                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS, "idea": target}, ensure_ascii=False).encode(),
+                          "application/json; charset=utf-8")
+                return
+            if action == "move":
+                target = next((item for item in PROJECT_CANVAS_IDEAS if item["id"] == body.get("id")), None)
+                if target is None:
+                    self.send(b'{"error": "project_canvas.missing"}', "application/json", 409)
+                    return
+                target["x"], target["y"] = body["x"], body["y"]
+                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
+                          "application/json; charset=utf-8")
+                return
+            if action == "delete":
+                PROJECT_CANVAS_IDEAS[:] = [item for item in PROJECT_CANVAS_IDEAS if item["id"] != body.get("id")]
+                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
+                          "application/json; charset=utf-8")
+                return
+            self.send(b'{"error": "project_canvas.invalid"}', "application/json", 400)
             return
         if self.path == "/api/review":
             REVIEWS.append(body)

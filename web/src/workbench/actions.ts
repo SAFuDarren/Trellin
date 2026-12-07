@@ -7,6 +7,7 @@ type ActionDefinition = { label: string; icon: string; shortcut?: string; search
 
 const ACTIONS = {
   "add-theorem": { label: "projectEntry.addTheorem", icon: "add", shortcut: "Alt+N" },
+  "add-idea": { label: "projectEntry.addIdea", icon: "note" },
   "organize-research": { label: "projectEntry.organize", icon: "organize" },
   "lemma-plan": { label: "lemmaPlan.title", icon: "task" },
   premises: { label: "premise.title", icon: "details" },
@@ -32,7 +33,7 @@ const ACTIONS = {
 
 type ActionId = keyof typeof ACTIONS;
 
-export type ProjectAction = "add-theorem" | "organize-research" | "research-references" | "proof-task";
+export type ProjectAction = "add-theorem" | "add-idea" | "organize-research" | "research-references" | "proof-task";
 /** Dialogs the project map opens; local lemmas is reached only from a claim's context menu. */
 export type ProjectDialog = ProjectAction | "lemma-plan";
 export type ProjectActionRequest = { id: Exclude<ProjectAction, "proof-task"> } | { id: "proof-task"; claimId: string };
@@ -43,6 +44,7 @@ export function graphActionLabel(t: TFunction, id: ActionId) {
 
 const DIALOG_TITLES: Partial<Record<ActionId, string>> = {
   "add-theorem": "projectEntry.addTheoremTitle",
+  "add-idea": "projectEntry.addIdeaTitle",
   "organize-research": "projectEntry.organizeTitle",
 };
 
