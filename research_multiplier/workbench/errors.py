@@ -96,8 +96,13 @@ class MissingWorkspace(ValueError):
 
 TEAM_SQUADS_ERRORS = {
     "team_squads.invalid": HTTPStatus.BAD_REQUEST,
+    "team_squads.preset_invalid": HTTPStatus.BAD_REQUEST,
     "team_squads.distinct_roles_required": HTTPStatus.BAD_REQUEST,
     "team_squads.not_found": HTTPStatus.NOT_FOUND,
+    "team_squads.preset_missing": HTTPStatus.CONFLICT,
+    "team_squads.proposer_missing": HTTPStatus.CONFLICT,
+    "team_squads.proposer_connection_unavailable": HTTPStatus.CONFLICT,
+    "team_squads.proposal_failed": HTTPStatus.BAD_GATEWAY,
     "team_squads.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 TEAM_AGENTS_ERRORS = {

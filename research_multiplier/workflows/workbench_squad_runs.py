@@ -545,10 +545,15 @@ class SquadRuns:
                 raise work.AgentWorkError("stale")
             if _local_source_route(config):
                 local_roles.add(role)
-            instructions[role] = profile["instructions"]
+            composed = (
+                self.squads.role_instructions(store, UUID(request["squad_id"]), role, profile["instructions"])
+                if hasattr(self.squads, "role_instructions")
+                else profile["instructions"]
+            )
+            instructions[role] = composed
             scopes[role] = {
                 "execution_version": 1, "receipt_version": 1, "tools": _TOOLS,
-                "role_instructions_sha256": fingerprint(profile["instructions"]),
+                "role_instructions_sha256": fingerprint(composed),
                 "agent_id": profile["id"], "agent_name": profile["name"], "agent_revision": profile["revision"],
                 "mode": "review" if role == "reviewer" else "draft", "title": direction["title"],
                 "instructions": direction["deliverable"], "criteria": direction["acceptance_criteria"],
@@ -618,6 +623,92 @@ class SquadRuns:
             outgoing["source_snapshot"] = plan["source_snapshot"]
         return {**approval, "token": f"{expiry}.{self.agents._signature(expiry, store, approval)}",
                 "outgoing": outgoing, "max_calls": 4, "max_rework": 1}
+
+    def propose_issue(self, store, document):
+        """Draft a structured Research Issue using the Squad's configured Proposer Agent and preset."""
+        if not isinstance(document, dict) or not {"squad_id", "prompt"}.issubset(document.keys()) or (
+            set(document.keys()) - {"squad_id", "prompt", "claim_id"}
+        ):
+            raise SquadError("team_squads.invalid")
+        try:
+            squad_id = UUID(work._uuid(document["squad_id"]))
+            claim_id = UUID(work._uuid(document["claim_id"])) if document.get("claim_id") else None
+        except work.AgentWorkError:
+            raise SquadError("team_squads.invalid") from None
+        prompt_text = document["prompt"]
+        if (not isinstance(prompt_text, str) or not 1 <= len(prompt_text) <= 2000 or not prompt_text.strip()
+                or not prompt_text.replace("\n", " ").replace("\r", " ").isprintable()):
+            raise SquadError("team_squads.invalid")
+        squad = self.squads._selected(store, squad_id)
+        proposer_id = squad.get("proposer_id")
+        if not proposer_id:
+            raise SquadError("team_squads.proposer_missing")
+        try:
+            profile = self.agents._agent(proposer_id)
+        except AgentProfileError:
+            raise SquadError("team_squads.proposer_missing") from None
+        try:
+            config, _ = self.agents.registry.resolve(profile["connection_id"])
+            limits = _limits(config)
+        except (ConnectionError, work.AgentWorkError):
+            raise SquadError("team_squads.proposer_connection_unavailable") from None
+        role_instructions = (
+            self.squads.role_instructions(store, squad_id, "proposer", profile["instructions"])
+            if hasattr(self.squads, "role_instructions")
+            else profile["instructions"]
+        )
+        claim_context = None
+        if claim_id is not None:
+            try:
+                rows = store.query(
+                    "human",
+                    "SELECT id::text AS id, title, statement_md FROM rm.claims WHERE workspace_id = %s AND id = %s",
+                    store.workspace_id, claim_id,
+                )
+                if rows:
+                    claim_context = {
+                        "id": rows[0]["id"],
+                        "title": rows[0]["title"],
+                        "statement": (rows[0].get("statement_md") or "")[:1500],
+                    }
+            except DatabaseOperationError:
+                claim_context = None
+        system = (
+            "You are the Proposer Agent in a research Squad. Draft a concise, well-scoped Research Issue for human "
+            'review before any execution occurs. Return JSON with exactly "title" (<=120 chars), "question", '
+            '"deliverable", "acceptance_criteria", and "rationale" (all non-empty strings).'
+        )
+        outgoing = {
+            "stage": "propose",
+            "squad": squad["name"],
+            "role_instructions": role_instructions,
+            "researcher_prompt": prompt_text.strip(),
+            **({"anchor_claim": claim_context} if claim_context else {}),
+        }
+        try:
+            with self.agents.registry.use(profile["connection_id"]) as (live_config, _):
+                response = complete_structured(
+                    live_config, "agent_work", system, outgoing, limits["max_output_tokens"], limits["wall_seconds"],
+                )
+        except (ModelFailure, ConnectionError, OSError, ValueError, TypeError):
+            raise SquadError("team_squads.proposal_failed") from None
+        output = response.output if isinstance(response.output, dict) else {}
+        fields = ("title", "question", "deliverable", "acceptance_criteria", "rationale")
+        proposal = {}
+        for field in fields:
+            value = output.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise SquadError("team_squads.proposal_failed")
+            proposal[field] = value.strip()
+        proposal["title"] = proposal["title"][:120]
+        return {
+            "proposal": {
+                **proposal,
+                "proposer_name": profile["name"],
+                "squad_name": squad["name"],
+                "methodology_preset_id": squad.get("methodology_preset_id"),
+            }
+        }
 
     def approve(self, store, document):
         _available(store)

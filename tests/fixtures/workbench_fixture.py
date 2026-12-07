@@ -293,6 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/model-connections/native": {"providers": [{"provider": "codex-cli", "status": "signed_in"}]},
                 "/api/team-agents": {"agents": []},
                 "/api/squad-runs": {"available": True, "runs": []},
+                "/api/team-squads": {"templates": [], "squads": [], "presets": []},
                 "/api/squad-runs/source-workspace": {
                     "bound": False, "folder_name": None, "is_git": False, "isolated_kind": None,
                     "source_revision": None, "source_mode": None, "status": "unbound",
