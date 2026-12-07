@@ -555,6 +555,46 @@ describe("App", () => {
     expect(await screen.findByRole("button", { name: /^Checked helper/ })).toBeTruthy();
   });
 
+  it("builds and verifies a local lemma plan from structured fields without hand-writing JSON", async () => {
+    const initial = responses["/api/graph"] as GraphSnapshot;
+    const goal = initial.nodes[0]!;
+    const statement = {
+      statement_id: "33333333-3333-4333-8333-333333333333",
+      statement_version: 1,
+      statement_sha256: "b".repeat(64),
+    };
+    const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === "/api/lemma-plans" && init?.method === "POST") {
+        return Response.json({ verified: 1 });
+      }
+      if (path === "/api/library") {
+        return Response.json({ items: [] });
+      }
+      if (path.startsWith("/api/graph?")) {
+        const nodes = [{ ...goal, formalization_status: "approved", reference: statement }, ...initial.nodes.slice(1)];
+        return Response.json({ ...initial, claim: { ...initial.claim, lemma_plan_ready: true }, nodes });
+      }
+      return Response.json(responses[path.split("?")[0]!] ?? {});
+    });
+    vi.stubGlobal("fetch", fetch);
+    renderApp("token");
+    await screen.findByRole("region", { name: en.graph.label });
+    await openClaimAction(en.lemmaPlan.title);
+    const dialog = within(screen.getByRole("dialog", { name: en.lemmaPlan.title }));
+    fireEvent.change(dialog.getByLabelText(en.lemmaPlan.stepName), { target: { value: "Helper" } });
+    fireEvent.change(dialog.getByLabelText(en.lemmaPlan.stepProposition), { target: { value: "True" } });
+    fireEvent.change(dialog.getByLabelText(en.lemmaPlan.stepMethod), { target: { value: "trivial" } });
+    fireEvent.click(dialog.getByRole("button", { name: en.lemmaPlan.verify }));
+    await dialog.findByText("1 lemma verified. See the proof graph.");
+    const post = fetch.mock.calls.find(([path]) => path === "/api/lemma-plans");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+      claim_id: CLAIM,
+      statement_id: statement.statement_id,
+      statement_sha256: statement.statement_sha256,
+      plan: { format_version: 1, nodes: [{ name: "Helper", proposition: "True", proof: { trivial: true } }] },
+    });
+  });
+
   it("proposes and reviews an isolated premise without leaving the original proof", async () => {
     const original = responses["/api/graph"] as GraphSnapshot;
     const other = { id: WORKSPACE, title: "Another project claim", status: "open", domain: "lean-core" };

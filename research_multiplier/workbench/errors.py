@@ -25,6 +25,7 @@ from research_multiplier.workflows import (
     workbench_research_issues,
     workbench_results,
     workbench_review,
+    workbench_sections,
     workbench_squads,
     workbench_theorems,
 )
@@ -34,6 +35,7 @@ SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 
 TEAM_SQUADS_ROUTE = "/api/team-squads"
 TEAM_AGENTS_ROUTE = "/api/team-agents"
+MODEL_BUDGET_ROUTE = "/api/model-budget"
 AGENT_WORK_ROUTE = "/api/agent-work"
 SQUAD_RUNS_ROUTE = "/api/squad-runs"
 PROJECT_CANVAS_ROUTE = "/api/project-canvas"
@@ -303,6 +305,13 @@ _POST_ONLY_ERROR_RESOLVERS = (
         ),
     ),
     (workbench_lemma_plans.LemmaPlanError, lambda err, _method: (LEMMA_PLAN_ERRORS[str(err)], str(err))),
+    (
+        workbench_sections.BudgetError,
+        lambda err, _method: (
+            HTTPStatus.CONFLICT if str(err) == "team.usage.identity" else HTTPStatus.BAD_REQUEST,
+            str(err),
+        ),
+    ),
     (workbench_premises.PremiseError, lambda err, _method: (PREMISE_ERRORS[str(err)], str(err))),
     ((workbench_intake.IntakeError, workbench_theorems.TheoremError), lambda err, _method: (HTTPStatus.CONFLICT, str(err))),
 )
@@ -330,6 +339,7 @@ _POST_UNEXPECTED_EXACT = {
     PROOF_DRAFT_ROUTE: "proof_draft_unavailable",
     PROOF_DRAFT_DISCARD: "proof_draft_unavailable",
     LEMMA_PLAN_ROUTE: "lemmaPlan.unavailable",
+    MODEL_BUDGET_ROUTE: "team.usage.unavailable",
     LEAN_SETUP_PREPARE_ROUTE: "lean_setup.unavailable",
     GOAL_SELECT_ROUTE: "goalReview.unavailable",
     GOAL_RELATED_ROUTE: "goalReview.unavailable",

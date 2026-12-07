@@ -48,6 +48,7 @@ from .errors import (
     LEAN_SETUP_PREPARE_ROUTE,
     LEAN_SETUP_ROUTE,
     LEMMA_PLAN_ROUTE,
+    MODEL_BUDGET_ROUTE,
     PREMISE_WRITES,
     PROJECT_CANVAS_CLAIMS,
     PROJECT_CANVAS_FOUNDATIONS,
@@ -434,6 +435,8 @@ def _post_team_or_system(handler):
     if path == _TEAM_AGENTS_SAVE:
         document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
         return {"agent": handler.server.team_agents.save(document, handler.server.connections)}
+    if path == MODEL_BUDGET_ROUTE:
+        return handler.server.write(workbench_sections.set_monthly_limit, handler._body(2048))
     return _UNMATCHED
 
 

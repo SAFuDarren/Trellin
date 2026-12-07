@@ -230,7 +230,7 @@ test("projects are renamed and removed from the switcher, keeping the default an
   await dialog.getByRole("button", { name: "Manage Old Notes", exact: true }).click();
   await dialog.getByRole("button", { name: "Remove from list", exact: true }).click();
   await expect(
-    dialog.getByText("Remove “Old Notes” from the list? Its folder and database stay on this Mac."),
+    dialog.getByText("Remove “Old Notes” from the list? Its folder and saved project records stay on this Mac."),
   ).toBeVisible();
   failNext = true;
   await dialog.getByRole("button", { name: "Remove from list", exact: true }).click();
