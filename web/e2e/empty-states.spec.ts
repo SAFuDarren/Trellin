@@ -59,7 +59,7 @@ test("in the app, unavailable Agent tasks start the backup and upgrade", async (
   await page.route(/\/api\/agent-work(?:\?|$)/, (route) => route.fulfill({ json: { tasks: [], available: false } }));
   await go(page, "#agent-work");
   const state = emptyState(page);
-  await expect(state).toContainText("Back up and upgrade it to assign work to Agents.");
+  await expect(state).toContainText("Back up and upgrade it to continue.");
   await state.getByRole("button", { name: "Back up and upgrade", exact: true }).click();
   expect(await page.evaluate(() => (window as unknown as { upgradeRequests: string[] }).upgradeRequests)).toEqual([
     "confirm",

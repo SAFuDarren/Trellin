@@ -1124,18 +1124,18 @@ def test_model_budget_route_sets_updates_and_removes_monthly_allowance(workbench
     initial = _request(server, "GET", "/api/team")
     assert initial["budget"]["policy"] is None
 
-    saved = _request(server, "POST", "/api/model-budget", {"limit_usd": "20", "reason": "Monthly budget"})
+    saved = _request(server, "POST", "/api/model-budget", body={"limit_usd": "20", "reason": "Monthly budget"})
     assert saved["policy"]["monthly_usd"] == "20.000000"
     assert saved["policy"]["limit_usd"] == "20.000000"
     assert _request(server, "GET", "/api/team")["budget"]["policy"]["limit_usd"] == "20.000000"
 
-    updated = _request(server, "POST", "/api/model-budget", {"limit_usd": "45.50", "reason": "Expand allowance"})
+    updated = _request(server, "POST", "/api/model-budget", body={"limit_usd": "45.50", "reason": "Expand allowance"})
     assert updated["policy"]["limit_usd"] == "45.500000"
 
-    cleared = _request(server, "POST", "/api/model-budget", {"unlimited": True, "reason": "Remove cap"})
+    cleared = _request(server, "POST", "/api/model-budget", body={"unlimited": True, "reason": "Remove cap"})
     assert cleared["policy"]["limit_usd"] is None
     assert _request(server, "GET", "/api/team")["budget"]["policy"]["limit_usd"] is None
 
-    assert _request(server, "POST", "/api/model-budget", {"limit_usd": "-1"}, status=400) == {
+    assert _request(server, "POST", "/api/model-budget", body={"limit_usd": "-1"}, status=400) == {
         "error": "team.usage.invalidAmount",
     }
