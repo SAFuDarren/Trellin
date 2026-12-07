@@ -16,14 +16,18 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   isDirectedResearchLink,
+  LINK_RELATIONS,
   sameResearchLink,
   useProjectCanvasFoundations,
   useProjectCanvasIntake,
+  type CanvasIdea,
+  type LinkRelation,
   type ProjectCanvasLayout,
   type ProjectCanvasOperation,
   type ProjectClaim,
   type ResearchLink,
 } from "../api/projectCanvas";
+import { squadRunHref } from "../shell/route";
 import { formatShortcut, SHORTCUTS } from "../shortcuts";
 import { graphAction } from "../workbench/actions";
 import type { ClaimProgress } from "../workbench/claimProgress";
@@ -55,14 +59,16 @@ import { placeProjectCanvasFoundations } from "./projectCanvasFoundationLayout";
 import "../styles/project-canvas.css";
 
 type Camera = Point & { k: number };
-type Gesture = { pointer: number; start: Point; origin: Point; moved: boolean; id?: string };
-type Preview = { id: string; point: Point };
+type Gesture = { pointer: number; start: Point; origin: Point; moved: boolean; id?: string; kind?: "claim" | "idea" };
+type Preview = { id: string; point: Point; kind?: "claim" | "idea" };
 type KeyboardMove = Preview & { origin: Point };
 type LinkGesture = { pointer: number; handle: HTMLButtonElement; source: string; client: Point };
 
 const BOUND = 1_000_000;
 const DOUBLE_CLICK_MS = 400;
 const LINK_DETAIL_HEIGHT = 38;
+const IDEA_WIDTH = 224;
+const IDEA_HEIGHT = 86;
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -74,32 +80,36 @@ function coordinate(value: number) {
   return Math.round(Math.max(-BOUND, Math.min(BOUND, value)));
 }
 
-function connect(a: Point, b: Point) {
-  const horizontal = Math.abs(a.x - b.x) >= Math.abs(a.y - b.y);
+function connectBoxes(a: Point, aw: number, ah: number, b: Point, bw: number, bh: number) {
+  const acx = a.x + aw / 2;
+  const acy = a.y + ah / 2;
+  const bcx = b.x + bw / 2;
+  const bcy = b.y + bh / 2;
+  const horizontal = Math.abs(acx - bcx) >= Math.abs(acy - bcy);
   if (horizontal) {
-    const ax = a.x + (a.x < b.x ? WIDTH : 0);
-    const bx = b.x + (a.x < b.x ? 0 : WIDTH);
+    const ax = a.x + (acx < bcx ? aw : 0);
+    const bx = b.x + (acx < bcx ? 0 : bw);
     const middle = (ax + bx) / 2;
-    const ay = a.y + HEIGHT / 2;
-    const by = b.y + HEIGHT / 2;
     return {
-      path: `M ${ax} ${ay} C ${middle} ${ay}, ${middle} ${by}, ${bx} ${by}`,
-      start: { x: ax, y: ay },
-      end: { x: bx, y: by },
-      midpoint: { x: middle, y: (ay + by) / 2 },
+      path: `M ${ax} ${acy} C ${middle} ${acy}, ${middle} ${bcy}, ${bx} ${bcy}`,
+      start: { x: ax, y: acy },
+      end: { x: bx, y: bcy },
+      midpoint: { x: middle, y: (acy + bcy) / 2 },
     };
   }
-  const ax = a.x + WIDTH / 2;
-  const bx = b.x + WIDTH / 2;
-  const ay = a.y + (a.y < b.y ? HEIGHT : 0);
-  const by = b.y + (a.y < b.y ? 0 : HEIGHT);
+  const ay = a.y + (acy < bcy ? ah : 0);
+  const by = b.y + (acy < bcy ? 0 : bh);
   const middle = (ay + by) / 2;
   return {
-    path: `M ${ax} ${ay} C ${ax} ${middle}, ${bx} ${middle}, ${bx} ${by}`,
-    start: { x: ax, y: ay },
-    end: { x: bx, y: by },
-    midpoint: { x: (ax + bx) / 2, y: middle },
+    path: `M ${acx} ${ay} C ${acx} ${middle}, ${bcx} ${middle}, ${bcx} ${by}`,
+    start: { x: acx, y: ay },
+    end: { x: bcx, y: by },
+    midpoint: { x: (acx + bcx) / 2, y: middle },
   };
+}
+
+function connect(a: Point, b: Point) {
+  return connectBoxes(a, WIDTH, HEIGHT, b, WIDTH, HEIGHT);
 }
 
 function linkPreview(a: Point, b: Point) {
@@ -233,6 +243,9 @@ type Props = {
   atlasError?: string;
   layout: ProjectCanvasLayout;
   onLayout: (edit: ProjectCanvasOperation) => void;
+  ideas?: readonly CanvasIdea[];
+  onMoveIdea?: (id: string, x: number, y: number) => void;
+  onSelectIdea?: (idea: CanvasIdea) => void;
   layoutUnavailable?: boolean;
   saving?: boolean;
   /** Shown in place of the canvas while the project has no claims. */
@@ -262,6 +275,9 @@ export function ProjectCanvas({
   atlasError,
   layout,
   onLayout,
+  ideas = [],
+  onMoveIdea,
+  onSelectIdea,
   layoutUnavailable,
   saving,
   empty,
@@ -634,10 +650,28 @@ export function ProjectCanvas({
 
   function flipLink(link: ResearchLink) {
     if (editingDisabled) return;
-    const flipped: ResearchLink = { source: link.target, target: link.source, directed: true };
+    const flipped: ResearchLink = {
+      source: link.target,
+      target: link.source,
+      directed: true,
+      ...(link.relation ? { relation: link.relation } : {}),
+    };
     setSelectedLink(flipped);
     setLinkNotice("");
     onLayout({ action: "link", ...flipped });
+  }
+
+  function updateLinkRelation(link: ResearchLink, relation: LinkRelation) {
+    if (editingDisabled) return;
+    const updated: ResearchLink = {
+      source: link.source,
+      target: link.target,
+      directed: isDirectedResearchLink(link),
+      relation,
+    };
+    setSelectedLink(updated);
+    setLinkNotice("");
+    onLayout({ action: "link", ...updated });
   }
 
   function resetLayout() {
@@ -738,12 +772,12 @@ export function ProjectCanvas({
     nodes.current.get(id)?.focus({ preventScroll: true });
   }
 
-  function startGesture(event: PointerEvent<HTMLElement>, id?: string) {
+  function startGesture(event: PointerEvent<HTMLElement>, id?: string, kind: "claim" | "idea" = "claim") {
     if (event.button !== 0 || event.ctrlKey || gesture.current || linkGesture.current || moving) return;
     if (pendingDetails.current?.id !== id) cancelPendingDetails();
     draggedCard.current = null;
-    const origin = id ? byId.get(id)?.point : camera;
-    if (!origin || (id && (activeSource || editingDisabled))) return;
+    const origin = id ? (kind === "idea" ? ideaPosition(id) : byId.get(id)?.point) : camera;
+    if (!origin || (id && (activeSource || (kind === "claim" && editingDisabled)))) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = {
@@ -752,6 +786,7 @@ export function ProjectCanvas({
       origin,
       moved: false,
       id,
+      kind: id ? kind : undefined,
     };
   }
 
@@ -780,6 +815,7 @@ export function ProjectCanvas({
     if (current.id) {
       setPreview({
         id: current.id,
+        kind: current.kind,
         point: draggedPoint(current, event.clientX, event.clientY),
       });
     } else {
@@ -799,11 +835,13 @@ export function ProjectCanvas({
     const current = gesture.current;
     if (!current || current.pointer !== event.pointerId) return;
     gesture.current = null;
-    if (save && current.id && current.moved && !editingDisabled) {
+    if (save && current.id && current.moved) {
       draggedCard.current = current.id;
       const point = draggedPoint(current, event.clientX, event.clientY);
-      if (point.x !== current.origin.x || point.y !== current.origin.y)
-        onLayout({ action: "move", id: current.id, ...point });
+      if (point.x !== current.origin.x || point.y !== current.origin.y) {
+        if (current.kind === "idea") onMoveIdea?.(current.id, point.x, point.y);
+        else if (!editingDisabled) onLayout({ action: "move", id: current.id, ...point });
+      }
     }
     setPreview(null);
     setPanning(false);
@@ -935,8 +973,65 @@ export function ProjectCanvas({
   }
 
   function position(id: string) {
-    return moving?.id === id ? moving.point : preview?.id === id ? preview.point : byId.get(id)!.point;
+    return moving?.id === id
+      ? moving.point
+      : preview?.id === id && preview.kind !== "idea"
+        ? preview.point
+        : byId.get(id)!.point;
   }
+
+  const autoIdeaPositions = useMemo(() => {
+    const map = new Map<string, Point>();
+    const placed: { x: number; y: number; w: number; h: number }[] = cards.map((card) => ({
+      x: card.point.x,
+      y: card.point.y,
+      w: WIDTH,
+      h: HEIGHT,
+    }));
+    const collides = (x: number, y: number) =>
+      placed.some(
+        (box) =>
+          x < box.x + box.w + 16 &&
+          x + IDEA_WIDTH + 16 > box.x &&
+          y < box.y + box.h + 16 &&
+          y + IDEA_HEIGHT + 16 > box.y,
+      );
+    const maxY = cards.reduce((acc, card) => Math.max(acc, card.point.y + HEIGHT), 0);
+    let unanchoredIndex = 0;
+    for (const idea of ideas) {
+      if (idea.x !== null && idea.y !== null) {
+        map.set(idea.id, { x: idea.x, y: idea.y });
+        placed.push({ x: idea.x, y: idea.y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
+        continue;
+      }
+      const anchor = idea.anchor_claim_id ? byId.get(idea.anchor_claim_id) : undefined;
+      const x = anchor ? anchor.point.x : 24 + unanchoredIndex * (IDEA_WIDTH + 24);
+      let y = maxY + 48;
+      if (!anchor) unanchoredIndex += 1;
+      while (collides(x, y)) {
+        y += IDEA_HEIGHT + 18;
+      }
+      map.set(idea.id, { x, y });
+      placed.push({ x, y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
+    }
+    return map;
+  }, [ideas, cards, byId]);
+
+  function ideaPosition(id: string): Point | undefined {
+    if (preview?.kind === "idea" && preview.id === id) return preview.point;
+    return autoIdeaPositions.get(id);
+  }
+
+  const formalEdges = useMemo(() => {
+    const edges: { source: string; target: string }[] = [];
+    for (const claim of claims) {
+      if (!byId.has(claim.id)) continue;
+      for (const prereq of claim.uses ?? []) {
+        if (prereq !== claim.id && byId.has(prereq)) edges.push({ source: prereq, target: claim.id });
+      }
+    }
+    return edges;
+  }, [claims, byId]);
 
   const toolbarLink = linkAction(selected);
   const midpoint = activeLink && connect(position(activeLink.source), position(activeLink.target)).midpoint;
@@ -975,6 +1070,21 @@ export function ProjectCanvas({
         <span>{activeLinkDirected ? "→" : "↔"}</span>
         <span>{targetName}</span>
       </div>
+      <select
+        className="project-canvas-link-relation"
+        aria-label={t("projectCanvas.linkRelation")}
+        value={activeLink.relation ?? "related"}
+        disabled={editingDisabled}
+        onChange={({ target }) => {
+          updateLinkRelation(activeLink, target.value as LinkRelation);
+        }}
+      >
+        {LINK_RELATIONS.map((kind) => (
+          <option key={kind} value={kind}>
+            {t(`projectCanvas.linkRelations.${kind}`)}
+          </option>
+        ))}
+      </select>
       <button
         type="button"
         className="button"
@@ -1303,6 +1413,37 @@ export function ProjectCanvas({
                 />
               );
             })}
+            {formalEdges.map(({ source, target }) => (
+              <path
+                key={`formal:${source}:${target}`}
+                data-formal-dependency="true"
+                data-source={source}
+                data-target={target}
+                d={connect(position(source), position(target)).path}
+                aria-hidden="true"
+              />
+            ))}
+            {ideas.flatMap((idea) => {
+              const ideaPoint = ideaPosition(idea.id);
+              if (!ideaPoint) return [];
+              const endpoints = [
+                ...(idea.anchor_claim_id && byId.has(idea.anchor_claim_id)
+                  ? [{ claimId: idea.anchor_claim_id, relation: idea.relation }]
+                  : []),
+                ...idea.related_claim_ids
+                  .filter((cid) => cid !== idea.anchor_claim_id && byId.has(cid))
+                  .map((claimId) => ({ claimId, relation: "potential_link" as const })),
+              ];
+              return endpoints.map(({ claimId, relation }) => (
+                <path
+                  key={`idea:${idea.id}:${claimId}`}
+                  data-idea-link="true"
+                  data-idea-relation={relation}
+                  d={connectBoxes(position(claimId), WIDTH, HEIGHT, ideaPoint, IDEA_WIDTH, IDEA_HEIGHT).path}
+                  aria-hidden="true"
+                />
+              ));
+            })}
             {visibleLinks.map((link) => {
               const { source, target } = link;
               const directed = isDirectedResearchLink(link);
@@ -1338,6 +1479,7 @@ export function ProjectCanvas({
                   <path
                     data-research-link=""
                     data-directed={directed ? "true" : undefined}
+                    data-relation={link.relation}
                     d={path}
                     aria-hidden="true"
                   />
@@ -1391,6 +1533,14 @@ export function ProjectCanvas({
               ? ` ${[...SHORTCUTS.arrows, SHORTCUTS.enter, SHORTCUTS.escape].join(" ")}`
               : "";
             const progress = claimProgressText(t, claimProgress?.get(card.id), card.status);
+            const activeAgents = claimProgress?.get(card.id)?.activeAgents;
+            const activeAgent = activeAgents?.[0];
+            const activeAgentLabel = activeAgent
+              ? t("projectCanvas.activeAgent", {
+                  agent: activeAgent.agentName,
+                  stage: t(`squadRun.stages.${activeAgent.stage}`),
+                })
+              : undefined;
             const pinned = pinCounts?.get(card.id);
             const pinLabel = pinned ? t("proofNotePins.count", { count: pinned }) : undefined;
             const progressSummary = <ClaimProgressSummary {...progress} detail={card.domain} />;
@@ -1408,11 +1558,14 @@ export function ProjectCanvas({
                   data-pinned-note-count={pinned}
                   data-link-source={activeSource?.id === card.id ? "true" : undefined}
                   data-link-target={validTarget === card.id ? "true" : undefined}
-                  data-moving={keyboardMoving || preview?.id === card.id ? "true" : undefined}
+                  data-moving={
+                    keyboardMoving || (preview?.kind !== "idea" && preview?.id === card.id) ? "true" : undefined
+                  }
                   aria-pressed={selected === card.id}
                   aria-label={card.title}
                   aria-description={[
                     progress.label,
+                    activeAgentLabel,
                     progress.count ?? progress.emptyCountLabel,
                     progress.emptyCountHint,
                     card.domain,
@@ -1503,6 +1656,26 @@ export function ProjectCanvas({
                     progressSummary
                   )}
                 </button>
+                {activeAgent && (
+                  <a
+                    className="project-canvas-agent-badge"
+                    href={squadRunHref(activeAgent.runId)}
+                    data-state={activeAgent.state}
+                    style={{ left: at.x + WIDTH - 8, top: at.y - 10 }}
+                    title={t("projectCanvas.activeAgentTitle", {
+                      agent: activeAgent.agentName,
+                      stage: t(`squadRun.stages.${activeAgent.stage}`),
+                      issue: activeAgent.issueTitle,
+                    })}
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <span className="project-canvas-agent-dot" aria-hidden="true" />
+                    <span>
+                      {activeAgent.agentName} · {t(`squadRun.stages.${activeAgent.stage}`)}
+                      {(activeAgents?.length ?? 0) > 1 ? ` +${activeAgents!.length - 1}` : ""}
+                    </span>
+                  </a>
+                )}
                 {!editingDisabled && !moving && cards.length > 1 && (!activeSource || activeSource.id === card.id) && (
                   <button
                     type="button"
@@ -1514,6 +1687,58 @@ export function ProjectCanvas({
                   />
                 )}
               </div>
+            );
+          })}
+          {visibleLinks
+            .filter((link) => link.relation && link.relation !== "related")
+            .map((link) => {
+              const mid = connect(position(link.source), position(link.target)).midpoint;
+              return (
+                <span
+                  key={`badge:${link.source}:${link.target}`}
+                  className="project-canvas-link-badge"
+                  data-relation={link.relation}
+                  style={{ left: mid.x, top: mid.y }}
+                  aria-hidden="true"
+                >
+                  {t(`projectCanvas.linkRelations.${link.relation}`)}
+                </span>
+              );
+            })}
+          {ideas.map((idea) => {
+            const at = ideaPosition(idea.id);
+            if (!at) return null;
+            const anchorTitle = idea.anchor_claim_id ? byId.get(idea.anchor_claim_id)?.title : undefined;
+            const relationText = t(`projectCanvas.ideas.relations.${idea.relation}`);
+            return (
+              <button
+                key={idea.id}
+                type="button"
+                className="project-canvas-idea-node"
+                data-idea-id={idea.id}
+                data-idea-relation={idea.relation}
+                data-moving={preview?.kind === "idea" && preview.id === idea.id ? "true" : undefined}
+                style={{ left: at.x, top: at.y, width: IDEA_WIDTH, minHeight: IDEA_HEIGHT }}
+                aria-label={t("projectCanvas.ideas.cardLabel", {
+                  relation: relationText,
+                  title: idea.title,
+                })}
+                aria-description={anchorTitle ? t("projectCanvas.ideas.anchoredTo", { claim: anchorTitle }) : undefined}
+                onPointerDown={(event) => startGesture(event, idea.id, "idea")}
+                onClick={() => {
+                  if (draggedCard.current === idea.id) {
+                    draggedCard.current = null;
+                    return;
+                  }
+                  onSelectIdea?.(idea);
+                }}
+              >
+                <span className="project-canvas-idea-tag" data-relation={idea.relation}>
+                  {relationText}
+                </span>
+                <span className="project-canvas-idea-title">{idea.title}</span>
+                {idea.note && <span className="project-canvas-idea-note">{idea.note}</span>}
+              </button>
             );
           })}
           {snappedLink &&

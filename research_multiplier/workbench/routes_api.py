@@ -50,8 +50,10 @@ from .errors import (
     LEMMA_PLAN_ROUTE,
     MODEL_BUDGET_ROUTE,
     PREMISE_WRITES,
+    PROJECT_CANVAS_ACTIVE_AGENTS,
     PROJECT_CANVAS_CLAIMS,
     PROJECT_CANVAS_FOUNDATIONS,
+    PROJECT_CANVAS_IDEAS,
     PROJECT_CANVAS_ROUTE,
     PROJECT_WRITES,
     PROOF_DRAFT_DISCARD,
@@ -195,6 +197,12 @@ def _get_research_or_review(handler, route):
     if path == PROJECT_CANVAS_ROUTE:
         _no_query(route, "project_canvas.invalid")
         return handler.server.project_canvas.snapshot()
+    if path == PROJECT_CANVAS_IDEAS:
+        _no_query(route, "project_canvas.invalid")
+        return handler.server.project_canvas.ideas()
+    if path == PROJECT_CANVAS_ACTIVE_AGENTS:
+        _no_query(route, "project_canvas.invalid")
+        return handler.server.read(workbench_squad_runs.active_claim_agents)
     if path == "/api/project-canvas/intake":
         _no_query(route, "project_canvas.invalid")
         return desktop_intake_confirm.map_input(handler.server.workspace)
@@ -376,6 +384,9 @@ def _post_proof_or_review(handler):
     if path == PROJECT_CANVAS_ROUTE:
         document = handler._body(workbench_project_canvas.MAX_REQUEST_BYTES)
         return handler.server.read(workbench_project_canvas.apply, handler.server.project_canvas, document)
+    if path == PROJECT_CANVAS_IDEAS:
+        document = handler._body(workbench_project_canvas.MAX_IDEA_REQUEST_BYTES)
+        return handler.server.read(workbench_project_canvas.apply_idea, handler.server.project_canvas, document)
     if path in _INTAKE_GRANT_WRITES:
         action = getattr(handler.server.public_intake, _INTAKE_GRANT_WRITES[path])
         return handler.server.read(action, handler._body(MAX_PROJECT_BYTES))

@@ -3,8 +3,48 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Claim } from "./client";
 
 type Point = { x: number; y: number };
-export type ResearchLink = { source: string; target: string; directed?: boolean };
+export const LINK_RELATIONS = ["related", "depends_on", "extends", "corollary", "potential_link"] as const;
+export type LinkRelation = (typeof LINK_RELATIONS)[number];
+export type ResearchLink = { source: string; target: string; directed?: boolean; relation?: LinkRelation };
 export type ProjectCanvasLayout = { positions: Record<string, Point>; links: ResearchLink[] };
+
+export const IDEA_RELATIONS = ["extension", "corollary", "potential_link", "note"] as const;
+export type IdeaRelation = (typeof IDEA_RELATIONS)[number];
+export type CanvasIdea = {
+  id: string;
+  title: string;
+  note: string;
+  relation: IdeaRelation;
+  anchor_claim_id: string | null;
+  related_claim_ids: string[];
+  x: number | null;
+  y: number | null;
+  updated_at: string;
+};
+export type CanvasIdeaOperation =
+  | {
+      action: "create";
+      title: string;
+      note?: string;
+      relation?: IdeaRelation;
+      anchor_claim_id?: string | null;
+      related_claim_ids?: string[];
+      x?: number | null;
+      y?: number | null;
+    }
+  | {
+      action: "update";
+      id: string;
+      title?: string;
+      note?: string;
+      relation?: IdeaRelation;
+      anchor_claim_id?: string | null;
+      related_claim_ids?: string[];
+      x?: number | null;
+      y?: number | null;
+    }
+  | { action: "move"; id: string; x: number; y: number }
+  | { action: "delete"; id: string };
 export type ProjectFoundation = {
   id: string;
   kind: "definition" | "hypothesis";
@@ -58,10 +98,40 @@ function preview(layout: ProjectCanvasLayout, operation: ProjectCanvasOperation)
   }
   const directed = operation.directed !== false;
   const link: ResearchLink = directed
-    ? { source: operation.source, target: operation.target, directed: true }
-    : { ...orderedResearchLink(operation), directed: false };
+    ? {
+        source: operation.source,
+        target: operation.target,
+        directed: true,
+        ...(operation.relation ? { relation: operation.relation } : {}),
+      }
+    : {
+        ...orderedResearchLink(operation),
+        directed: false,
+        ...(operation.relation ? { relation: operation.relation } : {}),
+      };
   const others = layout.links.filter((candidate) => !sameResearchLink(candidate, link));
   return { ...layout, links: operation.action === "link" ? [...others, link] : others };
+}
+
+export type ActiveClaimAgent = {
+  claim_id: string;
+  run_id: string;
+  offer_id: string;
+  agent_id: string;
+  agent_name: string;
+  role: "executor" | "reviewer";
+  stage: "execute" | "review" | "rework" | "review-rework" | "report";
+  state: "ready" | "running" | "completed" | "blocked";
+  issue_title: string;
+};
+
+export function useProjectCanvasActiveAgents(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["project-canvas-active-agents", session],
+    queryFn: ({ signal }) => api<{ agents: ActiveClaimAgent[] }>(session, `${PATH}/active-agents`, { signal }),
+    enabled,
+    retry: false,
+  });
 }
 
 export function useProjectCanvasClaims(session: string, enabled: boolean) {
@@ -134,5 +204,40 @@ export function useProjectCanvas(session: string, enabled: boolean) {
       busy.current = true;
       save.mutate(operation, { onSuccess: onSaved });
     },
+  };
+}
+
+export const projectCanvasIdeasKey = (session: string) => ["project-canvas-ideas", session];
+
+export function useProjectCanvasIdeas(session: string, enabled: boolean) {
+  const queries = useQueryClient();
+  const key = projectCanvasIdeasKey(session);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => api<{ ideas: CanvasIdea[] }>(session, `${PATH}/ideas`, { signal }),
+    enabled,
+    retry: false,
+  });
+  const save = useMutation({
+    mutationFn: (change: CanvasIdeaOperation) =>
+      api<{ ideas: CanvasIdea[]; idea?: CanvasIdea }>(session, `${PATH}/ideas`, { data: change }),
+    onSuccess: (result) => {
+      queries.setQueryData(key, { ideas: result.ideas });
+    },
+    onError: () => {
+      void queries.invalidateQueries({ queryKey: key });
+    },
+  });
+  const baseIdeas = Array.isArray(query.data?.ideas) ? query.data.ideas : [];
+  const pendingMove = save.isPending && save.variables?.action === "move" ? save.variables : null;
+  const ideas = pendingMove
+    ? baseIdeas.map((item) => (item.id === pendingMove.id ? { ...item, x: pendingMove.x, y: pendingMove.y } : item))
+    : baseIdeas;
+  return {
+    ideas,
+    loading: query.isPending,
+    saving: save.isPending,
+    error: query.error || save.error,
+    apply: (operation: CanvasIdeaOperation) => save.mutateAsync(operation),
   };
 }

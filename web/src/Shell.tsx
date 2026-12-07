@@ -5,7 +5,7 @@ import { useAgentWork } from "./api/agentWork";
 import { useConversations } from "./api/conversations";
 import { LiveWorkspaceUpdates, WORKSPACE_WRITES } from "./api/liveUpdates";
 import { useReleaseUpdates } from "./api/releaseUpdates";
-import { useProjectCanvasClaims } from "./api/projectCanvas";
+import { useProjectCanvasActiveAgents, useProjectCanvasClaims } from "./api/projectCanvas";
 import { useProofTask } from "./api/proofTask";
 import { useAtlas, useClaims, useInbox, useTeam } from "./api/sections";
 import { useTeamAgents } from "./api/teamAgents";
@@ -122,6 +122,8 @@ export function Shell({ session }: { session: string }) {
   const position = lastWorkbench?.session === session ? lastWorkbench.position : undefined;
   // Only the selected claim needs the detailed proof-task read. The indexes cover the rest of the map.
   const proofTask = useProofTask(session, showsClaimProgress ? (position?.claimId ?? null) : null, live, 10000);
+  const mapAgents = useProjectCanvasActiveAgents(session, section === "workbench");
+  const mapAgentItems = Array.isArray(mapAgents.data?.agents) ? mapAgents.data.agents : undefined;
   const claimProgress = useMemo(
     () =>
       buildClaimProgress({
@@ -129,8 +131,9 @@ export function Shell({ session }: { session: string }) {
         inbox: inbox.data?.items,
         jobs: team.data?.jobs,
         proofTask: proofTask.data,
+        activeAgents: mapAgentItems,
       }),
-    [projectClaims.data, inbox.data, team.data, proofTask.data],
+    [projectClaims.data, inbox.data, team.data, proofTask.data, mapAgentItems],
   );
   const paletteOpen = palette?.session === session;
   const openPalette = useCallback(() => setPalette({ session, query: "" }), [session]);
@@ -223,6 +226,7 @@ export function Shell({ session }: { session: string }) {
     label: t("palette.actions"),
     options: [
       graphAction(t, "add-theorem", () => runProjectAction({ id: "add-theorem" })),
+      graphAction(t, "add-idea", () => runProjectAction({ id: "add-idea" })),
       graphAction(t, "organize-research", () => runProjectAction({ id: "organize-research" })),
       ...(claimMetadata.data?.claim_codes
         ? [graphAction(t, "research-references", () => runProjectAction({ id: "research-references" }))]

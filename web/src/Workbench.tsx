@@ -11,6 +11,8 @@ import { proofNotePinsKey, useProofNotePins, type ProofNotePinRef } from "./api/
 import {
   sameResearchLink,
   useProjectCanvas,
+  useProjectCanvasIdeas,
+  type CanvasIdea,
   type ProjectCanvasOperation,
   type ResearchLink,
 } from "./api/projectCanvas";
@@ -141,6 +143,8 @@ export function Workbench({
   const [allNodes, setAllNodes] = useState(false);
   const [premiseDialog, setPremiseDialog] = useState<{ id?: string } | null>(null);
   const [projectAction, setProjectAction] = useState<ProjectDialog | null>(null);
+  const [ideaAnchor, setIdeaAnchor] = useState<string | null>(null);
+  const [editingIdea, setEditingIdea] = useState<CanvasIdea | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [droppingFile, setDroppingFile] = useState(false);
   const [contextClaim, setContextClaim] = useState<string | null>(null);
@@ -149,6 +153,7 @@ export function Workbench({
   const copySequence = useRef(0);
   const [liveRight, setLiveRight] = useState<number>();
   const canvas = useProjectCanvas(session, true);
+  const canvasIdeas = useProjectCanvasIdeas(session, true);
   const claims = useClaims(session);
   const atlas = useAtlas(session, mapAtlasOpen);
   const notePins = useProofNotePins(session, workspace);
@@ -225,7 +230,17 @@ export function Workbench({
   const openProjectAction = useCallback((id: ProjectAction) => {
     if (id === "proof-task") setDetailsOpen(true);
     if (id === "organize-research") setImportFile(null);
+    if (id === "add-idea") {
+      setIdeaAnchor(null);
+      setEditingIdea(null);
+    }
     setProjectAction(id);
+  }, []);
+
+  const openIdeaForClaim = useCallback((anchorId: string) => {
+    setEditingIdea(null);
+    setIdeaAnchor(anchorId);
+    setProjectAction("add-idea");
   }, []);
   /** #353: a file dropped on the map or chosen from its empty state opens the import with it. */
   const importDropped = useCallback((file: File) => {
@@ -588,6 +603,7 @@ export function Workbench({
           graphAction(t, "open-proof", () => openProof(id)),
           graphAction(t, "proof-task", scope && target ? () => openProofTask(id) : undefined, unavailable),
           graphAction(t, "ask-agent", scope && target ? () => askAgent(scope, target) : undefined, unavailable),
+          graphAction(t, "add-idea", () => openIdeaForClaim(id)),
           link,
           move,
         ],
@@ -739,10 +755,16 @@ export function Workbench({
               premiseDialog={premiseDialog}
               projectAction={projectAction}
               importFile={importFile}
+              claims={mapClaims}
+              ideaAnchor={ideaAnchor}
+              editingIdea={editingIdea}
+              onApplyIdea={canvasIdeas.apply}
               onProjectAction={openProjectAction}
               onClose={() => {
                 setPremiseDialog(null);
                 setProjectAction(null);
+                setIdeaAnchor(null);
+                setEditingIdea(null);
                 setImportFile(null);
               }}
               onPremiseRecorded={openRecorded}
@@ -840,6 +862,14 @@ export function Workbench({
                   onAtlasBox={(box, persist) => layout.update({ atlas: box }, persist)}
                   layout={canvas.layout}
                   onLayout={applyCanvas}
+                  ideas={canvasIdeas.ideas}
+                  onMoveIdea={(id, x, y) => {
+                    void canvasIdeas.apply({ action: "move", id, x, y });
+                  }}
+                  onSelectIdea={(idea) => {
+                    setIdeaAnchor(idea.anchor_claim_id);
+                    setEditingIdea(idea);
+                  }}
                   layoutUnavailable={canvas.loading || Boolean(canvas.loadError)}
                   saving={canvas.saving}
                   empty={<MapDrop onFile={importDropped} onNewTheorem={() => openProjectAction("add-theorem")} />}

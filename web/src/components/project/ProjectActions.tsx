@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { CanvasIdea, CanvasIdeaOperation, ProjectClaim } from "../../api/projectCanvas";
 import { graphAction, graphDialogTitle, type ProjectAction, type ProjectDialog } from "../../workbench/actions";
 import type { PremiseReview } from "../../workbench/types";
 import { Menu } from "../FloatingControls";
 import { IconHint } from "../IconHint";
 import { WorkbenchIcon } from "../Icons";
 import { ClaimCodesPane } from "./ClaimCodesPane";
+import { IdeaPane } from "./IdeaPane";
 import { IntakePane } from "./IntakePane";
 import { LemmaPlanPane, type LemmaPlanScope } from "./LemmaPlanPane";
 import { PremisePane } from "./PremisePane";
@@ -29,6 +31,10 @@ export function ProjectActions({
   premiseDialog,
   projectAction,
   importFile,
+  claims = [],
+  ideaAnchor,
+  editingIdea,
+  onApplyIdea,
   onProjectAction,
   onClose,
   onPremiseRecorded,
@@ -46,6 +52,10 @@ export function ProjectActions({
   projectAction: ProjectDialog | null;
   /** A file dropped on the map or chosen from its empty state, read into the import. */
   importFile?: File | null;
+  claims?: readonly ProjectClaim[];
+  ideaAnchor?: string | null;
+  editingIdea?: CanvasIdea | null;
+  onApplyIdea?: (operation: CanvasIdeaOperation) => Promise<unknown>;
   onProjectAction: (id: ProjectAction) => void;
   onClose: () => void;
   onPremiseRecorded: () => Promise<void>;
@@ -54,7 +64,7 @@ export function ProjectActions({
   onOpenReference: (claimId: string, nodeId: string | null) => void;
 }) {
   const { t } = useTranslation();
-  const mode: Mode | null = premiseDialog ? "premises" : projectAction;
+  const mode: Mode | null = premiseDialog ? "premises" : editingIdea ? "add-idea" : projectAction;
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
 
@@ -68,6 +78,7 @@ export function ProjectActions({
       detail: t("projectEntry.dropHint"),
     },
     graphAction(t, "add-theorem", () => onProjectAction("add-theorem")),
+    graphAction(t, "add-idea", () => onProjectAction("add-idea")),
   ];
 
   return (
@@ -86,7 +97,7 @@ export function ProjectActions({
         {mode && (
           <>
             <header className="project-entry-head">
-              <h2 id={title}>{graphDialogTitle(t, mode)}</h2>
+              <h2 id={title}>{editingIdea ? t("projectCanvas.ideas.editTitle") : graphDialogTitle(t, mode)}</h2>
               <button className="button" type="button" onClick={() => dialog.current?.close()}>
                 {t("projectEntry.close")}
               </button>
@@ -111,6 +122,16 @@ export function ProjectActions({
                       onRecorded();
                     }
                   }}
+                />
+              )}
+              {mode === "add-idea" && onApplyIdea && (
+                <IdeaPane
+                  key={editingIdea?.id ?? ideaAnchor ?? "new-idea"}
+                  claims={claims}
+                  initialAnchor={ideaAnchor}
+                  editing={editingIdea}
+                  onApply={onApplyIdea}
+                  onDone={() => dialog.current?.close()}
                 />
               )}
               {mode === "proof-task" && claimId && <ProofTaskPane key={claimId} session={session} claimId={claimId} />}
