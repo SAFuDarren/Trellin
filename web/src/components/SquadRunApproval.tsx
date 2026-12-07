@@ -7,6 +7,7 @@ import {
   approveSquadRun,
   saveProjectSourceMode,
   sourceModeKey,
+  sourceWorkspaceKey,
   useProjectSourceMode,
   type SourceMode,
   type SourceModePreference,
@@ -250,6 +251,7 @@ export function SquadRunApproval({
       if (queries.getQueryData<SourceModePreference | null>(key)?.source_revision === saved.source_revision)
         queries.setQueryData(key, saved);
       else void queries.invalidateQueries({ queryKey: key });
+      void queries.invalidateQueries({ queryKey: sourceWorkspaceKey(session, workspace) });
     },
     onError: () => {
       void preference.refetch();

@@ -36,6 +36,7 @@ SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 TEAM_SQUADS_ROUTE = "/api/team-squads"
 TEAM_AGENTS_ROUTE = "/api/team-agents"
 MODEL_BUDGET_ROUTE = "/api/model-budget"
+SOURCE_WRITEBACK_CONSENT_ROUTE = "/api/source-writeback/consent"
 AGENT_WORK_ROUTE = "/api/agent-work"
 SQUAD_RUNS_ROUTE = "/api/squad-runs"
 PROJECT_CANVAS_ROUTE = "/api/project-canvas"

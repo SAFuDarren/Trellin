@@ -1826,9 +1826,47 @@
       "save_failed": "Could not save the Squad. Your draft is still here. Try again."
     }
   },
+  "sourceWorkspace": {
+    "label": "Working folder and mode",
+    "runtimeLocal": "This computer",
+    "chooseFolder": "Choose folder",
+    "switchFolder": "Switch linked folder",
+    "worktree": "Worktree",
+    "isolatedCopy": "Isolated copy",
+    "modeHint": {
+      "direct": "Working directly in folder",
+      "worktree": "Runs in an isolated Git worktree",
+      "copy": "Runs in an isolated copy"
+    },
+    "writebackToggle": "Allow writeback",
+    "modeSaveFailed": "Could not save the working mode. Try again.",
+    "consentSaveFailed": "Could not update writeback permission. Try again."
+  },
   "squadRun": {
     "openReviewedPatch": "Open reviewed patch task",
     "reviewedPatch": "Reviewed patch",
+    "writeback": {
+      "apply": "Apply to folder",
+      "applying": "Applying changes…",
+      "download": "Download patch",
+      "downloading": "Downloading patch…",
+      "applied": "Applied {{count}} file(s) to the original folder.",
+      "alreadyApplied": "Already applied ({{count}} file(s)) to the original folder.",
+      "consentRequired": "Direct writeback is off for this project. Allow writeback to apply directly, or download the patch instead.",
+      "allowAndApply": "Allow writeback and apply",
+      "applyFailed": "Could not apply the reviewed patch to the folder. Download the patch to apply it manually.",
+      "downloadFailed": "Could not download the reviewed patch. Try again.",
+      "conflicts": {
+        "file_changed": "The original file ({{path}}) changed after review started. Your file was kept intact — download the patch to merge manually.",
+        "file_missing": "The original file ({{path}}) is missing. Download the patch to review or apply manually.",
+        "file_unsupported": "The target file ({{path}}) could not be replaced safely. Your folder was kept intact — download the patch instead.",
+        "prefix_not_allowed": "The target file ({{path}}) is outside the allowed writeback scope. Download the patch or update allowed folders.",
+        "source_identity_changed": "The linked folder moved or changed identity. Rebind the folder or download the patch instead.",
+        "source_revision_changed": "The linked folder binding changed after this run started. Download the patch to review manually.",
+        "source_unavailable": "The linked folder is currently unavailable. Download the patch to apply it later.",
+        "default": "Could not apply directly because the folder changed. Your files were kept intact — download the patch instead."
+      }
+    },
     "exportInstruction": "In Trellin for macOS, choose File → Export Reviewed Patch… from this task.",
     "directHint": "The linked folder is read-only. After review, export the patch from its Work task.",
     "output": "Delivery",

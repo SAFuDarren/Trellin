@@ -1826,9 +1826,47 @@
       "save_failed": "无法保存小队，草稿仍保留在此，请重试。"
     }
   },
+  "sourceWorkspace": {
+    "label": "工作文件夹与模式",
+    "runtimeLocal": "本机",
+    "chooseFolder": "选择文件夹",
+    "switchFolder": "切换关联文件夹",
+    "worktree": "Git 工作树",
+    "isolatedCopy": "隔离副本",
+    "modeHint": {
+      "direct": "直接在文件夹中工作",
+      "worktree": "在隔离的 Git 工作树中运行",
+      "copy": "在隔离副本中运行"
+    },
+    "writebackToggle": "允许写回原文件夹",
+    "modeSaveFailed": "无法保存工作模式，请重试。",
+    "consentSaveFailed": "无法更新写回权限，请重试。"
+  },
   "squadRun": {
     "openReviewedPatch": "打开已审核补丁的任务",
     "reviewedPatch": "已审核补丁",
+    "writeback": {
+      "apply": "应用到原文件夹",
+      "applying": "正在应用更改…",
+      "download": "下载补丁",
+      "downloading": "正在下载补丁…",
+      "applied": "已将 {{count}} 个文件安全应用到原文件夹。",
+      "alreadyApplied": "已应用过该补丁（共 {{count}} 个文件）。",
+      "consentRequired": "此项目尚未开启直接写回权限。允许写回可直接应用到原文件夹，或改为下载补丁手动合并。",
+      "allowAndApply": "允许写回并应用",
+      "applyFailed": "未能直接应用补丁到原文件夹，请改为下载补丁手动应用。",
+      "downloadFailed": "下载补丁失败，请重试。",
+      "conflicts": {
+        "file_changed": "原文件（{{path}}）在审阅开始后已被修改。已保留你的文件未覆盖，请下载补丁手动合并。",
+        "file_missing": "原文件（{{path}}）不存在，请下载补丁检查后再应用。",
+        "file_unsupported": "目标文件（{{path}}）无法安全替换。已保留原文件夹不变，请改为下载补丁。",
+        "prefix_not_allowed": "目标文件（{{path}}）不在允许写回的目录范围内，请下载补丁或调整允许范围。",
+        "source_identity_changed": "关联文件夹位置或身份已变化，请重新绑定文件夹或下载补丁。",
+        "source_revision_changed": "关联文件夹绑定在本次运行开始后已更新，请下载补丁核对后再合并。",
+        "source_unavailable": "关联文件夹当前不可用，请稍后重试或下载补丁。",
+        "default": "由于原文件夹内容已变化，无法直接应用。已保留你的文件未覆盖，请改为下载补丁。"
+      }
+    },
     "exportInstruction": "在 macOS 版 Trellin 的此任务中，选择「文件 → 导出已审核补丁…」。",
     "directHint": "关联文件夹只读。补丁通过审阅后，可从对应的工作任务导出。",
     "output": "交付方式",

@@ -57,6 +57,7 @@ from .errors import (
     PROOF_DRAFT_DISCARD,
     PROOF_DRAFT_ROUTE,
     PROOF_NOTE_PINS,
+    SOURCE_WRITEBACK_CONSENT_ROUTE,
     SQUAD_RUNS_ROUTE,
     TEAM_AGENTS_ROUTE,
     TEAM_SQUADS_ROUTE,
@@ -142,6 +143,12 @@ def _get_system_or_team(handler, route):
     if path == SQUAD_RUNS_ROUTE + "/source-mode":
         _no_query(route)
         return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
+    if path == SQUAD_RUNS_ROUTE + "/source-workspace":
+        _no_query(route)
+        return handler.server.read(workbench_squad_runs.project_source_workspace, handler.server.source_observer)
+    if path == SOURCE_WRITEBACK_CONSENT_ROUTE:
+        _no_query(route)
+        return handler.server.read(workbench_squad_runs.read_writeback_consent, handler.server.workspace)
     if path == SQUAD_RUNS_ROUTE + "/source-snapshot":
         return handler.server.read(workbench_squad_runs.read_source_snapshot, *uuid_parameters(route.query, "run"))
     if path == SQUAD_RUNS_ROUTE + "/reviewed-patch":
@@ -419,6 +426,12 @@ def _post_team_or_system(handler):
     if path == SQUAD_RUNS_ROUTE + "/source-mode":
         return handler.server.write(workbench_squad_runs.project_source_mode, handler.server.source_observer,
                                     handler._body(1024))
+    if path == SOURCE_WRITEBACK_CONSENT_ROUTE:
+        return handler.server.write(
+            workbench_squad_runs.update_writeback_consent, handler.server.workspace, handler._body(4096),
+        )
+    if path == SQUAD_RUNS_ROUTE + "/apply-writeback":
+        return handler.server.apply_reviewed_patch(handler._body(1024))
     if path in (SQUAD_RUNS_ROUTE + "/retire-directory/preview", SQUAD_RUNS_ROUTE + "/retire-directory"):
         return handler.server.retire_run_directory(handler._body(1024), confirm=path.endswith("/retire-directory"))
     if path == SQUAD_RUNS_ROUTE + "/preview":

@@ -10,7 +10,7 @@ import stat
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage.managed_workspaces import LibraryError, library_lock, publish_metadata, read_metadata, uuid_text
 
-from . import desktop_source as source, source_worktree as worktree
+from . import desktop_source as source, source_worktree as worktree, source_writeback
 from .agent_work_git import read_code_inputs
 from .agent_work_runner import validate_source_patch_base
 
@@ -399,3 +399,121 @@ def retire(anchor, project, run, binding, directory, files, receipt, versions, r
             raise LibraryError("worktree-needs-recovery")
         publish_metadata(marker, {**delivery, "retirement": {"review": review, "state": "retired"}})
         return "retired_preserved"
+
+
+def apply_reviewed_to_source(binding, files, replacements, *, allowed_prefixes=()):
+    """Conditionally apply verified replacement text into the bound original folder.
+
+    Verifies the root directory identity, allowed prefix policy, symlink-free paths,
+    and exact pinned base hashes before mutating any file, then performs a POSIX
+    move-aside + re-hash + link-if-absent replacement so concurrent external edits
+    are never overwritten.
+    """
+    if not source._DESCRIPTOR_IO:
+        return {"status": "conflict", "conflicts": [{"reason": "source_unavailable"}], "applied_files": []}
+    originals, _ = validate_source_patch_base(files)
+    by_path = {row["path"]: row for row in files}
+    if (
+        not isinstance(replacements, dict)
+        or not replacements
+        or any(name not in originals or not isinstance(text, str) for name, text in replacements.items())
+    ):
+        raise LibraryError("storage-invalid")
+
+    ordered = sorted(replacements)
+    if allowed_prefixes:
+        disallowed = [
+            {"reason": "prefix_not_allowed", "path": name, "reference_id": by_path[name]["reference_id"]}
+            for name in ordered
+            if not source_writeback.path_allowed(name, allowed_prefixes)
+        ]
+        if disallowed:
+            return {"status": "conflict", "conflicts": disallowed, "applied_files": []}
+
+    try:
+        with source._source_directory(binding["source_root"]) as root:
+            status = source._descriptor_status(root, binding["source_identity"])
+            if status != "available":
+                reason = "source_identity_changed" if status == "identity_changed" else "source_unavailable"
+                return {"status": "conflict", "conflicts": [{"reason": reason}], "applied_files": []}
+
+            conflicts = []
+            for name in ordered:
+                row = by_path[name]
+                path = source.validate_reference_path(name)
+                try:
+                    with source._regular_file(root, path) as (file_fd, info):
+                        if info.st_size > source._MAX_FILE_BYTES or source._hash_file(file_fd, info.st_size) != row["sha256"]:
+                            conflicts.append(
+                                {"reason": "file_changed", "path": name, "reference_id": row["reference_id"]}
+                            )
+                except FileNotFoundError:
+                    conflicts.append({"reason": "file_missing", "path": name, "reference_id": row["reference_id"]})
+                except (source._ObservationError, OSError):
+                    conflicts.append({"reason": "file_unsupported", "path": name, "reference_id": row["reference_id"]})
+            if conflicts:
+                return {"status": "conflict", "conflicts": conflicts, "applied_files": []}
+
+            applied = []
+            for name in ordered:
+                if source._descriptor_status(root, binding["source_identity"]) != "available":
+                    return {
+                        "status": "conflict",
+                        "conflicts": [{"reason": "source_identity_changed"}],
+                        "applied_files": applied,
+                    }
+                row = by_path[name]
+                path = source.validate_reference_path(name)
+                new_bytes = replacements[name].encode("utf-8")
+                try:
+                    with source._directory(".", path.parts[:-1], parent=root) as parent:
+                        pre = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+                        if not stat.S_ISREG(pre.st_mode):
+                            return {
+                                "status": "conflict",
+                                "conflicts": [
+                                    {"reason": "file_unsupported", "path": name, "reference_id": row["reference_id"]}
+                                ],
+                                "applied_files": applied,
+                            }
+                        saved = ".trellin-previous-" + secrets.token_hex(16)
+                        with _staged_text(parent, new_bytes) as temp:
+                            os.rename(path.name, saved, src_dir_fd=parent, dst_dir_fd=parent)
+                            restored = False
+                            try:
+                                with source._regular_file(parent, Path(saved)) as (old, info):
+                                    if (
+                                        info.st_size > source._MAX_FILE_BYTES
+                                        or source._hash_file(old, info.st_size) != row["sha256"]
+                                        or source._version(os.fstat(old)) != source._version(info)
+                                    ):
+                                        raise LibraryError("storage-stale")
+                                    os.chmod(temp, stat.S_IMODE(info.st_mode) & 0o777, dir_fd=parent)
+                                os.link(temp, path.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+                                restored = True
+                            finally:
+                                if not restored:
+                                    try:
+                                        os.link(
+                                            saved, path.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False
+                                        )
+                                        restored = True
+                                    except OSError:
+                                        pass
+                                if restored:
+                                    os.unlink(saved, dir_fd=parent)
+                except (LibraryError, source._ObservationError, OSError):
+                    return {
+                        "status": "conflict",
+                        "conflicts": [{"reason": "file_changed", "path": name, "reference_id": row["reference_id"]}],
+                        "applied_files": applied,
+                    }
+                applied.append({
+                    "path": name,
+                    "reference_id": row["reference_id"],
+                    "base_sha256": row["sha256"],
+                    "new_sha256": sha256(new_bytes).hexdigest(),
+                })
+            return {"status": "applied", "conflicts": [], "applied_files": applied}
+    except OSError:
+        return {"status": "conflict", "conflicts": [{"reason": "source_unavailable"}], "applied_files": []}

@@ -281,6 +281,14 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/project-intake/grants": {"grants": []},
                 "/api/model-connections/native": {"providers": [{"provider": "codex-cli", "status": "signed_in"}]},
                 "/api/team-agents": {"agents": []},
+                "/api/squad-runs/source-workspace": {
+                    "bound": False, "folder_name": None, "is_git": False, "isolated_kind": None,
+                    "source_revision": None, "source_mode": None, "status": "unbound",
+                },
+                "/api/source-writeback/consent": {
+                    "format_version": 1, "consented": False, "enabled": False,
+                    "allowed_prefixes": [], "updated_at": None,
+                },
                 "/api/conversations": {"threads": []}, "/api/agent-work": {"available": True, "tasks": []},
                 "/api/team": TEAM, "/api/progress": PROGRESS, "/api/automation": AUTOMATION, "/api/threads": THREADS, "/api/doctor": DOCTOR,
                 "/api/lean-setup": {

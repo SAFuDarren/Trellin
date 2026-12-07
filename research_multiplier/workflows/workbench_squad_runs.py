@@ -15,10 +15,10 @@ from research_multiplier.policy import project_budget
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage.postgres import DatabaseOperationError
 
-from . import workbench_agent_work as work
+from . import source_writeback, workbench_agent_work as work
 from . import workbench_premises as premises, workbench_research_issues as issues
 from .agent_work_handoffs import publish_delivery
-from .agent_work_runner import build_delivery, build_source_patch, validate_source_patch_base
+from .agent_work_runner import build_delivery, build_source_patch, replay_source_patch, validate_source_patch_base
 from .desktop_source import MAX_FILE_CHECKS
 from .intake import MAX_MODEL_NOTES_BYTES
 from .source_run_directory import delivery_file_versions
@@ -396,6 +396,55 @@ def project_source_mode(store, observer, *update):
         raise work.AgentWorkError("invalid" if getattr(error, "code", None) == "storage-invalid" else "stale") from None
 
 
+_UNBOUND_SOURCE_WORKSPACE = {
+    "bound": False,
+    "folder_name": None,
+    "is_git": False,
+    "isolated_kind": None,
+    "source_revision": None,
+    "source_mode": None,
+    "status": "unbound",
+}
+
+
+def project_source_workspace(store, observer):
+    if not store.local_user():
+        raise work.AgentWorkError("identity")
+    if observer is None or observer.project_id != str(store.workspace_id):
+        return dict(_UNBOUND_SOURCE_WORKSPACE)
+    try:
+        return observer.source_workspace()
+    except (OSError, ValueError) as error:
+        if getattr(error, "code", None) == "storage-project":
+            return dict(_UNBOUND_SOURCE_WORKSPACE)
+        raise work.AgentWorkError("invalid" if getattr(error, "code", None) == "storage-invalid" else "stale") from None
+
+
+def read_writeback_consent(store, workspace):
+    if not store.local_user():
+        raise work.AgentWorkError("identity")
+    try:
+        return source_writeback.WritebackConsentStore(workspace).read()
+    except source_writeback.WritebackError as error:
+        raise work.AgentWorkError("invalid" if error.code == "writeback.invalid" else "stale") from None
+
+
+def update_writeback_consent(store, workspace, document):
+    if not store.local_user():
+        raise work.AgentWorkError("identity")
+    allowed_keys = {"consented", "enabled", "allowed_prefixes"}
+    if not isinstance(document, dict) or not document or document.keys() - allowed_keys:
+        raise work.AgentWorkError("invalid")
+    try:
+        return source_writeback.WritebackConsentStore(workspace).update(
+            consented=document.get("consented"),
+            enabled=document.get("enabled"),
+            allowed_prefixes=document.get("allowed_prefixes"),
+        )
+    except source_writeback.WritebackError as error:
+        raise work.AgentWorkError("invalid" if error.code == "writeback.invalid" else "stale") from None
+
+
 class SquadRuns:
     def __init__(self, squads, agents, verified_inputs, capture_inputs=None, check_source=None,
                  describe_directory=None, use_directory=None):
@@ -611,6 +660,106 @@ class SquadRuns:
             expiry = int(time()) + work._TOKEN_SECONDS
             response["token"] = f"{expiry}.{self.agents._signature(expiry, store, scope)}"
         return response
+
+    def apply_reviewed_patch(self, store, observer, workspace, document):
+        """Conditionally apply an accepted Squad patch back to the bound source folder."""
+        if not isinstance(document, dict) or document.keys() != {"run_id"}:
+            raise work.AgentWorkError("invalid")
+        identifier = UUID(work._uuid(document["run_id"]))
+        run, snapshot, result = _reviewed_patch(store, identifier)
+        user = store.local_user()
+        if (
+            run.get("archived_workspace_id")
+            or run["workspace_id"] != str(store.workspace_id)
+            or not user
+            or run["user_id"] != str(user["id"])
+        ):
+            raise work.AgentWorkError("missing")
+        if observer is None or observer.project_id != run["workspace_id"]:
+            return {
+                "run_id": run["id"],
+                "status": "conflict",
+                "receipt": None,
+                "conflicts": [{"reason": "source_unavailable"}],
+                "fallback": "patch_export",
+            }
+        # Replay the existing approval to verify the current human write grant.
+        current = work._query(
+            store, "human", "SELECT rm.approve_squad_run(%s,%s,%s) AS result",
+            identifier, store.json(run["plan"]), store.json(run["scopes"]),
+        )
+        if current != run:
+            raise work.AgentWorkError("stale")
+
+        request_id = f"apply:{run['id']}:{result['delivery_receipt_sha256']}"
+        try:
+            receipts = source_writeback.WritebackReceiptStore(workspace)
+            existing = receipts.get(request_id)
+            if existing is not None:
+                return {
+                    "run_id": run["id"],
+                    "status": "already_applied",
+                    "receipt": existing,
+                    "conflicts": [],
+                    "fallback": None,
+                }
+            consent = source_writeback.WritebackConsentStore(workspace).read()
+        except source_writeback.WritebackError as error:
+            raise work.AgentWorkError("invalid" if error.code == "writeback.invalid" else "stale") from None
+
+        if not consent["consented"] or not consent["enabled"]:
+            return {
+                "run_id": run["id"],
+                "status": "consent_required",
+                "receipt": None,
+                "conflicts": [{"reason": "consent_required"}],
+                "fallback": "patch_export",
+            }
+
+        try:
+            replacements = replay_source_patch(
+                snapshot["source_files"], result["patch"]["base_files"], result["patch"]["body"],
+            )
+        except ValueError:
+            raise work.AgentWorkError("deliveryUnavailable") from None
+
+        try:
+            outcome = observer.apply_reviewed_patch(
+                snapshot["source_revision"],
+                snapshot["source_files"],
+                replacements,
+                allowed_prefixes=consent["allowed_prefixes"],
+            )
+        except (OSError, ValueError):
+            outcome = {"status": "conflict", "conflicts": [{"reason": "source_unavailable"}], "applied_files": []}
+
+        if outcome["status"] != "applied":
+            return {
+                "run_id": run["id"],
+                "status": "conflict",
+                "receipt": None,
+                "conflicts": outcome["conflicts"],
+                "fallback": "patch_export",
+            }
+
+        try:
+            recorded = receipts.record({
+                "request_id": request_id,
+                "run_id": run["id"],
+                "delivery_receipt_sha256": result["delivery_receipt_sha256"],
+                "review_receipt_sha256": result["review_receipt_sha256"],
+                "applied_files": outcome["applied_files"],
+            })
+        except source_writeback.WritebackError:
+            raise work.AgentWorkError("stale") from None
+
+        return {
+            "run_id": run["id"],
+            "status": "applied",
+            "receipt": recorded,
+            "conflicts": [],
+            "fallback": None,
+        }
 
     def _current(self, store, run):
         plan = run["plan"]
