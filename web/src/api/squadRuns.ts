@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError, api, apiBlob } from "./client";
 import { workspaceId as isUuid } from "./workspaceEvents";
 import { useFallbackInterval } from "./liveUpdates";
-import type { Squad, SquadRole, SquadTemplate } from "./teamSquads";
+import type { AdvancementPolicy, PromotionPolicy, Squad, SquadRole, SquadTemplate } from "./teamSquads";
 import type { InputPin, ResearchDirection, ResearchOffer, ResearchOfferDetail } from "./claims.generated";
 
 export type { InputPin, ResearchDirection, ResearchOffer } from "./claims.generated";
@@ -19,11 +19,25 @@ export type SourceDirectory = {
 };
 type GoalStatement = { wording: string; lean: string };
 export type PremiseGoal = GoalStatement & { claim_id: string; frame_sha256: string };
+type PlanWorkflow = {
+  proposer?: {
+    agent_id: string;
+    name: string;
+    revision: number;
+    connection_id: string;
+    connection_fingerprint: string;
+  };
+  methodology_preset?: { id: string; name: string; builtin: boolean; revision: number };
+  role_guidance_sha256?: string;
+  advancement_policy?: AdvancementPolicy;
+  promotion_policy?: PromotionPolicy;
+};
 type Plan = {
   output?: "patch" | "scope_premise_v1";
   goal_statement?: GoalStatement;
   scope_target?: { claim_id: string; frame_sha256: string; goal_id: string; contract_sha256: string };
   source_directory?: SourceDirectory;
+  workflow?: PlanWorkflow;
   id: string;
   workspace_id: string;
   squad: Squad;

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWorkTask } from "../api/agentWork";
 import { ApiError } from "../api/client";
-import { href } from "../shell/route";
+import { href, newResearchIssueHref } from "../shell/route";
 import {
   applyReviewedPatch,
   confirmRetirement,
@@ -360,6 +360,25 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
           <h3>{t("squadRun.finalReport")}</h3>
           <p>{run.report.outcome === "passed" ? t("squadRun.passed") : t("squadRun.stopped")}</p>
           <p>{t("squadRun.receiptCount", { count: run.report.receipts.length })}</p>
+          {run.report.outcome === "passed" && !run.progress.archived && !run.archived_workspace_id && (
+            <div className="squad-stack" aria-label={t("squadRun.promotion.title")}>
+              {run.plan.workflow?.promotion_policy && (
+                <p className="inline-note">
+                  {t("squadRun.promotion.policySummary", {
+                    policy: t(`teamSquads.promotionPolicies.${run.plan.workflow.promotion_policy}`),
+                  })}
+                </p>
+              )}
+              <div className="project-entry-buttons">
+                <a className="button" href={href("agent-work", "results")}>
+                  {t("squadRun.promotion.openResults")}
+                </a>
+                <a className="button" href={newResearchIssueHref(run.plan.scope_target?.claim_id)}>
+                  {t("squadRun.promotion.followUp")}
+                </a>
+              </div>
+            </div>
+          )}
           {premise &&
             (openReview === run.id ? (
               <ScopePremiseReview

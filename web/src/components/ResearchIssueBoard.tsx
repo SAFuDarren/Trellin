@@ -17,8 +17,9 @@ const tones: Record<Status, "ok" | "bad" | "warn" | "live" | "none"> = {
   done: "ok",
   unavailable: "none",
 };
-type Filters = { view: "all" | "active" | "review"; owner: string; claim: string };
+type Filters = { view: "all" | "decision" | "active" | "review"; owner: string; claim: string };
 const defaults: Filters = { view: "all", owner: "", claim: "" };
+const needsHumanDecision = (status: Status) => status === "backlog" || status === "blocked" || status === "done";
 export type ResearchBoardMemory = {
   workspace: string;
   filters: Filters;
@@ -95,12 +96,15 @@ export function ResearchIssueBoard({
   });
   const owners = new Map(cards.flatMap(({ owner }) => (owner ? [[owner.agent_id, owner.agent_name] as const] : [])));
   const linkedClaims = new Map(cards.flatMap(({ claim, claimTitle }) => (claim ? [[claim, claimTitle] as const] : [])));
+  const decisionCount = cards.filter(({ status }) => needsHumanDecision(status)).length;
   const visible = cards.filter(
     ({ status, owner, claim }) =>
       (filters.view === "all" ||
-        (filters.view === "active"
-          ? status === "active" || status === "todo" || status === "review"
-          : status === "review")) &&
+        (filters.view === "decision"
+          ? needsHumanDecision(status)
+          : filters.view === "active"
+            ? status === "active" || status === "todo" || status === "review"
+            : status === "review")) &&
       (!filters.owner || owner?.agent_id === filters.owner) &&
       (!filters.claim || (filters.claim === "project" ? !claim : filters.claim === claim)),
   );
@@ -138,7 +142,7 @@ export function ResearchIssueBoard({
   return (
     <>
       <div className="research-issue-filters" aria-label={t("researchIssueBoard.filters")}>
-        {(["all", "active", "review"] as const).map((view) => (
+        {(["all", "decision", "active", "review"] as const).map((view) => (
           <button
             type="button"
             className="button"
@@ -146,13 +150,17 @@ export function ResearchIssueBoard({
             aria-pressed={filters.view === view}
             onClick={() => change({ view })}
           >
-            {t(
-              view === "all"
-                ? "researchIssueBoard.all"
-                : view === "active"
-                  ? "researchIssueBoard.status.active"
-                  : "researchIssueBoard.waiting",
-            )}
+            {view === "decision"
+              ? decisionCount > 0
+                ? t("researchIssueBoard.needsDecisionCount", { count: decisionCount })
+                : t("researchIssueBoard.needsDecision")
+              : t(
+                  view === "all"
+                    ? "researchIssueBoard.all"
+                    : view === "active"
+                      ? "researchIssueBoard.status.active"
+                      : "researchIssueBoard.waiting",
+                )}
           </button>
         ))}
         <Picker
@@ -213,7 +221,7 @@ export function ResearchIssueBoard({
                   count={rows.length}
                   tone={tones[status]}
                 >
-                  {rows.map(({ offer, claimTitle, run, owner }) => (
+                  {rows.map(({ offer, claimTitle, run, owner, status: cardStatus }) => (
                     <a
                       key={offer.id}
                       data-research-issue={offer.id}
@@ -249,6 +257,9 @@ export function ResearchIssueBoard({
                       )}
                       {run?.steps.some((step) => Boolean(step.result_sha256)) && (
                         <span className="meta">{t("researchIssueBoard.deliveryRecorded")}</span>
+                      )}
+                      {needsHumanDecision(cardStatus) && (
+                        <span className="meta">{t(`researchIssueBoard.actionCue.${cardStatus}`)}</span>
                       )}
                     </a>
                   ))}

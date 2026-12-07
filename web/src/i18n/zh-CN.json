@@ -699,6 +699,8 @@
   "researchIssueBoard": {
     "filters": "筛选科研议题",
     "all": "全部工作",
+    "needsDecision": "待我决策",
+    "needsDecisionCount": "待我决策 · {{count}}",
     "waiting": "待审核",
     "claim": "命题",
     "linkedClaim": "已关联命题",
@@ -715,6 +717,11 @@
     "statusUnavailable": "暂时无法读取运行状态。",
     "deliveryRecorded": "已记录交付",
     "noMatches": "没有符合筛选条件的议题。",
+    "actionCue": {
+      "backlog": "可分配小队启动",
+      "blocked": "需要你决策以解除阻塞",
+      "done": "已通过审阅 · 可推进入库"
+    },
     "status": {
       "backlog": "待规划",
       "todo": "待执行",
@@ -740,7 +747,16 @@
     "save": "保存科研议题",
     "capabilities": "所需 Agent 能力",
     "scopeChanged": "研究问题或关联命题已变化。请核对议题并重新预览。",
-    "claimsUnavailable": "无法加载项目命题。可以重试，也可以保存项目级议题。"
+    "claimsUnavailable": "无法加载项目命题。可以重试，也可以保存项目级议题。",
+    "proposer": {
+      "title": "由提案者 Agent 起草议题",
+      "squad": "小队",
+      "prompt": "要提案的想法或方向",
+      "placeholder": "简述希望提案者拆解成科研议题的方向…",
+      "draft": "生成提案草稿",
+      "drafting": "正在起草提案…",
+      "drafted": "已由 {{agent}} 起草。{{rationale}} 保存前可审核并修改下方内容。"
+    }
   },
   "proofOffer": {
     "open": "发布研究方向",
@@ -1815,8 +1831,74 @@
     "editNamed": "编辑小队 {{name}}",
     "name": "小队名称",
     "roles": {
+      "proposer": "提案者",
+      "proposerOptional": "提案者（可选）",
       "executor": "执行者",
       "reviewer": "审阅者"
+    },
+    "workflowConfig": "协作流程与预设思维",
+    "noProposer": "不设置（手动编写议题）",
+    "methodologyPreset": "预设思维与处理方式",
+    "noPreset": "不使用（沿用各 Agent 自身指令）",
+    "advancementPolicy": "推进节奏",
+    "advancementPolicies": {
+      "default": "默认（运行前由人确认）",
+      "human_gate": "每轮运行前由人审核把关",
+      "ready_to_approve": "提案完成后直接就绪待批准"
+    },
+    "promotionPolicy": "审阅通过后的入库规则",
+    "promotionPolicies": {
+      "default": "默认（在最终报告中决定）",
+      "report_only": "仅记录最终报告",
+      "promote_to_library": "提示推进入库与项目图",
+      "apply_to_folder": "提示写回关联文件夹"
+    },
+    "guidance": {
+      "proposer": "提案者常驻规则",
+      "proposerPlaceholder": "提案者如何界定研究问题、假设与验收标准…",
+      "executor": "执行者常驻规则",
+      "executorPlaceholder": "执行者需遵守的证明规范、记号习惯或处理方式…",
+      "reviewer": "审阅者常驻规则",
+      "reviewerPlaceholder": "审阅者通过前必须核查的条件与边界情形…"
+    },
+    "builtinPresets": {
+      "rigorous-proof": {
+        "name": "严谨证明推演",
+        "summary": "显式列出假设、定义域与量词，区分已证步骤与未决缺口，并核查边界情形。"
+      },
+      "counterexample-first": {
+        "name": "反例优先证伪",
+        "summary": "在投入完整证明前，先用小规模、退化与对抗情形检验猜想是否成立。"
+      },
+      "literature-synthesis": {
+        "name": "文献综合与拓展发掘",
+        "summary": "在同口径假设与指标下对比已有成果，明确标注拓展、推论与可追溯证据。"
+      },
+      "general-explicit-cost": {
+        "name": "一般任务显式代价项分析",
+        "summary": "复用既有记号，将不满足理想条件的情况记为显式可计算代价项而非直接排除任务。"
+      }
+    },
+    "presets": {
+      "title": "预设思维与处理方式",
+      "description": "可复用的科研思维框架与角色规则，可绑定到任意小队自动生效。",
+      "add": "新建预设",
+      "edit": "编辑预设",
+      "editNamed": "编辑预设 {{name}}",
+      "delete": "删除",
+      "deleteNamed": "删除预设 {{name}}",
+      "customize": "复制并自定义",
+      "copySuffix": "自定义",
+      "builtin": "内置预设",
+      "custom": "项目预设",
+      "name": "预设名称",
+      "summary": "简介",
+      "proposerRules": "提案者规则",
+      "executorRules": "执行者规则",
+      "reviewerRules": "审阅者规则",
+      "save": "保存预设",
+      "saved": "已保存预设「{{name}}」。",
+      "deleted": "已删除预设「{{name}}」。"
     },
     "chooseAgent": "选择执行者资料",
     "unavailableAgent": "{{name}}（连接不可用）",
@@ -1850,6 +1932,12 @@
       "reviewer_missing": "当前项目已无法使用这位审阅者，请另选一位。",
       "executor_connection_unavailable": "执行者的模型连接不可用。请选择其他人员，或在「团队 → 模型」中恢复连接。",
       "reviewer_connection_unavailable": "审阅者的模型连接不可用。请选择其他人员，或在「团队 → 模型」中恢复连接。",
+      "proposer_missing": "当前项目已无法使用这位提案者，请另选一位或清空提案者。",
+      "proposer_connection_unavailable": "提案者的模型连接不可用。请选择其他人员，或在「团队 → 模型」中恢复连接。",
+      "preset_missing": "所选预设思维已不可用，请重新选择。",
+      "preset_invalid": "请输入有效的预设名称（1–80 字）与规则内容。",
+      "preset_rules_required": "请至少填写一个角色（提案者、执行者或审阅者）的规则。",
+      "proposal_failed": "提案者 Agent 未能生成有效提案草稿，请检查其模型连接后重试。",
       "conflict": "此小队在打开后已被修改。请载入最新保存的版本，再继续编辑。",
       "not_authorized": "此会话无法访问小队设置。请从 Trellin 启动器重新打开项目。",
       "not_found": "当前项目已无法使用此小队。",
@@ -1879,6 +1967,12 @@
   "squadRun": {
     "openReviewedPatch": "打开已审核补丁的任务",
     "reviewedPatch": "已审核补丁",
+    "promotion": {
+      "title": "推进入库与下一步",
+      "policySummary": "已配置的入库规则：{{policy}}。",
+      "openResults": "审阅并推进入库 / 项目图",
+      "followUp": "创建后续科研议题"
+    },
     "writeback": {
       "apply": "应用到原文件夹",
       "applying": "正在应用更改…",

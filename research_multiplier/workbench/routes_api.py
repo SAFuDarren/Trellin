@@ -456,6 +456,15 @@ def _post_team_or_system(handler):
     if path == TEAM_SQUADS_ROUTE + "/save":
         document = handler._body(workbench_squads.MAX_REQUEST_BYTES)
         return {"squad": handler.server.team_squads.save(document, handler.server.team_agents)}
+    if path == TEAM_SQUADS_ROUTE + "/presets/save":
+        document = handler._body(workbench_squads.MAX_REQUEST_BYTES)
+        return {"preset": handler.server.team_squads.save_preset(document)}
+    if path == TEAM_SQUADS_ROUTE + "/presets/delete":
+        document = handler._body(1024)
+        return handler.server.team_squads.delete_preset(document)
+    if path == TEAM_SQUADS_ROUTE + "/propose":
+        document = handler._body(4096)
+        return handler.server.read(handler.server.squad_runs.propose_issue, document)
     if path == _TEAM_AGENTS_SAVE:
         document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
         return {"agent": handler.server.team_agents.save(document, handler.server.connections)}

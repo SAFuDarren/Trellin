@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type Claim } from "../api/client";
 import { readResearchOffer, researchIssuesPath, type InputPin, type ResearchDirection } from "../api/squadRuns";
+import { proposeResearchIssue, type ResearchIssueProposal, type Squad } from "../api/teamSquads";
 import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Picker } from "./FloatingControls";
 import { TechnicalDetails } from "./TechnicalDetails";
@@ -19,6 +20,7 @@ type OfferSource =
       kind: "inline";
       claims: readonly Claim[];
       initialClaim?: string;
+      proposerSquads?: readonly Squad[];
       onCancel: () => void;
       onRecorded: (id: string) => void;
     };
@@ -262,11 +264,20 @@ export function ResearchIssueOfferForm({
   const [open, setOpen] = useState(inline);
   const [claimId, setClaimId] = useState(inline ? (source.initialClaim ?? "") : "");
   const titleField = useRef<HTMLInputElement>(null);
+  const questionField = useRef<HTMLTextAreaElement>(null);
+  const deliverableField = useRef<HTMLTextAreaElement>(null);
+  const acceptanceField = useRef<HTMLTextAreaElement>(null);
   const previewRegion = useRef<HTMLElement>(null);
   const [preview, setPreview] = useState<Preview>();
   const [receipt, setReceipt] = useState<string>();
   const [failure, setFailure] = useState<ReturnType<typeof errorLabel>>();
   const [busy, setBusy] = useState(false);
+  const proposerSquads = source.kind === "inline" ? (source.proposerSquads ?? []) : [];
+  const [proposerSquadId, setProposerSquadId] = useState("");
+  const [proposerPrompt, setProposerPrompt] = useState("");
+  const [proposing, setProposing] = useState(false);
+  const [proposalNote, setProposalNote] = useState<ResearchIssueProposal>();
+  const [proposalError, setProposalError] = useState<string>();
   const [filesOpen, setFilesOpen] = useState(false);
   const [requireFileSelection, setRequireFileSelection] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
@@ -481,12 +492,96 @@ export function ResearchIssueOfferForm({
       <span className="inline-note">{t("proofOffer.capabilityHint")}</span>
     </>
   );
+  const activeProposerSquad = proposerSquadId || proposerSquads[0]?.id || "";
+
+  async function draftWithProposer() {
+    if (!activeProposerSquad || !proposerPrompt.trim() || proposing || busy || preview) return;
+    setProposing(true);
+    setProposalError(undefined);
+    try {
+      const proposal = await proposeResearchIssue(session, {
+        squad_id: activeProposerSquad,
+        prompt: proposerPrompt.trim(),
+        ...(claimId ? { claim_id: claimId } : {}),
+      });
+      if (titleField.current) titleField.current.value = proposal.title;
+      if (questionField.current) questionField.current.value = proposal.question;
+      if (deliverableField.current) deliverableField.current.value = proposal.deliverable;
+      if (acceptanceField.current) acceptanceField.current.value = proposal.acceptance_criteria;
+      setProposalNote(proposal);
+      titleField.current?.focus();
+    } catch (error) {
+      const code = error instanceof ApiError ? (error.code ?? error.message) : "";
+      setProposalError(code.startsWith("team_squads.") ? code.slice(12) : "proposal_failed");
+    } finally {
+      setProposing(false);
+    }
+  }
+
   return (
     <form
       className="decision"
       aria-label={t(inline ? "researchIssueCreate.new" : "proofOffer.open")}
       onSubmit={(event) => void prepare(event)}
     >
+      {inline && proposerSquads.length > 0 && !preview && (
+        <section className="stack" aria-label={t("researchIssueCreate.proposer.title")}>
+          <details open>
+            <summary>{t("researchIssueCreate.proposer.title")}</summary>
+            <div className="stack">
+              <label>
+                {t("researchIssueCreate.proposer.squad")}
+                <select
+                  value={activeProposerSquad}
+                  onChange={(event) => setProposerSquadId(event.target.value)}
+                  disabled={proposing || busy}
+                >
+                  {proposerSquads.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("researchIssueCreate.proposer.prompt")}
+                <textarea
+                  rows={2}
+                  value={proposerPrompt}
+                  onChange={(event) => setProposerPrompt(event.target.value)}
+                  placeholder={t("researchIssueCreate.proposer.placeholder")}
+                  disabled={proposing || busy}
+                />
+              </label>
+              <div className="project-entry-buttons">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={proposing || busy || !proposerPrompt.trim()}
+                  onClick={() => void draftWithProposer()}
+                >
+                  {t(proposing ? "researchIssueCreate.proposer.drafting" : "researchIssueCreate.proposer.draft")}
+                </button>
+              </div>
+              {proposalError && (
+                <p role="alert">
+                  {t(`teamSquads.errors.${proposalError}`, {
+                    defaultValue: t("teamSquads.errors.proposal_failed"),
+                  })}
+                </p>
+              )}
+              {proposalNote && (
+                <p role="status" className="inline-note">
+                  {t("researchIssueCreate.proposer.drafted", {
+                    agent: proposalNote.proposer_name,
+                    rationale: proposalNote.rationale,
+                  })}
+                </p>
+              )}
+            </div>
+          </details>
+        </section>
+      )}
       <fieldset disabled={busy || Boolean(preview)} className="stack">
         <legend>{t("proofOffer.direction")}</legend>
         <label>
@@ -497,7 +592,7 @@ export function ResearchIssueOfferForm({
           <>
             <label>
               {t("researchIssueCreate.question")}
-              <textarea name="question" required maxLength={6000} rows={3} />
+              <textarea name="question" required maxLength={6000} rows={3} ref={questionField} />
             </label>
             {(source.claims.length > 0 || claimId) && (
               <Picker
@@ -525,6 +620,7 @@ export function ResearchIssueOfferForm({
             required
             maxLength={2000}
             rows={2}
+            ref={deliverableField}
             defaultValue={inline ? t("researchIssueCreate.deliveryDefault") : undefined}
           />
         </label>
@@ -535,6 +631,7 @@ export function ResearchIssueOfferForm({
             required
             maxLength={4000}
             rows={2}
+            ref={acceptanceField}
             defaultValue={inline ? t("researchIssueCreate.criteriaDefault") : undefined}
           />
         </label>

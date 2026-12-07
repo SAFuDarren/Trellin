@@ -17,6 +17,7 @@ import {
   type SquadRun,
 } from "../api/squadRuns";
 import { workspaceId } from "../api/workspaceEvents";
+import { useTeamSquads } from "../api/teamSquads";
 import { OfferRecovery, ResearchIssueOfferForm } from "../components/ProofNoteOffer";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { InputPins, OfferDirection, SquadRunApproval, squadRunError } from "../components/SquadRunApproval";
@@ -211,6 +212,8 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const claims = useProjectCanvasClaims(session, true);
+  const squads = useTeamSquads(session);
+  const proposerSquads = (squads.data?.squads ?? []).filter((item) => Boolean(item.proposer_id));
   const selectable = (claims.data?.claims ?? []).filter(
     ({ status }) => status !== "archived" && status !== "superseded",
   );
@@ -242,6 +245,7 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
               kind: "inline",
               claims: selectable,
               initialClaim: claim,
+              proposerSquads,
               onCancel: () => {
                 window.location.hash = BASE;
               },

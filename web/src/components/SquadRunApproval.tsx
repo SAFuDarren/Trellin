@@ -133,6 +133,40 @@ function PreviewScope({ preview }: { preview: SquadRunPreview }) {
           <DirectoryFact directory={preview.plan.source_directory} />
         </dl>
       )}
+      {preview.plan.workflow && (
+        <dl className="squad-facts">
+          {preview.plan.workflow.proposer && (
+            <>
+              <dt>{t("teamSquads.roles.proposer")}</dt>
+              <dd>{preview.plan.workflow.proposer.name}</dd>
+            </>
+          )}
+          {preview.plan.workflow.methodology_preset && (
+            <>
+              <dt>{t("teamSquads.methodologyPreset")}</dt>
+              <dd>
+                {preview.plan.workflow.methodology_preset.builtin
+                  ? t(`teamSquads.builtinPresets.${preview.plan.workflow.methodology_preset.id}.name`, {
+                      defaultValue: preview.plan.workflow.methodology_preset.name,
+                    })
+                  : preview.plan.workflow.methodology_preset.name}
+              </dd>
+            </>
+          )}
+          {preview.plan.workflow.advancement_policy && (
+            <>
+              <dt>{t("teamSquads.advancementPolicy")}</dt>
+              <dd>{t(`teamSquads.advancementPolicies.${preview.plan.workflow.advancement_policy}`)}</dd>
+            </>
+          )}
+          {preview.plan.workflow.promotion_policy && (
+            <>
+              <dt>{t("teamSquads.promotionPolicy")}</dt>
+              <dd>{t(`teamSquads.promotionPolicies.${preview.plan.workflow.promotion_policy}`)}</dd>
+            </>
+          )}
+        </dl>
+      )}
       <div className="squad-roles">
         {SQUAD_ROLES.map((role) => {
           const scope = preview.scopes[role];

@@ -699,6 +699,8 @@
   "researchIssueBoard": {
     "filters": "Filter research issues",
     "all": "All work",
+    "needsDecision": "Needs decision",
+    "needsDecisionCount": "Needs decision · {{count}}",
     "waiting": "Waiting for review",
     "claim": "Claim",
     "linkedClaim": "Linked claim",
@@ -715,6 +717,11 @@
     "statusUnavailable": "Run status is temporarily unavailable.",
     "deliveryRecorded": "Delivery recorded",
     "noMatches": "No issues match these filters.",
+    "actionCue": {
+      "backlog": "Ready to assign a Squad",
+      "blocked": "Needs your decision to unblock",
+      "done": "Accepted · ready to promote"
+    },
     "status": {
       "backlog": "Backlog",
       "todo": "Todo",
@@ -740,7 +747,16 @@
     "save": "Save research issue",
     "capabilities": "Required Agent capabilities",
     "scopeChanged": "The research question or linked claim changed. Check the direction and preview it again.",
-    "claimsUnavailable": "Could not load project claims. You can retry or save a project issue."
+    "claimsUnavailable": "Could not load project claims. You can retry or save a project issue.",
+    "proposer": {
+      "title": "Draft with Proposer Agent",
+      "squad": "Squad",
+      "prompt": "Idea or direction to propose",
+      "placeholder": "Describe what you want the Proposer to scope into a Research Issue…",
+      "draft": "Draft issue",
+      "drafting": "Drafting proposal…",
+      "drafted": "Drafted by {{agent}}. {{rationale}} Review and edit the fields below before saving."
+    }
   },
   "proofOffer": {
     "open": "Offer a research direction",
@@ -1815,8 +1831,74 @@
     "editNamed": "Edit Squad {{name}}",
     "name": "Squad name",
     "roles": {
+      "proposer": "Proposer",
+      "proposerOptional": "Proposer (optional)",
       "executor": "Executor",
       "reviewer": "Reviewer"
+    },
+    "workflowConfig": "Collaboration workflow & thinking preset",
+    "noProposer": "None (draft issues manually)",
+    "methodologyPreset": "Thinking & methodology preset",
+    "noPreset": "None (use each Agent's own instructions)",
+    "advancementPolicy": "Stage advancement",
+    "advancementPolicies": {
+      "default": "Default (human confirmation before run)",
+      "human_gate": "Human confirmation before each run",
+      "ready_to_approve": "Ready to approve right after proposal"
+    },
+    "promotionPolicy": "Promotion after review",
+    "promotionPolicies": {
+      "default": "Default (decide in final report)",
+      "report_only": "Record final report only",
+      "promote_to_library": "Promote to library & project map",
+      "apply_to_folder": "Offer writeback to linked folder"
+    },
+    "guidance": {
+      "proposer": "Proposer standing rules",
+      "proposerPlaceholder": "How the Proposer should scope questions and acceptance criteria…",
+      "executor": "Executor standing rules",
+      "executorPlaceholder": "Standing proof, notation, or methodology rules for the Executor…",
+      "reviewer": "Reviewer standing rules",
+      "reviewerPlaceholder": "What the Reviewer must verify before accepting a delivery…"
+    },
+    "builtinPresets": {
+      "rigorous-proof": {
+        "name": "Rigorous proof & derivation",
+        "summary": "State hypotheses, domain, and quantifiers explicitly; separate proved steps from gaps and check boundary cases."
+      },
+      "counterexample-first": {
+        "name": "Counterexample-first verification",
+        "summary": "Stress-test conjectures on small or adversarial cases before investing in a full proof."
+      },
+      "literature-synthesis": {
+        "name": "Literature & extension synthesis",
+        "summary": "Compare candidate extensions, corollaries, and prior results on equal footing with traceable evidence."
+      },
+      "general-explicit-cost": {
+        "name": "General task with explicit cost terms",
+        "summary": "Keep existing notation and record non-ideal assumptions as explicit computable cost terms rather than dropping cases."
+      }
+    },
+    "presets": {
+      "title": "Thinking & methodology presets",
+      "description": "Reusable thinking frameworks and handling rules you can attach to any Squad.",
+      "add": "Add preset",
+      "edit": "Edit preset",
+      "editNamed": "Edit preset {{name}}",
+      "delete": "Delete",
+      "deleteNamed": "Delete preset {{name}}",
+      "customize": "Duplicate & edit",
+      "copySuffix": "custom",
+      "builtin": "Built-in",
+      "custom": "Project preset",
+      "name": "Preset name",
+      "summary": "Summary",
+      "proposerRules": "Proposer rules",
+      "executorRules": "Executor rules",
+      "reviewerRules": "Reviewer rules",
+      "save": "Save preset",
+      "saved": "Saved preset {{name}}.",
+      "deleted": "Deleted preset {{name}}."
     },
     "chooseAgent": "Choose an Agent",
     "unavailableAgent": "{{name}} (connection unavailable)",
@@ -1850,6 +1932,12 @@
       "reviewer_missing": "This reviewer is no longer available in this project. Choose another Agent.",
       "executor_connection_unavailable": "The executor's model connection is unavailable. Choose another Agent or restore the connection in Team → Models.",
       "reviewer_connection_unavailable": "The reviewer's model connection is unavailable. Choose another Agent or restore the connection in Team → Models.",
+      "proposer_missing": "This proposer is no longer available in this project. Choose another Agent or clear the proposer role.",
+      "proposer_connection_unavailable": "The proposer's model connection is unavailable. Choose another Agent or restore the connection in Team → Models.",
+      "preset_missing": "The selected thinking preset is no longer available. Choose another preset.",
+      "preset_invalid": "Enter a preset name (1–80 characters) and valid printable rules.",
+      "preset_rules_required": "Enter rules for at least one role (proposer, executor, or reviewer).",
+      "proposal_failed": "Could not draft a proposal from the Proposer Agent. Check its model connection and try again.",
       "conflict": "This Squad changed after you opened it. Load the latest saved version to continue editing.",
       "not_authorized": "This session cannot access Squad settings. Reopen the project from the Trellin launcher.",
       "not_found": "This Squad is no longer available in this project.",
@@ -1879,6 +1967,12 @@
   "squadRun": {
     "openReviewedPatch": "Open reviewed patch task",
     "reviewedPatch": "Reviewed patch",
+    "promotion": {
+      "title": "Promotion and next steps",
+      "policySummary": "Configured promotion rule: {{policy}}.",
+      "openResults": "Review & promote to library",
+      "followUp": "Create follow-up issue"
+    },
     "writeback": {
       "apply": "Apply to folder",
       "applying": "Applying changes…",
