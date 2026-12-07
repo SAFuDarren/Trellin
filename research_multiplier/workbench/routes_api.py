@@ -50,6 +50,7 @@ from .errors import (
     LEMMA_PLAN_ROUTE,
     MODEL_BUDGET_ROUTE,
     PREMISE_WRITES,
+    PROJECT_CANVAS_ACTIVE_AGENTS,
     PROJECT_CANVAS_CLAIMS,
     PROJECT_CANVAS_FOUNDATIONS,
     PROJECT_CANVAS_IDEAS,
@@ -199,6 +200,9 @@ def _get_research_or_review(handler, route):
     if path == PROJECT_CANVAS_IDEAS:
         _no_query(route, "project_canvas.invalid")
         return handler.server.project_canvas.ideas()
+    if path == PROJECT_CANVAS_ACTIVE_AGENTS:
+        _no_query(route, "project_canvas.invalid")
+        return handler.server.read(workbench_squad_runs.active_claim_agents)
     if path == "/api/project-canvas/intake":
         _no_query(route, "project_canvas.invalid")
         return desktop_intake_confirm.map_input(handler.server.workspace)

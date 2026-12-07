@@ -113,6 +113,27 @@ function preview(layout: ProjectCanvasLayout, operation: ProjectCanvasOperation)
   return { ...layout, links: operation.action === "link" ? [...others, link] : others };
 }
 
+export type ActiveClaimAgent = {
+  claim_id: string;
+  run_id: string;
+  offer_id: string;
+  agent_id: string;
+  agent_name: string;
+  role: "executor" | "reviewer";
+  stage: "execute" | "review" | "rework" | "review-rework" | "report";
+  state: "ready" | "running" | "completed" | "blocked";
+  issue_title: string;
+};
+
+export function useProjectCanvasActiveAgents(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["project-canvas-active-agents", session],
+    queryFn: ({ signal }) => api<{ agents: ActiveClaimAgent[] }>(session, `${PATH}/active-agents`, { signal }),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useProjectCanvasClaims(session: string, enabled: boolean) {
   return useQuery({
     queryKey: ["project-canvas-claims", session],

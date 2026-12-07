@@ -1,4 +1,4 @@
-import type { ClaimAssurance, ObligationCount, ProjectClaim } from "../api/projectCanvas";
+import type { ActiveClaimAgent, ClaimAssurance, ObligationCount, ProjectClaim } from "../api/projectCanvas";
 import type { InboxItem, Job } from "../api/sections";
 import { runActive, type ResearchOffer, type SquadRun } from "../api/squadRuns";
 
@@ -48,6 +48,7 @@ export function buildClaimProgress({
   proofTask,
   offers = [],
   runs = [],
+  activeAgents = [],
 }: {
   claims?: ProjectClaim[];
   inbox?: InboxItem[];
@@ -55,6 +56,7 @@ export function buildClaimProgress({
   proofTask?: { claim_id: string; state: string; blocker?: string | null; can_start?: boolean };
   offers?: readonly ResearchOffer[];
   runs?: readonly SquadRun[];
+  activeAgents?: readonly ActiveClaimAgent[];
 }): ReadonlyMap<string, ClaimProgress> {
   const result = new Map<string, ClaimProgress>();
 
@@ -146,6 +148,28 @@ export function buildClaimProgress({
       }
       addState(claimId, run.state === "running" ? "running" : "queued");
     }
+  }
+
+  for (const agent of activeAgents) {
+    if (!agent.claim_id || (agent.state !== "ready" && agent.state !== "running")) continue;
+    const existing = result.get(agent.claim_id)?.activeAgents ?? [];
+    if (!existing.some((entry) => entry.runId === agent.run_id)) {
+      add(agent.claim_id, {
+        activeAgents: [
+          ...existing,
+          {
+            agentName: agent.agent_name,
+            role: agent.role,
+            stage: agent.stage,
+            state: agent.state,
+            runId: agent.run_id,
+            offerId: agent.offer_id,
+            issueTitle: agent.issue_title,
+          },
+        ],
+      });
+    }
+    addState(agent.claim_id, agent.state === "running" ? "running" : "queued");
   }
 
   return result;

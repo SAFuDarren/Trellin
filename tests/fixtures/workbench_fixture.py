@@ -256,6 +256,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
                       "application/json; charset=utf-8")
             return
+        if route.path == "/api/project-canvas/active-agents":
+            self.send(b'{"agents": []}', "application/json")
+            return
         if route.path.startswith("/api/v1/workspaces/") and route.path.endswith("/research-issues"):
             self.send(b'{"items": [], "next_cursor": null}', "application/json")
             return

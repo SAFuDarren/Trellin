@@ -5,10 +5,9 @@ import { useAgentWork } from "./api/agentWork";
 import { useConversations } from "./api/conversations";
 import { LiveWorkspaceUpdates, WORKSPACE_WRITES } from "./api/liveUpdates";
 import { useReleaseUpdates } from "./api/releaseUpdates";
-import { useProjectCanvasClaims } from "./api/projectCanvas";
+import { useProjectCanvasActiveAgents, useProjectCanvasClaims } from "./api/projectCanvas";
 import { useProofTask } from "./api/proofTask";
 import { useAtlas, useClaims, useInbox, useTeam } from "./api/sections";
-import { useResearchBoardRuns, useResearchOffers } from "./api/squadRuns";
 import { useTeamAgents } from "./api/teamAgents";
 import { workspaceEventCursor, workspaceId } from "./api/workspaceEvents";
 import { AgentChatDock, type AgentChatRequest } from "./components/AgentChatDock";
@@ -123,14 +122,8 @@ export function Shell({ session }: { session: string }) {
   const position = lastWorkbench?.session === session ? lastWorkbench.position : undefined;
   // Only the selected claim needs the detailed proof-task read. The indexes cover the rest of the map.
   const proofTask = useProofTask(session, showsClaimProgress ? (position?.claimId ?? null) : null, live, 10000);
-  const showsMapAgents = section === "workbench";
-  const mapRuns = useResearchBoardRuns(session, showsMapAgents);
-  const mapRunItems = Array.isArray(mapRuns.data?.runs) ? mapRuns.data.runs : undefined;
-  const hasActiveMapRuns = Boolean(
-    mapRunItems?.some((run) => !run.progress.archived && (run.state === "ready" || run.state === "running")),
-  );
-  const mapOffers = useResearchOffers(session, showsMapAgents && hasActiveMapRuns ? workWorkspace : undefined);
-  const mapOfferItems = Array.isArray(mapOffers.data?.items) ? mapOffers.data.items : undefined;
+  const mapAgents = useProjectCanvasActiveAgents(session, section === "workbench");
+  const mapAgentItems = Array.isArray(mapAgents.data?.agents) ? mapAgents.data.agents : undefined;
   const claimProgress = useMemo(
     () =>
       buildClaimProgress({
@@ -138,10 +131,9 @@ export function Shell({ session }: { session: string }) {
         inbox: inbox.data?.items,
         jobs: team.data?.jobs,
         proofTask: proofTask.data,
-        offers: mapOfferItems,
-        runs: mapRunItems,
+        activeAgents: mapAgentItems,
       }),
-    [projectClaims.data, inbox.data, team.data, proofTask.data, mapOfferItems, mapRunItems],
+    [projectClaims.data, inbox.data, team.data, proofTask.data, mapAgentItems],
   );
   const paletteOpen = palette?.session === session;
   const openPalette = useCallback(() => setPalette({ session, query: "" }), [session]);

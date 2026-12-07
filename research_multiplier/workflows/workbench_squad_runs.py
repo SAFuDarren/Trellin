@@ -115,6 +115,51 @@ def list_runs(store, offer=None):
     return {"available": True, "runs": [_present(run) for run in runs]}
 
 
+def active_claim_agents(store):
+    """Return active Squad run agent badges keyed to target claims for the Project Map."""
+    if not installed(store):
+        return {"agents": []}
+    runs = work._query(store, "human", "SELECT rm.list_squad_runs(%s) AS result", None)
+    active = [
+        run for run in runs
+        if not run.get("archived_workspace_id") and run.get("state") in ("ready", "running")
+    ]
+    if not active:
+        return {"agents": []}
+    agents = []
+    for run in active:
+        presented = _present(run)
+        agent_id = presented["progress"].get("responsible_agent_id")
+        role = _STAGES.get(run["stage"], "executor")
+        scopes = run.get("scopes", {})
+        if agent_id == scopes.get("reviewer", {}).get("agent_id"):
+            role = "reviewer"
+        elif agent_id == scopes.get("executor", {}).get("agent_id"):
+            role = "executor"
+        scope = scopes.get(role)
+        if not scope:
+            continue
+        try:
+            offer = issues.read_offer_direction(store, UUID(run["offer_id"]))
+        except (issues.ResearchIssuePreviewError, work.AgentWorkError, ValueError):
+            continue
+        claim_id = offer.get("direction", {}).get("claim_id")
+        if not claim_id:
+            continue
+        agents.append({
+            "claim_id": claim_id,
+            "run_id": run["id"],
+            "offer_id": run["offer_id"],
+            "agent_id": scope["agent_id"],
+            "agent_name": scope["agent_name"],
+            "role": role,
+            "stage": run["stage"],
+            "state": run["state"],
+            "issue_title": offer["direction"]["title"],
+        })
+    return {"agents": agents}
+
+
 def decision_items(store):
     """Only current, author-visible blockers belong in the researcher's decision inbox."""
     if not installed(store):

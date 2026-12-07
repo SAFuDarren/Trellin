@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { FIXTURE_CLAIM_TITLE, mapClaim, openAddEntry } from "./project-map";
-import { sampleSquad } from "./squad-fixture";
-import { fixtureRunId, previewFixture, researchIssue, runFixture, workspace } from "./squad-run-fixture";
+import { fixtureRunId, researchIssue, workspace } from "./squad-run-fixture";
 import { mockWorkspaceEvents } from "./workspace-events";
 
 const FIXTURE_CLAIM_ID = "11111111-1111-4111-8111-111111111111";
@@ -11,40 +10,26 @@ test("adds typed research ideas anchored to existing results, labels links, and 
   page,
 }) => {
   await mockWorkspaceEvents(page, workspace);
-  const offerForClaim = {
-    ...researchIssue,
-    direction: {
-      ...researchIssue.direction,
-      claim_id: FIXTURE_CLAIM_ID,
-      title: "Check mixing bound extension",
-    },
-  };
-  const preview = previewFixture({
-    run_id: fixtureRunId,
-    offer_id: offerForClaim.id,
-    squad_id: sampleSquad.id,
-  });
-  const activeRun = runFixture(preview, {
-    state: "running",
-    stage: "execute",
-    progress: {
-      archived: false,
-      blocker: null,
-      responsible_agent_id: preview.scopes.executor.agent_id,
-    },
-  });
 
-  await page.route("**/api/inbox", async (route) => {
-    const response = await route.fetch();
-    const inbox = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({
-      json: { ...inbox, workspace_events: { workspace_id: workspace, cursor: "0", coverage: "workspace-writes" } },
-    });
-  });
-  await page.route("**/api/v1/workspaces/*/research-issues", (route) =>
-    route.fulfill({ json: { items: [offerForClaim], next_cursor: null } }),
+  await page.route("**/api/project-canvas/active-agents", (route) =>
+    route.fulfill({
+      json: {
+        agents: [
+          {
+            claim_id: FIXTURE_CLAIM_ID,
+            run_id: fixtureRunId,
+            offer_id: researchIssue.id,
+            agent_id: "11111111-1111-4111-8111-111111111111",
+            agent_name: "Methods Agent",
+            role: "executor",
+            stage: "execute",
+            state: "running",
+            issue_title: "Check mixing bound extension",
+          },
+        ],
+      },
+    }),
   );
-  await page.route("**/api/squad-runs", (route) => route.fulfill({ json: { available: true, runs: [activeRun] } }));
 
   await page.goto("/#session=fixture");
   await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toBeVisible();

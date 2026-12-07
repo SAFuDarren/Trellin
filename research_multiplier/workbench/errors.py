@@ -43,6 +43,7 @@ PROJECT_CANVAS_ROUTE = "/api/project-canvas"
 PROJECT_CANVAS_CLAIMS = PROJECT_CANVAS_ROUTE + "/claims"
 PROJECT_CANVAS_FOUNDATIONS = PROJECT_CANVAS_ROUTE + "/foundations"
 PROJECT_CANVAS_IDEAS = PROJECT_CANVAS_ROUTE + "/ideas"
+PROJECT_CANVAS_ACTIVE_AGENTS = PROJECT_CANVAS_ROUTE + "/active-agents"
 INTAKE_PUBLIC = ("/api/project-intake/public-draft",)
 INTAKE_GRANTS = "/api/project-intake/grants"
 PROOF_WRITES = {"/api/proof-task/start", "/api/proof-task/stop"}
