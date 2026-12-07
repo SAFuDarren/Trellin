@@ -197,6 +197,68 @@ def build_source_patch(source_files, output):
     return {**_patch_delivery(summary, originals, replacements), "base_files": base_files}
 
 
+def replay_source_patch(source_files, base_files, patch_body):
+    """Replay an accepted unified patch against pinned snapshot text in an isolated temp dir."""
+    originals, references = validate_source_patch_base(source_files)
+    if not isinstance(patch_body, str) or not patch_body:
+        raise ValueError("The reviewed patch body is empty.")
+    encoded = patch_body.encode("utf-8")
+    if len(encoded) > _MAX_PATCH_BYTES:
+        raise ValueError("The reviewed patch exceeds the delivery size limit.")
+    if not isinstance(base_files, list) or not 1 <= len(base_files) <= len(originals):
+        raise ValueError("The reviewed patch does not identify its base files.")
+    target_paths = []
+    seen = set()
+    for row in base_files:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid reviewed patch base file entry.")
+        ref_id = row.get("reference_id")
+        if not isinstance(ref_id, str) or ref_id not in references or ref_id in seen:
+            raise ValueError("Reviewed patch base file does not match the approved snapshot.")
+        expected = {k: v for k, v in references[ref_id].items() if k != "text"}
+        if row != expected:
+            raise ValueError("Reviewed patch base file metadata does not match the approved snapshot.")
+        seen.add(ref_id)
+        target_paths.append(expected["path"])
+    git = shutil.which("git")
+    if git is None:
+        raise ValueError("Git is unavailable to replay the reviewed patch.")
+    try:
+        with TemporaryDirectory(prefix="rm-patch-replay-") as directory:
+            root = Path(directory).resolve()
+            materialized = {}
+            for name in target_paths:
+                parts = validate_code_path(name).parts
+                target = root.joinpath(*parts)
+                if not target.resolve().is_relative_to(root):
+                    raise ValueError("Reviewed patch contains a file path outside its verification directory.")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as stream:
+                    stream.write(originals[name].encode("utf-8"))
+                materialized[name] = target
+            subprocess.run(
+                [git, "apply", "--whitespace=nowarn", "-"],
+                cwd=root,
+                env={**isolated_git_environment(), "GIT_CEILING_DIRECTORIES": str(root.parent)},
+                input=encoded,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=True,
+            )
+            remaining = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() or p.is_symlink()}
+            if remaining != set(target_paths):
+                raise ValueError("Reviewed patch touched unexpected files.")
+            replacements = {}
+            for name, target in materialized.items():
+                if target.is_symlink() or not target.is_file():
+                    raise ValueError("Reviewed patch produced a non-regular file.")
+                replacements[name] = target.read_bytes().decode("utf-8")
+            return replacements
+    except (OSError, RuntimeError, UnicodeDecodeError, subprocess.SubprocessError):
+        raise ValueError("The reviewed patch could not be replayed against its pinned base.") from None
+
+
 def build_delivery(mode, inputs, result):
     """Return a bounded delivery for a typed model result.
 

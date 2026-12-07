@@ -918,6 +918,51 @@ class Library:
             return {"source_revision": revision,
                     "source_mode": saved.get("source_mode") if saved.get("source_revision") == revision else None}
 
+    def source_workspace(self, project_id):
+        """Return safe, non-path metadata describing the bound folder and preferred mode."""
+        with self._lease_linked_source(project_id) as (catalog, project, binding):
+            revision = _source_revision(project, binding)
+            root = binding["source_root"]
+            status = source_status(root, binding["source_identity"])
+            is_git = False
+            if status == "available":
+                try:
+                    (root / ".git").lstat()
+                    is_git = True
+                except OSError:
+                    is_git = False
+            path = catalog / ".trellin-source-mode.json"
+            try:
+                saved = read_metadata(path)
+            except FileNotFoundError:
+                saved = {}
+            if saved and (saved.keys() != {"format_version", "source_revision", "source_mode"}
+                          or saved["source_mode"] not in (None, "direct", "isolated")):
+                raise LibraryError("storage-invalid")
+            mode = saved.get("source_mode") if saved.get("source_revision") == revision else None
+            return {
+                "bound": True,
+                "folder_name": root.name,
+                "is_git": is_git,
+                "isolated_kind": "worktree" if is_git else "copy",
+                "source_revision": revision,
+                "source_mode": mode,
+                "status": status,
+            }
+
+    def apply_reviewed_patch(self, project_id, expected_revision, files, replacements, *, allowed_prefixes=()):
+        """Conditionally apply verified replacement text to the project's bound folder under an exclusive lease."""
+        with self._lease_linked_source(project_id, exclusive=True) as (_, project, binding):
+            if _source_revision(project, binding) != expected_revision:
+                return {
+                    "status": "conflict",
+                    "conflicts": [{"reason": "source_revision_changed"}],
+                    "applied_files": [],
+                }
+            return source_run_directory.apply_reviewed_to_source(
+                binding, files, replacements, allowed_prefixes=allowed_prefixes,
+            )
+
     def retire_run_directory(self, project_id, run, directory, files, receipt, versions, review, *, confirm):
         with self._lease_linked_source(project_id) as (_, project, binding):
             return source_run_directory.retire(self.anchor, project, run, binding, directory, files, receipt, versions,

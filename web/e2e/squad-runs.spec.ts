@@ -265,3 +265,101 @@ test("uses the project mode only for patch work and explicitly retires the accep
   await expect(link).toBeVisible();
   expect(retired).toBe(1);
 });
+
+test("shows the compact folder + worktree mode bar and applies a reviewed patch back to the bound folder", async ({
+  page,
+}) => {
+  const revision = "6eb78d36-9674-4864-ae6d-4ed90e2dfef2";
+  const request = {
+    run_id: fixtureRunId,
+    offer_id: researchIssue.id,
+    squad_id: sampleSquad.id,
+    output: "patch" as const,
+    source_mode: "isolated" as const,
+  };
+  const preview = previewFixture(request);
+  preview.plan.output = "patch";
+  preview.plan.source_directory = { version: 1, mode: "isolated", kind: "worktree", source_revision: revision };
+  const final = completedFixture(preview);
+
+  let mode: "direct" | "isolated" = "isolated";
+  let consented = false;
+  await mockResearchOffers(page);
+  await mockSquadReads(page, () => [sampleSquad]);
+  await page.route(/\/api\/squad-runs\?offer=/, (route) => route.fulfill({ json: { available: true, runs: [] } }));
+  await page.route("**/api/squad-runs/source-workspace", (route) =>
+    route.fulfill({
+      json: {
+        bound: true,
+        folder_name: "synthetic-notes",
+        is_git: true,
+        isolated_kind: "worktree",
+        source_revision: revision,
+        source_mode: mode,
+        status: "available",
+      },
+    }),
+  );
+  await page.route("**/api/squad-runs/source-mode", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { source_mode: "direct" | "isolated" };
+      mode = body.source_mode;
+    }
+    return route.fulfill({ json: { source_revision: revision, source_mode: mode } });
+  });
+  await page.route("**/api/source-writeback/consent", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { consented?: boolean; enabled?: boolean };
+      if (body.consented === true) consented = true;
+      if (body.enabled === false) consented = false;
+    }
+    return route.fulfill({
+      json: { format_version: 1, consented, enabled: consented, allowed_prefixes: [], updated_at: null },
+    });
+  });
+  await page.route("**/api/squad-runs?run=" + fixtureRunId, (route) => route.fulfill({ json: { run: final } }));
+  await page.route("**/api/squad-runs/apply-writeback", (route) => {
+    if (!consented) {
+      return route.fulfill({
+        json: {
+          run_id: fixtureRunId,
+          status: "consent_required",
+          receipt: null,
+          conflicts: [{ reason: "consent_required" }],
+          fallback: "patch_export",
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        run_id: fixtureRunId,
+        status: "applied",
+        receipt: {
+          request_id: `apply:${fixtureRunId}`,
+          delivery_receipt_sha256: final.steps.at(-2)!.result_sha256,
+          review_receipt_sha256: final.steps.at(-1)!.result_sha256,
+          applied_files: [{ path: "notes/draft.txt", reference_id: "r1", base_sha256: "a", new_sha256: "b" }],
+        },
+        conflicts: [],
+        fallback: null,
+      },
+    });
+  });
+
+  await page.goto("/#session=fixture");
+  await openDestination(page, "Research issues");
+  const bar = page.getByRole("region", { name: "Working folder and mode" });
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText("This computer");
+  await expect(bar).toContainText("synthetic-notes");
+  const worktreeToggle = bar.getByRole("checkbox", { name: "Worktree" });
+  await expect(worktreeToggle).toBeChecked();
+  await worktreeToggle.uncheck();
+  await expect(bar).toContainText("Working directly in folder");
+  expect(mode).toBe("direct");
+
+  await page.goto("/#agent-work/research-issues/run/" + fixtureRunId);
+  await page.getByRole("button", { name: "Apply to folder" }).click();
+  await page.getByRole("button", { name: "Allow writeback and apply" }).click();
+  await expect(page.getByText("Applied 1 file(s) to the original folder.")).toBeVisible();
+});

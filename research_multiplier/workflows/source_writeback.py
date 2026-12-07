@@ -166,8 +166,26 @@ class WritebackConsentStore:
         return updated
 
 
+def path_allowed(rel_path: str, allowed_prefixes) -> bool:
+    """Return True when a validated relative path falls inside the allowed prefix list."""
+    try:
+        normalized = desktop_source.validate_reference_path(rel_path).as_posix()
+    except LibraryError:
+        return False
+    if not allowed_prefixes:
+        return True
+    for raw in allowed_prefixes:
+        try:
+            prefix = desktop_source.validate_reference_path(raw).as_posix()
+        except LibraryError:
+            continue
+        if normalized == prefix or normalized.startswith(prefix + "/"):
+            return True
+    return False
+
+
 class WritebackReceiptStore:
-    """Read historical writeback receipts by request ID."""
+    """Read and record verified writeback receipts by request ID in workspace metadata."""
 
     def __init__(self, workspace):
         self._workspace = _validate_workspace(workspace)
@@ -183,6 +201,19 @@ class WritebackReceiptStore:
 
     def get(self, request_id: str) -> dict | None:
         return self._load()["receipts"].get(request_id)
+
+    def record(self, receipt: dict) -> dict:
+        if not isinstance(receipt, dict) or not isinstance(receipt.get("request_id"), str) or not receipt["request_id"]:
+            raise WritebackError("writeback.invalid")
+        doc = self._load()
+        request_id = receipt["request_id"]
+        existing = doc["receipts"].get(request_id)
+        if existing is not None:
+            return existing
+        entry = {**receipt, "applied_at": receipt.get("applied_at") or _utc_now()}
+        doc["receipts"][request_id] = entry
+        _write_private_json(self._path, doc)
+        return entry
 
     def list(self) -> list[dict]:
         receipts = list(self._load()["receipts"].values())

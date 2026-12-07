@@ -206,6 +206,12 @@ class WorkbenchServer(ThreadingHTTPServer):
 
         return (self.write if confirm else self.read)(retire)
 
+    def apply_reviewed_patch(self, document):
+        def apply(store):
+            return self.squad_runs.apply_reviewed_patch(store, self.source_observer, self.workspace, document)
+
+        return self.write(apply)
+
     def _describe_run_directory(self, mode, revision, files):
         if self.source_observer is None:
             raise workbench_research_issues.ResearchIssuePreviewError("research_issue.input_unavailable")

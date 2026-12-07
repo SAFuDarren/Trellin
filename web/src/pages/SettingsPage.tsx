@@ -5,6 +5,7 @@ import { LANGUAGES, setLanguage, type Language } from "../i18n";
 import { LeanSetupCard } from "../components/LeanSetupCard";
 import { ReleaseNotesLink } from "../components/ReleaseUpdateNotice";
 import { SectionLayout } from "../components/SectionLayout";
+import { SourceWorkspaceBar } from "../components/SourceWorkspaceBar";
 import { href } from "../shell/route";
 import { desktopProjectLibrary } from "../workbench/desktop";
 import "../styles/settings.css";
@@ -33,12 +34,14 @@ const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase()
 
 export function SettingsPage({
   session,
+  workspace,
   sub,
   onResetLayout,
   onShowShortcuts,
   updates,
 }: {
   session?: string;
+  workspace?: string;
   sub: string;
   onResetLayout: () => void;
   onShowShortcuts: () => void;
@@ -130,9 +133,14 @@ export function SettingsPage({
                 label: t("settings.advanced.openFolder"),
                 note: t("settings.advanced.openFolderNote"),
                 control: (
-                  <button className="button" type="button" onClick={() => void desktop.act({ action: "folder" })}>
-                    {t("settings.advanced.openFolderAction")}
-                  </button>
+                  <div className="squad-stack">
+                    {session && workspace && <SourceWorkspaceBar session={session} workspace={workspace} inline />}
+                    <div className="choices">
+                      <button className="button" type="button" onClick={() => void desktop.act({ action: "folder" })}>
+                        {t("settings.advanced.openFolderAction")}
+                      </button>
+                    </div>
+                  </div>
                 ),
               },
               {

@@ -28,6 +28,7 @@ import {
   type ResearchBoardMemory,
 } from "../components/ResearchIssueBoard";
 import { SquadRunTimeline } from "../components/SquadRunTimeline";
+import { SourceWorkspaceBar } from "../components/SourceWorkspaceBar";
 import { TechnicalDetails } from "../components/TechnicalDetails";
 import {
   RESEARCH_ISSUES_HREF as BASE,
@@ -112,6 +113,7 @@ function OfferWork({
           </a>
         }
       />
+      <SourceWorkspaceBar session={session} workspace={workspace} />
       <div className="agent-work-scroll">
         <div className="page-body research-issue-detail">
           <aside className="research-issue-properties">
@@ -307,6 +309,7 @@ function OffersRead({
           )
         }
       />
+      {workspace && !id && <SourceWorkspaceBar session={session} workspace={workspace} />}
       <div className="agent-work-scroll" ref={scroll}>
         {workspace && !id && <OfferRecovery key={workspace} session={session} workspace={workspace} />}
         {inbox.isPending || (workspace && result.isPending) ? (

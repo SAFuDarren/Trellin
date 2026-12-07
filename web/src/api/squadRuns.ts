@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, api } from "./client";
+import { ApiError, api, apiBlob } from "./client";
 import { workspaceId as isUuid } from "./workspaceEvents";
 import { useFallbackInterval } from "./liveUpdates";
 import type { Squad, SquadRole, SquadTemplate } from "./teamSquads";
@@ -430,4 +430,108 @@ export function useRunSource(session: string, run: string, snapshot: string) {
     staleTime: Infinity,
     retry: false,
   });
+}
+
+export type SourceWorkspaceSummary = {
+  bound: boolean;
+  folder_name: string | null;
+  is_git: boolean;
+  isolated_kind: "worktree" | "copy" | null;
+  source_revision: string | null;
+  source_mode: SourceMode | null;
+  status: string;
+};
+
+export type WritebackConsent = {
+  format_version: 1;
+  consented: boolean;
+  enabled: boolean;
+  allowed_prefixes: string[];
+  updated_at: string | null;
+};
+
+export type WritebackConflict = { reason: string; path?: string; reference_id?: string };
+
+export type WritebackReceipt = {
+  request_id: string;
+  run_id?: string;
+  delivery_receipt_sha256: string;
+  review_receipt_sha256: string;
+  applied_files?: { path: string; reference_id: string; base_sha256: string; new_sha256: string }[];
+  applied_at?: string;
+};
+
+export type ApplyWritebackResult = {
+  run_id: string;
+  status: "applied" | "already_applied" | "consent_required" | "conflict";
+  receipt: WritebackReceipt | null;
+  conflicts: WritebackConflict[];
+  fallback: "patch_export" | null;
+};
+
+const WRITEBACK_CONSENT_ROOT = "/api/source-writeback/consent";
+
+export const sourceWorkspaceKey = (session: string, workspace: string) => ["source-workspace", session, workspace];
+export const writebackConsentKey = (session: string, workspace: string) => ["writeback-consent", session, workspace];
+
+export function useSourceWorkspace(session: string, workspace: string, enabled = true) {
+  return useQuery({
+    queryKey: sourceWorkspaceKey(session, workspace),
+    enabled: enabled && !!session && !!workspace,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      try {
+        return await api<SourceWorkspaceSummary>(session, ROOT + "/source-workspace", { signal });
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403 || error.status === 409))
+          return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function useWritebackConsent(session: string, workspace: string, enabled = true) {
+  return useQuery({
+    queryKey: writebackConsentKey(session, workspace),
+    enabled: enabled && !!session && !!workspace,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      try {
+        return await api<WritebackConsent>(session, WRITEBACK_CONSENT_ROOT, { signal });
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403 || error.status === 409))
+          return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function updateWritebackConsent(
+  session: string,
+  update: { consented?: boolean; enabled?: boolean; allowed_prefixes?: string[] },
+) {
+  return api<WritebackConsent>(session, WRITEBACK_CONSENT_ROOT, { data: update });
+}
+
+export async function applyReviewedPatch(session: string, run: string) {
+  const result = await api<ApplyWritebackResult>(session, ROOT + "/apply-writeback", { data: { run_id: run } });
+  if (!result || result.run_id !== run) throw new ApiError(409, "squadRun.mismatched_record");
+  return result;
+}
+
+export async function downloadReviewedPatch(session: string, run: string) {
+  const blob = await apiBlob(session, `${ROOT}/reviewed-patch/download?run=${encodeURIComponent(run)}`);
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `reviewed-patch-${run.slice(0, 8)}.patch`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

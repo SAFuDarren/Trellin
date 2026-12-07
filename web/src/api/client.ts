@@ -110,5 +110,25 @@ export async function api<T>(
   return payload as T;
 }
 
+export async function apiBlob(session: string, path: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await request(session, path, { signal });
+  if (!response.ok) {
+    let message = "request_failed";
+    let code: string | undefined;
+    try {
+      const payload = (await response.json()) as { error?: unknown } | null;
+      const error = payload?.error;
+      const details = typeof error === "object" && error ? (error as { message?: unknown; code?: unknown }) : null;
+      if (typeof error === "string") message = error;
+      else if (typeof details?.message === "string") message = details.message;
+      if (typeof details?.code === "string") code = details.code;
+    } catch {
+      // Non-JSON error body falls back to request_failed.
+    }
+    throw new ApiError(response.status, message, code);
+  }
+  return response.blob();
+}
+
 export type { Claim } from "./claims.generated";
 export type ClaimsResponse = Pick<ClaimsList, "claim_id" | "claim_codes"> & { claims: ClaimsList["items"] };

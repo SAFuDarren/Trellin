@@ -1,15 +1,21 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWorkTask } from "../api/agentWork";
 import { ApiError } from "../api/client";
 import { href } from "../shell/route";
 import {
+  applyReviewedPatch,
   confirmRetirement,
+  downloadReviewedPatch,
   previewRetirement,
+  type ApplyWritebackResult,
   type RetirementPreview,
   reviewedPatchTask,
   reviewedPremiseSelection,
+  updateWritebackConsent,
   useRunSource,
+  writebackConsentKey,
   type SquadRun,
   type SquadStep,
 } from "../api/squadRuns";
@@ -133,6 +139,109 @@ export function RunAssignments({ run }: { run: SquadRun }) {
       <dd>{run.scopes.reviewer.agent_name}</dd>
       <DirectoryFact directory={run.plan.source_directory} />
     </>
+  );
+}
+
+function ApplyReviewedPatch({ session, workspace, run }: { session: string; workspace: string; run: string }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [result, setResult] = useState<ApplyWritebackResult>();
+  const [pending, setPending] = useState<"apply" | "consent" | "download">();
+  const [error, setError] = useState<"apply" | "download">();
+  const busy = useRef(false);
+
+  async function apply(grantConsent = false) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(grantConsent ? "consent" : "apply");
+    setError(undefined);
+    try {
+      if (grantConsent) {
+        const updated = await updateWritebackConsent(session, { consented: true });
+        queries.setQueryData(writebackConsentKey(session, workspace), updated);
+      }
+      setResult(await applyReviewedPatch(session, run));
+    } catch {
+      setError("apply");
+    } finally {
+      busy.current = false;
+      setPending(undefined);
+    }
+  }
+
+  async function download() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending("download");
+    setError(undefined);
+    try {
+      await downloadReviewedPatch(session, run);
+    } catch {
+      setError("download");
+    } finally {
+      busy.current = false;
+      setPending(undefined);
+    }
+  }
+
+  const applied = result?.status === "applied" || result?.status === "already_applied";
+  const appliedCount = result?.receipt?.applied_files?.length ?? 1;
+  const primaryConflict = result?.conflicts[0];
+
+  return (
+    <div className="squad-stack">
+      <div className="project-entry-buttons">
+        {!applied && (
+          <button
+            type="button"
+            className="button primary"
+            disabled={Boolean(pending)}
+            onClick={() => void apply(false)}
+          >
+            {t(pending === "apply" ? "squadRun.writeback.applying" : "squadRun.writeback.apply")}
+          </button>
+        )}
+        <button type="button" className="button" disabled={Boolean(pending)} onClick={() => void download()}>
+          {t(pending === "download" ? "squadRun.writeback.downloading" : "squadRun.writeback.download")}
+        </button>
+      </div>
+      {applied && (
+        <p role="status">
+          {t(
+            result?.status === "already_applied" ? "squadRun.writeback.alreadyApplied" : "squadRun.writeback.applied",
+            { count: appliedCount },
+          )}
+        </p>
+      )}
+      {result?.status === "consent_required" && (
+        <div className="squad-stack">
+          <p role="status">{t("squadRun.writeback.consentRequired")}</p>
+          <div className="project-entry-buttons">
+            <button
+              type="button"
+              className="button primary"
+              disabled={Boolean(pending)}
+              onClick={() => void apply(true)}
+            >
+              {t("squadRun.writeback.allowAndApply")}
+            </button>
+          </div>
+        </div>
+      )}
+      {result?.status === "conflict" && (
+        <p role="alert">
+          {t(`squadRun.writeback.conflicts.${primaryConflict?.reason ?? "default"}`, {
+            path: primaryConflict?.path ?? "",
+            defaultValue: t("squadRun.writeback.conflicts.default"),
+          })}
+        </p>
+      )}
+      {error && (
+        <p role="alert">
+          {t(error === "download" ? "squadRun.writeback.downloadFailed" : "squadRun.writeback.applyFailed")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -271,6 +380,19 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
               </button>
             ))}
           {patchTask && <a href={href("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
+          {patchTask &&
+            !run.progress.archived &&
+            !run.archived_workspace_id &&
+            run.report.id === run.id &&
+            run.report.offer_id === run.offer_id &&
+            run.plan.workspace_id === run.workspace_id && (
+              <ApplyReviewedPatch
+                key={[session, run.workspace_id, run.id, patchTask].join(":")}
+                session={session}
+                workspace={run.workspace_id}
+                run={run.id}
+              />
+            )}
           {patchTask &&
             !run.progress.archived &&
             !run.archived_workspace_id &&

@@ -65,6 +65,14 @@ class SourceObserver:
     def source_mode(self, document=None):
         return self._library.source_mode(self._project, document)
 
+    def source_workspace(self):
+        return self._library.source_workspace(self._project)
+
+    def apply_reviewed_patch(self, expected_revision, files, replacements, *, allowed_prefixes=()):
+        return self._library.apply_reviewed_patch(
+            self._project, expected_revision, files, replacements, allowed_prefixes=allowed_prefixes,
+        )
+
     def retire_run_directory(self, *args, confirm):
         return self._library.retire_run_directory(self._project, *args, confirm=confirm)
 
