@@ -2320,7 +2320,7 @@
     },
     "spaces": {
       "home": "The project map. Arrange and link claims and open their proofs.",
-      "work": "The claims board, plus the Inbox, Review, Agent tasks and Library.",
+      "work": "The claims board, plus Decision records, Research issues, Agent tasks, Results, Library and Learning.",
       "chat": "Talk with an Agent, switch conversations or read proof activity.",
       "team": "Set up Agents and model connections. Check jobs, usage and runtimes.",
       "automation": "Review the rules that advance proofs and follow their runs."

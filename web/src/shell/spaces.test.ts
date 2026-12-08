@@ -67,4 +67,29 @@ describe("navigation spaces (#289)", () => {
     expect(destinations).not.toContain("#agent-work/activity");
     expect(currentEntry(parseRoute("#agent-work/activity"))?.key).toBe("agent-tasks");
   });
+
+  it("gives every space and panel entry a distinct label and Help description in English and Chinese (#289)", () => {
+    const readKey = (catalog: Record<string, unknown>, path: string): string => {
+      let node: unknown = catalog;
+      for (const part of path.split(".")) {
+        node = (node as Record<string, unknown>)[part];
+      }
+      if (typeof node !== "string" || !node.trim()) throw new Error(`Missing label ${path}`);
+      return node.trim();
+    };
+    for (const catalog of [en, zhCN]) {
+      const spaceLabels = SPACES.map((space) => readKey(catalog, space.labelKey));
+      expect(new Set(spaceLabels).size).toBe(spaceLabels.length);
+      const multiEntryLabels = SPACES.flatMap((space) =>
+        space.entries.length > 1 ? space.entries.map((entry) => readKey(catalog, entry.labelKey)) : [],
+      );
+      expect(new Set(multiEntryLabels).size).toBe(multiEntryLabels.length);
+      for (const label of multiEntryLabels) {
+        expect(spaceLabels).not.toContain(label);
+      }
+      for (const space of SPACES) {
+        expect(readKey(catalog, `help.spaces.${space.id}`).length).toBeGreaterThan(0);
+      }
+    }
+  });
 });
