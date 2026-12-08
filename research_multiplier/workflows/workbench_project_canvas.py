@@ -21,6 +21,8 @@ MAX_IDEAS_PER_WORKSPACE = 200
 MAX_IDEA_TITLE_CHARS = 160
 MAX_IDEA_NOTE_CHARS = 2_000
 MAX_IDEA_RELATED_CLAIMS = 8
+MAX_IDEA_LINKED_OFFERS = 32
+MAX_IDEA_PROOF_NODE_CHARS = 160
 _MAX_COORDINATE = 1_000_000
 LINK_RELATIONS = ("related", "depends_on", "extends", "corollary", "potential_link")
 IDEA_RELATIONS = ("extension", "corollary", "potential_link", "note")
@@ -55,9 +57,19 @@ _IDEA_TABLE = """
         x REAL,
         y REAL,
         updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1,
+        archived INTEGER NOT NULL DEFAULT 0,
+        linked_offer_ids TEXT NOT NULL DEFAULT '[]',
+        proof_node_id TEXT,
         PRIMARY KEY (workspace_id, id)
     )
 """
+_IDEA_EXTRA_COLUMNS = (
+    ("revision", "INTEGER NOT NULL DEFAULT 1"),
+    ("archived", "INTEGER NOT NULL DEFAULT 0"),
+    ("linked_offer_ids", "TEXT NOT NULL DEFAULT '[]'"),
+    ("proof_node_id", "TEXT"),
+)
 
 
 def _utc_now():
@@ -104,6 +116,9 @@ def _ensure_schema(database):
     elif not _has_column(database, "canvas_links", "relation"):
         database.execute("ALTER TABLE canvas_links ADD COLUMN relation TEXT")
     database.execute(_IDEA_TABLE)
+    for column, definition in _IDEA_EXTRA_COLUMNS:
+        if not _has_column(database, "canvas_ideas", column):
+            database.execute(f"ALTER TABLE canvas_ideas ADD COLUMN {column} {definition}")
 
 
 def _operation(document):
@@ -170,37 +185,73 @@ def _read(database, workspace):
     }
 
 
-def _idea_row(row):
-    identifier, title, note, relation, anchor, related_raw, x, y, updated_at = row
+def _parse_string_list(raw):
     try:
-        related = json.loads(related_raw) if isinstance(related_raw, str) else []
-        if not isinstance(related, list):
-            related = []
+        parsed = json.loads(raw) if isinstance(raw, str) else []
+        if not isinstance(parsed, list):
+            return []
+        return [item for item in parsed if isinstance(item, str)]
     except ValueError:
-        related = []
+        return []
+
+
+def _idea_row(row):
+    (
+        identifier, title, note, relation, anchor, related_raw, x, y, updated_at,
+        revision, archived, linked_offers_raw, proof_node_id,
+    ) = row
     return {
         "id": identifier,
         "title": title,
         "note": note,
         "relation": relation if relation in IDEA_RELATIONS else "note",
         "anchor_claim_id": anchor,
-        "related_claim_ids": [item for item in related if isinstance(item, str)],
+        "related_claim_ids": _parse_string_list(related_raw),
         "x": x,
         "y": y,
         "updated_at": updated_at,
+        "revision": int(revision) if revision is not None else 1,
+        "archived": bool(archived),
+        "linked_offer_ids": _parse_string_list(linked_offers_raw),
+        "proof_node_id": proof_node_id,
     }
 
 
-def _read_ideas(database, workspace):
+def _idea_select_columns(database):
+    has_rev = _has_column(database, "canvas_ideas", "revision")
+    has_arch = _has_column(database, "canvas_ideas", "archived")
+    has_offers = _has_column(database, "canvas_ideas", "linked_offer_ids")
+    has_node = _has_column(database, "canvas_ideas", "proof_node_id")
+    return (
+        "id, title, note, relation, anchor_claim_id, related_claim_ids, x, y, updated_at, "
+        + ("revision" if has_rev else "1 AS revision") + ", "
+        + ("archived" if has_arch else "0 AS archived") + ", "
+        + ("linked_offer_ids" if has_offers else "'[]' AS linked_offer_ids") + ", "
+        + ("proof_node_id" if has_node else "NULL AS proof_node_id")
+    ), has_arch
+
+
+def _read_ideas(database, workspace, *, include_archived=False):
     if not has_table(database, "canvas_ideas"):
         return []
-    rows = database.execute("""
-        SELECT id, title, note, relation, anchor_claim_id, related_claim_ids, x, y, updated_at
+    columns, has_arch = _idea_select_columns(database)
+    where = "workspace_id = ?" if (include_archived or not has_arch) else "workspace_id = ? AND archived = 0"
+    rows = database.execute(f"""
+        SELECT {columns}
         FROM canvas_ideas
-        WHERE workspace_id = ?
+        WHERE {where}
         ORDER BY updated_at DESC, id ASC
     """, (workspace,))
     return [_idea_row(row) for row in rows]
+
+
+def _validate_revision(document):
+    if "revision" not in document:
+        return None
+    rev = document["revision"]
+    if type(rev) is not int or rev < 1:
+        raise ProjectCanvasError("project_canvas.invalid")
+    return rev
 
 
 def _validate_idea_fields(document, *, require_title):
@@ -237,6 +288,15 @@ def _validate_idea_fields(document, *, require_title):
                 fields["anchor_claim_id"] = uuid_text(anchor)
             except ValueError:
                 raise ProjectCanvasError("project_canvas.invalid") from None
+
+    if "proof_node_id" in document:
+        node = document["proof_node_id"]
+        if node is None or node == "":
+            fields["proof_node_id"] = None
+        elif isinstance(node, str) and 1 <= len(node.strip()) <= MAX_IDEA_PROOF_NODE_CHARS and node.isprintable():
+            fields["proof_node_id"] = node.strip()
+        else:
+            raise ProjectCanvasError("project_canvas.invalid")
 
     if "related_claim_ids" in document:
         raw_related = document["related_claim_ids"]
@@ -327,16 +387,29 @@ class ProjectCanvas:
                 """, (self._workspace, source, target, target, source))
             return _read(database, self._workspace)
 
-    def ideas(self):
+    def ideas(self, *, include_archived=False):
         with self._database() as database:
-            return {"ideas": _read_ideas(database, self._workspace)}
+            return {"ideas": _read_ideas(database, self._workspace, include_archived=include_archived)}
+
+    def _fetch_idea(self, database, idea_id):
+        columns, _ = _idea_select_columns(database)
+        row = database.execute(
+            f"SELECT {columns} FROM canvas_ideas WHERE workspace_id = ? AND id = ?",
+            (self._workspace, idea_id),
+        ).fetchone()
+        if row is None:
+            raise ProjectCanvasError("project_canvas.missing")
+        return _idea_row(row)
 
     def apply_idea(self, document, eligible_claim_ids):
         if not isinstance(document, dict):
             raise ProjectCanvasError("project_canvas.invalid")
         action = document.get("action")
         if action == "create":
-            allowed = {"action", "title", "note", "relation", "anchor_claim_id", "related_claim_ids", "x", "y"}
+            allowed = {
+                "action", "title", "note", "relation", "anchor_claim_id", "related_claim_ids",
+                "proof_node_id", "x", "y",
+            }
             if document.keys() - allowed:
                 raise ProjectCanvasError("project_canvas.invalid")
             fields = _validate_idea_fields(document, require_title=True)
@@ -349,31 +422,36 @@ class ProjectCanvas:
             now = _utc_now()
             with self._database(write=True) as database:
                 count = database.execute(
-                    "SELECT COUNT(*) FROM canvas_ideas WHERE workspace_id = ?", (self._workspace,),
+                    "SELECT COUNT(*) FROM canvas_ideas WHERE workspace_id = ? AND archived = 0", (self._workspace,),
                 ).fetchone()[0]
                 if count >= MAX_IDEAS_PER_WORKSPACE:
                     raise ProjectCanvasError("project_canvas.invalid")
                 database.execute("""
                     INSERT INTO canvas_ideas (
-                        workspace_id, id, title, note, relation, anchor_claim_id, related_claim_ids, x, y, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        workspace_id, id, title, note, relation, anchor_claim_id, related_claim_ids,
+                        x, y, updated_at, revision, archived, linked_offer_ids, proof_node_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, '[]', ?)
                 """, (
                     self._workspace, idea_id, fields["title"], fields.get("note", ""),
                     fields.get("relation", "note"), anchor, json.dumps(related),
-                    fields.get("x"), fields.get("y"), now,
+                    fields.get("x"), fields.get("y"), now, fields.get("proof_node_id"),
                 ))
                 items = _read_ideas(database, self._workspace)
             created = next(item for item in items if item["id"] == idea_id)
             return {"ideas": items, "idea": created}
 
         if action == "update":
-            allowed = {"action", "id", "title", "note", "relation", "anchor_claim_id", "related_claim_ids", "x", "y"}
+            allowed = {
+                "action", "id", "revision", "title", "note", "relation", "anchor_claim_id",
+                "related_claim_ids", "proof_node_id", "x", "y",
+            }
             if "id" not in document or document.keys() - allowed:
                 raise ProjectCanvasError("project_canvas.invalid")
             try:
                 idea_id = uuid_text(document["id"])
             except ValueError:
                 raise ProjectCanvasError("project_canvas.invalid") from None
+            expected_revision = _validate_revision(document)
             fields = _validate_idea_fields(document, require_title=False)
             if not fields:
                 raise ProjectCanvasError("project_canvas.invalid")
@@ -385,20 +463,17 @@ class ProjectCanvas:
                 raise ProjectCanvasError("project_canvas.missing")
             now = _utc_now()
             with self._database(write=True) as database:
-                existing = database.execute("""
-                    SELECT id, title, note, relation, anchor_claim_id, related_claim_ids, x, y, updated_at
-                    FROM canvas_ideas WHERE workspace_id = ? AND id = ?
-                """, (self._workspace, idea_id)).fetchone()
-                if existing is None:
-                    raise ProjectCanvasError("project_canvas.missing")
-                current = _idea_row(existing)
+                current = self._fetch_idea(database, idea_id)
+                if expected_revision is not None and current["revision"] != expected_revision:
+                    raise ProjectCanvasError("project_canvas.conflict")
                 next_anchor = fields["anchor_claim_id"] if "anchor_claim_id" in fields else current["anchor_claim_id"]
                 raw_related = fields["related_claim_ids"] if "related_claim_ids" in fields else current["related_claim_ids"]
                 next_related = [cid for cid in raw_related if cid != next_anchor]
+                next_node = fields["proof_node_id"] if "proof_node_id" in fields else current["proof_node_id"]
                 database.execute("""
                     UPDATE canvas_ideas
                     SET title = ?, note = ?, relation = ?, anchor_claim_id = ?, related_claim_ids = ?,
-                        x = ?, y = ?, updated_at = ?
+                        proof_node_id = ?, x = ?, y = ?, updated_at = ?, revision = revision + 1
                     WHERE workspace_id = ? AND id = ?
                 """, (
                     fields.get("title", current["title"]),
@@ -406,14 +481,63 @@ class ProjectCanvas:
                     fields.get("relation", current["relation"]),
                     next_anchor,
                     json.dumps(next_related),
+                    next_node,
                     fields["x"] if "x" in fields else current["x"],
                     fields["y"] if "y" in fields else current["y"],
                     now,
                     self._workspace,
                     idea_id,
                 ))
+                updated = self._fetch_idea(database, idea_id)
                 items = _read_ideas(database, self._workspace)
-            updated = next(item for item in items if item["id"] == idea_id)
+            return {"ideas": items, "idea": updated}
+
+        if action in ("archive", "unarchive"):
+            if "id" not in document or document.keys() - {"action", "id", "revision"}:
+                raise ProjectCanvasError("project_canvas.invalid")
+            try:
+                idea_id = uuid_text(document["id"])
+            except ValueError:
+                raise ProjectCanvasError("project_canvas.invalid") from None
+            expected_revision = _validate_revision(document)
+            archived_value = 1 if action == "archive" else 0
+            now = _utc_now()
+            with self._database(write=True) as database:
+                current = self._fetch_idea(database, idea_id)
+                if expected_revision is not None and current["revision"] != expected_revision:
+                    raise ProjectCanvasError("project_canvas.conflict")
+                database.execute("""
+                    UPDATE canvas_ideas
+                    SET archived = ?, updated_at = ?, revision = revision + 1
+                    WHERE workspace_id = ? AND id = ?
+                """, (archived_value, now, self._workspace, idea_id))
+                updated = self._fetch_idea(database, idea_id)
+                items = _read_ideas(database, self._workspace)
+            return {"ideas": items, "idea": updated}
+
+        if action == "link-offer":
+            if document.keys() != {"action", "id", "offer_id"}:
+                raise ProjectCanvasError("project_canvas.invalid")
+            try:
+                idea_id = uuid_text(document["id"])
+                offer_id = uuid_text(document["offer_id"])
+            except ValueError:
+                raise ProjectCanvasError("project_canvas.invalid") from None
+            now = _utc_now()
+            with self._database(write=True) as database:
+                current = self._fetch_idea(database, idea_id)
+                offers = list(current["linked_offer_ids"])
+                if offer_id not in offers:
+                    if len(offers) >= MAX_IDEA_LINKED_OFFERS:
+                        raise ProjectCanvasError("project_canvas.invalid")
+                    offers.append(offer_id)
+                    database.execute("""
+                        UPDATE canvas_ideas
+                        SET linked_offer_ids = ?, updated_at = ?, revision = revision + 1
+                        WHERE workspace_id = ? AND id = ?
+                    """, (json.dumps(offers), now, self._workspace, idea_id))
+                updated = self._fetch_idea(database, idea_id)
+                items = _read_ideas(database, self._workspace)
             return {"ideas": items, "idea": updated}
 
         if action == "move":

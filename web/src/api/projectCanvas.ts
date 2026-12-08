@@ -17,9 +17,13 @@ export type CanvasIdea = {
   relation: IdeaRelation;
   anchor_claim_id: string | null;
   related_claim_ids: string[];
+  proof_node_id?: string | null;
   x: number | null;
   y: number | null;
   updated_at: string;
+  revision?: number;
+  archived?: boolean;
+  linked_offer_ids?: string[];
 };
 export type CanvasIdeaOperation =
   | {
@@ -29,22 +33,35 @@ export type CanvasIdeaOperation =
       relation?: IdeaRelation;
       anchor_claim_id?: string | null;
       related_claim_ids?: string[];
+      proof_node_id?: string | null;
       x?: number | null;
       y?: number | null;
     }
   | {
       action: "update";
       id: string;
+      revision?: number;
       title?: string;
       note?: string;
       relation?: IdeaRelation;
       anchor_claim_id?: string | null;
       related_claim_ids?: string[];
+      proof_node_id?: string | null;
       x?: number | null;
       y?: number | null;
     }
+  | { action: "archive" | "unarchive"; id: string; revision?: number }
+  | { action: "link-offer"; id: string; offer_id: string }
   | { action: "move"; id: string; x: number; y: number }
   | { action: "delete"; id: string };
+
+export const PENDING_IDEA_ORIGIN_KEY = "trellin-pending-idea-origin";
+
+export function linkOfferToIdea(session: string, id: string, offerId: string) {
+  return api<{ ideas: CanvasIdea[]; idea?: CanvasIdea }>(session, `${PATH}/ideas`, {
+    data: { action: "link-offer", id, offer_id: offerId } satisfies CanvasIdeaOperation,
+  });
+}
 export type ProjectFoundation = {
   id: string;
   kind: "definition" | "hypothesis";

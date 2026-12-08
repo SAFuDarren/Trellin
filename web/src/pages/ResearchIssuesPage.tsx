@@ -1,7 +1,7 @@
 import { useCallback, useRef, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
-import { useProjectCanvasClaims } from "../api/projectCanvas";
+import { linkOfferToIdea, PENDING_IDEA_ORIGIN_KEY, useProjectCanvasClaims } from "../api/projectCanvas";
 import { useTranslation } from "react-i18next";
 import { useInbox, useLearningGraph } from "../api/sections";
 import {
@@ -219,6 +219,17 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
   );
   const recorded = useCallback(
     (id: string) => {
+      try {
+        const originIdea = sessionStorage.getItem(PENDING_IDEA_ORIGIN_KEY);
+        if (originIdea) {
+          sessionStorage.removeItem(PENDING_IDEA_ORIGIN_KEY);
+          void linkOfferToIdea(session, originIdea, id)
+            .then(() => queryClient.invalidateQueries({ queryKey: ["project-canvas-ideas", session] }))
+            .catch(() => {});
+        }
+      } catch {
+        // Ignore storage errors.
+      }
       void queryClient.invalidateQueries({ queryKey: researchIssuesKey(session) });
       if (window.location.hash === newResearchIssueHref(claim)) window.location.hash = offerHref(id);
     },

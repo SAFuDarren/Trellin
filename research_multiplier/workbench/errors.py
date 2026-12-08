@@ -122,6 +122,7 @@ AGENT_WORK_ERRORS = {
 PROJECT_CANVAS_ERRORS = {
     "project_canvas.invalid": HTTPStatus.BAD_REQUEST,
     "project_canvas.missing": HTTPStatus.CONFLICT,
+    "project_canvas.conflict": HTTPStatus.CONFLICT,
     "project_canvas.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 NOTE_PIN_ERRORS = {
