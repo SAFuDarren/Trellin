@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { ApiError } from "../../api/client";
 import {
   IDEA_RELATIONS,
+  PENDING_IDEA_ORIGIN_KEY,
   type CanvasIdea,
   type CanvasIdeaOperation,
   type IdeaRelation,
   type ProjectClaim,
 } from "../../api/projectCanvas";
-import { newResearchIssueHref } from "../../shell/route";
+import { newResearchIssueHref, researchIssueHref } from "../../shell/route";
 
 export function IdeaPane({
   claims,
@@ -29,12 +31,19 @@ export function IdeaPane({
   const [anchor, setAnchor] = useState<string>(editing?.anchor_claim_id ?? initialAnchor ?? "");
   const [related, setRelated] = useState<string[]>(editing?.related_claim_ids ?? []);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [errorKind, setErrorKind] = useState<"conflict" | "failed" | null>(null);
 
   const otherClaims = claims.filter((claim) => claim.id !== anchor);
+  const linkedOffers = editing?.linked_offer_ids ?? [];
 
   function toggleRelated(id: string) {
     setRelated((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  }
+
+  function recordError(err: unknown) {
+    const isConflict =
+      err instanceof ApiError && (err.code === "project_canvas.conflict" || err.message === "project_canvas.conflict");
+    setErrorKind(isConflict ? "conflict" : "failed");
   }
 
   async function submit(event: FormEvent) {
@@ -42,13 +51,14 @@ export function IdeaPane({
     const trimmed = title.trim();
     if (!trimmed || saving) return;
     setSaving(true);
-    setError(false);
+    setErrorKind(null);
     const cleanedRelated = related.filter((id) => id !== anchor);
     try {
       if (editing) {
         await onApply({
           action: "update",
           id: editing.id,
+          ...(editing.revision ? { revision: editing.revision } : {}),
           title: trimmed,
           note,
           relation,
@@ -66,8 +76,26 @@ export function IdeaPane({
         });
       }
       onDone();
-    } catch {
-      setError(true);
+    } catch (err) {
+      recordError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleArchive() {
+    if (!editing || saving) return;
+    setSaving(true);
+    setErrorKind(null);
+    try {
+      await onApply({
+        action: editing.archived ? "unarchive" : "archive",
+        id: editing.id,
+        ...(editing.revision ? { revision: editing.revision } : {}),
+      });
+      onDone();
+    } catch (err) {
+      recordError(err);
     } finally {
       setSaving(false);
     }
@@ -76,12 +104,12 @@ export function IdeaPane({
   async function remove() {
     if (!editing || saving) return;
     setSaving(true);
-    setError(false);
+    setErrorKind(null);
     try {
       await onApply({ action: "delete", id: editing.id });
       onDone();
-    } catch {
-      setError(true);
+    } catch (err) {
+      recordError(err);
     } finally {
       setSaving(false);
     }
@@ -162,9 +190,24 @@ export function IdeaPane({
         />
       </label>
 
-      {error && (
+      {linkedOffers.length > 0 && (
+        <div className="stack">
+          <span className="field-label">{t("projectCanvas.ideas.linkedIssues")}</span>
+          <ul>
+            {linkedOffers.map((offerId) => (
+              <li key={offerId}>
+                <a href={researchIssueHref(offerId)} onClick={onDone}>
+                  {offerId.slice(-8).toUpperCase()}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {errorKind && (
         <p className="project-entry-status" role="alert">
-          {t("projectCanvas.ideas.saveFailed")}
+          {t(errorKind === "conflict" ? "projectCanvas.ideas.conflict" : "projectCanvas.ideas.saveFailed")}
         </p>
       )}
 
@@ -178,11 +221,19 @@ export function IdeaPane({
               className="button"
               href={newResearchIssueHref(anchor || undefined)}
               onClick={() => {
+                try {
+                  sessionStorage.setItem(PENDING_IDEA_ORIGIN_KEY, editing.id);
+                } catch {
+                  // Ignore storage unavailability; issue creation still succeeds.
+                }
                 onDone();
               }}
             >
               {t("projectCanvas.ideas.turnIntoIssue")}
             </a>
+            <button type="button" className="button" disabled={saving} onClick={() => void toggleArchive()}>
+              {t(editing.archived ? "projectCanvas.ideas.restore" : "projectCanvas.ideas.archive")}
+            </button>
             <button type="button" className="button" disabled={saving} onClick={() => void remove()}>
               {t("projectCanvas.ideas.delete")}
             </button>

@@ -126,3 +126,95 @@ def test_workspace_scoped_ideas_crud_validation_and_isolation(tmp_path):
     # Delete removes only from this workspace.
     deleted = first_canvas.apply_idea({"action": "delete", "id": idea["id"]}, lambda ids: visible.intersection(ids))
     assert deleted == {"ideas": []}
+
+
+def test_ideas_optimistic_revisions_archival_origin_links_and_legacy_migration(tmp_path):
+    workspace = paths.initialize_workspace(tmp_path / "ws")
+    workspace_id = str(paths.workspace_id(workspace))
+    settings = tmp_path / "canvas.sqlite3"
+    settings.touch(mode=0o600)
+    legacy_id = str(uuid4())
+    claim_id = str(uuid4())
+
+    # Legacy canvas_ideas table without revision / archived / linked_offer_ids / proof_node_id.
+    with sqlite3.connect(settings) as db:
+        db.execute("""
+            CREATE TABLE canvas_ideas (
+                workspace_id TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT 'note',
+                anchor_claim_id TEXT, related_claim_ids TEXT NOT NULL DEFAULT '[]',
+                x REAL, y REAL, updated_at TEXT NOT NULL, PRIMARY KEY (workspace_id, id)
+            )
+        """)
+        db.execute(
+            "INSERT INTO canvas_ideas VALUES (?, ?, 'Legacy idea', 'notes', 'extension', ?, '[]', NULL, NULL, '2026-01-01T00:00:00Z')",
+            (workspace_id, legacy_id, claim_id),
+        )
+
+    canvas = canvas_workflow.ProjectCanvas(workspace, settings_file=settings)
+    loaded = canvas.ideas()["ideas"]
+    assert len(loaded) == 1
+    assert loaded[0]["revision"] == 1
+    assert loaded[0]["archived"] is False
+    assert loaded[0]["linked_offer_ids"] == []
+    assert loaded[0]["proof_node_id"] is None
+
+    # Update with matching revision increments revision and accepts proof_node_id.
+    first_update = canvas.apply_idea(
+        {
+            "action": "update",
+            "id": legacy_id,
+            "revision": 1,
+            "title": "Revised idea",
+            "proof_node_id": f"goal:{claim_id}",
+        },
+        lambda ids: set(ids),
+    )["idea"]
+    assert first_update["revision"] == 2
+    assert first_update["proof_node_id"] == f"goal:{claim_id}"
+
+    # Stale revision update or archive fails with conflict.
+    with pytest.raises(canvas_workflow.ProjectCanvasError, match="project_canvas.conflict"):
+        canvas.apply_idea(
+            {"action": "update", "id": legacy_id, "revision": 1, "title": "Stale edit"},
+            lambda ids: set(ids),
+        )
+    with pytest.raises(canvas_workflow.ProjectCanvasError, match="project_canvas.conflict"):
+        canvas.apply_idea({"action": "archive", "id": legacy_id, "revision": 1}, lambda ids: set(ids))
+
+    # Link two distinct offered Research Issues (deduped idempotently).
+    offer_1, offer_2 = str(uuid4()), str(uuid4())
+    linked_1 = canvas.apply_idea(
+        {"action": "link-offer", "id": legacy_id, "offer_id": offer_1}, lambda ids: set(ids),
+    )["idea"]
+    linked_dup = canvas.apply_idea(
+        {"action": "link-offer", "id": legacy_id, "offer_id": offer_1}, lambda ids: set(ids),
+    )["idea"]
+    assert linked_dup["revision"] == linked_1["revision"]
+    linked_2 = canvas.apply_idea(
+        {"action": "link-offer", "id": legacy_id, "offer_id": offer_2}, lambda ids: set(ids),
+    )["idea"]
+    assert linked_2["linked_offer_ids"] == [offer_1, offer_2]
+
+    # Archiving hides from default list but retains linked origin offers and survives reopen.
+    archived = canvas.apply_idea(
+        {"action": "archive", "id": legacy_id, "revision": linked_2["revision"]}, lambda ids: set(ids),
+    )
+    assert archived["ideas"] == []
+    assert archived["idea"]["archived"] is True
+    assert archived["idea"]["linked_offer_ids"] == [offer_1, offer_2]
+
+    reopened = canvas_workflow.ProjectCanvas(workspace, settings_file=settings)
+    assert reopened.ideas()["ideas"] == []
+    all_ideas = reopened.ideas(include_archived=True)["ideas"]
+    assert len(all_ideas) == 1
+    assert all_ideas[0]["archived"] is True
+    assert all_ideas[0]["linked_offer_ids"] == [offer_1, offer_2]
+
+    # Unarchiving brings it back with origin links intact.
+    restored = reopened.apply_idea(
+        {"action": "unarchive", "id": legacy_id, "revision": all_ideas[0]["revision"]}, lambda ids: set(ids),
+    )
+    assert len(restored["ideas"]) == 1
+    assert restored["idea"]["archived"] is False
+    assert restored["idea"]["linked_offer_ids"] == [offer_1, offer_2]

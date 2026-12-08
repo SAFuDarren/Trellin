@@ -253,7 +253,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send(json.dumps(PROJECT_CANVAS).encode(), "application/json")
             return
         if route.path == "/api/project-canvas/ideas":
-            self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
+            include_archived = route.query == "include_archived=1"
+            visible = PROJECT_CANVAS_IDEAS if include_archived else [
+                item for item in PROJECT_CANVAS_IDEAS if not item.get("archived")
+            ]
+            self.send(json.dumps({"ideas": visible}, ensure_ascii=False).encode(),
                       "application/json; charset=utf-8")
             return
         if route.path == "/api/project-canvas/active-agents":
@@ -406,6 +410,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/project-canvas/ideas":
             action = body.get("action")
+            active_ideas = lambda: [item for item in PROJECT_CANVAS_IDEAS if not item.get("archived")]
             if action == "create":
                 idea = {
                     "id": f"00000000-0000-4000-8000-{len(PROJECT_CANVAS_IDEAS) + 1:012d}",
@@ -414,12 +419,16 @@ class Handler(BaseHTTPRequestHandler):
                     "relation": body.get("relation", "note"),
                     "anchor_claim_id": body.get("anchor_claim_id") or None,
                     "related_claim_ids": list(body.get("related_claim_ids") or []),
+                    "proof_node_id": body.get("proof_node_id") or None,
                     "x": body.get("x"),
                     "y": body.get("y"),
                     "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    "revision": 1,
+                    "archived": False,
+                    "linked_offer_ids": [],
                 }
                 PROJECT_CANVAS_IDEAS.insert(0, idea)
-                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS, "idea": idea}, ensure_ascii=False).encode(),
+                self.send(json.dumps({"ideas": active_ideas(), "idea": idea}, ensure_ascii=False).encode(),
                           "application/json; charset=utf-8")
                 return
             if action == "update":
@@ -427,10 +436,41 @@ class Handler(BaseHTTPRequestHandler):
                 if target is None:
                     self.send(b'{"error": "project_canvas.missing"}', "application/json", 409)
                     return
-                for field in ("title", "note", "relation", "anchor_claim_id", "related_claim_ids", "x", "y"):
+                if "revision" in body and body["revision"] != target.get("revision", 1):
+                    self.send(b'{"error": "project_canvas.conflict"}', "application/json", 409)
+                    return
+                for field in ("title", "note", "relation", "anchor_claim_id", "related_claim_ids", "proof_node_id", "x", "y"):
                     if field in body:
                         target[field] = body[field]
-                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS, "idea": target}, ensure_ascii=False).encode(),
+                target["revision"] = target.get("revision", 1) + 1
+                self.send(json.dumps({"ideas": active_ideas(), "idea": target}, ensure_ascii=False).encode(),
+                          "application/json; charset=utf-8")
+                return
+            if action in ("archive", "unarchive"):
+                target = next((item for item in PROJECT_CANVAS_IDEAS if item["id"] == body.get("id")), None)
+                if target is None:
+                    self.send(b'{"error": "project_canvas.missing"}', "application/json", 409)
+                    return
+                if "revision" in body and body["revision"] != target.get("revision", 1):
+                    self.send(b'{"error": "project_canvas.conflict"}', "application/json", 409)
+                    return
+                target["archived"] = action == "archive"
+                target["revision"] = target.get("revision", 1) + 1
+                self.send(json.dumps({"ideas": active_ideas(), "idea": target}, ensure_ascii=False).encode(),
+                          "application/json; charset=utf-8")
+                return
+            if action == "link-offer":
+                target = next((item for item in PROJECT_CANVAS_IDEAS if item["id"] == body.get("id")), None)
+                if target is None:
+                    self.send(b'{"error": "project_canvas.missing"}', "application/json", 409)
+                    return
+                offers = list(target.get("linked_offer_ids") or [])
+                offer_id = body.get("offer_id")
+                if isinstance(offer_id, str) and offer_id not in offers:
+                    offers.append(offer_id)
+                    target["linked_offer_ids"] = offers
+                    target["revision"] = target.get("revision", 1) + 1
+                self.send(json.dumps({"ideas": active_ideas(), "idea": target}, ensure_ascii=False).encode(),
                           "application/json; charset=utf-8")
                 return
             if action == "move":
@@ -439,12 +479,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send(b'{"error": "project_canvas.missing"}', "application/json", 409)
                     return
                 target["x"], target["y"] = body["x"], body["y"]
-                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
+                self.send(json.dumps({"ideas": active_ideas()}, ensure_ascii=False).encode(),
                           "application/json; charset=utf-8")
                 return
             if action == "delete":
                 PROJECT_CANVAS_IDEAS[:] = [item for item in PROJECT_CANVAS_IDEAS if item["id"] != body.get("id")]
-                self.send(json.dumps({"ideas": PROJECT_CANVAS_IDEAS}, ensure_ascii=False).encode(),
+                self.send(json.dumps({"ideas": active_ideas()}, ensure_ascii=False).encode(),
                           "application/json; charset=utf-8")
                 return
             self.send(b'{"error": "project_canvas.invalid"}', "application/json", 400)

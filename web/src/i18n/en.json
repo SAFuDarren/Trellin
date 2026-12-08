@@ -263,8 +263,12 @@
       "notePlaceholder": "Capture why this direction matters, potential connections, or next checks…",
       "create": "Add idea to map",
       "save": "Save idea",
+      "archive": "Archive idea",
+      "restore": "Restore idea",
       "delete": "Remove idea",
       "turnIntoIssue": "Turn into research issue",
+      "linkedIssues": "Offered research issues",
+      "conflict": "This idea changed after you opened it. Close and reopen to reload the latest revision.",
       "saveFailed": "Could not save this idea. Try again.",
       "cardLabel": "{{relation}}: {{title}}",
       "anchoredTo": "Connected to {{claim}}"

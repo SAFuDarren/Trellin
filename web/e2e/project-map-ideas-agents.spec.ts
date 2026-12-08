@@ -78,4 +78,11 @@ test("adds typed research ideas anchored to existing results, labels links, and 
   const relationSelect = page.getByLabel("Relationship type");
   await relationSelect.selectOption("extends");
   await expect(page.locator(".project-canvas-link-badge")).toHaveText("Extends");
+
+  // Archiving the idea hides it from the active map cleanly.
+  await page.getByRole("button", { name: "Corollary: Relax stationarity assumption" }).click();
+  const archiveDialog = page.getByRole("dialog", { name: "Edit research idea", exact: true });
+  await archiveDialog.getByRole("button", { name: "Archive idea" }).click();
+  await expect(archiveDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Corollary: Relax stationarity assumption" })).toHaveCount(0);
 });

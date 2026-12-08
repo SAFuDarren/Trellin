@@ -263,8 +263,12 @@
       "notePlaceholder": "记录这个方向的动机、潜在联系或待验证点…",
       "create": "添加到地图",
       "save": "保存想法",
+      "archive": "归档想法",
+      "restore": "恢复想法",
       "delete": "删除想法",
       "turnIntoIssue": "转为科研议题",
+      "linkedIssues": "已关联的科研议题",
+      "conflict": "该想法在打开后已有新修订，请关闭后重新打开以加载最新版本。",
       "saveFailed": "无法保存该想法，请重试。",
       "cardLabel": "{{relation}}：{{title}}",
       "anchoredTo": "关联成果：{{claim}}"
