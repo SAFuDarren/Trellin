@@ -4,6 +4,7 @@ import { useStopAutomation, type AutomationApproval, type AutomationTemplateId }
 import { useProgress, type Policy } from "../api/sections";
 import { AutomationDialog, AutomationTemplateCards, automationError } from "../components/AutomationDialog";
 import { EmptyState } from "../components/EmptyState";
+import { RoleModelsCard } from "../components/RoleModelsCard";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { href } from "../shell/route";
 import { statusText, timeText } from "../workbench/text";
@@ -127,6 +128,7 @@ export function ProgressPage({
             ))}
           </div>
         )}
+        {progress.isSuccess && <RoleModelsCard session={session} />}
       </div>
       {opened && (
         <AutomationDialog

@@ -2409,6 +2409,15 @@
     "inputTokens": "输入 token · {{count}}",
     "outputTokens": "输出 token · {{count}}",
     "cost": "费用 · {{value}} 美元",
+    "recordedUsage": {
+      "title": "模型调用与费用",
+      "total": "总计 · {{summary}}",
+      "calls_one": "{{count}} 次调用",
+      "calls_other": "{{count}} 次调用",
+      "cost": "${{cost}} 美元",
+      "partialCost": "${{cost}} 美元（{{total}} 次调用中 {{reported}} 次上报费用）",
+      "callsOnly": "仅计调用（未上报费用）"
+    },
     "title": "证明任务",
     "loadFailed": "无法读取当前证明任务。",
     "actionNeeded": "请检查当前范围和待定事项，再开始证明。",
@@ -3013,6 +3022,35 @@
         "summary": "Lean 返回了验证或环境配置错误。",
         "hint": "可展开下方原始编译器日志查看具体报错行。"
       }
+    }
+  },
+  "roleModels": {
+    "title": "按角色选择模型",
+    "note": "分别为规划、证明与核查选择模型连接。保持默认则沿用任务当前模型，不改变已有行为。",
+    "defaultOption": "默认（沿用任务当前模型）",
+    "confirmExternal": "我授权本工作空间将已授权的项目材料发送至所选云端模型。",
+    "save": "保存角色模型",
+    "saved": "已保存角色模型设置。",
+    "roles": {
+      "planning": {
+        "label": "规划",
+        "hint": "规划步骤与轮次总结"
+      },
+      "proving": {
+        "label": "证明",
+        "hint": "证明路线提案"
+      },
+      "checking": {
+        "label": "核查",
+        "hint": "形式化忠实度核查"
+      }
+    },
+    "errors": {
+      "invalid": "请检查所选角色模型后重试。",
+      "conflict": "角色模型设置已在别处更新，请刷新后重试。",
+      "connection_unavailable": "所选模型连接当前不可用。",
+      "cloud_authorization_required": "保存云端模型前，请先确认本项目的云端模型授权。",
+      "unavailable": "无法保存角色模型设置。"
     }
   }
 }

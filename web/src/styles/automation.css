@@ -98,3 +98,14 @@
 .automation-stop .button.danger {
   color: var(--crit);
 }
+.role-models-card {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+.role-models-card h2 {
+  margin: 0 0 4px;
+  font-size: var(--type-title-size);
+}

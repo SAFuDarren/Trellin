@@ -9,7 +9,13 @@ import {
   useModelConnections,
   type ModelConnection,
 } from "../../api/modelConnections";
-import { useProofTask, type ProofTask, type PublicModel } from "../../api/proofTask";
+import {
+  useProofTask,
+  type ProofTask,
+  type PublicModel,
+  type RecordedModelUsage,
+  type RecordedUsageTotals,
+} from "../../api/proofTask";
 import { Picker } from "../FloatingControls";
 import { href } from "../../shell/route";
 import { looksLikeLeanDiagnostic } from "../../workbench/leanErrors";
@@ -39,6 +45,60 @@ function LeanStatement({ text }: { text: string }) {
     </details>
   ) : (
     code
+  );
+}
+
+function RecordedUsageSummary({ usage }: { usage: RecordedModelUsage }) {
+  const { t } = useTranslation();
+
+  function formatTotals(totals: RecordedUsageTotals) {
+    const calls = t("proofTask.recordedUsage.calls", { count: totals.recorded_attempts });
+    const cost = totals.cost_usd;
+    if (cost.reported_total !== null && cost.reported_attempts > 0) {
+      const costText =
+        cost.unknown_attempts > 0
+          ? t("proofTask.recordedUsage.partialCost", {
+              cost: cost.reported_total,
+              reported: cost.reported_attempts,
+              total: totals.recorded_attempts,
+            })
+          : t("proofTask.recordedUsage.cost", { cost: cost.reported_total });
+      return `${calls} · ${costText}`;
+    }
+    return `${calls} · ${t("proofTask.recordedUsage.callsOnly")}`;
+  }
+
+  function roleLabel(role: string) {
+    if (role === "proving") return t("roleModels.roles.proving.label");
+    if (role === "plan" || role === "planning" || role === "explore") return t("roleModels.roles.planning.label");
+    if (role === "audit" || role === "check" || role === "checking") return t("roleModels.roles.checking.label");
+    return role;
+  }
+
+  const rows: { key: string; label: string; totals: RecordedUsageTotals }[] = [];
+  if (usage.proving.recorded_attempts > 0) {
+    rows.push({ key: "proving", label: roleLabel("proving"), totals: usage.proving });
+  }
+  for (const [role, totals] of Object.entries(usage.other_roles)) {
+    if (totals.recorded_attempts > 0) {
+      rows.push({ key: role, label: roleLabel(role), totals });
+    }
+  }
+
+  return (
+    <section className="recorded-model-usage" aria-labelledby="recorded-model-usage-heading">
+      <h4 id="recorded-model-usage-heading">{t("proofTask.recordedUsage.title")}</h4>
+      <p className="project-entry-note">{t("proofTask.recordedUsage.total", { summary: formatTotals(usage.total) })}</p>
+      {rows.length > 0 && (
+        <ul>
+          {rows.map(({ key, label, totals }) => (
+            <li key={key}>
+              {label} · {formatTotals(totals)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -251,7 +311,19 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
       </p>
     );
   }
-  const { state, title, scope, receipt, decisions, blocker, policy, phase, obligations, adopted } = task.data;
+  const {
+    state,
+    title,
+    scope,
+    receipt,
+    decisions,
+    blocker,
+    policy,
+    phase,
+    obligations,
+    adopted,
+    recorded_model_usage: recordedModelUsage,
+  } = task.data;
   const model = policy?.public_model;
   const usage = policy?.model_usage?.filter(
     ({ input_tokens, output_tokens, cost_usd }) => input_tokens != null || output_tokens != null || cost_usd != null,
@@ -307,6 +379,9 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
             ))}
           </ol>
         </details>
+      )}
+      {recordedModelUsage && recordedModelUsage.total.recorded_attempts > 0 && (
+        <RecordedUsageSummary usage={recordedModelUsage} />
       )}
       {blocker && (
         <p className="project-entry-note">
