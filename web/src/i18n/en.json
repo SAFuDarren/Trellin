@@ -2409,6 +2409,15 @@
     "inputTokens": "Input tokens · {{count}}",
     "outputTokens": "Output tokens · {{count}}",
     "cost": "Cost · {{value}} USD",
+    "recordedUsage": {
+      "title": "Model calls and cost",
+      "total": "Total · {{summary}}",
+      "calls_one": "{{count}} call",
+      "calls_other": "{{count}} calls",
+      "cost": "${{cost}} USD",
+      "partialCost": "${{cost}} USD ({{reported}} of {{total}} calls reported cost)",
+      "callsOnly": "calls only (no cost reported)"
+    },
     "title": "Proof task",
     "loadFailed": "Could not load the current proof task.",
     "actionNeeded": "Check the current scope and decisions before starting proof work.",
@@ -3013,6 +3022,35 @@
         "summary": "Lean reported a verification or setup error.",
         "hint": "Inspect the raw compiler log below for exact line details."
       }
+    }
+  },
+  "roleModels": {
+    "title": "Models by role",
+    "note": "Choose a model connection for Planning, Proving, or Checking. Leave a role on default to keep the task's current model unchanged.",
+    "defaultOption": "Default (task's current model)",
+    "confirmExternal": "I authorize sending authorized project material to the selected cloud model(s).",
+    "save": "Save role models",
+    "saved": "Role model settings saved.",
+    "roles": {
+      "planning": {
+        "label": "Planning",
+        "hint": "Planning steps and round summaries"
+      },
+      "proving": {
+        "label": "Proving",
+        "hint": "Proof route proposals"
+      },
+      "checking": {
+        "label": "Checking",
+        "hint": "Formalization fidelity checks"
+      }
+    },
+    "errors": {
+      "invalid": "Check the selected role models and try again.",
+      "conflict": "Role model settings changed elsewhere. Reload and try again.",
+      "connection_unavailable": "One of the selected model connections is unavailable.",
+      "cloud_authorization_required": "Authorize cloud model use for this project before saving an external model.",
+      "unavailable": "Could not save role model settings."
     }
   }
 }

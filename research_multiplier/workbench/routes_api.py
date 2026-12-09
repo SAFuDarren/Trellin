@@ -27,6 +27,7 @@ from research_multiplier.workflows import (
     workbench_proof_tasks,
     workbench_research_issues,
     workbench_results,
+    workbench_role_models,
     workbench_sections,
     workbench_squad_runs,
     workbench_squads,
@@ -61,6 +62,7 @@ from .errors import (
     PROOF_DRAFT_ROUTE,
     PROOF_NOTE_PINS,
     RESEARCH_ISSUE_ELIGIBILITY_ROUTE,
+    ROLE_MODELS_ROUTE,
     SOURCE_WRITEBACK_CONSENT_ROUTE,
     SQUAD_RUNS_ROUTE,
     TEAM_AGENTS_ROUTE,
@@ -144,6 +146,9 @@ def _get_system_or_team(handler, route):
     if path == "/api/model-connections/native":
         _no_query(route, "connection.invalid")
         return {"providers": handler.server.connections.native()}
+    if path == ROLE_MODELS_ROUTE:
+        _no_query(route, "role_models.invalid")
+        return handler.server.role_models.read(handler.server.connections)
     if path == SQUAD_RUNS_ROUTE + "/source-mode":
         _no_query(route)
         return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
@@ -482,6 +487,9 @@ def _post_team_or_system(handler):
         )
     if path == MODEL_BUDGET_ROUTE:
         return handler.server.write(workbench_sections.set_monthly_limit, handler._body(2048))
+    if path == ROLE_MODELS_ROUTE:
+        document = handler._body(workbench_role_models.MAX_REQUEST_BYTES)
+        return handler.server.role_models.save(document, handler.server.connections)
     return _UNMATCHED
 
 

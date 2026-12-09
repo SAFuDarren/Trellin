@@ -92,3 +92,23 @@ configuration. The proof still goes through Lean and the existing evidence
 review. Model calls return candidate text or a structured proof term and
 carry the reported model and available usage. A provider-reported USD cost
 is recorded separately from any project budget reservation.
+
+## Workbench automation roles and per-claim usage
+
+In the local workbench (**Automation → Models by role**), a workspace can assign
+separate saved model connections to three roles without changing existing tasks:
+
+- **Planning**: planning steps and round summaries.
+- **Proving**: proof route proposals.
+- **Checking**: formalization fidelity checks.
+
+Every role defaults to **Default (task's current model)** so existing tasks keep
+their current behavior until a researcher explicitly assigns a connection. Choosing
+a non-private cloud connection respects the project's cloud-model authorization
+rules (D4): either an existing workspace grant or explicit confirmation is required,
+and restricted claims still refuse unauthorized external routes.
+
+Each claim's **Proof task** panel reads the persisted `recorded_model_usage`
+records for its frozen contract and shows total and per-role model calls and
+provider-reported USD cost. Attempts whose provider omits cost are counted as
+calls only without fabricating zero cost.

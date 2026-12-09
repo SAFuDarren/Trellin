@@ -210,6 +210,7 @@ AVAILABLE_RELEASE = {"version": "1.10.0", "url": "https://github.com/SAFuDarren/
 REVIEWS = []
 PROJECT_CANVAS = {"positions": {}, "links": []}
 PROJECT_CANVAS_IDEAS = []
+ROLE_MODELS = {"roles": {"planning": None, "proving": None, "checking": None}, "revision": 0, "authorized_connections": []}
 INITIAL_INBOX = [dict(item) for item in INBOX["items"]]
 
 
@@ -308,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
                 "/api/conversations": {"threads": []}, "/api/agent-work": {"available": True, "tasks": []},
                 "/api/team": TEAM, "/api/progress": PROGRESS, "/api/automation": AUTOMATION, "/api/threads": THREADS, "/api/doctor": DOCTOR,
+                "/api/role-models": ROLE_MODELS,
                 "/api/lean-setup": {
                     "state": "needs_prepare", "toolchain": "leanprover/lean4:v4.19.0",
                     "platform_supported": True, "project_prepared": False, "toolchain_installed": True,
@@ -350,8 +352,21 @@ class Handler(BaseHTTPRequestHandler):
             PROJECT_CANVAS["positions"].clear()
             PROJECT_CANVAS["links"].clear()
             PROJECT_CANVAS_IDEAS.clear()
+            ROLE_MODELS["roles"] = {"planning": None, "proving": None, "checking": None}
+            ROLE_MODELS["revision"] = 0
             TEAM["budget"]["policy"] = INITIAL_BUDGET_POLICY
             self.send(b'{"ok": true}', "application/json")
+            return
+        if route.path == "/api/role-models":
+            roles = body.get("roles") if isinstance(body, dict) else None
+            if not isinstance(roles, dict):
+                self.send(b'{"error": "role_models.invalid"}', "application/json", 400)
+                return
+            ROLE_MODELS["roles"] = {
+                role: roles.get(role) or None for role in ("planning", "proving", "checking")
+            }
+            ROLE_MODELS["revision"] += 1
+            self.send(json.dumps(ROLE_MODELS, ensure_ascii=False).encode(), "application/json; charset=utf-8")
             return
         if route.path == "/api/model-budget":
             if body.get("unlimited"):

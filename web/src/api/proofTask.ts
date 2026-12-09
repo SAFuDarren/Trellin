@@ -6,6 +6,27 @@ import type { ModelConnection } from "./modelConnections";
 export type PublicModel = Pick<ModelConnection, "id" | "provider" | "model"> & { fingerprint: string };
 type ModelUsage = { input_tokens?: number; output_tokens?: number; cost_usd?: string | number };
 
+export type RecordedUsageMetric<T> = {
+  reported_total: T | null;
+  reported_attempts: number;
+  unknown_attempts: number;
+};
+
+export type RecordedUsageTotals = {
+  recorded_attempts: number;
+  model_identity: { reported: number; requested_fallback: number; unknown: number };
+  input_tokens: RecordedUsageMetric<number>;
+  output_tokens: RecordedUsageMetric<number>;
+  cost_usd: RecordedUsageMetric<string>;
+};
+
+export type RecordedModelUsage = {
+  contract_sha256: string;
+  total: RecordedUsageTotals;
+  proving: RecordedUsageTotals;
+  other_roles: Record<string, RecordedUsageTotals>;
+};
+
 export type ProofTask = {
   claim_id: string;
   title: string;
@@ -39,6 +60,7 @@ export type ProofTask = {
   obligations?: { proposition: string; verified: boolean }[];
   phase?: string | null;
   adopted: boolean;
+  recorded_model_usage?: RecordedModelUsage | null;
 };
 
 export function useProofTask(session: string, claimId: string | null, streamHealthy = false, interval = 4000) {
