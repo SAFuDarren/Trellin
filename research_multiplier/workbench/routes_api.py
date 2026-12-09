@@ -11,6 +11,7 @@ from research_multiplier.workflows import (
     proof_graph,
     release_updates,
     work_result_premise,
+    workbench_agent_eligibility,
     workbench_agent_work,
     workbench_agents,
     workbench_automation,
@@ -59,6 +60,7 @@ from .errors import (
     PROOF_DRAFT_DISCARD,
     PROOF_DRAFT_ROUTE,
     PROOF_NOTE_PINS,
+    RESEARCH_ISSUE_ELIGIBILITY_ROUTE,
     SOURCE_WRITEBACK_CONSENT_ROUTE,
     SQUAD_RUNS_ROUTE,
     TEAM_AGENTS_ROUTE,
@@ -469,6 +471,15 @@ def _post_team_or_system(handler):
     if path == _TEAM_AGENTS_SAVE:
         document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
         return {"agent": handler.server.team_agents.save(document, handler.server.connections)}
+    if path == RESEARCH_ISSUE_ELIGIBILITY_ROUTE:
+        document = handler._body(workbench_agent_eligibility.MAX_REQUEST_BYTES)
+        return handler.server.read(
+            workbench_agent_eligibility.preview_offer_eligibility,
+            handler.server.team_agents,
+            handler.server.connections,
+            document,
+            handler.server.current_source_observations,
+        )
     if path == MODEL_BUDGET_ROUTE:
         return handler.server.write(workbench_sections.set_monthly_limit, handler._body(2048))
     return _UNMATCHED

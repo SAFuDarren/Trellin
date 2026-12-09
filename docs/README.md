@@ -19,7 +19,7 @@
 
 ## Operation
 
-- [Configure model adapters](model-adapters.md), [set a project model budget](project-model-budget.md), and [bound a frozen Lean goal's search](lean-search-budget.md).
+- [Configure model adapters](model-adapters.md), [set a project model budget](project-model-budget.md), [resolve Agent eligibility](agent-eligibility.md), and [bound a frozen Lean goal's search](lean-search-budget.md).
 - [Recover jobs and back up a workspace](research-foundation.md#recover-and-monitor).
 - [Compare strategies and model changes](evaluation.md) and [record verification incidents](trust-incidents.md).
 
