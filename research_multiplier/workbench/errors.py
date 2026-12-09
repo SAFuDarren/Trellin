@@ -8,6 +8,7 @@ from research_multiplier.workflows import (
     claim_references,
     intake_fidelity,
     lean_setup,
+    workbench_agent_eligibility,
     workbench_agent_work,
     workbench_agents,
     workbench_automation,
@@ -35,6 +36,7 @@ SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 
 TEAM_SQUADS_ROUTE = "/api/team-squads"
 TEAM_AGENTS_ROUTE = "/api/team-agents"
+RESEARCH_ISSUE_ELIGIBILITY_ROUTE = "/api/research-issues/eligibility"
 MODEL_BUDGET_ROUTE = "/api/model-budget"
 SOURCE_WRITEBACK_CONSENT_ROUTE = "/api/source-writeback/consent"
 AGENT_WORK_ROUTE = "/api/agent-work"
@@ -111,6 +113,12 @@ TEAM_AGENTS_ERRORS = {
     "team_agents.conflict": HTTPStatus.CONFLICT,
     "team_agents.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "team_agents.limit": HTTPStatus.CONFLICT,
+}
+ELIGIBILITY_ERRORS = {
+    "eligibility.invalid": HTTPStatus.BAD_REQUEST,
+    "eligibility.identity_required": HTTPStatus.FORBIDDEN,
+    "eligibility.not_found": HTTPStatus.NOT_FOUND,
+    "eligibility.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 AGENT_WORK_ERRORS = {
     "agentWork.invalid": HTTPStatus.BAD_REQUEST,
@@ -292,6 +300,7 @@ _SHARED_ERROR_RESOLVERS = (
     ),
     (workbench_squads.SquadError, lambda err, _method: (TEAM_SQUADS_ERRORS.get(str(err), HTTPStatus.CONFLICT), str(err))),
     (workbench_agents.AgentProfileError, lambda err, _method: (TEAM_AGENTS_ERRORS[str(err)], str(err))),
+    (workbench_agent_eligibility.EligibilityError, lambda err, _method: (ELIGIBILITY_ERRORS[str(err)], str(err))),
     (workbench_agent_work.AgentWorkError, lambda err, _method: (AGENT_WORK_ERRORS.get(err.code, HTTPStatus.CONFLICT), err.code)),
     (workbench_project_canvas.ProjectCanvasError, lambda err, _method: (PROJECT_CANVAS_ERRORS[str(err)], str(err))),
     (workbench_conversations.ConversationError, lambda err, _method: _conversation_error(err.code)),

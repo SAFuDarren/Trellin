@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import re
 import sqlite3
 from uuid import UUID
 
@@ -17,6 +18,9 @@ _MAX_PROFILES = 100
 _MAX_REVISION = 2**53 - 1
 _AVATARS = {"initials", "book", "compass", "spark"}
 _FIELDS = {"id", "revision", "connection_id", "name", "description", "avatar", "instructions", "starters"}
+_OPTIONAL_FIELDS = {"capabilities", "tools"}
+_CAPABILITY_ID = re.compile(r"[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*")
+_TOOL_ID = re.compile(r"[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*")
 _SCHEMA = """
     CREATE TABLE IF NOT EXISTS team_agents (
         workspace_id TEXT NOT NULL,
@@ -68,9 +72,17 @@ def _text(value, limit, *, required=False, multiline=False):
     return value
 
 
+def _id_list(value, pattern):
+    if (not isinstance(value, list) or len(value) > 16
+            or any(not isinstance(item, str) or len(item) > 64 or not pattern.fullmatch(item) for item in value)
+            or len(set(value)) != len(value)):
+        raise ValueError
+    return sorted(value)
+
+
 def _validated(document):
     try:
-        if not isinstance(document, dict) or document.keys() != _FIELDS:
+        if not isinstance(document, dict) or not _FIELDS <= document.keys() <= _FIELDS | _OPTIONAL_FIELDS:
             raise ValueError
         revision, avatar, starters = document["revision"], document["avatar"], document["starters"]
         if (type(revision) is not int or not 0 <= revision <= _MAX_REVISION
@@ -85,6 +97,10 @@ def _validated(document):
             "instructions": _text(document["instructions"], 8000, multiline=True),
             "starters": [_text(starter, 240, required=True) for starter in starters],
         }
+        if "capabilities" in document:
+            profile["capabilities"] = _id_list(document["capabilities"], _CAPABILITY_ID)
+        if "tools" in document:
+            profile["tools"] = _id_list(document["tools"], _TOOL_ID)
         return _id(document["id"]), revision, profile
     except ValueError:
         raise AgentProfileError("team_agents.invalid") from None
@@ -131,6 +147,23 @@ class AgentProfiles:
             profiles = [{**json.loads(profile), "id": identifier, "revision": revision}
                         for identifier, revision, profile in rows]
         return sorted(profiles, key=lambda profile: (profile["name"].casefold(), profile["id"]))
+
+    def get(self, agent_id):
+        try:
+            target = _id(agent_id)
+        except ValueError:
+            raise AgentProfileError("team_agents.invalid") from None
+        with self._database() as database:
+            if not has_table(database, "team_agents"):
+                return None
+            row = database.execute(
+                "SELECT id, revision, profile FROM team_agents WHERE workspace_id = ? AND id = ?",
+                (self._workspace_id, target),
+            ).fetchone()
+            if row is None:
+                return None
+            identifier, revision, profile = row
+            return {**json.loads(profile), "id": identifier, "revision": revision}
 
     def conversation_bindings(self, user_id, thread_id=None):
         with self._database() as database:
