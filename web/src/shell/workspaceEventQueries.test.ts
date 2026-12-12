@@ -78,10 +78,17 @@ describe("Workspace event read models", () => {
     expect(workspaceEventQueries([hint, hint], "session")).toEqual([
       ["squad-runs", "session", "run", "run"],
       ["squad-runs", "session", "offer", "offer"],
+      ["squad-runs", "session", "research-board"],
+      ["work-auto-assignment", "session", "offer"],
+      ["work-auto-assignment", "session", "board"],
     ]);
   });
 
-  it("reloads offered issues when the workspace records unscoped activity", () => {
+  it("reloads offered issues and automatic dispatch when the workspace records unscoped activity", () => {
+    expect(workspaceEventQueries([{ kind: "change", area: "activity" }], "session")).toContainEqual([
+      "work-auto-assignment",
+      "session",
+    ]);
     expect(workspaceEventQueries([{ kind: "change", area: "activity" }], "session")).toContainEqual([
       "research-issues",
       "session",

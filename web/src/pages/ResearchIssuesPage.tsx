@@ -1,6 +1,7 @@
 import { useCallback, useRef, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
+import { useAutoAssignment } from "../api/autoAssignment";
 import { linkOfferToIdea, PENDING_IDEA_ORIGIN_KEY, useProjectCanvasClaims } from "../api/projectCanvas";
 import { useTranslation } from "react-i18next";
 import { useInbox, useLearningGraph } from "../api/sections";
@@ -28,6 +29,7 @@ import {
   statusOf,
   type ResearchBoardMemory,
 } from "../components/ResearchIssueBoard";
+import { WorkAutoAssignment } from "../components/WorkAutoAssignment";
 import { SquadRunTimeline } from "../components/SquadRunTimeline";
 import { SourceWorkspaceBar } from "../components/SourceWorkspaceBar";
 import { TechnicalDetails } from "../components/TechnicalDetails";
@@ -85,7 +87,10 @@ function OfferWork({
   const queries = useQueryClient();
   const running = runs.data?.runs.find(runActive);
   const latest = runs.data?.runs[0];
-  const status = statusOf(offer, latest, runs.isPending || runs.isError || !runs.data?.available);
+  const auto = useAutoAssignment(session, offer.id);
+  const authorization = auto.data?.authorizations[0];
+  const autoPending = authorization?.state === "pending";
+  const status = statusOf(offer, latest, runs.isPending || runs.isError || !runs.data?.available, autoPending);
   const owner = ownerOf(latest);
   const { claim_id: claim, proof_note: note } = offer.direction;
   const claims = useProjectCanvasClaims(session, Boolean(claim));
@@ -148,6 +153,17 @@ function OfferWork({
               <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
               {offer.inputs.length > 0 && <InputPins pins={offer.inputs} />}
             </section>
+            {auto.data?.available && (!running || authorization?.state === "pending") && (
+              <WorkAutoAssignment session={session} offer={offer} latest={authorization} />
+            )}
+            {auto.isError && (
+              <div className="project-entry-buttons">
+                <p role="alert">{t("autoAssignment.loadFailed")}</p>
+                <button type="button" className="button" onClick={() => void auto.refetch()}>
+                  {t("teamAgents.retry")}
+                </button>
+              </div>
+            )}
             {runs.isPending ? (
               <p role="status">{t("common.loading")}</p>
             ) : runs.isError ? (
@@ -165,7 +181,7 @@ function OfferWork({
                   {t("squadRun.openActive")}
                 </a>
               </div>
-            ) : (
+            ) : !autoPending ? (
               <SquadRunApproval
                 session={session}
                 workspace={workspace}
@@ -178,7 +194,7 @@ function OfferWork({
                 }
                 onApproved={approved}
               />
-            )}
+            ) : null}
             {latest && (
               <section className="agent-work-section squad-stack" aria-label={t("researchIssueBoard.activity")}>
                 <h3>{t("researchIssueBoard.activity")}</h3>

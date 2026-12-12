@@ -172,6 +172,10 @@ export async function mockResearchOffers(page: Page, events = false) {
     expectRequestMethod(route.request().method());
     return route.fulfill({ json: { available: true, runs: [] } });
   });
+  await page.route(/\/api\/squad-runs\/auto-claim(?:\?.*)?$/, (route) => {
+    expectRequestMethod(route.request().method());
+    return route.fulfill({ json: { authorizations: [] } });
+  });
   await page.route("**/api/inbox", async (route) => {
     const response = await route.fetch();
     await route.fulfill({

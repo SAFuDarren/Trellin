@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { autoAssignmentDetailKey, autoAssignmentKey } from "../api/autoAssignment";
 import { offerRunsKey, researchIssuesKey, squadRunKey, squadRunsKey } from "../api/squadRuns";
 import type { WorkspaceRefresh } from "../api/workspaceEvents";
 
@@ -120,6 +121,9 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "squad":
         add(...squadRunKey(session, event.runId));
         add(...offerRunsKey(session, event.offerId));
+        add(...squadRunsKey(session), "research-board");
+        add(...autoAssignmentDetailKey(session, event.offerId));
+        add(...autoAssignmentKey(session), "board");
         break;
       case "change": {
         const claim = event.claimId ? [event.claimId] : [];
@@ -141,6 +145,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             if (!event.claimId) {
               goals();
               add(...researchIssuesKey(session));
+              add(...autoAssignmentKey(session));
             }
             add("conversations", session);
             add("activity", ...claim);
@@ -185,6 +190,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             add("conversations", session);
             add("agent-work", session);
             add(...researchIssuesKey(session));
+            add(...autoAssignmentKey(session));
             goals();
             clarifications();
             intake();

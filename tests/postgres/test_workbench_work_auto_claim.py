@@ -156,6 +156,9 @@ def test_auto_claim_rechecks_approved_candidates_and_resumes_exact_handoff(tmp_p
             paused.set()
             original = _request(server, "POST", _AUTO + "/authorize", body=approval)["authorization"]
             assert original["state"] == "pending" and original["run_id"] is None
+            assert _request(server, "GET", _AUTO) == {"authorizations": [{
+                "id": draft["run_id"], "offer_id": draft["offer_id"], "state": "pending", "run_id": None,
+            }]}
             assert _request(server, "POST", _AUTO + "/authorize", body=approval)["authorization"] == original
 
             # A revision change invalidates this previously eligible winner without changing the approved fallback.
@@ -167,6 +170,7 @@ def test_auto_claim_rechecks_approved_candidates_and_resumes_exact_handoff(tmp_p
         with fixture_workbench(workspace, after_execute=lambda: bool(requests)) as restarted:
             authorization = _wait_claim(restarted, draft)
             assert authorization["executor_id"] == fallback["id"]
+            assert _request(restarted, "GET", _AUTO) == {"authorizations": []}
             prior = wait_run(restarted, draft["run_id"], lambda run: run["stage"] == "review")
             assert prior["offer_id"] == draft["offer_id"]
             executed, = prior["steps"]

@@ -700,6 +700,32 @@
     "visibilityFailed": "无法保存笔记图层的显示设置。",
     "nodeUnavailable": "原证明节点不可用。"
   },
+  "autoAssignment": {
+    "title": "自动派工",
+    "choose": "设置自动派工",
+    "candidates": "候选小队",
+    "preview": "预览派工",
+    "authorize": "授权自动派工",
+    "reviewTitle": "核对派工范围",
+    "localScope": "Trellin 会从这些小队里选一组处理本议题。两位 Agent 都使用本机模型。",
+    "none": "所选小队目前都不能接手。请查看原因或换一个小队。",
+    "waiting": "等待符合条件的 Agent",
+    "queued": "Trellin 会复核已授权的小队，符合条件后自动派工。",
+    "noCurrentCandidate": "已授权的 Agent 暂时无法接手。请检查能力、连接、输入和预算，或撤回这次授权。",
+    "revoke": "撤回授权",
+    "revoked": "已撤回自动派工授权。",
+    "manual": "这条议题已手动派工。",
+    "viewRun": "打开派工记录",
+    "loadFailed": "无法读取自动派工状态。",
+    "receiptUnknown": "暂时无法确认授权是否已保存。请重新打开这条议题查看状态。",
+    "exclusion": {
+      "unsupported": "执行 Agent 缺少所需的能力或工具。",
+      "external_denied": "该选项使用外部模型。",
+      "configuration": "模型额度无法覆盖这条议题。",
+      "exhausted": "项目模型额度已用完。",
+      "inputs_not_ready": "需要重新核对议题输入。"
+    }
+  },
   "researchIssueBoard": {
     "filters": "筛选科研议题",
     "all": "全部工作",
