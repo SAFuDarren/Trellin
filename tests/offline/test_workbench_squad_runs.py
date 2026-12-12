@@ -173,7 +173,8 @@ def test_idle_workbench_rechecks_remote_approvals_and_respects_earlier_lease(mon
             closing.set()
 
     host = SimpleNamespace(closing=closing, workspace="fixture", _squad_wakeup=SimpleNamespace(
-        clear=lambda: None, wait=wait), squad_runs=SimpleNamespace(poll=lambda *args: next(due)))
+        clear=lambda: None, wait=wait), squad_runs=SimpleNamespace(poll=lambda *args: next(due)),
+        auto_claims=SimpleNamespace(poll=lambda _store: None))
     monkeypatch.setattr(server.paths, "use_workspace", lambda *args, **kwargs: nullcontext())
     monkeypatch.setattr(server, "Store", nullcontext)
     server.WorkbenchServer._resume_squads(host)
