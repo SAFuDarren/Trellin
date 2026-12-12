@@ -28,6 +28,10 @@ CREATE INDEX work_auto_claim_offer_history ON rm.work_auto_claims
 
 REVOKE ALL ON rm.work_auto_claims FROM PUBLIC, rm_human, rm_agent, rm_scheduler, rm_verifier;
 
+CREATE CONSTRAINT TRIGGER publish_work_auto_claim
+    AFTER INSERT OR UPDATE ON rm.work_auto_claims DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION rm.capture_workspace_change_event('activity', '');
+
 CREATE FUNCTION rm.authorize_work_auto_claim(target uuid, offer uuid, terms jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, rm, pg_temp AS $$
 DECLARE

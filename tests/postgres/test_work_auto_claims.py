@@ -207,9 +207,14 @@ def test_revocation_and_pending_pages(project):
     assert first == [row for _, row in tickets[:20]]
     assert value(human, LIST, None, tickets[19][0]) == [tickets[20][1]]
     last_id, last = tickets[-1]
+    cursor = value(human, "SELECT rm.workspace_event_cursor(%s)", workspace)
     revoked = value(human, REVOKE, last_id)
     assert revoked["state"] == "revoked" and revoked["run_id"] is None
     assert value(human, REVOKE, last_id) == revoked
     assert value(human, AUTHORIZE, last_id, UUID(last["offer_id"]), Jsonb(last["terms"])) == revoked
     assert value(human, CLAIM, last_id, executor(last["terms"]["candidates"][0])) is None
     assert value(human, LIST, None, tickets[19][0]) == []
+    assert value(human, """
+        SELECT count(*) FROM rm.read_workspace_events(%s,%s,20)
+        WHERE type = 'workspace.changed' AND data = '{"area":"activity"}'::jsonb
+    """, workspace, cursor) == 1
