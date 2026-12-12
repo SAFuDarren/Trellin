@@ -78,7 +78,10 @@ export function WorkAutoAssignment({
     } catch (error) {
       const uncertain = error instanceof ApiError && error.message === "squadRun.approval_unknown";
       const fallback = action === "preview" ? "preview_failed" : "approve_failed";
-      setFailure({ message: squadRunError(t, error, fallback), uncertain });
+      setFailure({
+        message: uncertain ? t("autoAssignment.receiptUnknown") : squadRunError(t, error, fallback),
+        uncertain,
+      });
       if (action === "authorize" && !uncertain) setReview(undefined);
       if (action === "revoke") void queries.invalidateQueries({ queryKey: autoAssignmentKey(session) });
     } finally {

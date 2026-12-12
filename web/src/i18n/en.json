@@ -717,6 +717,7 @@
     "manual": "This issue was assigned manually.",
     "viewRun": "Open assigned run",
     "loadFailed": "Could not read the automatic dispatch status.",
+    "receiptUnknown": "The authorization could not be verified. Open this issue again to check whether it was recorded.",
     "exclusion": {
       "unsupported": "The executor lacks a required capability or tool.",
       "external_denied": "This option uses an external model.",

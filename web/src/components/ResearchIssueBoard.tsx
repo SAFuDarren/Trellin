@@ -267,12 +267,20 @@ export function ResearchIssueBoard({
                       <strong className="title">{offer.direction.title}</strong>
                       <span className="meta">{claimTitle}</span>
                       {pending && <span className="meta">{t("autoAssignment.waiting")}</span>}
-                      {run && (
+                      {(run?.scopes.executor || run?.scopes.reviewer) && (
                         <dl className="research-issue-roles">
-                          <dt>{t("teamSquads.roles.executor")}</dt>
-                          <dd>{run.scopes.executor.agent_name}</dd>
-                          <dt>{t("teamSquads.roles.reviewer")}</dt>
-                          <dd>{run.scopes.reviewer.agent_name}</dd>
+                          {run.scopes.executor && (
+                            <>
+                              <dt>{t("teamSquads.roles.executor")}</dt>
+                              <dd>{run.scopes.executor.agent_name}</dd>
+                            </>
+                          )}
+                          {run.scopes.reviewer && (
+                            <>
+                              <dt>{t("teamSquads.roles.reviewer")}</dt>
+                              <dd>{run.scopes.reviewer.agent_name}</dd>
+                            </>
+                          )}
                         </dl>
                       )}
                       {run?.progress.blocker ? (

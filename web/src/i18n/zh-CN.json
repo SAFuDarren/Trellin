@@ -717,6 +717,7 @@
     "manual": "这条议题已手动派工。",
     "viewRun": "打开派工记录",
     "loadFailed": "无法读取自动派工状态。",
+    "receiptUnknown": "暂时无法确认授权是否已保存。请重新打开这条议题查看状态。",
     "exclusion": {
       "unsupported": "执行 Agent 缺少所需的能力或工具。",
       "external_denied": "该选项使用外部模型。",
