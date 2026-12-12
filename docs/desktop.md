@@ -92,6 +92,14 @@ When both roles use a verified on-device Ollama connection, a run with pinned li
 
 The preview binds the selected versions and snapshot digest to the approval. Trellin checks the live versions before the first dispatch. An already delivered result is reviewed against that same snapshot, including after the original file changes and the project is reopened. Current Work still reflects the live input change. The authorized researcher can reopen the archived input at `/api/squad-runs/source-snapshot?run=…`. Older runs and runs with external connections retain the existing digest-only input format.
 
+#### Automatic assignment for one Research Issue
+
+An authorized local Workbench integration can let Trellin choose an executor from a small set of approved Squads. Each option has a named executor, a separate reviewer and an on-device model connection for both roles. Trellin checks the current candidates against the issue's capabilities, inputs and project budget before assigning work. The existing Squad runner handles review, rework and recovery. The card and run continue to use the original Research Issue and its receipts.
+
+This private integration requires schema 0092. Send `POST /api/squad-runs/auto-claim/preview` with `run_id`, `offer_id`, up to 12 `squad_ids`, and optional `required_tools`. Show the eligible options, exclusions and disclosed scopes to the researcher. Send the same request to `POST /api/squad-runs/auto-claim/authorize` with the returned token and `confirm_external: false` after they approve. An authorization allows one run with up to four model calls and one rework round, under the existing project budget.
+
+Read the assignment via `GET /api/squad-runs/auto-claim?offer=UUID` and follow the assigned run through the existing Squad endpoint. When all current options fail validation, the authorization stays pending. Use `POST /api/squad-runs/auto-claim/revoke` with `run_id` to withdraw pending permission. A separate approval is required to change the candidate set or restart the work in a restored copy.
+
 ## Manage storage
 
 The default location needs no action. Moving the library is an advanced tool, for example to keep it on another disk. Open **Trellin → Settings… → Storage** or press **⌘,** to see the active library location and open it in Finder. **Move Data…** lets you select the parent for a new **Trellin Library** folder. Review the exact old and new paths and confirm the move. Trellin copies the managed library, verifies its files, workspace IDs and existing database bindings, then switches the registered location. The original is retained as a recovery copy. An interrupted or failed check leaves the original library active. Open a managed project's new location from **Open Project…**.

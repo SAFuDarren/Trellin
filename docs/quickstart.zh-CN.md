@@ -97,6 +97,8 @@ research-multiplier research handoff --claim CLAIM_UUID --language zh-CN \
 
 可以离线打开并打印 `handoff.html`，也可以直接编辑 `handoff.md`。两份文件使用相同快照，列出命题、已冻结的假设、实际和计划依赖、核验与审批状态、来源、笔记与下一步。应用凭据和模型对话记录不在导出中。恢复完整项目仍用机器备份。 [英文操作说明](research-foundation.md#take-a-research-handoff-with-you)
 
+本机工作台集成可为已保存的科研议题[授权小队自动派工](desktop.zh-CN.md#科研议题自动派工)。
+
 ## 将相关结果导入已绑定的项目
 
 把 Lean 定义放进独立的 Lake 项目，固定为工作区使用的 Lean 和 Mathlib 版本。用实际参数和导入模块检查每条命题能否通过 Lean elaboration，再运行 `intake preview-target` 检查支持的陈述语法。逐项核对目标和拟用依据，由研究者决定是否冻结和确认。记录暂未导入的结果和待决事项。[本机 Lean 项目设置](lean-core.md#check-a-goal-with-your-native-lean-project)

@@ -179,6 +179,12 @@ before a route pauses. All routes share the signed model allowance.
 For public intake or a released proof scope, the researcher can select a
 specific Codex or Claude Code model added under **Team → Runtimes**.
 
+When a local Workbench integration offers automatic assignment, present the
+eligible Squads and their exact execution and review scopes to the researcher.
+Wait for their approval before creating the authorization. Follow the resulting
+Squad record for assignment, progress and review. A pending authorization can
+be withdrawn while it waits for an eligible Agent.
+
 ## Import results from a paper or notes
 
 1. List the candidate results and their prerequisites in the source. Put Lean

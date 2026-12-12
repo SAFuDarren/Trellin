@@ -152,6 +152,9 @@ def _get_system_or_team(handler, route):
     if path == SQUAD_RUNS_ROUTE + "/source-mode":
         _no_query(route)
         return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
+    if path == SQUAD_RUNS_ROUTE + "/auto-claim":
+        offer_id, = uuid_parameters(route.query, "offer")
+        return handler.server.read(handler.server.auto_claims.read, offer_id)
     if path == SQUAD_RUNS_ROUTE + "/source-workspace":
         _no_query(route)
         return handler.server.read(workbench_squad_runs.project_source_workspace, handler.server.source_observer)
@@ -453,6 +456,14 @@ def _post_team_or_system(handler):
         return handler.server.apply_reviewed_patch(handler._body(1024))
     if path in (SQUAD_RUNS_ROUTE + "/retire-directory/preview", SQUAD_RUNS_ROUTE + "/retire-directory"):
         return handler.server.retire_run_directory(handler._body(1024), confirm=path.endswith("/retire-directory"))
+    if path == SQUAD_RUNS_ROUTE + "/auto-claim/preview":
+        return handler.server.read(handler.server.auto_claims.preview, handler._body(4096))
+    if path == SQUAD_RUNS_ROUTE + "/auto-claim/authorize":
+        response = handler.server.write(handler.server.auto_claims.authorize, handler._body(4096))
+        handler.server._squad_wakeup.set()
+        return response
+    if path == SQUAD_RUNS_ROUTE + "/auto-claim/revoke":
+        return handler.server.write(handler.server.auto_claims.revoke, handler._body(1024))
     if path == SQUAD_RUNS_ROUTE + "/preview":
         return handler.server.read(handler.server.squad_runs.preview, handler._body())
     if path == SQUAD_RUNS_ROUTE + "/reconcile":

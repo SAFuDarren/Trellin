@@ -69,6 +69,8 @@ In a project bound to PostgreSQL, use `research latest-backup` to find a verifie
 
 For a known path, use `research-multiplier research init-workspace "PATH"` to select it explicitly. From another directory, pass `--workspace "PATH"` before the subcommand and use absolute paths for project files. [Workspace layout](research-foundation.md#workspace-paths)
 
+Local Workbench integrations can [authorize automatic Squad assignment for a saved Research Issue](desktop.md#automatic-assignment-for-one-research-issue).
+
 ## Verify and reuse a first Lean proof
 
 Start with the small proof in the [Lean guide](lean-core.md). It shows how to confirm a statement and check it with zero model calls. The same guide covers replay and withdrawal. Lean propositions use a fixed set of Core syntax: write `Nat` for `ℕ`, `(iX : Fintype X)` for `[Fintype X]` and `abs (a - b)` for `|a - b|`. `intake preview-target` names anything else before you freeze it. [Accepted proposition syntax](lean-core.md#accepted-proposition-syntax) If you have a matching release bundle, check its `first-proof` archive against `SHA256SUMS`, unpack it outside the checkout, and follow `first-proof/README.md` for the complete walkthrough.

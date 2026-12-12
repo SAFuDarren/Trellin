@@ -31,6 +31,7 @@ from research_multiplier.workflows import (
     research_progress,
     workbench_activity,
     workbench_agent_work,
+    workbench_auto_claim,
     workbench_agents,
     workbench_automation,
     workbench_clarification,
@@ -125,6 +126,7 @@ class WorkbenchServer(ThreadingHTTPServer):
             self.team_squads, self.agent_work, self._offer_source_inputs, self._capture_source_inputs,
             self._check_reviewed_source, self._describe_run_directory, self._use_run_directory,
         )
+        self.auto_claims = workbench_auto_claim.AutoClaims(self.squad_runs, self.current_source_observations)
         self._squad_wakeup = threading.Event()
         self._agent_work_lock = threading.Lock()
         self._agent_work_wakeup = threading.Event()
@@ -162,6 +164,10 @@ class WorkbenchServer(ThreadingHTTPServer):
             self._squad_wakeup.clear()
             try:
                 with paths.use_workspace(self.workspace, strict=True), Store() as store:
+                    try:
+                        self.auto_claims.poll(store)
+                    except (ValueError, OSError) as error:
+                        _LOG.warning("Work auto-claim could not advance (%s).", type(error).__name__)
                     delay = self.squad_runs.poll(store, worker)
             except (ValueError, OSError) as error:
                 _LOG.warning("Squad worker could not read or advance a run (%s).", type(error).__name__)
