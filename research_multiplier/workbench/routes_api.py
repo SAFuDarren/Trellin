@@ -153,6 +153,8 @@ def _get_system_or_team(handler, route):
         _no_query(route)
         return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
     if path == SQUAD_RUNS_ROUTE + "/auto-claim":
+        if not route.query:
+            return handler.server.read(handler.server.auto_claims.read_pending)
         offer_id, = uuid_parameters(route.query, "offer")
         return handler.server.read(handler.server.auto_claims.read, offer_id)
     if path == SQUAD_RUNS_ROUTE + "/source-workspace":

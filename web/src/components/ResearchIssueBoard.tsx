@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { useAutoAssignment } from "../api/autoAssignment";
 import { useProjectCanvasClaims } from "../api/projectCanvas";
-import { useResearchBoardRuns, type ResearchOffer, type SquadRun } from "../api/squadRuns";
+import { runActive, useResearchBoardRuns, type ResearchOffer, type SquadRun } from "../api/squadRuns";
 import { Picker } from "./FloatingControls";
 import { Empty } from "./SectionLayout";
+import { squadRunError } from "./SquadRunApproval";
 import { WorkStatusColumn } from "./WorkDisplay";
 
 const statuses = ["backlog", "todo", "active", "review", "blocked", "done", "unavailable"] as const;
@@ -26,7 +28,13 @@ export type ResearchBoardMemory = {
   position?: { id: string; top: number; left: number };
 };
 
-export function statusOf(offer: ResearchOffer, run: SquadRun | undefined, historyIncomplete: boolean): Status {
+export function statusOf(
+  offer: ResearchOffer,
+  run: SquadRun | undefined,
+  historyIncomplete: boolean,
+  pending = false,
+): Status {
+  if (pending && (!run || !runActive(run))) return offer.input_status === "ready" ? "todo" : "blocked";
   if (!run) {
     if (historyIncomplete) return "unavailable";
     return offer.input_status === "ready" ? "backlog" : "blocked";
@@ -68,6 +76,10 @@ export function ResearchIssueBoard({
     memory.current?.workspace === workspace ? memory.current.filters : defaults,
   );
   const runs = useResearchBoardRuns(session, offers.length > 0);
+  const auto = useAutoAssignment(session, undefined, offers.length > 0);
+  const waiting = new Set(
+    auto.data?.authorizations.filter(({ state }) => state === "pending").map(({ offer_id }) => offer_id),
+  );
   const claims = useProjectCanvasClaims(
     session,
     offers.some((offer) => offer.direction.claim_id !== null),
@@ -81,7 +93,9 @@ export function ResearchIssueBoard({
   const historyIncomplete = !runs.data?.available || runs.isError || runs.data.runs.length >= 100;
   const claimTitles = new Map((claims.data?.claims ?? []).map(({ id, title }) => [id, title]));
   const cards = offers.map((offer) => {
-    const run = recent.get(offer.id);
+    const previous = recent.get(offer.id);
+    const pending = waiting.has(offer.id) && (!previous || !runActive(previous));
+    const run = pending ? undefined : previous;
     const claim = offer.direction.claim_id;
     return {
       offer,
@@ -90,7 +104,8 @@ export function ResearchIssueBoard({
       claimTitle: claim
         ? claimTitles.get(claim) || t("researchIssueBoard.linkedClaim")
         : t("researchIssueBoard.projectIssue"),
-      status: statusOf(offer, run, historyIncomplete),
+      pending,
+      status: statusOf(offer, run, historyIncomplete, pending),
       owner: ownerOf(run),
     };
   });
@@ -221,7 +236,7 @@ export function ResearchIssueBoard({
                   count={rows.length}
                   tone={tones[status]}
                 >
-                  {rows.map(({ offer, claimTitle, run, owner, status: cardStatus }) => (
+                  {rows.map(({ offer, claimTitle, run, pending, status: cardStatus }) => (
                     <a
                       key={offer.id}
                       data-research-issue={offer.id}
@@ -251,7 +266,21 @@ export function ResearchIssueBoard({
                       <span className="meta">{shortId(offer.id)}</span>
                       <strong className="title">{offer.direction.title}</strong>
                       <span className="meta">{claimTitle}</span>
-                      {owner && <span className="meta">{owner.agent_name}</span>}
+                      {pending && <span className="meta">{t("autoAssignment.waiting")}</span>}
+                      {run && (
+                        <dl className="research-issue-roles">
+                          <dt>{t("teamSquads.roles.executor")}</dt>
+                          <dd>{run.scopes.executor.agent_name}</dd>
+                          <dt>{t("teamSquads.roles.reviewer")}</dt>
+                          <dd>{run.scopes.reviewer.agent_name}</dd>
+                        </dl>
+                      )}
+                      {run?.progress.blocker ? (
+                        <span className="meta">{squadRunError(t, run.progress.blocker, "blocker")}</span>
+                      ) : (
+                        run &&
+                        !run.progress.archived && <span className="meta">{t(`squadRun.stages.${run.stage}`)}</span>
+                      )}
                       {offer.input_status !== "ready" && (
                         <span className="meta">{t(`squadRun.inputStatus.${offer.input_status}`)}</span>
                       )}

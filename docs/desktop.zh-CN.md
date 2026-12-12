@@ -100,6 +100,8 @@ Agent 对话悬浮在内容区右下，避开详情栏和图谱控件。拖动�
 
 经授权的本机工作台集成可以让 Trellin 从预先选定的小队中匹配执行 Agent。每个选项绑定执行 Agent、独立审核 Agent 以及两者的本机模型连接。派工前，Trellin 复核候选能力、议题输入和项目预算。审核、返工和恢复沿用原有小队运行。看板与运行详情仍指向同一议题和交付记录。
 
+从 **工作 → 科研议题** 打开已保存的议题，选择 **设置自动派工**。选出你允许 Trellin 考虑的小队，核对各候选的执行和审核 Agent 后授权一次。看板会显示等待派工、已分配的两位 Agent、当前阶段和已记录的阻塞原因。仍在等待的授权可从议题详情撤回。
+
 私有接口需要数据库版本 0092。向 `POST /api/squad-runs/auto-claim/preview` 提供 `run_id`、`offer_id`、最多 12 个 `squad_ids` 和可选的 `required_tools`。向研究者展示候选、被排除的选项和各自的工作范围。获得批准后，向 `POST /api/squad-runs/auto-claim/authorize` 提交同一请求，加上预览返回的令牌和 `confirm_external: false`。每次授权最多启动一个运行、四次模型调用和一次返工，仍受项目预算约束。
 
 通过 `GET /api/squad-runs/auto-claim?offer=UUID` 查看派工，并通过原小队接口跟进。所有候选暂时不符合条件时，授权会保留为待派工。向 `POST /api/squad-runs/auto-claim/revoke` 提交 `run_id` 可撤回待派工的授权。调整候选范围或在恢复副本中继续工作时，需要重新授权。

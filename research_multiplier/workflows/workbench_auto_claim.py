@@ -219,6 +219,25 @@ class AutoClaims:
             raise work.AgentWorkError("missing")
         return {"authorization": _summary(row)}
 
+    def read_pending(self, store):
+        """Return one bounded board summary without candidate contents or per-issue reads."""
+        _require_available(store)
+        authorizations = []
+        after_id = None
+        while True:
+            rows = _get(store, """
+                SELECT coalesce(jsonb_agg(
+                    jsonb_build_object('id', item->'id', 'offer_id', item->'offer_id',
+                                       'state', item->'state', 'run_id', item->'run_id')
+                    ORDER BY item->>'id'
+                ), '[]'::jsonb) AS result
+                FROM jsonb_array_elements(rm.list_work_auto_claims(NULL, %s::uuid)) item
+            """, after_id)
+            authorizations.extend(rows)
+            if len(rows) < _PENDING_PAGE:
+                return {"authorizations": authorizations}
+            after_id = UUID(rows[-1]["id"])
+
     def read(self, store, offer_id):
         _require_available(store)
         rows = self._list(store, offer_id=offer_id)

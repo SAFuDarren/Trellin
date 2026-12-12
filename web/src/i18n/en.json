@@ -700,6 +700,31 @@
     "visibilityFailed": "Could not save pinned note visibility.",
     "nodeUnavailable": "The original proof node is unavailable."
   },
+  "autoAssignment": {
+    "title": "Automatic dispatch",
+    "choose": "Set up automatic dispatch",
+    "candidates": "Candidate Squads",
+    "preview": "Review dispatch",
+    "authorize": "Authorize automatic dispatch",
+    "reviewTitle": "Review the assignment scope",
+    "localScope": "Trellin can choose one of these Squads for this issue. The approved models run on this Mac.",
+    "none": "None of these Squads can take this issue. Check the reasons or select another Squad.",
+    "waiting": "Waiting for an eligible Agent",
+    "queued": "Trellin will recheck the approved options and assign this issue when one is ready.",
+    "noCurrentCandidate": "The approved Agents cannot take this issue right now. Check their capabilities, connections, inputs and budget, or withdraw this authorization.",
+    "revoke": "Withdraw authorization",
+    "revoked": "Automatic dispatch was withdrawn.",
+    "manual": "This issue was assigned manually.",
+    "viewRun": "Open assigned run",
+    "loadFailed": "Could not read the automatic dispatch status.",
+    "exclusion": {
+      "unsupported": "The executor lacks a required capability or tool.",
+      "external_denied": "This option uses an external model.",
+      "configuration": "The model allowance does not cover this issue.",
+      "exhausted": "The project model allowance is exhausted.",
+      "inputs_not_ready": "The inputs need to be checked."
+    }
+  },
   "researchIssueBoard": {
     "filters": "Filter research issues",
     "all": "All work",

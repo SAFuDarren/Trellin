@@ -72,3 +72,44 @@
     margin-block-start: 4px;
   }
 }
+
+.auto-assignment-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.auto-assignment-choices label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-block: 5px;
+}
+
+.auto-assignment-role {
+  display: contents;
+}
+
+.auto-assignment-role dd .meta {
+  display: block;
+}
+
+.research-issue-roles {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 8px;
+  margin: 0;
+}
+
+.research-issue-roles dt {
+  color: var(--sub);
+}
+
+.research-issue-roles dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
