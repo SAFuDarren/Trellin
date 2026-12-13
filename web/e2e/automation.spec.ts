@@ -28,10 +28,10 @@ const review = {
   stopped: false,
   template: "lean-reuse",
   metric: "exact-closure",
-  actions: ["lean"],
+  actions: [],
   model_rounds: 0,
-  budget_seconds: null,
-  max_rounds: null,
+  budget_seconds: 0,
+  max_rounds: 0,
 };
 
 async function openAutomation(page: Page) {
@@ -95,6 +95,78 @@ for (const colorScheme of ["light", "dark"] as const) {
       path: "/api/automation/approve",
       body: { policy_id: POLICY, fingerprint: FINGERPRINT, reason: "Run this rule on the selected claim." },
     });
+  });
+}
+
+const savedRules = [
+  {
+    title: "Reuse and reduce Lean proofs",
+    policy: { actions: [], lean: { model_rounds: 0 } },
+    facts: ["Makes no model calls.", "Lean reductions and reuse of checked proofs"],
+  },
+  {
+    title: "Lean proof search with a model",
+    policy: { actions: [], lean: { model_rounds: 3 }, lean_model_rounds: 1 },
+    facts: ["Up to 3 model rounds"],
+  },
+  {
+    title: "On-device Lean proof search",
+    policy: { actions: [], lean: { model_rounds: 1, private_model: { provider: "fixture" } } },
+    facts: ["Up to 1 model round"],
+  },
+  {
+    title: "Lean proof search with a model",
+    policy: { actions: [], lean: { model_rounds: 4, route_parallelism: 2, route_stall_limit: 1 } },
+    facts: ["Up to 2 simultaneous routes.", "Up to 4 model calls across all routes"],
+  },
+  {
+    title: "On-device Lean proof search",
+    policy: {
+      actions: [],
+      lean: { model_rounds: 5, route_parallelism: 3, route_stall_limit: 2, private_model: { provider: "fixture" } },
+    },
+    facts: ["Up to 3 simultaneous routes.", "Up to 5 model calls across all routes"],
+  },
+  {
+    title: "Deterministic proof",
+    policy: { actions: ["prove", "await-review", "snapshot"], max_rounds: 2, budget_seconds: 124 },
+    facts: ["Wait for review", "Up to 124 seconds", "Up to 2 proof rounds"],
+  },
+];
+
+for (const { title, policy, facts } of savedRules) {
+  test(`review a saved ${title} rule with ${facts[0]}`, async ({ page }) => {
+    const saved = {
+      id: POLICY,
+      claim_id: READY,
+      claim_title: "Ready claim",
+      state: "awaiting_approval",
+      policy_sha256: FINGERPRINT,
+      policy,
+    };
+    const approvals: unknown[] = [];
+    await page.route("**/api/progress", (route) => route.fulfill({ json: { policies: [saved] } }));
+    await page.route("**/api/automation/approve", (route) => {
+      approvals.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ...review, approved: true, run: "waiting" } });
+    });
+    await openAutomation(page);
+    const card = page.locator(".policy-card");
+    await expect(card.getByText(title, { exact: true })).toBeVisible();
+    await card.getByRole("button", { name: "Review and approve" }).click();
+    const dialog = page.getByRole("dialog");
+    for (const fact of facts) await expect(dialog).toContainText(fact);
+    await expect(dialog).not.toContainText("Observe only");
+    if ("lean" in policy && policy.lean?.model_rounds) {
+      await expect(dialog).not.toContainText("Makes no model calls");
+      await expect(dialog).not.toContainText("per pass");
+    }
+    expect(approvals).toEqual([]);
+    await dialog.getByRole("button", { name: "Approve and run" }).click();
+    await expect(dialog).toBeHidden();
+    expect(approvals).toEqual([
+      { policy_id: POLICY, fingerprint: FINGERPRINT, reason: "Run this rule on the selected claim." },
+    ]);
   });
 }
 
@@ -176,6 +248,31 @@ test("rules waiting for approval are reviewed in place, and a running rule is st
     path: "/api/automation/stop",
     body: { policy_id: "55555555-5555-4555-8555-555555555555", reason: "Enough for now." },
   });
+});
+
+test("a connected model requires the dedicated proof task confirmation", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") writes.push(new URL(request.url()).pathname);
+  });
+  const saved = {
+    id: POLICY,
+    claim_id: READY,
+    claim_title: "Ready claim",
+    state: "awaiting_approval",
+    policy_sha256: FINGERPRINT,
+    policy: { actions: [], lean: { model_rounds: 2, public_model: { provider: "fixture" } } },
+  };
+  await page.route("**/api/progress", (route) => route.fulfill({ json: { policies: [saved] } }));
+  await page.route("**/api/proof-task?*", (route) => route.fulfill({ status: 403, json: { error: "missing" } }));
+  await openAutomation(page);
+  const card = page.locator(".policy-card");
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: "Review and approve" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Review in proof task" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve and run" })).toHaveCount(0);
+  expect(writes.filter((path) => path.startsWith("/api/automation/") || path === "/api/proof-task/start")).toEqual([]);
 });
 
 test("Automation opens the exact on-device proof scope and submits its shared route limits", async ({ page }) => {

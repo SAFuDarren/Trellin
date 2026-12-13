@@ -2657,6 +2657,8 @@
   "automation": {
     "new": "New automation",
     "localRouteName": "On-device Lean proof search",
+    "modelSearch": "Lean proof search with a model",
+    "reviewConnection": "Review in proof task",
     "sharedCalls": "Up to {{count}} model calls across all routes",
     "configureLocalRoutes": "Configure on-device proof routes for {{claim}}",
     "chooseTemplate": "What should run?",
@@ -2671,6 +2673,11 @@
         "summary": "Tries ready Lean reductions and proofs you can reuse on a confirmed claim. Makes no model calls.",
         "when": "Runs once when you approve it, then on each later pass until the claim is closed or you stop it.",
         "needs": "Needs a confirmed exact Lean statement."
+      },
+      "proof": {
+        "name": "Deterministic proof",
+        "summary": "Attempts a proof with the registered solver and records progress after review.",
+        "when": "Starts after approval and stops when the goal is closed, the budget runs out or you stop the rule."
       },
       "observe": {
         "name": "Watch verified evidence",
@@ -2687,16 +2694,20 @@
     "fields": {
       "claim": "Claim",
       "what": "What runs",
+      "rounds": "Proof rounds",
       "when": "When",
       "actions": "Allowed actions",
       "models": "Model calls",
       "budget": "Time budget"
     },
     "actionsLean": "Lean reductions and reuse of checked proofs",
+    "actionsProof": "Attempt a proof. Wait for review, then record progress.",
     "actionsObserve": "Observe only",
     "modelsNone": "None",
-    "modelRounds_one": "Up to {{count}} model round per pass",
-    "modelRounds_other": "Up to {{count}} model rounds per pass",
+    "modelRounds_one": "Up to {{count}} model round",
+    "modelRounds_other": "Up to {{count}} model rounds",
+    "proofRounds_one": "Up to {{count}} proof round",
+    "proofRounds_other": "Up to {{count}} proof rounds",
     "budgetNone": "No proof attempts",
     "budgetSeconds_one": "Up to {{count}} second",
     "budgetSeconds_other": "Up to {{count}} seconds",
@@ -2720,6 +2731,7 @@
     },
     "errors": {
       "stale": "This rule changed. Review it again.",
+      "connection_review": "Open Proof task to review the model connection and confirm what it may receive.",
       "stopped": "This exact rule was stopped earlier. Choose another claim or template.",
       "worker_unavailable": "This project cannot run automations yet because its worker logins are missing. Repair the project setup first.",
       "unavailable_basis": "Confirm the claim's starting basis first.",

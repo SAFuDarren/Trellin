@@ -13,6 +13,12 @@ import { ApiError } from "../api/client";
 
 export const AUTOMATION_TEMPLATES: AutomationTemplateId[] = ["lean-reuse", "observe"];
 
+export function automationDescription(review: AutomationReview, field: "name" | "summary") {
+  if (review.template === "lean-reuse" && review.model_rounds > 0)
+    return review.on_device ? "automation.localRouteName" : "automation.modelSearch";
+  return `automation.templates.${review.template}.${field}`;
+}
+
 export function automationError(t: TFunction, error: unknown) {
   const code = error instanceof ApiError ? (error.code ?? error.message) : "";
   return t(`automation.errors.${code.replace(/^automation\./, "")}`, {
@@ -64,7 +70,7 @@ export function AutomationDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
-  const [template, setTemplate] = useState<AutomationTemplateId | undefined>(proposal?.template ?? initialTemplate);
+  const [template, setTemplate] = useState(initialTemplate);
   const [step, setStep] = useState<Step>(proposal ? "review" : initialTemplate ? "claim" : "template");
   const [review, setReview] = useState<AutomationReview | undefined>(proposal);
   const [reason, setReason] = useState(() => t("automation.reasonDefault"));
@@ -180,21 +186,23 @@ export function AutomationDialog({
               <dt>{t("automation.fields.claim")}</dt>
               <dd>{review.claim_title || t("sidebar.untitled")}</dd>
               <dt>{t("automation.fields.what")}</dt>
-              <dd>
-                {t(
-                  review.route_parallelism
-                    ? "automation.localRouteName"
-                    : `automation.templates.${review.template}.summary`,
-                )}
-              </dd>
+              <dd>{t(automationDescription(review, "summary"))}</dd>
               <dt>{t("automation.fields.when")}</dt>
               <dd>{t(`automation.templates.${review.template}.when`)}</dd>
               <dt>{t("automation.fields.actions")}</dt>
               <dd>
                 {review.route_parallelism
                   ? t("proofTask.routeSummary", { width: review.route_parallelism, stall: review.route_stall_limit })
-                  : t(review.template === "lean-reuse" ? "automation.actionsLean" : "automation.actionsObserve")}
+                  : review.template === "proof"
+                    ? t("automation.actionsProof")
+                    : t(review.template === "lean-reuse" ? "automation.actionsLean" : "automation.actionsObserve")}
               </dd>
+              {review.template === "proof" && review.max_rounds != null && (
+                <>
+                  <dt>{t("automation.fields.rounds")}</dt>
+                  <dd>{t("automation.proofRounds", { count: review.max_rounds })}</dd>
+                </>
+              )}
               <dt>{t("automation.fields.models")}</dt>
               <dd>
                 {review.model_rounds

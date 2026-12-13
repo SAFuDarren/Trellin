@@ -123,15 +123,21 @@ def review(store, policy_id):
         raise AutomationError("missing")
     row = rows[0]
     policy = row["policy"]
+    # Saved Lean rules keep the generic action list empty, just like observation.
+    # Only the original proposal represents Lean as a single action.
+    lean = policy.get("lean")
+    actions = policy.get("actions")
+    template = "lean-reuse" if lean is not None or actions == ["lean"] else "proof" if actions else "observe"
     routes = workbench_proof_tasks.signed_local_routes(policy)
     return {
         **routes,
+        **({"requires_connection_review": True} if lean and "public_model" in lean else {}),
         "policy_id": str(row["id"]), "claim_id": str(row["claim_id"]), "claim_title": row["claim_title"],
         "fingerprint": row["policy_sha256"], "state": row["state"],
         "approved": row["approved_at"] is not None, "stopped": row["stopped_at"] is not None,
-        "template": "lean-reuse" if routes or policy.get("actions") == ["lean"] else "observe",
-        "metric": policy.get("metric"), "actions": policy.get("actions"),
-        "model_rounds": policy["lean"]["model_rounds"] if routes else policy.get("lean_model_rounds", 0),
+        "template": template,
+        "metric": policy.get("metric"), "actions": actions,
+        "model_rounds": lean["model_rounds"] if lean is not None else policy.get("lean_model_rounds", 0),
         "budget_seconds": policy.get("budget_seconds"), "max_rounds": policy.get("max_rounds"),
     }
 
@@ -145,9 +151,13 @@ def approve(store, document):
         raise AutomationError("stale")
     if current["stopped"]:
         raise AutomationError("stopped")
+    # A connected model needs an explicit destination and transfer confirmation
+    # in Proof task. The generic worker cannot start a connected policy.
+    if current.get("requires_connection_review"):
+        raise AutomationError("connection_review")
     try:
         # Rules run with the project's scheduler and verifier logins; check them before approving.
-        roles = ("scheduler", "verifier", "agent") if current.get("route_parallelism") else ("scheduler", "verifier")
+        roles = ("scheduler", "verifier", "agent") if current["model_rounds"] else ("scheduler", "verifier")
         store.verify_runtime_roles(roles=roles)
     except (ValueError, OSError):
         raise AutomationError("worker_unavailable") from None

@@ -19,6 +19,18 @@ the first run starts when the project's worker is free. **Stop** asks for a
 reason and keeps the rule's results and run history. Rules proposed with the
 commands below appear under **Waiting for approval** with **Review and approve**.
 
+When you reopen a rule, check the actions and the model allowance. Lean reuse
+with zero model rounds can still attempt a proof. A model-assisted Lean search
+shows the approved round limit or the shared call limit for parallel routes.
+An on-device search is labelled separately. A deterministic solver rule shows
+its proof rounds and time budget. Only **Watch verified evidence** is limited
+to observation.
+
+For a rule bound to an external model connection, choose **Review in proof
+task**. Review the current scope and model there and confirm what the model
+may receive before starting. Opening that view does not approve a rule.
+[简体中文 · 检查自动化规则](research-progress.zh-CN.md)
+
 ```json
 {
   "packet_id": "FORMALIZATION_PACKET_UUID",
@@ -61,7 +73,7 @@ inconsistent receipts, or an unavailable scope has an explicit state. The
 status includes the last route and branch failure details. An unchanged
 returned or exhausted route produces no further attempts on subsequent passes.
 
-A policy with `actions: []` observes evidence already produced by an
+A policy with `actions: []` and no Lean configuration observes evidence already produced by an
 independent checker, including matching Lean receipts. `exact-closure` counts
 only current, exact and researcher-approved evidence for the same frozen
 scope. A refutation is recorded as such. `flow-interval-width` starts with

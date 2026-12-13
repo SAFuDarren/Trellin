@@ -1,8 +1,18 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useStopAutomation, type AutomationApproval, type AutomationTemplateId } from "../api/automation";
+import {
+  useStopAutomation,
+  type AutomationApproval,
+  type AutomationReview,
+  type AutomationTemplateId,
+} from "../api/automation";
 import { useProgress, type Policy } from "../api/sections";
-import { AutomationDialog, AutomationTemplateCards, automationError } from "../components/AutomationDialog";
+import {
+  AutomationDialog,
+  AutomationTemplateCards,
+  automationDescription,
+  automationError,
+} from "../components/AutomationDialog";
 import { EmptyState } from "../components/EmptyState";
 import { RoleModelsCard } from "../components/RoleModelsCard";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
@@ -18,17 +28,34 @@ function bucket(policy: Policy): (typeof FILTERS)[number] {
   return "active";
 }
 
-function localRoutes(policy: Policy) {
-  const lean = policy.policy?.lean;
-  return lean?.private_model && (lean.route_parallelism ?? 1) > 1 ? lean : undefined;
+// Saved Lean rules have an empty generic action list. Older proposals used a single Lean action.
+function reviewOf(row: Policy): AutomationReview {
+  const policy = row.policy;
+  const lean = policy?.lean;
+  const actions = policy?.actions;
+  const template = lean || actions?.includes("lean") ? "lean-reuse" : actions?.length ? "proof" : "observe";
+  return {
+    policy_id: row.id,
+    claim_id: row.claim_id,
+    claim_title: row.claim_title,
+    fingerprint: row.policy_sha256 ?? "",
+    state: row.state,
+    approved: Boolean(row.approved_at),
+    stopped: Boolean(row.stopped_at),
+    template,
+    metric: policy?.metric ?? null,
+    actions: actions ?? null,
+    model_rounds: lean?.model_rounds ?? policy?.lean_model_rounds ?? 0,
+    on_device: Boolean(lean?.private_model),
+    requires_connection_review: Boolean(lean?.public_model),
+    route_parallelism: lean?.route_parallelism,
+    route_stall_limit: lean?.route_stall_limit,
+    budget_seconds: policy?.budget_seconds ?? null,
+    max_rounds: policy?.max_rounds ?? null,
+  };
 }
 
-function templateOf(policy: Policy): AutomationTemplateId {
-  if (localRoutes(policy)) return "lean-reuse";
-  return policy.policy?.actions?.length ? "lean-reuse" : "observe";
-}
-
-type Opened = { template?: AutomationTemplateId; proposal?: Policy } | null;
+type Opened = { template?: AutomationTemplateId; proposal?: AutomationReview } | null;
 
 export function ProgressPage({
   session,
@@ -54,7 +81,6 @@ export function ProgressPage({
     setNotice(t(`automation.run.${result.run}`));
   }
 
-  const routes = opened?.proposal && localRoutes(opened.proposal);
   const newButton = (
     <button type="button" className="button primary" onClick={() => setOpened({})}>
       {t("automation.new")}
@@ -123,7 +149,9 @@ export function ProgressPage({
                 policy={policy}
                 language={i18n.language}
                 onOpen={onOpen}
-                onApprove={() => setOpened({ proposal: policy })}
+                onReview={(proposal) =>
+                  proposal.requires_connection_review ? onProofTask(proposal.claim_id) : setOpened({ proposal })
+                }
               />
             ))}
           </div>
@@ -134,25 +162,7 @@ export function ProgressPage({
         <AutomationDialog
           session={session}
           template={opened.template}
-          proposal={
-            opened.proposal && {
-              policy_id: opened.proposal.id,
-              claim_id: opened.proposal.claim_id,
-              claim_title: opened.proposal.claim_title,
-              fingerprint: opened.proposal.policy_sha256 ?? "",
-              state: opened.proposal.state,
-              approved: false,
-              stopped: false,
-              template: templateOf(opened.proposal),
-              metric: opened.proposal.policy?.metric ?? null,
-              actions: opened.proposal.policy?.actions ?? null,
-              model_rounds: routes?.model_rounds ?? opened.proposal.policy?.lean_model_rounds ?? 0,
-              route_parallelism: routes?.route_parallelism,
-              route_stall_limit: routes?.route_stall_limit,
-              budget_seconds: opened.proposal.policy?.budget_seconds ?? null,
-              max_rounds: opened.proposal.policy?.max_rounds ?? null,
-            }
-          }
+          proposal={opened.proposal}
           onApproved={approved}
           onProofTask={onProofTask}
           onClose={() => setOpened(null)}
@@ -167,13 +177,13 @@ function PolicyCard({
   policy,
   language,
   onOpen,
-  onApprove,
+  onReview,
 }: {
   session: string;
   policy: Policy;
   language: string;
   onOpen: (claimId: string) => void;
-  onApprove: () => void;
+  onReview: (proposal: AutomationReview) => void;
 }) {
   const { t } = useTranslation();
   const state = bucket(policy);
@@ -181,7 +191,7 @@ function PolicyCard({
   const [stopping, setStopping] = useState(false);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState("");
-  const template = templateOf(policy);
+  const review = reviewOf(policy);
 
   async function confirmStop() {
     if (!reason.trim() || stop.isPending) return;
@@ -199,7 +209,7 @@ function PolicyCard({
       <header>
         <div className="name">
           <strong>{policy.claim_title || t("sidebar.untitled")}</strong>
-          <span>{t(localRoutes(policy) ? "automation.localRouteName" : `automation.templates.${template}.name`)}</span>
+          <span>{t(automationDescription(review, "name"))}</span>
         </div>
         <span className="pill" data-tone={state === "proposed" ? "warn" : undefined}>
           <span className="status-dot" data-tone={state === "active" ? "ok" : state === "proposed" ? "warn" : "none"} />
@@ -207,8 +217,8 @@ function PolicyCard({
         </span>
         <div className="automation-card-actions">
           {state === "proposed" && policy.policy_sha256 && (
-            <button type="button" className="button primary" onClick={onApprove}>
-              {t("automation.reviewAndApprove")}
+            <button type="button" className="button primary" onClick={() => onReview(review)}>
+              {t(review.requires_connection_review ? "automation.reviewConnection" : "automation.reviewAndApprove")}
             </button>
           )}
           {state !== "stopped" && !stopping && (

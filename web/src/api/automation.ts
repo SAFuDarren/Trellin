@@ -18,7 +18,10 @@ export type AutomationReview = {
   state: string | null;
   approved: boolean;
   stopped: boolean;
-  template: AutomationTemplateId;
+  // Deterministic proof policies can be reviewed but are not a creation template.
+  template: AutomationTemplateId | "proof";
+  on_device?: boolean;
+  requires_connection_review?: boolean;
   metric: string | null;
   actions: string[] | null;
   model_rounds: number;
