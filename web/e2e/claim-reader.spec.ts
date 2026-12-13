@@ -27,6 +27,10 @@ test.beforeEach(async ({ request }) => {
   await request.post("/__reset", { data: {} });
 });
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("the claim list resizes with pointer and keyboard, remembers its width and resets on double-click", async ({
   page,
 }) => {
