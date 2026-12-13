@@ -6,15 +6,19 @@ import {
   IDEA_RELATIONS,
   type CanvasIdea,
   type CanvasIdeaOperation,
+  type IdeaLayer,
   type IdeaRelation,
   type ProjectClaim,
 } from "../../api/projectCanvas";
-import { newResearchIssueHref, openIdeaIssue, researchIssueHref } from "../../shell/route";
+import { newResearchIssueHref, openIdeaIssue, researchIssueHref, workbenchHref } from "../../shell/route";
 
 export function IdeaPane({
   workspace,
   claims,
   initialAnchor,
+  initialNode,
+  layer,
+  onOpen,
   editing,
   onApply,
   onDone,
@@ -22,6 +26,9 @@ export function IdeaPane({
   workspace?: string;
   claims: readonly ProjectClaim[];
   initialAnchor?: string | null;
+  initialNode?: string;
+  layer: IdeaLayer;
+  onOpen: (claim: string, node: string | null) => void;
   editing?: CanvasIdea | null;
   onApply: (operation: CanvasIdeaOperation) => Promise<unknown>;
   onDone: () => void;
@@ -37,6 +44,9 @@ export function IdeaPane({
 
   const otherClaims = claims.filter((claim) => claim.id !== anchor);
   const linkedOffers = editing?.linked_offer_ids ?? [];
+  const source = editing?.anchor_claim_id ?? initialAnchor;
+  const sourceNode = editing?.proof_node_id ?? initialNode;
+  const savedLinks = claims.filter(({ id }) => editing?.related_claim_ids.includes(id));
 
   function toggleRelated(id: string) {
     setRelated((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -66,6 +76,7 @@ export function IdeaPane({
           relation,
           anchor_claim_id: anchor || null,
           related_claim_ids: cleanedRelated,
+          ...(anchor !== source && sourceNode ? { proof_node_id: null } : {}),
         });
       } else {
         await onApply({
@@ -75,6 +86,7 @@ export function IdeaPane({
           relation,
           anchor_claim_id: anchor || null,
           related_claim_ids: cleanedRelated,
+          ...(sourceNode && anchor === source ? { proof_node_id: sourceNode } : {}),
         });
       }
       onDone();
@@ -118,7 +130,7 @@ export function IdeaPane({
   }
 
   return (
-    <form className="project-entry-form" onSubmit={(event) => void submit(event)}>
+    <form className="project-entry-form idea-editor" onSubmit={(event) => void submit(event)}>
       <label>
         {t("projectCanvas.ideas.titleLabel")}
         <input
@@ -131,6 +143,35 @@ export function IdeaPane({
         />
       </label>
 
+      {editing && layer.available && (
+        <label className="project-entry-check">
+          <input
+            type="checkbox"
+            checked={!layer.hidden.has(editing.id)}
+            disabled={layer.busy || saving}
+            onChange={(event) => layer.change(event.target.checked, editing.id)}
+          />
+          {t("projectCanvas.ideas.showOne")}
+        </label>
+      )}
+      {editing && layer.failed && <p role="alert">{t("projectCanvas.ideas.visibilityFailed")}</p>}
+      {!layer.visible && layer.available && (
+        <p className="project-entry-note">{t("projectCanvas.ideas.layerHidden")}</p>
+      )}
+      {source && sourceNode && !editing && anchor === source && (
+        <p className="project-entry-note">{t("projectCanvas.ideas.capturingNode")}</p>
+      )}
+      {editing && source && (
+        <a
+          href={workbenchHref({ claimId: source, nodeId: sourceNode ?? undefined })}
+          onClick={(event) => {
+            event.preventDefault();
+            onOpen(source, sourceNode ?? null);
+          }}
+        >
+          {t(sourceNode ? "projectCanvas.ideas.openNode" : "projectCanvas.ideas.openClaim")}
+        </a>
+      )}
       <label>
         {t("projectCanvas.ideas.relationLabel")}
         <select value={relation} onChange={({ target }) => setRelation(target.value as IdeaRelation)}>
@@ -165,6 +206,7 @@ export function IdeaPane({
       {otherClaims.length > 0 && (
         <fieldset className="idea-related-fieldset">
           <legend>{t("projectCanvas.ideas.relatedLabel")}</legend>
+          <small>{t("projectCanvas.ideas.relatedHint")}</small>
           <div className="idea-related-list">
             {otherClaims.map((claim) => (
               <label key={claim.id} className="idea-related-option">
@@ -192,6 +234,23 @@ export function IdeaPane({
         />
       </label>
 
+      {savedLinks.length > 0 && (
+        <div className="stack">
+          <span className="field-label">{t("projectCanvas.ideas.linkedClaims")}</span>
+          {savedLinks.map((result) => (
+            <a
+              key={result.id}
+              href={workbenchHref({ claimId: result.id })}
+              onClick={(event) => {
+                event.preventDefault();
+                onOpen(result.id, null);
+              }}
+            >
+              {result.title}
+            </a>
+          ))}
+        </div>
+      )}
       {linkedOffers.length > 0 && (
         <div className="stack">
           <span className="field-label">{t("projectCanvas.ideas.linkedIssues")}</span>

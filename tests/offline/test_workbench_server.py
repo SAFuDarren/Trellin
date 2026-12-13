@@ -477,6 +477,53 @@ def test_canvas_layout_and_links_persist_without_crossing_workspace_boundaries(t
         assert post(instance, unlink) == unlinked
 
 
+def test_idea_visibility_uses_the_authenticated_read_path_and_preserves_project_ideas(tmp_path, monkeypatch):
+    workspace = paths.initialize_workspace(tmp_path / "workspace")
+    store = SimpleNamespace(workspace_id=paths.workspace_id(workspace), local_user=lambda: {"id": "fixture"})
+    settings = tmp_path / "canvas.sqlite3"
+    endpoint = "/api/project-canvas/ideas"
+    visibility = endpoint + "?view=visibility"
+    hide = {"action": "visibility", "visible": False}
+    defaults = {"available": True, "visible": True, "hidden_ids": []}
+    with _profile_server(workspace, ()) as instance:
+        monkeypatch.setattr(instance, "project_canvas",
+                            workbench_project_canvas.ProjectCanvas(workspace, settings_file=settings))
+        monkeypatch.setattr(instance, "read", lambda workflow, *args: workflow(store, *args))
+        monkeypatch.setattr(instance, "write", lambda *args: pytest.fail("Visibility changed the proof database"))
+
+        def read(path):
+            response, payload = request(instance, "GET", path)
+            assert response.status == 200, payload
+            return json.loads(payload)
+
+        def post(document, status=200):
+            response, payload = request(instance, "POST", endpoint, body=document)
+            assert response.status == status, payload
+            return json.loads(payload)
+
+        assert request(instance, "GET", visibility, session=False)[0].status == 403
+        assert request(instance, "GET", visibility + "&author=other")[0].status == 400
+        assert request(instance, "POST", endpoint, body=hide, origin=False)[0].status == 403
+        assert request(instance, "POST", endpoint, body=hide, session=False)[0].status == 403
+        foreign = {"Origin": "https://foreign.test"}
+        assert request(instance, "POST", endpoint, body=hide, headers=foreign)[0].status == 403
+        assert read(visibility) == defaults
+        for bad in ({"action": "visibility"}, {**hide, "visible": 1}, {**hide, "id": None},
+                    {**hide, "id": ""}, {**hide, "id": "invalid"}, {**hide, "author": "other"},
+                    {**hide, "workspace_id": str(uuid4())}):
+            assert post(bad, 400) == {"error": "project_canvas.invalid"}
+        assert not settings.exists()
+        original = post({"action": "create", "title": "Example", "note": "Private fixture text"})["idea"]
+        hidden = post({**hide, "id": original["id"]})
+        assert hidden == {**defaults, "hidden_ids": [original["id"]]}
+        assert post(hide) == read(visibility) == {**hidden, "visible": False}
+        assert read(endpoint) == {"ideas": [original]}
+        store.local_user = lambda: None
+        assert read(visibility) == {**defaults, "available": False}
+        assert post(hide, 503) == {"error": "project_canvas.unavailable"}
+        assert read(endpoint) == {"ideas": [original]}
+
+
 def test_canvas_foundations_is_private_and_reports_missing_schema(server, monkeypatch):
     endpoint = "/api/project-canvas/foundations"
 

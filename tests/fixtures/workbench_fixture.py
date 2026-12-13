@@ -210,6 +210,7 @@ AVAILABLE_RELEASE = {"version": "1.10.0", "url": "https://github.com/SAFuDarren/
 REVIEWS = []
 PROJECT_CANVAS = {"positions": {}, "links": []}
 PROJECT_CANVAS_IDEAS = []
+IDEA_VISIBILITY = {"available": True, "visible": True, "hidden_ids": []}
 ROLE_MODELS = {"roles": {"planning": None, "proving": None, "checking": None}, "revision": 0, "authorized_connections": []}
 INITIAL_INBOX = [dict(item) for item in INBOX["items"]]
 
@@ -254,6 +255,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send(json.dumps(PROJECT_CANVAS).encode(), "application/json")
             return
         if route.path == "/api/project-canvas/ideas":
+            if route.query == "view=visibility":
+                self.send(json.dumps(IDEA_VISIBILITY).encode(), "application/json")
+                return
             include_archived = route.query == "include_archived=1"
             visible = PROJECT_CANVAS_IDEAS if include_archived else [
                 item for item in PROJECT_CANVAS_IDEAS if not item.get("archived")
@@ -352,6 +356,7 @@ class Handler(BaseHTTPRequestHandler):
             PROJECT_CANVAS["positions"].clear()
             PROJECT_CANVAS["links"].clear()
             PROJECT_CANVAS_IDEAS.clear()
+            IDEA_VISIBILITY.update(visible=True, hidden_ids=[])
             ROLE_MODELS["roles"] = {"planning": None, "proving": None, "checking": None}
             ROLE_MODELS["revision"] = 0
             TEAM["budget"]["policy"] = INITIAL_BUDGET_POLICY
@@ -425,6 +430,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/project-canvas/ideas":
             action = body.get("action")
+            if action == "visibility":
+                if "id" in body:
+                    hidden = set(IDEA_VISIBILITY["hidden_ids"])
+                    if body["visible"]:
+                        hidden.discard(body["id"])
+                    else:
+                        hidden.add(body["id"])
+                    IDEA_VISIBILITY["hidden_ids"] = sorted(hidden)
+                else:
+                    IDEA_VISIBILITY["visible"] = body["visible"]
+                self.send(json.dumps(IDEA_VISIBILITY).encode(), "application/json")
+                return
             active_ideas = lambda: [item for item in PROJECT_CANVAS_IDEAS if not item.get("archived")]
             if action == "create":
                 idea = {

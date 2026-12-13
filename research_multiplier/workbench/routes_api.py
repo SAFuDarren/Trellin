@@ -210,6 +210,8 @@ def _get_research_or_review(handler, route):
         _no_query(route, "project_canvas.invalid")
         return handler.server.project_canvas.snapshot()
     if path == PROJECT_CANVAS_IDEAS:
+        if route.query == "view=visibility":
+            return handler.server.read(workbench_project_canvas.idea_visibility, handler.server.project_canvas)
         if route.query not in ("", "include_archived=1", "include_archived=0"):
             raise BadRequest("project_canvas.invalid")
         return handler.server.project_canvas.ideas(include_archived=route.query == "include_archived=1")

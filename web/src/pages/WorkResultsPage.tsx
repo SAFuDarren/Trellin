@@ -35,7 +35,7 @@ import {
 import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
-import { EVIDENCE_RESULTS_PATH, parseEvidenceResultId, workbenchHref } from "../shell/route";
+import { EVIDENCE_RESULTS_PATH, parseEvidenceResultId, researchIssueHref, workbenchHref } from "../shell/route";
 import { destinationHref } from "../shell/spaces";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
@@ -411,6 +411,18 @@ function DeliveryDetail({
   const record = query.data?.item ?? selected;
   const taskStatus = record.status === "delivered" ? "deliveryRecorded" : record.status;
   const recordedDecision = record.placement_decision ?? selected.placement_decision;
+  const issue = record.squad;
+  const currentIssue =
+    query.isFetchedAfterMount &&
+    query.fetchStatus === "idle" &&
+    isUuid(scope.workspace) &&
+    !record.archived_workspace_id &&
+    selected.placement.status !== "historical" &&
+    record.placement.status !== "historical" &&
+    isUuid(issue?.run_id) &&
+    isUuid(issue.offer_id) &&
+    selected.squad?.run_id === issue.run_id &&
+    selected.squad.offer_id === issue.offer_id;
   // Older databases expose the exact Squad binding only on the paged history row.
   const listedSquad = selected.squad && !record.squad;
   const placement = listedSquad && !record.placement_decision ? selected.placement : record.placement;
@@ -452,6 +464,7 @@ function DeliveryDetail({
           {query.data.originalAvailable === true ? (
             <div className="work-results-links">
               <a href={destinationHref("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>
+              {currentIssue && <a href={researchIssueHref(issue.offer_id)}>{t("projectCanvas.ideas.viewIssue")}</a>}
             </div>
           ) : (
             <p>

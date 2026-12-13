@@ -204,6 +204,9 @@ export function ProofNotePins({
   const browse = useRef<HTMLButtonElement>(null);
   const visibility = useRef<HTMLButtonElement>(null);
   const pin = snapshot.visible ? snapshot.pins.find((entry) => proofNotePinId(entry) === selected) : undefined;
+  useEffect(() => {
+    if (selected && !pin) setSelected(undefined);
+  }, [selected, pin]);
 
   function close(restoreFocus: boolean) {
     setSelected(undefined);

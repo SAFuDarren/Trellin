@@ -380,6 +380,17 @@ test.describe("Converting a map idea to a research issue", () => {
       expect(links).toEqual(abandoned ? [] : retry ? [link, link] : [link]);
       const saved = await (await request.get(ideas)).json();
       expect(saved.ideas).toEqual([expect.objectContaining({ id: idea.id, linked_offer_ids: abandoned ? [] : [id] })]);
+      if (!abandoned) {
+        const related = page.getByRole("region", { name: "Linked ideas" });
+        await related.getByRole("link", { name: "Compare two methods" }).press("Enter");
+        const editor = page.getByRole("dialog", { name: "Edit research idea" });
+        await expect(editor.getByLabel("Idea title")).toHaveValue("Compare two methods");
+        await expect(editor.getByRole("link", { name: id.slice(-8).toUpperCase() })).toHaveAttribute(
+          "href",
+          "#agent-work/research-issues/offer/" + id,
+        );
+        expect(submissions).toHaveLength(1);
+      }
     });
   }
 });

@@ -71,6 +71,25 @@ export function useIssueIdea(workspace: string): string | undefined {
   return origin?.workspace === workspace && typeof origin.idea === "string" ? origin.idea : undefined;
 }
 
+// Pass identifiers only. Recheck the offer link against the current map after navigation.
+export function openMapIdea(workspace: string, idea: string, offer: string) {
+  window.location.hash = workbenchHref(null);
+  window.history.replaceState({ ...window.history.state, mapIdea: { workspace, idea, offer } }, "");
+}
+
+export function useMapIdea() {
+  const [target] = useState(() => window.history.state?.mapIdea);
+  useEffect(() => {
+    if (!target) return;
+    const state = { ...window.history.state };
+    delete state.mapIdea;
+    window.history.replaceState(state, "");
+  }, [target]);
+  return typeof target?.workspace === "string" && typeof target.idea === "string" && typeof target.offer === "string"
+    ? (target as { workspace: string; idea: string; offer: string })
+    : undefined;
+}
+
 export function squadRunHref(id: string): string {
   return `#agent-work/research-issues/run/${encodeURIComponent(id)}`;
 }

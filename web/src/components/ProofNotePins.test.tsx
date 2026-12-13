@@ -29,6 +29,29 @@ async function choosePin() {
   return within(await screen.findByRole("dialog", { name: labels.note }));
 }
 
+it("forgets the open note when its pin disappears and requires a new selection after recovery", async () => {
+  const fetch = vi.fn(async () => Response.json({ note: { ...pin, text: "Saved draft" } }));
+  vi.stubGlobal("fetch", fetch);
+  const layer = (pins: ProofNotePin[]) => (
+    <ProofNotePins
+      session="session"
+      controls={{ snapshot: { available: true, visible: true, pins }, change: vi.fn(), busy: false }}
+      onViewNode={vi.fn()}
+    />
+  );
+  const view = render(layer([pin]));
+  const dialog = await choosePin();
+  expect(await dialog.findByText("Saved draft")).toBeTruthy();
+  view.rerender(layer([]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  view.rerender(layer([pin]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const reopened = await choosePin();
+  expect(await reopened.findByText("Saved draft")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
 it.each([409, 404, 200])(
   "keeps a changed or gone pin removable without exposing replacement text (%s)",
   async (status) => {

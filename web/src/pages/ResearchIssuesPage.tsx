@@ -19,6 +19,7 @@ import {
 } from "../api/squadRuns";
 import { workspaceId } from "../api/workspaceEvents";
 import { useTeamSquads } from "../api/teamSquads";
+import { LinkedIdeas } from "../components/LinkedIdeas";
 import { OfferRecovery, ResearchIssueOfferForm } from "../components/ProofNoteOffer";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { InputPins, OfferDirection, SquadRunApproval, squadRunError } from "../components/SquadRunApproval";
@@ -76,11 +77,13 @@ function OfferWork({
   session,
   workspace,
   offer,
+  showLinkedIdeas,
   onOpenClaim,
 }: {
   session: string;
   workspace: string;
   offer: ResearchOffer;
+  showLinkedIdeas: boolean;
   onOpenClaim: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -154,6 +157,7 @@ function OfferWork({
               <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
               {offer.inputs.length > 0 && <InputPins pins={offer.inputs} />}
             </section>
+            {showLinkedIdeas && <LinkedIdeas session={session} workspace={workspace} offer={offer.id} />}
             {auto.isSuccess &&
               auto.data.available &&
               (autoPending || (runs.isSuccess && runs.data.available && !running)) && (
@@ -332,11 +336,15 @@ function OffersRead({
   const { t } = useTranslation();
   const inbox = useInbox(session);
   const scroll = useRef<HTMLDivElement>(null);
-  const candidate =
-    inbox.data?.workspace_events?.workspace_id ??
-    inbox.data?.review_identity?.workspace_id ??
-    inbox.data?.clarification_review?.workspace_id;
+  const identities = [
+    inbox.data?.workspace_events?.workspace_id,
+    inbox.data?.review_identity?.workspace_id,
+    inbox.data?.clarification_review?.workspace_id,
+  ];
+  const candidate = identities.find((value) => value != null);
   const workspace = workspaceId(candidate) ? candidate : undefined;
+  const currentWorkspace =
+    inbox.isSuccess && inbox.isFetchedAfterMount && identities.every((value) => value == null || value === workspace);
   const offers = useResearchOffers(session, creating || id ? undefined : workspace);
   const detail = useResearchOffer(session, workspace, id);
   const result = id ? detail : offers;
@@ -353,6 +361,7 @@ function OffersRead({
         session={session}
         workspace={workspace}
         offer={selected}
+        showLinkedIdeas={currentWorkspace && detail.isFetchedAfterMount && selected.id === id}
         onOpenClaim={onOpenClaim}
       />
     );

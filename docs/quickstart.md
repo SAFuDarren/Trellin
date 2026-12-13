@@ -118,6 +118,14 @@ database supports the dependency index, and unpositioned claims arrange from
 prerequisites to consequences on the map. Formal dependencies and approvals come
 from the research records.
 
+## Return to a research idea
+
+On the project map, choose **Add to project** → **New research idea…**. To keep the exact context, select a proof node first and use the same action. Open the saved card and choose **Open original proof node** to return. Standalone ideas wrap below the results. You can drag a card to keep a particular position.
+
+Use **Show research ideas** for the whole layer or **Show this idea on the map** inside a card. **Find research idea** also finds hidden cards. Trellin remembers these settings on this device for the verified researcher and workspace. Hiding a card leaves it available to reopen and preserves its revision.
+
+Choose **Turn into research issue** to offer the idea for work. Follow **Linked ideas** on the issue to return. If you later record a conjecture or result, select it under **Potential links to other results**, save and reopen the card. Follow the saved link and choose **Proof task**. These links leave proof status and dependencies unchanged. Confirm any new statement or premise through the usual proof workflow.
+
 ## Choose your next workflow
 
 - [Set up an existing or new research database](research-foundation.md#set-up-the-workspace) for persistent research scope, evidence and model budgeting.
