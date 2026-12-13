@@ -1,11 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
 import { useFallbackInterval } from "../api/liveUpdates";
 import { useLibrary } from "../api/sections";
+import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
-import { statusText } from "../workbench/text";
+import { domainName } from "../workbench/domains";
+import { kindText, statusText } from "../workbench/text";
 import { Empty, PageHead } from "./SectionLayout";
 import { TechnicalDetails } from "./TechnicalDetails";
 
@@ -72,28 +74,92 @@ function hasLean(candidate: Candidate) {
   return typeof proposition === "string" && Boolean(proposition.trim());
 }
 
-function display(value: unknown) {
-  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+function parameterText(parameters: unknown) {
+  if (typeof parameters === "string") return parameters;
+  if (!Array.isArray(parameters)) return null;
+  const lines: string[] = [];
+  for (const parameter of parameters) {
+    const item = record(parameter);
+    if (typeof item?.name !== "string" || typeof item.type !== "string" || Object.keys(item).length !== 2) return null;
+    lines.push(`${item.name} : ${item.type}`);
+  }
+  return lines.join("\n");
 }
 
 function Formal({ value }: { value: Record<string, unknown> }) {
   const { t } = useTranslation();
-  const { lean, ...other } = value;
-  const parsed = record(lean);
-  if (typeof lean === "string" && Object.keys(other).length === 0) return <pre className="code-block">{lean}</pre>;
-  if (!parsed || typeof parsed.proposition !== "string") return <pre className="code-block">{display(value)}</pre>;
-  const { proposition, parameters, ...leanFields } = parsed;
-  const fields = Object.keys(leanFields).length > 0 ? { ...other, lean: leanFields } : other;
+  const { lean, formula, ...other } = value;
+  const { proposition, parameters, ...fields } = record(lean) ?? {};
+  const statement = typeof lean === "string" ? lean : proposition;
+  const declarations = parameterText(parameters);
+  const more =
+    Object.keys(other).length > 0 ||
+    Object.keys(fields).length > 0 ||
+    (lean !== undefined && typeof statement !== "string") ||
+    (formula !== undefined && typeof formula !== "string") ||
+    (parameters !== undefined && declarations === null);
   return (
     <>
-      <pre className="code-block">{String(proposition)}</pre>
-      {parameters !== undefined && (
+      {typeof statement === "string" && <pre className="code-block">{statement}</pre>}
+      {declarations && (
         <div className="stack">
           <p className="field-label">{t("detail.parameters")}</p>
-          <pre className="code-block">{display(parameters)}</pre>
+          <pre className="code-block">{declarations}</pre>
         </div>
       )}
-      {Object.keys(fields).length > 0 && <pre className="code-block">{display(fields)}</pre>}
+      {typeof formula === "string" && <pre className="code-block">{formula}</pre>}
+      {more && (
+        <TechnicalDetails summary={t("reviewContent.formal")}>
+          <pre className="code-block">{JSON.stringify(value, null, 2)}</pre>
+        </TechnicalDetails>
+      )}
+    </>
+  );
+}
+
+const sourceLabels = {
+  title: "reviewContent.sourceTitle",
+  reference: "reviewContent.sourceReference",
+  location: "reviewContent.sourceLocation",
+  file: "reviewContent.sourceFile",
+  page: "reviewContent.sourcePage",
+  quote: "reviewContent.sourceQuote",
+  note: "reviewContent.sourceNote",
+};
+
+function readableText(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const text = value.trim().toLowerCase();
+  return Boolean(text) && !isUuid(text) && !/^(?:sha256:)?[a-f0-9]{64}$/.test(text);
+}
+
+function Source({ value }: { value: unknown }) {
+  const { t } = useTranslation();
+  if (readableText(value)) return <p>{value}</p>;
+  const source = record(value);
+  const human = source?.kind === "human_entry";
+  const entries = Object.entries(sourceLabels).flatMap(([key, label]) => {
+    const field = source?.[key];
+    return typeof field === "number" || readableText(field) ? [{ label, field }] : [];
+  });
+  return (
+    <>
+      {human && <p>{t("goalReview.provenance.human")}</p>}
+      {entries.length > 0 && (
+        <dl className="facts">
+          {entries.map(({ label, field }) => (
+            <Fragment key={label}>
+              <dt>{t(label)}</dt>
+              <dd>{field}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      {(!source || Object.keys(source).length > entries.length + Number(human)) && (
+        <TechnicalDetails summary={t("reviewContent.source")}>
+          <pre className="code-block">{JSON.stringify(value, null, 2)}</pre>
+        </TechnicalDetails>
+      )}
     </>
   );
 }
@@ -209,9 +275,11 @@ function RelatedWork({
       )}
       {matches.length > 0 && (
         <ol className="goal-review-list" aria-label={t("goalReview.related.results")}>
-          {matches.map((match) => (
+          {matches.map((match, index) => (
             <li className="stack" key={match.kind + "/" + match.id}>
-              <strong>{match.title?.trim() || match.exact_key || match.id}</strong>
+              <strong>
+                {readableText(match.title) ? match.title.trim() : t("reviewContent.untitled", { number: index + 1 })}
+              </strong>
               <dl className="facts">
                 <dt>{t("goalReview.related.category")}</dt>
                 <dd>{t(`goalReview.related.kind.${match.kind}`)}</dd>
@@ -222,6 +290,12 @@ function RelatedWork({
                 <dl className="facts">
                   <dt>{t("goalReview.related.identifier")}</dt>
                   <dd className="mono">{match.exact_key || match.id}</dd>
+                  {match.title && !readableText(match.title) && match.title !== (match.exact_key || match.id) && (
+                    <>
+                      <dt>{t("reviewContent.sourceTitle")}</dt>
+                      <dd className="mono">{match.title}</dd>
+                    </>
+                  )}
                   {match.kind === "basis" && match.exact_key && match.exact_key !== match.id && (
                     <>
                       <dt>{t("reference.basis_version_id")}</dt>
@@ -332,7 +406,7 @@ export function GoalReview({
           <h3>{t("goalReview.objective")}</h3>
           <p className="page-note">{goal.objective}</p>
           <p className="inline-note">
-            {goal.domain} · {t(`goalReview.sensitivity.${goal.sensitivity}`)}
+            {domainName(t, goal.domain)} · {t(`goalReview.sensitivity.${goal.sensitivity}`)}
           </p>
         </section>
         {goal.status !== "ready" && (
@@ -350,15 +424,14 @@ export function GoalReview({
                     <strong>{item.wording}</strong>
                   </p>
                   <p className="field-label">
-                    {t(`kind.${item.kind}`, { defaultValue: item.kind })} ·{" "}
-                    {t("goalReview.version", { version: item.version })}
+                    {kindText(t, item.kind)} · {t("goalReview.version", { version: item.version })}
                     {item.stale && <> · {t("goalReview.basisStale")}</>}
                   </p>
                   <Formal value={item.formal} />
                   {item.source != null && (
                     <>
                       <p className="field-label">{t("detail.source")}</p>
-                      <pre className="code-block">{display(item.source)}</pre>
+                      <Source value={item.source} />
                     </>
                   )}
                   <TechnicalDetails summary={t("goalReview.recordedVersion")}>
@@ -397,7 +470,13 @@ export function GoalReview({
                           <p className="field-label">{t("goalReview.discussionBasis")}</p>
                           <ul>
                             {item.basis_ids.map((id) => (
-                              <li key={id}>{versions.get(id)?.wording ?? id}</li>
+                              <li key={id}>
+                                {versions.get(id)?.wording || (
+                                  <TechnicalDetails summary={t("reviewContent.missingBasis")}>
+                                    <span className="mono">{id}</span>
+                                  </TechnicalDetails>
+                                )}
+                              </li>
                             ))}
                           </ul>
                         </>

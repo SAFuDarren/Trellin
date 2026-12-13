@@ -13,6 +13,7 @@ import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { resolveWaiting, useWork } from "../shell/workContext";
 import type { ClaimProgress } from "../workbench/claimProgress";
+import { errorText } from "../workbench/errorText";
 import {
   boardColumns,
   CLAIM_VIEWS,
@@ -24,6 +25,7 @@ import {
   type ClaimView,
 } from "../workbench/claimBoard";
 import { claimCode, statusText } from "../workbench/text";
+import { domainFilter, domainName } from "../workbench/domains";
 import type { AtlasClaim } from "../workbench/types";
 
 function ClaimPreview({
@@ -45,7 +47,7 @@ function ClaimPreview({
       {graph.isPending ? (
         <p role="status">{t("common.loading")}</p>
       ) : graph.isError ? (
-        <p role="alert">{graph.error.message}</p>
+        <p role="alert">{errorText(t, graph.error, "graphActions.claimUnavailable")}</p>
       ) : goal ? (
         <>
           {goal.statement && <p>{goal.statement}</p>}
@@ -91,7 +93,7 @@ export function ClaimsPage({
   /** #326: New claim opens the project's Add theorem entry. */
   onNewClaim?: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [expandedClaim, setExpandedClaim] = useState<string | null>(null);
   const [display, setDisplay] = useBoardDisplay();
   const [collapsed, toggleLane] = useCollapsedLanes();
@@ -101,15 +103,16 @@ export function ClaimsPage({
   const claims = useClaims(session);
   const counts = new Map((atlasClaims ?? []).map((claim) => [claim.id, claim]));
   const list = claims.data?.claims ?? [];
-  const domains = [...new Set(list.map((claim) => claim.domain || t("sidebar.uncategorized")))].sort();
-  const domain = sub.startsWith("domain:") ? sub.slice(7) : "";
-  const filter: ClaimView = domain ? "all" : (CLAIM_VIEWS.find((view) => view === sub) ?? "all");
+  const domains = laneGroups(list).map(({ key }) => key);
+  // The empty code selects uncategorized claims. A missing filter selects all domains.
+  const domain = domainFilter(sub, domains);
+  const filter: ClaimView = domain !== null ? "all" : (CLAIM_VIEWS.find((view) => view === sub) ?? "all");
   const blocked = new Map([...counts].map(([id, record]) => [id, record.blocked ?? 0]));
   const codes = new Map(list.map((claim) => [claim.id, claimCode(claim)]));
   const shown = list.filter((claim) => {
-    if (domain && (claim.domain || t("sidebar.uncategorized")) !== domain) return false;
+    if (domain !== null && (claim.domain ?? "") !== domain) return false;
     if (statuses.size && !statuses.has(claim.status)) return false;
-    if (!matchesSearch(claim, claimCode(claim), search)) return false;
+    if (search && !matchesSearch(claim, claimCode(claim), search, domainName(t, claim.domain))) return false;
     return inClaimView(filter, claim.id, { blocked, running, progress: claimProgress });
   });
   const columns = boardColumns(list.map((claim) => claim.status));
@@ -126,11 +129,11 @@ export function ClaimsPage({
     shown.map((claim) => claim.status),
   );
   // The reading area follows the filtered domain rows and their status columns.
-  const boardOrder = laneGroups(shown, i18n.language).flatMap((lane) =>
+  const boardOrder = laneGroups(shown).flatMap((lane) =>
     shownColumns.flatMap((status) => lane.claims.filter((claim) => claim.status === status).map(({ id }) => id)),
   );
-  const routeFor = (nextDomain: string) =>
-    destinationHref("claims", nextDomain ? "domain:" + nextDomain : filter === "all" ? "" : filter);
+  const routeFor = (nextDomain: string | null) =>
+    destinationHref("claims", nextDomain !== null ? "domain:" + nextDomain : filter === "all" ? "" : filter);
   const filters = {
     domain,
     domains,
@@ -139,7 +142,7 @@ export function ClaimsPage({
     search,
   };
   const filterActions = {
-    onDomain: (next: string) => {
+    onDomain: (next: string | null) => {
       window.location.hash = routeFor(next);
     },
     onToggleStatus: (status: string) => {
@@ -152,10 +155,10 @@ export function ClaimsPage({
     onClear: () => {
       setSearch("");
       setStatuses(new Set());
-      if (domain) window.location.hash = routeFor("");
+      if (domain !== null) window.location.hash = routeFor(null);
     },
   };
-  const title = domain || t(`claimsPage.filter.${filter}`);
+  const title = domain === null ? t(`claimsPage.filter.${filter}`) : domainName(t, domain);
   const selectionScope = JSON.stringify([session, sub, layout]);
   const selection = useWorkItemSelection(selectionScope, layout === "board" ? [] : shown.map(({ id }) => id));
 
@@ -180,7 +183,7 @@ export function ClaimsPage({
       onClick: () => setExpandedClaim(expanded ? null : claim.id),
     };
     const name = claim.title || t("sidebar.untitled");
-    const claimDomain = claim.domain || t("sidebar.uncategorized");
+    const claimDomain = domainName(t, claim.domain);
     const obligations = progress?.obligations;
     const bar = obligations && obligations.total > 0 && (
       <span className="progress" aria-hidden="true">
@@ -291,7 +294,7 @@ export function ClaimsPage({
       />
       <BoardFilterChips filters={filters} {...filterActions} />
       {claims.isError ? (
-        <Empty>{claims.error.message}</Empty>
+        <Empty>{errorText(t, claims.error, "requestErrors.claims")}</Empty>
       ) : shown.length === 0 ? (
         <Empty>{claims.isPending ? t("common.loading") : t("claimsPage.none")}</Empty>
       ) : layout === "lanes" ? (

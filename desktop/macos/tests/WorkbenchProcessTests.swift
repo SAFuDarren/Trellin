@@ -337,6 +337,34 @@ struct WorkbenchProcessTests {
                 precondition(strings[key] != nil, "missing \(key)")
             }
         }
+        // #156: everyday recovery instructions name the project and the next step. Only check
+        // displayed values. The diagnostic keys and Show Details codes are intentionally unchanged.
+        let everyday = keys.flatMap { ["\($0).title", "\($0).detail"] }
+            + ["lean", "location.detail", "reopen.notice", "intake.confirmFailed"]
+            + english.keys.filter { $0.hasPrefix("upgrade.") || $0.hasPrefix("storage.") }
+        let technicalTerms = ["postgres", "pgvector", "database", "research multiplier", "workspace",
+                              "schema", "metadata", "数据库", "工作区", "元数据", "迁移版本"]
+        for key in Set(everyday) {
+            for strings in [english, chinese] {
+                let value = strings[key]!.lowercased()
+                for term in technicalTerms {
+                    precondition(!value.contains(term), "project message \(key) exposes '\(term)'")
+                }
+                precondition(value.range(of: #"\bv?\d+\.\d+\b"#, options: .regularExpression) == nil,
+                             "project message \(key) includes a version number")
+            }
+        }
+        // Readers still need to know which access to arrange and when to back up their work.
+        for (key, en, zh) in [
+            ("create-postgres.detail", "administrator access", "管理员权限"),
+            ("login-invalid.detail", "permission", "权限"),
+            ("schema.detail", "back up", "备份"),
+            ("upgrade.confirm.detail", "unsaved", "未保存"),
+            ("upgrade.login.detail", "owner", "所有者"),
+        ] {
+            precondition(english[key]!.lowercased().contains(en) && chinese[key]!.contains(zh),
+                         "missing recovery requirement for \(key)")
+        }
         // #285: no error or notice text mentions the library location or Storage settings.
         let errorKeys = Set(
             WorkbenchStartFailure.allCases.flatMap { ["\($0.rawValue).title", "\($0.rawValue).detail"] }

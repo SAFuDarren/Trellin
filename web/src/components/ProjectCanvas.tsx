@@ -31,6 +31,7 @@ import { squadRunHref } from "../shell/route";
 import { formatShortcut, SHORTCUTS } from "../shortcuts";
 import { graphAction } from "../workbench/actions";
 import type { ClaimProgress } from "../workbench/claimProgress";
+import { domainOption } from "../workbench/domains";
 import type { Point } from "../workbench/graph";
 import {
   CANVAS_CARD_HEIGHT as HEIGHT,
@@ -1199,7 +1200,9 @@ export function ProjectCanvas({
             trigger={<WorkbenchIcon name="search" />}
             triggerClassName="button map-view-toggle project-canvas-find"
             className="project-canvas-popover"
-            groups={[{ options: cards.map(({ id, title }) => ({ id, label: title })) }]}
+            groups={[
+              { options: cards.map(({ id, title, domain }) => ({ id, label: title, ...domainOption(t, domain) })) },
+            ]}
             value={selected ?? undefined}
             focusOnSelect={false}
             onSelect={reveal}
@@ -1578,7 +1581,8 @@ export function ProjectCanvas({
               : undefined;
             const pinned = pinCounts?.get(card.id);
             const pinLabel = pinned ? t("proofNotePins.count", { count: pinned }) : undefined;
-            const progressSummary = <ClaimProgressSummary {...progress} detail={card.domain} />;
+            const domain = domainOption(t, card.domain).detail;
+            const progressSummary = <ClaimProgressSummary {...progress} detail={domain} />;
             return (
               <div className="project-canvas-card" key={card.id}>
                 <button
@@ -1603,7 +1607,7 @@ export function ProjectCanvas({
                     activeAgentLabel,
                     progress.count ?? progress.emptyCountLabel,
                     progress.emptyCountHint,
-                    card.domain,
+                    domain,
                     pinLabel,
                     keyboardMoving && moveHint,
                   ]

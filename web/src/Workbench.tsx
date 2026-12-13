@@ -3,7 +3,6 @@ import { workspaceId as isWorkspaceId } from "./api/workspaceEvents";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { api, ApiError } from "./api/client";
 import type { ConversationAnchor } from "./api/conversations";
 import { useFallbackInterval } from "./api/liveUpdates";
@@ -51,6 +50,7 @@ import { MapDrop, draggingFiles } from "./components/project/MapDrop";
 import type { InboxItem } from "./api/sections";
 import type { ClaimProgress } from "./workbench/claimProgress";
 import { desktopPosition, saveDesktopPosition, type DesktopPosition } from "./workbench/desktop";
+import { errorText } from "./workbench/errorText";
 import { buildGraph, liveWork, type Graph, type View } from "./workbench/graph";
 import { nodeTitle } from "./workbench/text";
 import type { ActivitySnapshot, GraphNode, GraphSnapshot, ImpactPreview } from "./workbench/types";
@@ -58,11 +58,6 @@ import { clampSize, useLayout } from "./workbench/useLayout";
 
 const ACTIVITY_MS = 4000;
 const NO_CARD_SIZES = {};
-
-function errorText(t: TFunction, error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  return t(`errors.${error.message}`, { defaultValue: error.message });
-}
 
 function chatStarterScope(graph: Graph | null, node?: GraphNode): ConversationStarterScope {
   if (!node || node.kind === "goal") return "claim";
@@ -337,11 +332,11 @@ export function Workbench({
       const reply = await api<ActivitySnapshot>(session, "/api/activity?claim=" + encodeURIComponent(claimId!), {
         signal,
       });
-      if (reply.claim_id !== claimId) throw new Error(t("chat.mismatch"));
+      if (reply.claim_id !== claimId) throw new ApiError(200, "claim_activity.mismatch");
       return reply;
     },
   });
-  const activityError = activity.isError ? errorText(t, activity.error) : "";
+  const activityError = activity.isError ? errorText(t, activity.error, "requestErrors.activity") : "";
   const work = useMemo(
     () => liveWork(t, graph, activity.data, activity.isError),
     [t, graph, activity.data, activity.isError],
@@ -694,12 +689,12 @@ export function Workbench({
   const notice = !session
     ? t("session.missing")
     : claims.isError
-      ? errorText(t, claims.error)
+      ? errorText(t, claims.error, "requestErrors.claims")
       : claims.isPending || canvas.loadingClaims
         ? t("notice.loadingProject")
         : "";
   const detailsNotice = snapshot.isError
-    ? errorText(t, snapshot.error)
+    ? errorText(t, snapshot.error, "graphActions.claimUnavailable")
     : !graph
       ? t("notice.loadingClaim")
       : !node
@@ -836,7 +831,7 @@ export function Workbench({
               <div className="workbench-map-status" role="alert">
                 {canvas.indexError
                   ? t("canvasShell.claimsUnavailable")
-                  : errorText(t, canvas.loadError || canvas.saveError)}
+                  : errorText(t, canvas.loadError || canvas.saveError, "errors.project_canvas.unavailable")}
                 <button type="button" className="conversation-text-action" onClick={canvas.reload}>
                   {t("canvasShell.reload")}
                 </button>
@@ -898,7 +893,7 @@ export function Workbench({
                   atlasClaims={atlas.data?.claims}
                   atlasOpen={mapAtlasOpen}
                   atlasBox={sizes.atlas}
-                  atlasError={atlas.isError ? errorText(t, atlas.error) : undefined}
+                  atlasError={atlas.isError ? errorText(t, atlas.error, "requestErrors.atlas") : undefined}
                   onToggleAtlas={() => setMapAtlasOpen((open) => !open)}
                   onAtlasBox={(box, persist) => layout.update({ atlas: box }, persist)}
                   layout={canvas.layout}
@@ -979,7 +974,7 @@ export function Workbench({
                             {impact.isFetching
                               ? t("impact.loading")
                               : impact.isError
-                                ? errorText(t, impact.error)
+                                ? errorText(t, impact.error, "requestErrors.impact")
                                 : graph.hypotheses.length
                                   ? t("impact.readOnly")
                                   : t("impact.noPremise")}
@@ -1072,7 +1067,7 @@ export function Workbench({
             assumption={assumption?.id ?? null}
             impact={impactPreview}
             impactLoading={impact.isFetching}
-            impactError={impact.isError ? errorText(t, impact.error) : ""}
+            impactError={impact.isError ? errorText(t, impact.error, "requestErrors.impact") : ""}
             notice={detailsNotice ? { text: detailsNotice, error: snapshot.isError } : undefined}
             actions={
               view === "impact" || !graph || !node

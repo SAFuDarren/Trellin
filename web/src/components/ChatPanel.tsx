@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
 import { useComposerKeyboard } from "../hooks/useComposerKeyboard";
 import { desktopProjectUpgrade } from "../workbench/desktop";
+import { errorText, guidanceBlockerText } from "../workbench/errorText";
 import { activityNode, type Graph } from "../workbench/graph";
 import { isCodex, modelName, nodeTitle } from "../workbench/text";
 import type { ActivityRecord, ActivitySnapshot, ProofDraft } from "../workbench/types";
@@ -40,13 +40,6 @@ type DraftResponse = { draft: ProofDraft | null };
 
 function isDraftConflict(error: unknown) {
   return error instanceof ApiError && error.status === 409;
-}
-
-function guidanceBlockerText(t: TFunction, activity: ActivitySnapshot, fallback: string) {
-  const reason = activity.guidance_reason || fallback;
-  return activity.guidance_blocker
-    ? t(`composer.blockers.${activity.guidance_blocker}`, { defaultValue: reason })
-    : reason;
 }
 
 export function ProofActivity({
@@ -411,8 +404,7 @@ function Composer({
       );
       onSent();
     } catch (error) {
-      const reason =
-        error instanceof Error ? t(`errors.${error.message}`, { defaultValue: error.message }) : String(error);
+      const reason = errorText(t, error, "requestErrors.note");
       draft.message = t("composer.queueFailed", { reason });
       draft.error = true;
     } finally {

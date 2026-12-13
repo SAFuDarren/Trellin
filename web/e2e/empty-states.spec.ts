@@ -23,7 +23,7 @@ test("Agent tasks without tasks offers New task, and an empty waiting view retur
   await page.route(/\/api\/agent-work(?:\?|$)/, (route) => route.fulfill({ json: { tasks: [], available: true } }));
   await go(page, "#agent-work");
   let state = emptyState(page);
-  await expect(state.getByRole("status")).toHaveText("No agent tasks in this project yet.");
+  await expect(state.getByRole("status")).toHaveText("No Agent tasks in this project yet.");
   await expect(state).toContainText("Its progress and delivery appear here.");
   await expect(state.getByRole("link", { name: "New task", exact: true })).toHaveAttribute("href", "#agent-work/new");
 
@@ -45,7 +45,7 @@ test("unavailable Agent tasks offer the desktop upgrade, or a retry in a browser
   await expect(state).toContainText("Open the project in the Trellin app");
   available = true;
   await state.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(emptyState(page).getByRole("status")).toHaveText("No agent tasks in this project yet.");
+  await expect(emptyState(page).getByRole("status")).toHaveText("No Agent tasks in this project yet.");
 });
 
 test("in the app, unavailable Agent tasks start the backup and upgrade", async ({ page }) => {

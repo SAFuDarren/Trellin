@@ -56,23 +56,32 @@ export function laneColumns(columns: readonly string[], statuses: readonly strin
 
 export type Lane<T> = { key: string; claims: T[] };
 
-/** Claims grouped by domain, in name order, with the unnamed group last. */
-export function laneGroups<T extends { domain: string | null }>(claims: readonly T[], locale: string): Lane<T>[] {
+/** Use a fixed collation for domain codes so a language change preserves the board and J/K order. */
+export function laneGroups<T extends { domain: string | null }>(claims: readonly T[]): Lane<T>[] {
   const groups = new Map<string, T[]>();
   for (const claim of claims) {
     const key = claim.domain ?? "";
-    groups.set(key, [...(groups.get(key) ?? []), claim]);
+    const lane = groups.get(key);
+    if (lane) lane.push(claim);
+    else groups.set(key, [claim]);
   }
   return [...groups.entries()]
-    .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, locale)))
+    .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "en")))
     .map(([key, claims]) => ({ key, claims }));
 }
 
 /** Search matches the claim code, title or domain, ignoring case and surrounding space. */
-export function matchesSearch(claim: { title: string | null; domain: string | null }, code: string, query: string) {
+export function matchesSearch(
+  claim: { title: string | null; domain: string | null },
+  code: string,
+  query: string,
+  displayedDomain = "",
+) {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return true;
-  return [code, claim.title ?? "", claim.domain ?? ""].some((text) => text.toLocaleLowerCase().includes(needle));
+  return [code, claim.title ?? "", claim.domain ?? "", displayedDomain].some((text) =>
+    text.toLocaleLowerCase().includes(needle),
+  );
 }
 
 /** The cards a cell shows before "Show N more"; `limit` 0 shows every card. */

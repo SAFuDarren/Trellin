@@ -77,8 +77,8 @@ test("Claims selects a range in visible order, copies IDs and resets when the la
   await expect(actions.getByText("1 selected", { exact: true })).toBeVisible();
   // #326: domains are a Filter on the board, no longer panel entries.
   await page.getByRole("button", { name: "Filter", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "flow", exact: true }).click();
-  const filtered = page.getByRole("region", { name: "Select items in flow" });
+  await page.getByRole("menuitemradio", { name: "Network flow", exact: true }).click();
+  const filtered = page.getByRole("region", { name: "Select items in Network flow" });
   const filteredRows = filtered.getByRole("checkbox");
   await expect(filteredRows).toHaveCount(1);
   await expect(filteredRows.first()).not.toBeChecked();

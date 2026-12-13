@@ -7,6 +7,7 @@ import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDial
 import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { destinationHref } from "../shell/spaces";
+import { errorText } from "../workbench/errorText";
 import { itemName } from "../workbench/libraryText";
 import { summarize, timeText } from "../workbench/text";
 
@@ -149,7 +150,7 @@ export function LibraryPage({
             />
           </label>
           {library.isError ? (
-            <Empty>{library.error.message}</Empty>
+            <Empty>{errorText(t, library.error, "graphActions.libraryUnavailable")}</Empty>
           ) : shown.length === 0 ? (
             <Empty>{library.isPending ? t("common.loading") : t("library.none")}</Empty>
           ) : (

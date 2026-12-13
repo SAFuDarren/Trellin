@@ -57,13 +57,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     await templates.getByRole("button", { name: /^Lean prover/ }).click();
 
     // Every field is filled and the first working connection is chosen, so only Create remains.
-    const wizard = page.getByRole("dialog", { name: "Configure agent" });
+    const wizard = page.getByRole("dialog", { name: "Configure Agent" });
     await expect(wizard.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Lean prover");
     await expect(wizard.getByRole("textbox", { name: "Description", exact: true })).not.toHaveValue("");
     await expect(wizard.getByRole("textbox", { name: "Instructions", exact: true })).not.toHaveValue("");
     await expect(wizard.getByRole("textbox", { name: "Starter 1", exact: true })).not.toHaveValue("");
     await expect(wizard.getByText(/Codex/).first()).toBeVisible();
-    await wizard.getByRole("button", { name: "Create agent", exact: true }).click();
+    await wizard.getByRole("button", { name: "Create Agent", exact: true }).click();
     await expect(wizard).toBeHidden();
 
     expect(writes).toHaveLength(1);
@@ -112,7 +112,7 @@ test("saved Agents stay listed and one click opens a chat addressed to them", as
     .click();
 
   await expect(panel(page).getByRole("region", { name: "Add your first teammate" })).toHaveCount(0);
-  const people = panel(page).getByRole("list", { name: "Employees" }).getByRole("link");
+  const people = panel(page).getByRole("list", { name: "Agents" }).getByRole("link");
   await expect(people).toHaveCount(2);
   await expect(people.nth(0)).toContainText("Checks Lean statements");
   await people.nth(1).click();
@@ -121,7 +121,7 @@ test("saved Agents stay listed and one click opens a chat addressed to them", as
   await expect(page.getByRole("textbox", { name: "Message Basil" })).toBeFocused();
 });
 
-test("Team's Add agent starts with the roles and falls back to the connection step without a working one", async ({
+test("Team's Add Agent starts with the roles and falls back to the connection step without a working one", async ({
   page,
 }) => {
   await page.route("**/api/model-connections", (route) => route.fulfill({ json: { connections: [unavailable] } }));
@@ -129,11 +129,11 @@ test("Team's Add agent starts with the roles and falls back to the connection st
   await page.goto("/#session=fixture");
   await page.locator("nav.rail").getByRole("link", { name: /^Team/ }).click();
   await page.locator(".section-nav").getByRole("link", { name: "Agents", exact: true }).click();
-  await page.getByRole("button", { name: "Add agent", exact: true }).click();
+  await page.getByRole("button", { name: "Add Agent", exact: true }).click();
   const wizard = page.getByRole("dialog");
   await expect(wizard.getByRole("heading", { name: "Choose a role", exact: true })).toBeVisible();
   await wizard.getByRole("button", { name: /^Independent reviewer/ }).click();
-  await expect(wizard.getByRole("heading", { name: "Choose runtime", exact: true })).toBeVisible();
+  await expect(wizard.getByRole("heading", { name: "Choose a model connection", exact: true })).toBeVisible();
   await expect(wizard.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
   await wizard.getByRole("button", { name: "Back", exact: true }).click();
   await expect(wizard.getByRole("heading", { name: "Choose a role", exact: true })).toBeVisible();

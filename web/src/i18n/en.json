@@ -30,7 +30,7 @@
     "reviews": "Review"
   },
   "session": {
-    "missing": "Open the workbench with the link printed by `research-multiplier workbench`."
+    "missing": "Open this project in Trellin and use the latest link to reconnect."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -378,7 +378,7 @@
     "context": "Allowed premise"
   },
   "kind": {
-    "goal": "Claim",
+    "goal": "Goal",
     "proposed_premise": "Proposed premise",
     "hypothesis": "Assumption",
     "library": "Library",
@@ -576,15 +576,15 @@
       "dismissed": "Question dismissed"
     },
     "explain": {
-      "target": "This confirms the exact target. Review and confirm its starting basis before proving it.",
+      "target": "Confirm the exact goal, then review its starting basis before beginning a proof.",
       "conjecture": "This selects the exact conjecture in the confirmed research frame."
     },
     "confirm": {
-      "target": "Confirm exact target",
+      "target": "Confirm exact goal",
       "conjecture": "Confirm exact conjecture"
     },
     "confirmed": {
-      "target": "Target confirmed. Review its starting basis to continue.",
+      "target": "Goal confirmed. Review its starting basis to continue.",
       "conjecture": "Conjecture confirmed in its reviewed research frame."
     },
     "errors": {
@@ -730,9 +730,9 @@
     "reviewTitle": "Review the assignment scope",
     "localScope": "Trellin can choose one of these Squads for this issue. The approved models run on this Mac.",
     "none": "None of these Squads can take this issue. Check the reasons or select another Squad.",
-    "waiting": "Waiting for an eligible Agent",
+    "waiting": "Waiting for an eligible Squad",
     "queued": "Trellin will recheck the approved options and assign this issue when one is ready.",
-    "noCurrentCandidate": "The approved Agents cannot take this issue right now. Check their capabilities, connections, inputs and budget, or withdraw this authorization.",
+    "noCurrentCandidate": "The approved Squads cannot take this issue right now. Check their capabilities, connections, inputs and budget, or withdraw this authorization.",
     "revoke": "Withdraw authorization",
     "revoked": "Automatic dispatch was withdrawn.",
     "manual": "This issue was assigned manually.",
@@ -821,18 +821,18 @@
     "capabilities": "Required capability IDs",
     "capabilityHint": "Separate IDs with commas or spaces, for example work.read.",
     "question": "Question from the saved note",
-    "effect": "Offering records a Work issue in this project. Assigning an Agent is a separate action.",
+    "effect": "Offering records a research issue in this project. Assigning an Agent is a separate action.",
     "preview": "Preview direction",
     "offer": "Offer this direction",
     "retry": "Retry the same offer",
     "edit": "Edit direction",
     "another": "Prepare another direction",
-    "openWork": "Open Work issue",
+    "openWork": "Open research issue",
     "openNamedWork": "Open {{title}}",
-    "saved": "Work issue recorded.",
+    "saved": "Research issue recorded.",
     "reload": "Reload saved note",
     "files": {
-      "label": "Tracked files for the Work issue",
+      "label": "Tracked files for the research issue",
       "open": "Select tracked files",
       "hide": "Hide tracked files",
       "hint": "Selecting a file fixes its version. Reading its contents requires separate permission.",
@@ -842,26 +842,26 @@
       "inactive": "This project has no linked source folder.",
       "unavailable": "Tracked files are unavailable for this project.",
       "empty": "No tracked file versions are ready to select.",
-      "limit": "A Work issue can include up to 16 files.",
+      "limit": "A research issue can include up to 16 files.",
       "selectionRequired": "Select a current file version before previewing again.",
       "remove": "Remove",
       "removeFile": "Remove {{path}}",
       "refresh": "Refresh tracked files",
       "preview": "Selected files",
-      "fixedVersions": "The Work issue will use these exact file versions.",
+      "fixedVersions": "The research issue will use these exact file versions.",
       "reselect": "Choose files again"
     },
     "recovery": {
-      "title": "Unconfirmed Work offers",
-      "check": "Check pending Work offers",
+      "title": "Unconfirmed research issues",
+      "check": "Check pending research issues",
       "missing": "Some offers could not be confirmed from the latest 100 visible issues. You can check again.",
       "unavailable": "Could not read offers for this workspace. You can check again.",
-      "separate": "Another Work offer has an unconfirmed receipt. Check pending Work offers before creating a separate issue.",
+      "separate": "Another research issue has an unconfirmed receipt. Check pending research issues before creating a separate issue.",
       "new": "Offer as a separate issue"
     },
     "errors": {
       "reload": "The saved note changed or is unavailable. Reload it before preparing a direction.",
-      "upgrade": "Use Back up and upgrade for this project to enable Work offers.",
+      "upgrade": "Use Back up and upgrade for this project to enable research issues.",
       "inputChanged": "A selected file version changed or is missing. Choose the files again and preview before offering.",
       "inputUnavailable": "Could not verify the selected files. Check the linked source and choose the files again.",
       "invalid": "Check the direction fields and enter up to 16 distinct capability IDs.",
@@ -943,11 +943,11 @@
     "connection.invalid": "Check the provider, model and connection settings.",
     "connection.missing": "This connection has been removed. Select another connection.",
     "connection.busy": "This connection is in use. Try again after the current request finishes.",
-    "connection.missing_cli": "The command was not found. Install the provider’s CLI or specify its path.",
+    "connection.missing_cli": "Install the provider’s app on this computer or check its location, then try again.",
     "connection.missing_key": "Add the provider’s API key to connect.",
     "connection.keychain_unavailable": "Trellin could not access the macOS Keychain.",
     "connection.unavailable": "The saved connections are unavailable.",
-    "connection.authentication": "The provider rejected authentication. Check the native sign-in or API key.",
+    "connection.authentication": "Check your sign-in or API key with the provider, then try again.",
     "connection.rate_limit": "The provider reported a rate or quota limit.",
     "connection.transport": "Could not reach the provider. Check the network and try again.",
     "connection.timeout": "The provider did not respond before the time limit.",
@@ -963,7 +963,7 @@
     "intake.release_stale": "The preview has changed or expired. Preview the latest content before sending.",
     "intake.identity_required": "Bind the workspace to your local researcher before sending a public excerpt.",
     "request.invalid": "Check the review decision and reason.",
-    "request.unauthenticated": "Reopen the workbench from your local project to restore its session.",
+    "request.unauthenticated": "Reopen this project in Trellin to reconnect.",
     "request.forbidden": "This session cannot record the review.",
     "review.identity_required": "This project needs a local researcher. Reopen it with your identity in the Trellin app, then retry.",
     "review.not_found": "This evidence is unavailable in the selected workspace.",
@@ -994,8 +994,8 @@
     "proof_task.policy_conflict": "Review the existing proof authorization before continuing.",
     "proof_task.paused": "This rule is paused. Resume it in Automation to continue.",
     "proof_task.local_unavailable": "The authorized on-device model configuration is unavailable.",
-    "proof_task.worker_unavailable": "The local proof worker is unavailable. Check the configured runtimes.",
-    "proof_task.worker_failed": "The local proof worker could not finish this pass. Check the task state and configured runtimes.",
+    "proof_task.worker_unavailable": "Trellin cannot start a proof on this computer. Reopen the project and check your model connection.",
+    "proof_task.worker_failed": "This proof attempt could not finish. Check the task and its model connection before trying again.",
     "proof_task.stopped": "This proof task has been stopped.",
     "proof_task.unresolved": "The proof obligations remain open. Review the recorded attempt.",
     "proof_task.completed": "This claim has reached a recorded conclusion.",
@@ -1210,12 +1210,12 @@
     },
     "noRunContext": "There is no recorded delivery run to preview for this version.",
     "noEvidenceContext": "This version has no current frozen claim to preview against.",
-    "noWorkspace": "The project’s Work offers are unavailable.",
-    "noOffers": "There are no visible Work offers for this recorded claim.",
-    "pickOffer": "Work offer to compare",
-    "chooseOffer": "Choose a recorded offer",
+    "noWorkspace": "The project’s research issues are unavailable.",
+    "noOffers": "There are no visible research issues for this recorded claim.",
+    "pickOffer": "Research issue to compare",
+    "chooseOffer": "Choose a recorded issue",
     "offerOption": "{{title}} ({{position}})",
-    "severalOffers": "Several offers refer to this claim. Select the one you want to compare.",
+    "severalOffers": "Several issues refer to this claim. Select the one you want to compare.",
     "pins": "Pinned inputs",
     "pinnedInputCount_one": "{{count}} input version recorded",
     "pinnedInputCount_other": "{{count}} input versions recorded",
@@ -1234,7 +1234,7 @@
       "scope_premise_duplicate": "This hypothesis is already present in the goal or its assumptions.",
       "scope_premise_unavailable": "This goal does not support premise revision.",
       "scope_premise_changed": "The proposal has changed. Review the current goal and Work delivery.",
-      "offer_not_bound_to_goal": "This Work refers to another map node. A premise proposal requires a Work offer linked to the goal.",
+      "offer_not_bound_to_goal": "This Work refers to another map node. A premise proposal requires a research issue linked to the goal.",
       "unknown": "Placement basis unavailable.",
       "claim_binding_unavailable": "No recorded attachment for this delivery.",
       "review_of_delivery": "Review of another recorded delivery.",
@@ -1253,12 +1253,12 @@
       "proof_note_changed": "The pinned proof note has changed.",
       "proof_note_unavailable": "The pinned proof note is unavailable.",
       "evidence_unavailable": "The evidence version is unavailable.",
-      "offer_claim_unbound": "The offer has no recorded claim binding.",
+      "offer_claim_unbound": "The issue has no recorded claim binding.",
       "claim_mismatch": "The recorded claim references disagree.",
       "evidence_needs_recheck": "This evidence needs recheck.",
-      "node_mismatch": "The offer and evidence point to different map nodes.",
-      "shared_frozen_claim": "The chosen offer and evidence share the same frozen claim.",
-      "claim_unavailable": "The offer’s recorded claim is unavailable.",
+      "node_mismatch": "The issue and evidence point to different map nodes.",
+      "shared_frozen_claim": "The chosen issue and evidence share the same frozen claim.",
+      "claim_unavailable": "The issue’s recorded claim is unavailable.",
       "claim_archived": "The target claim is archived.",
       "claim_superseded": "The target claim was superseded.",
       "claim_needs_recheck": "The target claim needs recheck.",
@@ -1270,7 +1270,7 @@
       "delivery_record_unavailable": "The exact delivery record is unavailable.",
       "human_review_returned": "A human review returned the recorded work.",
       "delivery_artifact_unavailable": "A recorded delivery artifact is unavailable.",
-      "offer_unavailable": "The recorded offer is unavailable.",
+      "offer_unavailable": "The recorded issue is unavailable.",
       "storage_unavailable": "Placement records are unavailable for this project version."
     },
     "kinds": {
@@ -1295,8 +1295,8 @@
       "agent": "Agent",
       "issued": "Recorded at",
       "squad": "Squad run ID",
-      "offer": "Work offer ID",
-      "offerClaim": "Offer’s claim ID",
+      "offer": "Research issue ID",
+      "offerClaim": "Issue’s claim ID",
       "review": "Review ID",
       "reviewDecision": "Review decision",
       "reviewedAt": "Reviewed at",
@@ -1367,19 +1367,19 @@
       "preview": "Could not read the placement preview.",
       "decisionRejected": "The placement decision was rejected. Preview placement again before deciding.",
       "decisionUnknown": "Could not confirm the placement decision. Try again to check the same action.",
-      "offers": "Could not read the project’s recorded Work offers.",
+      "offers": "Could not read the project’s recorded research issues.",
       "missing": "This record is no longer available in the project.",
       "forbidden": "Reopen the workbench from this project to restore access to these records.",
       "results.record_changed": "The available record does not match the selected version. Its recorded identifiers are shown above.",
       "results.evidence_link_mismatch": "The available evidence record does not match this link.",
       "results.invalid_cursor": "The continuation has expired. Reopen Results to start again.",
       "results.invalid_limit": "Could not read the requested page size.",
-      "research_issue.not_found": "The selected Work offer is unavailable in this project.",
+      "research_issue.not_found": "The selected research issue is unavailable in this project.",
       "research_issue.input_changed": "A pinned input has changed. Preview placement again.",
       "research_issue.input_unavailable": "A pinned input could not be verified. Preview placement again.",
-      "research_issue.storage_unavailable": "Work offers are unavailable for this project version.",
-      "research_issue.identity_required": "The local researcher must be bound to this project to read its Work offers.",
-      "research_issue.invalid_query": "Could not read the requested Work offer list.",
+      "research_issue.storage_unavailable": "Research issues are unavailable for this project version.",
+      "research_issue.identity_required": "The local researcher must be bound to this project to read its research issues.",
+      "research_issue.invalid_query": "Could not read the requested research issue list.",
       "request.unauthenticated": "Reopen the workbench from this project to restore its session.",
       "request.forbidden": "This session cannot view the selected project records.",
       "database.unavailable": "This project is temporarily unavailable.",
@@ -1397,13 +1397,13 @@
     "assign": "Assign task",
     "assignNamed": "Assign task to {{name}}",
     "newTask": "New task",
-    "openTeam": "Open Team agents",
-    "noAgents": "Add a saved agent in Team to assign a task.",
+    "openTeam": "Open Team Agents",
+    "noAgents": "Add a saved Agent in Team to assign a task.",
     "unavailable": "This project needs a one-time format update before assigning Agent tasks. Back up and upgrade it to continue.",
-    "empty": "No agent tasks in this project yet.",
+    "empty": "No Agent tasks in this project yet.",
     "emptyWaiting": "No deliveries awaiting your decision.",
     "agent": "Agent",
-    "chooseAgent": "Choose an agent",
+    "chooseAgent": "Choose an Agent",
     "chooseDelivery": "Choose a delivery",
     "noDeliveries": "Complete a task before assigning a review.",
     "project": "Project",
@@ -1479,7 +1479,7 @@
       "load": "Could not load Agent tasks. Try again.",
       "loadTask": "This task could not be opened in the current project.",
       "invalid": "Enter a title, instructions, and acceptance criteria. Source tasks also need a checkout, full commit ID, and allowed files.",
-      "preview": "Could not prepare the task. Check the agent and source scope.",
+      "preview": "Could not prepare the task. Check the Agent and source scope.",
       "start": "Could not confirm that the task started. Retry the same request or check All tasks.",
       "review": "Could not confirm your decision. Try again with the same details.",
       "run": "The run ended before a delivery was recorded.",
@@ -1487,16 +1487,16 @@
       "interrupted": "The run was interrupted. Review the original scope to start a new attempt.",
       "stale": "The saved scope or delivery changed. Reopen the task or preview it again.",
       "conflict": "This request conflicts with the current task. Reopen it to see the latest status.",
-      "unavailable": "Agent tasks are unavailable for this project or agent.",
+      "unavailable": "Agent tasks are unavailable for this project or Agent.",
       "predecessor": "The original delivery is unavailable in the current project.",
       "predecessorUnavailable": "The delivery is unavailable or was returned. Choose a current delivery to review.",
       "deliveryUnavailable": "The recorded delivery could not be read. Open the task again to verify it.",
       "missing": "This task or delivery is unavailable in the current project.",
       "sourceUnavailable": "Check that the checkout, commit, and allowed files exist in the project's inputs folder.",
-      "agentUnavailable": "Choose an agent saved in the current project's Team list.",
-      "runtimeUnavailable": "The agent's runtime is unavailable. Check its connection in Team and try again.",
+      "agentUnavailable": "Choose an Agent saved in the current project's Team list.",
+      "runtimeUnavailable": "This Agent is unavailable. Check its connection in Team → Models and try again.",
       "identity": "Set up this project's local user and reopen it before assigning tasks.",
-      "upgrade": "Upgrade this project from the Trellin launcher to assign agent tasks.",
+      "upgrade": "Upgrade this project from the Trellin launcher to assign Agent tasks.",
       "confirmation": "Preview the task again and confirm the destination and approved inputs."
     },
     "searchAgents": "Search Agents",
@@ -1606,7 +1606,7 @@
     "sending": "Sending…",
     "awaitingReply": "Message sent. Waiting for a reply…",
     "awaitingEmployee": "Waiting for {{name}} to reply",
-    "employeeConnectionUnavailable": "This employee's model connection is unavailable. Check their settings in Team.",
+    "employeeConnectionUnavailable": "This Agent's model connection is unavailable. Check their settings in Team.",
     "employeePreviewHint": "Enter a message to view the request.",
     "reuseDraft": "Use message as draft",
     "working": "Working…",
@@ -1625,14 +1625,14 @@
     "searchModels": "Search models"
   },
   "employeeChats": {
-    "employees": "Employees",
-    "search": "Search employees",
-    "noMatches": "No matching employees.",
-    "chooseEmployee": "Choose an employee to open their tasks.",
+    "employees": "Agents",
+    "search": "Search Agents",
+    "noMatches": "No matching Agents.",
+    "chooseEmployee": "Choose an Agent to open their tasks.",
     "switchTask": "Switch task",
     "switchTaskTitle": "Switch task: {{title}}",
     "chooseTask": "Choose a task to open its conversation.",
-    "noTasks": "Create a task to start a conversation with this employee.",
+    "noTasks": "Create a task to start a conversation with this Agent.",
     "newTask": "New task",
     "taskName": "Task name",
     "createTask": "Create task",
@@ -1668,7 +1668,7 @@
       "resources": "Resources"
     },
     "pages": {
-      "runtimes": "Runtimes",
+      "runtimes": "This computer",
       "agents": "Agents",
       "squads": "Squads",
       "usage": "Usage",
@@ -1676,8 +1676,8 @@
       "models": "Models"
     },
     "notes": {
-      "runtimes": "This computer and its environment checks",
-      "agents": "Saved profiles and recorded activity in this project",
+      "runtimes": "Check this computer’s setup for local tasks",
+      "agents": "Manage Agents and their model connections for this project",
       "squads": "Pair an executor with an independent reviewer in this project",
       "usage": "Model spending and allowance",
       "jobs": "Running, waiting and recent jobs in this project",
@@ -1696,7 +1696,6 @@
     "runningNow_one": "{{count}} running",
     "runningNow_other": "{{count}} running",
     "idle": "Idle",
-    "remoteSoon": "Connecting other computers as runtimes comes with the group server.",
     "ready": "Ready",
     "notConfigured": "Not set up",
     "unchecked": "Not checked",
@@ -1757,7 +1756,7 @@
     "when": "When",
     "took": "Took",
     "targets": {
-      "goal": "claim",
+      "goal": "goal",
       "local_lemma": "lemma",
       "refutation": "refutation"
     },
@@ -1768,7 +1767,6 @@
       "endpoint": "Custom endpoint"
     },
     "unnamedMachine": "This computer",
-    "agent": "Agent",
     "recordedModel": "Recorded model",
     "computer": "Computer",
     "system": "Operating system",
@@ -1777,11 +1775,11 @@
     "connectionStatus": "Connection status",
     "actions": "Actions",
     "unknown": "Not recorded",
-    "noAgents": "No agent runs have been recorded in this project.",
+    "noRuns": "No runs have been recorded in this project.",
     "noResults": "No records match these filters.",
     "unavailable": "Could not load this project's Team data.",
     "filters": {
-      "searchAgents": "Search agents or models",
+      "searchRuns": "Search providers or models",
       "searchJobs": "Search recent jobs",
       "provider": "Filter by provider",
       "allProviders": "All providers",
@@ -1841,22 +1839,22 @@
     "workActivity": "Agent activity",
     "instructionsEmpty": "No instructions have been added.",
     "connection": "Model connection",
-    "title": "Saved agents",
-    "add": "Add agent",
+    "title": "Saved Agents",
+    "add": "Add Agent",
     "edit": "Edit",
     "editNamed": "Edit {{name}}",
-    "search": "Search saved agents",
-    "empty": "No agents saved for this project.",
-    "listFailed": "Could not load saved agents. Try again.",
+    "search": "Search saved Agents",
+    "empty": "No Agents saved for this project.",
+    "listFailed": "Could not load saved Agents. Try again.",
     "runHistory": "Run history by provider and model",
-    "runtime": "Runtime",
-    "chooseRuntime": "Choose runtime",
-    "configure": "Configure agent",
+    "runtime": "Model connection",
+    "chooseRuntime": "Choose a model connection",
+    "configure": "Configure Agent",
     "manageRuntimes": "Manage model connections",
     "unavailableRuntime": "Unavailable",
     "runtimesFailed": "Could not load model connections.",
     "noRuntime": "No available connections. Add or restore a model connection to continue.",
-    "connectionChanged": "This connection is unavailable. Go back and choose another runtime.",
+    "connectionChanged": "This connection is unavailable. Go back and choose a different one.",
     "runtimeSummary": "{{runtime}} with {{model}}",
     "avatar": "Avatar",
     "avatars": {
@@ -1869,22 +1867,22 @@
     "instructions": "Instructions",
     "starters": "Conversation starters",
     "starter": "Starter {{number}}",
-    "scope": "Saved on this computer for the current project. The runtime uses its configured defaults. Instructions and starters are saved for future conversations.",
+    "scope": "Saved on this computer for this project. The connection keeps its default settings. Future conversations use the instructions and starters you save here.",
     "back": "Back",
     "next": "Next",
-    "create": "Create agent",
+    "create": "Create Agent",
     "save": "Save changes",
     "saving": "Saving…",
     "saved": "{{name}} was saved.",
     "retry": "Try again",
-    "nameRequired": "Enter an agent name.",
-    "saveFailed": "Could not save the agent. Your entries are still here. Try again.",
+    "nameRequired": "Enter an Agent name.",
+    "saveFailed": "Could not save the Agent. Your entries are still here. Try again.",
     "errors": {
       "invalid": "Check the name and profile fields, then try again.",
-      "connection_unavailable": "This connection is unavailable. Go back and choose another runtime.",
-      "conflict": "The saved profile changed. Cancel and reopen it from Saved agents.",
-      "unavailable": "Could not reach the local agent settings. Try again.",
-      "limit": "This project has reached the limit of 100 saved agents."
+      "connection_unavailable": "This connection is unavailable. Go back and choose a different one.",
+      "conflict": "The saved profile changed. Cancel and reopen it from Saved Agents.",
+      "unavailable": "Could not reach the local Agent settings. Try again.",
+      "limit": "This project has reached the limit of 100 saved Agents."
     }
   },
   "teamSquads": {
@@ -2062,8 +2060,8 @@
     "output": "Delivery",
     "reviewPremise": "Review hypothesis outcome",
     "premiseAbstained": "The Squad did not propose a hypothesis. The accepted delivery explains why.",
-    "goalWording": "Goal statement sent to both agents",
-    "goalLean": "Lean proposition sent to both agents",
+    "goalWording": "Goal statement sent to both Agents",
+    "goalLean": "Lean proposition sent to both Agents",
     "premiseGoal": "The Squad will review a possible hypothesis for “{{goal}}”. You decide whether to revise the goal.",
     "premiseChanged": "The goal changed. Check the current goal before authorizing this run.",
     "outputs": {
@@ -2185,7 +2183,7 @@
       "source_unavailable": "The source used by this issue is unavailable. Check its binding before previewing again.",
       "storage_unavailable": "Use Back up and upgrade in Trellin to enable research issues.",
       "upgrade": "Use Back up and upgrade in Trellin to enable Squad runs.",
-      "runtimeUnavailable": "The project worker is unavailable. Reopen the project with a configured worker.",
+      "runtimeUnavailable": "Trellin cannot run tasks in this project right now. Reopen the project and try again.",
       "hardLimitUnavailable": "A selected Agent connection cannot enforce the required limits. Choose a Squad with supported model connections.",
       "capabilityUnavailable": "This Squad cannot satisfy the issue's required capabilities. Check its model connections and source requirements.",
       "deliveryUnavailable": "A recorded delivery could not be read. Check the run's receipts.",
@@ -2216,14 +2214,14 @@
   "progressPage": {
     "filter": {
       "all": "All rules",
-      "active": "Running",
+      "active": "Enabled",
       "proposed": "Waiting for approval",
       "stopped": "Stopped",
       "paused": "Paused"
     },
     "note": "What runs while you are away",
     "state": {
-      "active": "Running",
+      "active": "Enabled",
       "proposed": "Waiting for approval",
       "stopped": "Stopped",
       "paused": "Paused"
@@ -2245,7 +2243,8 @@
       "needs_plan": "Waiting for a plan",
       "waiting_dependency": "Waiting for a prerequisite",
       "stopped": "Stopped",
-      "paused": "Paused"
+      "paused": "Paused",
+      "ready": "Ready to run"
     },
     "now": "Now",
     "lastRun": "Last run",
@@ -2257,7 +2256,7 @@
     "unavailableReason": "This project did not answer. Check that the project is open, then try again.",
     "noneIn": {
       "all": "No automation rules yet.",
-      "active": "No rules are running.",
+      "active": "No rules are enabled.",
       "proposed": "No rules are waiting for approval.",
       "stopped": "No rules have been stopped.",
       "paused": "No rules are paused."
@@ -2283,7 +2282,7 @@
     "discoveryFailed": "Could not check installed tools. Try again.",
     "nativeEmpty": "Install Codex or Claude Code, then check again.",
     "signedIn": "Signed in",
-    "signIn": "Run {{command}} to sign in, then check again.",
+    "signIn": "Sign in to {{name}} on this computer, then choose Check again.",
     "nativeConnect": "Connect {{name}}",
     "nativeAdded": "{{name}} added",
     "defaultModel": "Default model",
@@ -2312,7 +2311,8 @@
     },
     "allowed": "Allowed for this project's imports",
     "withdraw": "Withdraw",
-    "withdrawLabel": "Withdraw {{model}} from this project's imports"
+    "withdrawLabel": "Withdraw {{model}} from this project's imports",
+    "signInHelp": "Sign in using Terminal"
   },
   "settings": {
     "search": "Search settings",
@@ -2404,7 +2404,7 @@
       "home": "The project map. Arrange and link claims and open their proofs.",
       "work": "The claims board, plus Decision records, Research issues, Agent tasks, Results, Library and Learning.",
       "chat": "Talk with an Agent, switch conversations or read proof activity.",
-      "team": "Set up Agents and model connections. Check jobs, usage and runtimes.",
+      "team": "Set up Agents and model connections. Check jobs, usage and this computer’s setup.",
       "automation": "Review the rules that advance proofs and follow their runs.",
       "help": "Guides, navigation overview and keyboard shortcuts.",
       "settings": "Language, layout, Lean setup, updates and workspace settings."
@@ -2481,7 +2481,7 @@
   "proofTask": {
     "modelConnection": "Proof model",
     "noExternal": "Run checks and reuse existing proofs",
-    "connectModel": "Add a model in Team → Runtimes",
+    "connectModel": "Add a model in Team → Models",
     "externalRounds": "Maximum model rounds",
     "externalAuthorize": "I allow {{model}} to receive the frozen statement, released basis, and public proof progress for this task.",
     "selectedModel": "Proof model · {{model}}",
@@ -2629,7 +2629,7 @@
       "advanced": "Advanced options",
       "noModel": "No model can read it yet.",
       "allowLabel": "Allow this model for imports",
-      "allowAsk": "Allow {{model}} to read this project's imports? The material is sent to {{provider}}. You can withdraw this in Team → Runtimes.",
+      "allowAsk": "Allow {{model}} to read this project’s imports? The material will be sent to {{provider}}. You can withdraw access in Team → Models.",
       "allow": "Allow and organize",
       "otherModel": "Choose another model"
     },
@@ -2715,18 +2715,18 @@
       "lean-reuse": {
         "name": "Reuse and reduce Lean proofs",
         "summary": "Tries ready Lean reductions and proofs you can reuse on a confirmed claim. Makes no model calls.",
-        "when": "Runs once when you approve it if the worker is free, then on later passes until the claim closes or you pause or stop the rule.",
+        "when": "Runs once when you approve it if Trellin is free, then on later checks until the claim closes or you pause or stop the rule.",
         "needs": "Needs a confirmed exact Lean statement."
       },
       "proof": {
         "name": "Deterministic proof",
         "summary": "Attempts a proof with the registered solver and records progress after review.",
-        "when": "Runs on available worker passes after approval until the goal closes, the budget runs out or you pause or stop the rule."
+        "when": "Runs when Trellin is free after approval until the goal closes, the budget runs out or you pause or stop the rule."
       },
       "observe": {
         "name": "Watch verified evidence",
-        "summary": "Records progress from verified evidence. Makes no proof attempts or model calls.",
-        "when": "Checks once when you approve it if the worker is free, then on later passes until you pause or stop the rule.",
+        "summary": "Records progress from verified evidence you accept. Makes no proof attempts or model calls.",
+        "when": "Checks once when you approve it if Trellin is free, then checks again until you pause or stop the rule.",
         "needs": "Needs a confirmed starting basis."
       }
     },
@@ -2761,24 +2761,24 @@
     "approving": "Approving…",
     "run": {
       "started": "Approved. The first run has started.",
-      "waiting": "Approved. The worker is busy. This rule can run on a later worker pass.",
+      "waiting": "Approved. Another task is running. This rule can run on a later check.",
       "failed": "Approved, but Trellin could not start the first run.",
       "already": "This rule is already approved. No second run was started."
     },
     "stop": "Remove automation",
     "stopReason": "Why stop this rule",
     "stopDefault": "No longer needed.",
-    "stopNote": "Stopping keeps its results and run history.",
+    "stopNote": "Stopping is permanent. Results and run history stay available.",
     "stopConfirm": "Stop rule",
     "empty": {
       "title": "No automations yet",
-      "body": "An automation keeps working on a claim within limits you approve. Recording results and adding assumptions still need you."
+      "body": "An automation keeps working on a claim within limits you approve. You decide whether to accept evidence or add assumptions."
     },
     "errors": {
       "stale": "This rule changed. Review it again.",
       "connection_review": "Open Proof task to review the model connection and confirm what it may receive.",
       "stopped": "This exact rule was stopped earlier. Choose another claim or template.",
-      "worker_unavailable": "This project cannot run automations yet because its worker logins are missing. Repair the project setup first.",
+      "worker_unavailable": "Trellin does not have access to run automations in this project. Check project access and reopen the project.",
       "unavailable_basis": "Confirm the claim's starting basis first.",
       "unavailable_questions": "Answer the claim's open questions first.",
       "unavailable_lean_statement": "Confirm the claim's exact Lean statement first.",
@@ -2825,9 +2825,9 @@
     "pauseConfirm": "Pause rule",
     "pauseReason": "Why pause this rule",
     "resume": "Resume",
-    "resumeDefault": "Ready for the next worker pass.",
+    "resumeDefault": "Ready to run on the next check.",
     "resumeReason": "Why resume this rule",
-    "resumeNote": "The same approval and remaining budget apply on the next worker pass.",
+    "resumeNote": "The same approval and remaining budget apply on the next check.",
     "resumeConfirm": "Resume rule"
   },
   "researchBoard": {
@@ -3148,8 +3148,8 @@
         "detail": "Pinned project files and {{toolchain}} are ready. Download the Mathlib cache if your proofs import Mathlib."
       },
       "missing_toolchain": {
-        "title": "Lean 4.19.0 toolchain not found",
-        "detail": "Install elan and the pinned toolchain {{toolchain}} before running local Lean checks."
+        "title": "Lean 4.19.0 is missing",
+        "detail": "Install this version to check proofs on this computer."
       },
       "unsupported_platform": {
         "title": "Native Lean checks are unavailable on this platform",
@@ -3158,8 +3158,8 @@
     },
     "errors": {
       "missing_toolchain": {
-        "summary": "Lean 4.19.0 or Lake is not installed on PATH.",
-        "hint": "Install elan and run `elan toolchain install leanprover/lean4:v4.19.0`, then re-check."
+        "summary": "Trellin could not find Lean 4.19.0 or Lake on this computer.",
+        "hint": "Check the Lean environment for installation instructions."
       },
       "timeout": {
         "summary": "Lean or Lake timed out before finishing.",
@@ -3189,13 +3189,15 @@
         "summary": "Lean reported a verification or setup error.",
         "hint": "Inspect the raw compiler log below for exact line details."
       }
-    }
+    },
+    "installHelp": "Install Lean using Terminal",
+    "installSteps": "Install elan, then run this command in Terminal and check again."
   },
   "roleModels": {
     "title": "Models by role",
     "note": "Choose a model connection for Planning, Proving, or Checking. Leave a role on default to keep the task's current model unchanged.",
     "defaultOption": "Default (task's current model)",
-    "confirmExternal": "I authorize sending authorized project material to the selected cloud model(s).",
+    "confirmExternal": "I allow the selected cloud models to receive project materials approved for sharing.",
     "save": "Save role models",
     "saved": "Role model settings saved.",
     "roles": {
@@ -3219,5 +3221,78 @@
       "cloud_authorization_required": "Authorize cloud model use for this project before saving an external model.",
       "unavailable": "Could not save role model settings."
     }
+  },
+  "domainNames": {
+    "lean-core": "Lean",
+    "flow": "Network flow",
+    "fixed-directed-max-flow": "Directed maximum flow",
+    "graph-coloring": "Graph coloring",
+    "linear-program": "Linear programming",
+    "semidefinite-program": "Semidefinite programming"
+  },
+  "activityCopy": {
+    "original": "Original record",
+    "unknownState": "Status unavailable",
+    "states": {
+      "verification_queue_blocked": "Verification cannot start",
+      "search_continues": "Proof search continues",
+      "awaiting_review_capacity": "Review queue full",
+      "lake_scope_review_required": "Review the Lean project scope",
+      "budget_blocked": "Budget limit reached",
+      "proposal_failed": "No usable proposal",
+      "duplicate_candidate": "Already proposed",
+      "candidate_rejected": "Candidate rejected",
+      "closure_rejected": "Final proof rejected",
+      "counterexample_unverified": "Counterexample unverified",
+      "proposal_unadmitted": "Proposal not accepted",
+      "replay_unavailable": "Cannot repeat this check",
+      "route_refuted": "Proof route refuted",
+      "unverified": "Not verified",
+      "open_obligation": "Proof obligation still open",
+      "goal_call_budget": "The model call limit for this goal was reached",
+      "project_model_allowance": "The project’s model allowance is used up",
+      "project_budget_exhausted": "The project budget is used up",
+      "route_stall_limit": "This route paused after repeated attempts without progress"
+    },
+    "verificationCancelled": "The researcher cancelled verification.",
+    "verificationRetries": "Verification reached its retry limit."
+  },
+  "requestErrors": {
+    "claims": "Could not load the claims. Refresh the project and try again.",
+    "inbox": "Could not load the review queue. Refresh the project and try again.",
+    "review": "Trellin could not confirm that your decision was recorded. Check the review history before trying again.",
+    "activity": "Could not load activity for this claim. Refresh the project and try again.",
+    "impact": "Could not load the withdrawal preview. Try again.",
+    "atlas": "Could not load the global map. Refresh the project and try again.",
+    "check": "Could not check this installation. Run the check again.",
+    "forbidden": "This request was denied. Open the project in Trellin and check your access.",
+    "upgrade": "Update the project format before opening it in the workbench.",
+    "changed": "This record has changed. Refresh the project and review it again.",
+    "note": "Check the proof activity before you retry.",
+    "noteLength": "Enter a note of 1 to 1,500 characters.",
+    "noteConfirmation": "Confirm that you want to share this note with Codex.",
+    "noteConflict": "Another note was already queued with this request. Check the proof activity before creating a new note."
+  },
+  "reviewContent": {
+    "workspace": "Workspace ID",
+    "destination": "Destination",
+    "external": "External model",
+    "private": "Private model",
+    "role": "Agent instructions",
+    "system": "System instructions",
+    "original": "View the complete message",
+    "unknown": "This format has no preview. Review the complete message before you authorize this task.",
+    "extra": "The complete message includes additional fields. Review them before you authorize this task.",
+    "untitled": "Untitled record {{number}}",
+    "missingBasis": "Referenced premise unavailable",
+    "formal": "Recorded statement details",
+    "source": "Recorded source details",
+    "sourceTitle": "Title",
+    "sourceReference": "Reference",
+    "sourceLocation": "Location",
+    "sourceNote": "Note",
+    "sourceQuote": "Quotation",
+    "sourcePage": "Page",
+    "sourceFile": "File"
   }
 }

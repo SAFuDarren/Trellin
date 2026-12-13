@@ -8,12 +8,14 @@ import { Clock, Mark, Spin } from "../components/Icons";
 import { ModelConnections } from "../components/ModelConnections";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { TeamAgentDetail } from "../components/TeamAgentDetail";
+import { TechnicalDetails } from "../components/TechnicalDetails";
 import { TeamAgentProfiles } from "../components/TeamAgentProfiles";
 import { TeamSquads } from "../components/TeamSquads";
 import { destinationHref } from "../shell/spaces";
 import { describeJob, formatDurationMs, measurement } from "../shell/workDescriptions";
 import { buildWorkspaceActivity } from "../shell/workspaceActivity";
-import { harnessName, prettyModel, timeText } from "../workbench/text";
+import { errorText } from "../workbench/errorText";
+import { activityStateText, harnessName, prettyModel, timeText } from "../workbench/text";
 import "../styles/team.css";
 
 const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs"] as const;
@@ -129,16 +131,15 @@ export function TeamPage({
       ) : page === "agents" ? (
         <>
           <TeamAgentProfiles key={session} session={session} />
-          <section aria-label={t("teamAgents.runHistory")}>
-            <header className="page-body team-agent-history-heading">
-              <h3>{t("teamAgents.runHistory")}</h3>
-            </header>
+          <section className="page-body" aria-label={t("teamAgents.runHistory")}>
             {team.isError ? (
               <p className="page-empty" role="alert">
                 {t("team.unavailable")}
               </p>
             ) : data ? (
-              <Agents data={data} />
+              <TechnicalDetails summary={t("teamAgents.runHistory")}>
+                <RunHistory data={data} />
+              </TechnicalDetails>
             ) : (
               <p className="page-empty" role="status">
                 {t("common.loading")}
@@ -231,7 +232,7 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
                         count: doctor.data.checks.filter((check) => check.status === "ok").length,
                       })
                   : doctor.isError
-                    ? doctor.error.message
+                    ? errorText(t, doctor.error, "requestErrors.check")
                     : t("team.check.hint")}
             </p>
             {doctor.data && (
@@ -265,7 +266,7 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
   );
 }
 
-function Agents({ data }: { data: Team }) {
+function RunHistory({ data }: { data: Team }) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("");
@@ -290,9 +291,9 @@ function Agents({ data }: { data: Team }) {
       includes(query, agent.name, agent.provider, agent.model, agent.model && prettyModel(agent.model)),
   );
   return (
-    <div className="page-body team-body">
+    <div className="team-body">
       <Filters
-        searchLabel={t("team.filters.searchAgents")}
+        searchLabel={t("team.filters.searchRuns")}
         filterLabel={t("team.filters.provider")}
         all={t("team.filters.allProviders")}
         query={query}
@@ -306,7 +307,7 @@ function Agents({ data }: { data: Team }) {
           <table className="table team-table">
             <thead>
               <tr>
-                <th scope="col">{t("team.agent")}</th>
+                <th scope="col">{t("modelConnections.provider")}</th>
                 <th scope="col">{t("team.recordedModel")}</th>
                 <th scope="col">{t("team.lastRun")}</th>
                 <th scope="col" className="num">
@@ -336,7 +337,7 @@ function Agents({ data }: { data: Team }) {
         </div>
       ) : (
         <p className="team-empty" role="status">
-          {t(entries.length ? "team.noResults" : "team.noAgents")}
+          {t(entries.length ? "team.noResults" : "team.noRuns")}
         </p>
       )}
     </div>
@@ -488,7 +489,6 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(tick);
   }, []);
-  const stateLabel = (value: string) => t(`activityState.${value}`, { defaultValue: value });
   const states = [...new Set([...data.jobs.map((job) => job.state), state])].filter(Boolean);
   const rows = data.jobs.map((job) => ({ job, described: describeJob(t, job, { now }) }));
   const filtered = rows.filter(
@@ -506,7 +506,7 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
         onSearch={setQuery}
         filter={state}
         onFilter={setState}
-        options={states.map((value) => ({ value, label: stateLabel(value) }))}
+        options={states.map((value) => ({ value, label: activityStateText(t, value) }))}
       />
       {filtered.length ? (
         <div className="table-wrap">

@@ -68,7 +68,7 @@ function task(
   };
 }
 
-async function openChats(page: Page, threads: Conversation[], loseFirstCreateResponse = false) {
+async function openChats(page: Page, threads: Conversation[], loseFirstCreateResponse = false, chatsLabel = "Chats") {
   const creates: { agent_id: string; title: string; request_id: string }[] = [];
   const createdThreads = new Map<string, Conversation>();
   const previews: ConversationRequest[] = [];
@@ -126,7 +126,7 @@ async function openChats(page: Page, threads: Conversation[], loseFirstCreateRes
     }
   });
   await page.goto("/#session=fixture");
-  await page.getByRole("link", { name: "Chats", exact: true }).click();
+  await page.getByRole("link", { name: chatsLabel, exact: true }).click();
   return { creates, createdThreads, previews, sends };
 }
 
@@ -141,10 +141,10 @@ test("employee tasks and drafts stay separate when both employees use the same m
   };
   await page.clock.install({ time: new Date("2026-11-20T02:00:02Z") });
   const { creates, previews, sends } = await openChats(page, [running, failed, proof, legacy]);
-  const roster = page.getByRole("list", { name: "Employees" });
+  const roster = page.getByRole("list", { name: "Agents" });
   const analystRow = roster.getByRole("link", { name: /Research Analyst/ });
   const reviewerRow = roster.getByRole("link", { name: /Proof Reviewer/ });
-  const search = page.getByRole("searchbox", { name: "Search employees" });
+  const search = page.getByRole("searchbox", { name: "Search Agents" });
   await expect(roster.getByRole("link")).toHaveCount(2);
   await search.fill("review");
   await expect(reviewerRow).toBeVisible();
@@ -267,7 +267,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
 
 test("creating a task binds it to the selected employee and retries the same request", async ({ page }) => {
   const { creates, createdThreads, previews, sends } = await openChats(page, [], true);
-  const roster = page.getByRole("list", { name: "Employees" });
+  const roster = page.getByRole("list", { name: "Agents" });
   await roster.getByRole("link", { name: /Proof Reviewer/ }).click();
   await expect(page.getByRole("heading", { name: "Proof Reviewer", exact: true })).toBeVisible();
   expect(creates).toHaveLength(0);
@@ -331,6 +331,16 @@ test("the task picker and legacy history are reachable in a narrow window", asyn
   await expect(page.getByText("The argument checks out.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Conversation history" }).click();
   await page.getByRole("link", { name: "Back to chats" }).click();
-  await expect(page.getByRole("list", { name: "Employees" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Agents" })).toBeVisible();
   expect([creates.length, previews.length, sends.length]).toEqual([0, 0, 0]);
+});
+
+test("Chats uses the same Agent name in Chinese and searches saved profiles", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
+  await openChats(page, [], false, "对话");
+  const roster = page.getByRole("list", { name: "Agent", exact: true });
+  await expect(roster.getByRole("link")).toHaveCount(2);
+  await page.getByRole("searchbox", { name: "搜索 Agent", exact: true }).fill("review");
+  await expect(roster.getByRole("link")).toHaveCount(1);
+  await expect(roster.getByRole("link")).toContainText(reviewer.name);
 });

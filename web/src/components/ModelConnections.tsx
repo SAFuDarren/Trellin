@@ -15,6 +15,7 @@ import {
   type ModelConnection,
   type NativeModelProvider,
 } from "../api/modelConnections";
+import { TechnicalDetails } from "./TechnicalDetails";
 import "../styles/project-entry.css";
 
 const LOGIN_COMMANDS: Record<NativeModelProvider, string> = {
@@ -46,12 +47,17 @@ function NativeModelChoice({
   const message = signedIn
     ? t("modelConnections.signedIn")
     : status === "connection.authentication"
-      ? t("modelConnections.signIn", { command: LOGIN_COMMANDS[provider] })
+      ? t("modelConnections.signIn", { name })
       : t(`errors.${status}`, { defaultValue: t("modelConnections.failed") });
   return (
     <li className="project-entry-item">
       <strong>{name}</strong>
       <p>{message}</p>
+      {status === "connection.authentication" && (
+        <TechnicalDetails summary={t("modelConnections.signInHelp")}>
+          <code>{LOGIN_COMMANDS[provider]}</code>
+        </TechnicalDetails>
+      )}
       {signedIn && (
         <>
           <label>

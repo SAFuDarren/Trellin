@@ -194,7 +194,8 @@ test("the withdrawal preview shows counts only after a successful read, includin
   await expect(page.locator(".legend-counts")).not.toContainText("premise previewed");
 
   finishFirstRead();
-  await expect(bar).toContainText("The preview is unavailable.");
+  await expect(bar).toContainText("Could not load the withdrawal preview.");
+  await expect(bar).not.toContainText("The preview is unavailable.");
   await expectImpactBackground(bar, "--crit-soft");
   await page.emulateMedia({ colorScheme: "dark" });
   await expectImpactBackground(bar, "--crit-soft");
@@ -271,7 +272,8 @@ test("queues a Codex proof note with one action, retaining a failed note and sho
     confirm_release: true,
     request_id: expect.any(String),
   });
-  await expect(page.locator("#guidance-status")).toContainText("fixture guidance unavailable");
+  await expect(page.locator("#guidance-status")).toContainText("Check the proof activity before you retry.");
+  await expect(page.locator("#guidance-status")).not.toContainText("fixture guidance unavailable");
   await expect(input).toHaveValue(note);
   const saved = page.locator(".chat-feed > li").filter({ hasText: note });
   await expect(saved).toHaveCount(0);
@@ -514,9 +516,9 @@ test("a result can be opened from review in the workbench", async ({ page }) => 
   await expect(page.locator(".node-detail h2")).toHaveText("reverseZeroAdd");
 });
 
-test("Team links Runtimes to Models and manages Model connections in Models", async ({ page }) => {
+test("Team links This computer to Models and manages Model connections in Models", async ({ page }) => {
   const errors = await open(page, "Team");
-  await page.getByRole("link", { name: "Runtimes", exact: true }).click();
+  await page.getByRole("link", { name: "This computer", exact: true }).click();
   await expect(page.getByRole("region", { name: "Model connections" })).toHaveCount(0);
   await page.getByRole("link", { name: "Open Models", exact: true }).click();
   const connections = page.getByRole("region", { name: "Model connections" });

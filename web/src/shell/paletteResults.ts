@@ -10,6 +10,7 @@ import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
 import { workspaceId as isWorkspaceId } from "../api/workspaceEvents";
 import type { FloatingGroup, FloatingOption } from "../components/FloatingControls";
 import { WorkbenchIcon } from "../components/Icons";
+import { domainOption } from "../workbench/domains";
 import { itemName } from "../workbench/libraryText";
 import { nodeTitle, normalizeReferenceCode } from "../workbench/text";
 import type { GraphNode } from "../workbench/types";
@@ -302,9 +303,10 @@ export function usePaletteResults({
       scope: "claims",
       icon: "claims",
       label: t("palette.claims"),
-      options: currentClaims.map(({ id, domain }) =>
-        result("claim:" + id, claimTitles.get(id)!, () => open(id), domain ?? undefined),
-      ),
+      options: currentClaims.map(({ id, domain }) => {
+        const { detail, searchText } = domainOption(t, domain);
+        return result("claim:" + id, claimTitles.get(id)!, () => open(id), detail, searchText);
+      }),
     },
     {
       icon: "library",

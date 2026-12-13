@@ -191,7 +191,7 @@ test("Work creates and reopens independent research issues for exact claims and 
     } else if (index === 1) {
       await expect(form.getByRole("button", { name: "Retry the same offer" })).toBeVisible();
       await page.reload();
-      await page.getByRole("button", { name: "Check pending Work offers" }).press("Enter");
+      await page.getByRole("button", { name: "Check pending research issues" }).press("Enter");
       await page.getByRole("link", { name: `Open ${title}`, exact: true }).press("Enter");
     }
     await expect(page.getByRole("heading", { name: title })).toBeVisible();

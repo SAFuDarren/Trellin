@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { InboxItem } from "../api/sections";
 import { claimCode, statusText } from "../workbench/text";
+import { domainName } from "../workbench/domains";
 import {
   laneGroups,
   obligationSegments,
@@ -124,7 +125,7 @@ export function ResearchLanes({
   /** Codes of claims the board may not show, for the dependency line. */
   codes?: ReadonlyMap<string, string>;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [openCells, setOpenCells] = useState<ReadonlySet<string>>(new Set());
   // The edge under the pinned domain names shows only once cards have slid beneath it.
   const [scrolled, setScrolled] = useState(false);
@@ -152,7 +153,7 @@ export function ResearchLanes({
       <span className="sr-only">{t(`researchBoard.relation.${relation}`)}</span>
     ) : null;
   };
-  const lanes = laneGroups(claims, i18n.language);
+  const lanes = laneGroups(claims);
   // Columns share the width up to a comfortable card width, so a wide window leaves space rather than stretching cards.
   const grid = { gridTemplateColumns: `var(--lane-label-w) repeat(${columns.length}, minmax(200px, 340px))` };
   const segmentsOf = (claim: BoardClaim) =>
@@ -268,7 +269,7 @@ export function ResearchLanes({
           ))}
         </div>
         {lanes.map((lane) => {
-          const label = lane.key || t("sidebar.uncategorized");
+          const label = domainName(t, lane.key);
           const isCollapsed = collapsed.has(lane.key);
           const proved = lane.claims.filter((claim) => claim.status === "proved").length;
           const live = lane.claims.filter((claim) => (running.get(claim.id) ?? 0) > 0).length;

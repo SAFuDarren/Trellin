@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import i18n from "i18next";
-import "../i18n";
+import { loadLanguageResource } from "../i18n";
 import type { AgentWorkSummary } from "../api/agentWork";
 import type { Job } from "../api/sections";
 import type { TeamAgent } from "../api/teamAgents";
@@ -37,6 +37,37 @@ describe("shared job and Agent task descriptions (#282)", () => {
     expect(described.durationMs).toBe(125_000);
     expect(described.durationLabel).toBe("2 min 5 s");
     expect(described.durationLabel).not.toBe("Not recorded");
+  });
+
+  it("keeps unknown job codes out of the translated label and retains the recorded state", async () => {
+    await loadLanguageResource("zh-CN");
+    const job: Job = {
+      id: "j3",
+      kind: "solver_job_v3",
+      state: "invalid_future_state",
+      target: "experimental_target",
+      claim_id: "c1",
+      claim_title: "Symmetry of addition",
+      node_id: null,
+      provider: null,
+      model: null,
+      model_job: false,
+      enqueued_at: "2026-11-20T11:50:00Z",
+      submitted_at: null,
+      running_since: null,
+      execution_ms: null,
+      failure_code: null,
+    };
+    for (const language of ["en", "zh-CN"]) {
+      const t = i18n.getFixedT(language);
+      const described = describeJob(t, job);
+      expect(described.what).toBe(t("activityKind.task"));
+      expect(described.stateLabel).toBe(language === "en" ? "Status unavailable" : "状态暂不可用");
+      expect(described.state).toBe(job.state);
+      expect(describeJob(t, { ...job, state: "budget_exhausted" }).stateLabel).toBe(
+        t("activityState.budget_exhausted"),
+      );
+    }
   });
 
   it("describes a completed Lean check with its recorded duration and verifier actor", () => {

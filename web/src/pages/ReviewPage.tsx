@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
 import { useInbox, type InboxItem } from "../api/sections";
 import { ClarificationReview } from "../components/ClarificationReview";
 import { GoalReview } from "../components/GoalReview";
@@ -15,6 +15,7 @@ import { TechnicalDetails } from "../components/TechnicalDetails";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { GOAL_REVIEW_ROUTE, reviewItemHref, reviewItemKindLabel, reviewResultName } from "../shell/reviewItems";
 import { formatShortcut } from "../shortcuts";
+import { errorText } from "../workbench/errorText";
 import { nodeFormula, nodeTitle, statusText, timeText } from "../workbench/text";
 import type { GraphSnapshot } from "../workbench/types";
 import "../styles/evidence-review.css";
@@ -102,7 +103,7 @@ export function ReviewPage({
           </>
         )
       ) : inbox.isError ? (
-        <Empty>{inbox.error.message}</Empty>
+        <Empty>{errorText(t, inbox.error, "requestErrors.inbox")}</Empty>
       ) : !selected && !sub ? (
         <DecisionRecords session={session} onOpen={onOpen} />
       ) : !selected ? (
@@ -224,12 +225,7 @@ export function EvidenceReview({
       void queries.invalidateQueries({ queryKey: ["graph", item.claim_id] });
       void queries.invalidateQueries({ queryKey: ["atlas"] });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setState({
-        message:
-          error instanceof ApiError && error.code ? t(`errors.${error.code}`, { defaultValue: message }) : message,
-        error: true,
-      });
+      setState({ message: errorText(t, error, "requestErrors.review"), error: true });
     }
   };
   const title = reviewResultName(item) || (node ? nodeTitle(t, node) : reviewItemKindLabel(t, item));

@@ -202,12 +202,12 @@ test("a saved proof note can offer independent Work directions after reopening t
     if (index === 1) {
       await expect(page.getByRole("button", { name: "Retry the same offer" })).toBeVisible();
       await page.goto("/?reopen#session=fixture-rotated");
-      const recover = page.getByRole("button", { name: "Check pending Work offers" });
+      const recover = page.getByRole("button", { name: "Check pending research issues" });
       await expect(recover).toBeVisible();
       expect(recoveryReads).toBe(0);
       await recover.click();
     }
-    const receipt = page.getByRole("status").filter({ hasText: "Work issue recorded" });
+    const receipt = page.getByRole("status").filter({ hasText: "Research issue recorded" });
     await expect(receipt).toBeVisible();
     const id = [...offers.keys()][index]!;
     await expect(receipt).not.toContainText(id);

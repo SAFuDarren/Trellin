@@ -36,7 +36,7 @@ export type WorkPeekData = {
 };
 
 export function WorkPeek(data: WorkPeekData) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const work = useWork()!;
   const panel = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState("");
@@ -46,7 +46,6 @@ export function WorkPeek(data: WorkPeekData) {
     selected.kind === "claim"
       ? [...new Set([...selected.order, selected.id])].flatMap((id) => data.claims.get(id) ?? [])
       : [],
-    i18n.language,
   );
   const target =
     selected.kind === "claim"
