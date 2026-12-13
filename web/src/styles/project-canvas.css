@@ -246,6 +246,10 @@
   overflow-wrap: anywhere;
 }
 
+.project-canvas-node .claim-primary {
+  margin-inline-end: 3px;
+}
+
 .project-canvas-node .claim-progress {
   line-height: 1.15;
 }

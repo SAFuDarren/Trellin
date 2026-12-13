@@ -51,6 +51,9 @@ describe("shared status vocabulary", () => {
     });
   }
   it("distinguishes a pending human choice, a recheck, and an enabled rule from running work", () => {
+    for (const catalog of [en, zh]) {
+      expect(catalog.claimProgress.states.recheck).toEqual(catalog.status.needs_recheck);
+    }
     expect(statusSpec("progress", "decision").glyph).not.toEqual(statusSpec("claim", "needs_recheck").glyph);
     expect(statusSpec("automation", "active").glyph).not.toEqual(statusSpec("task", "running").glyph);
     for (const kind of ["activity", "job", "node", "progress"] as const) {
@@ -66,7 +69,8 @@ describe("shared status vocabulary", () => {
   it("distinguishes confirmed inputs, rechecks and withdrawals by shape", () => {
     for (const kind of ["hypothesis", "library"]) {
       for (const [status, expected] of [
-        ["approved", "square"],
+        ["approved", kind === "library" ? "book" : "square"],
+        [kind === "library" ? "available" : "confirmed", kind === "library" ? "book" : "square"],
         ["needs_recheck", "refresh"],
         ["withdrawn", "stop"],
       ] as const) {
@@ -91,8 +95,9 @@ describe("shared status vocabulary", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(0);
     for (const [file, src] of Object.entries(sources)) {
       if (file.endsWith(".css")) {
+        expect(src, file).not.toMatch(/\.(?:status-dot|lanes-dot)\b/);
         expect(src, file).not.toMatch(
-          /(?:\.status-mark|\.status-dot|\.lanes-dot|\.waiting-mark)[^{]*\{[^}]*(?:color|background|stroke|fill)\s*:\s*(?:var\(|#|rgb|hsl|color-mix)/,
+          /(?:\.status-mark|\.waiting-mark)[^{]*\{[^}]*(?:color|background|stroke|fill)\s*:\s*(?:var\(|#|rgb|hsl|color-mix)/,
         );
       } else {
         expect(src, file).not.toMatch(

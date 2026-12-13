@@ -25,6 +25,7 @@ const symbols = {
   stopped: ["", "stop"],
   recorded: ["", "record"],
   input: ["", "square"],
+  libraryInput: ["", "book"],
   unknown: ["", "minus"],
 } as const satisfies Record<string, readonly [Tone, string]>;
 
@@ -65,6 +66,7 @@ const progress = {
 const nodes = {
   ...claims,
   input: "input",
+  library_input: "libraryInput",
   withdrawn: "stopped",
   verified: "done",
   proved_goal: "done",
@@ -178,6 +180,7 @@ export function statusSpec(kind: StatusKind, value: string) {
   if (symbol === "unknown") key = "activityCopy.unknownState";
   else if (kind === "foundation" && value === "stale") key = "library.needsRecheck";
   else if (kind === "node" && value === "input") key = "status.confirmed";
+  else if (kind === "node" && value === "library_input") key = "status.available";
   else if (kind === "node" && value === "queued") key = "activityState.queued";
   else if (kind === "tone" && !value) key = "activityCopy.unknownState";
   else if (kind === "tone" && value === "live") key = "activityState.running";

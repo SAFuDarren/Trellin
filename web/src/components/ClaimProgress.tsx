@@ -37,13 +37,15 @@ export function ClaimProgressSummary({
   count,
   emptyCountLabel,
   emptyCountHint,
+  detail,
   showState = true,
 }: ReturnType<typeof claimProgressText> & {
+  detail?: string | null;
   showState?: boolean;
   nodeValue?: string;
   primaryShown?: boolean;
 }) {
-  if (!showState && !count && !emptyCountLabel) return null;
+  if (!showState && !count && !emptyCountLabel && !detail) return null;
   return (
     <span className="claim-progress">
       {showState && (
@@ -64,7 +66,9 @@ export function ClaimProgressSummary({
         <span className="claim-progress-empty" title={emptyCountHint}>
           {emptyCountLabel}
         </span>
-      ) : null}
+      ) : (
+        detail && <span>{detail}</span>
+      )}
     </span>
   );
 }

@@ -1584,7 +1584,7 @@ export function ProjectCanvas({
             const pinned = pinCounts?.get(card.id);
             const pinLabel = pinned ? t("proofNotePins.count", { count: pinned }) : undefined;
             const domain = domainOption(t, card.domain).detail;
-            const progressSummary = <ClaimProgressSummary primaryShown {...progress} />;
+            const progressSummary = <ClaimProgressSummary primaryShown {...progress} detail={domain} />;
             return (
               <div className="project-canvas-card" key={card.id}>
                 <button

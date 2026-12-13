@@ -38,6 +38,9 @@ for (const [lang, work, display, board, list, table, open, decision] of [
     }
 
     const expected = await marks(mapClaim(page, title));
+    const proved = mapClaim(page, "连续自然数之积的奇偶性");
+    await expect(proved.locator('svg[data-status-kind="claim"][data-status="proved"]')).toBeVisible();
+    await expect(proved.getByText("Lean", { exact: true })).toBeVisible();
     await railSpace(page, work).click();
     const lanes = page.getByRole("group", { name: new RegExp(open + "$") });
     expect(await marks(lanes.locator(".lane-card").filter({ hasText: title }))).toEqual(expected);

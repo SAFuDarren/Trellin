@@ -123,7 +123,7 @@ export function nodeStatusValue(node: GraphNode, blocked: boolean): string {
     ["hypothesis", "library"].includes(node.kind) &&
     ["approved", "confirmed", "active", "available"].includes(status)
   )
-    return "input";
+    return node.kind === "library" ? "library_input" : "input";
   if (node.kind === "goal" && ["planned", "awaiting_obligations", "waiting_for_theorems", ""].includes(status))
     return "open";
   return status;

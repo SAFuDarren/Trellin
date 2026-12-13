@@ -1078,7 +1078,7 @@
       "decision": "需要决定",
       "verifying": "正在验证",
       "running": "证明任务运行中",
-      "recheck": "需要复核",
+      "recheck": "待重验",
       "ready": "可以开始证明",
       "queued": "证明任务排队中"
     }
