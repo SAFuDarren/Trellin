@@ -186,6 +186,26 @@ export function AgentChatDock({
     else startNew(id);
   }
 
+  // The picker uses the option label for both its accessible name and the selected conversation.
+  const visibleThreads = view === "chat" ? threads : [];
+  const titleCounts = new Map<string, number>();
+  for (const { title } of visibleThreads) titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+  const threadOptions = visibleThreads.map((item) => {
+    const recipient = item.agent_id
+      ? (agentsById.get(item.agent_id)?.name ??
+        t(profiles.isPending ? "common.loading" : "conversations.unavailableAgent"))
+      : t("conversations.directChat");
+    const repeated = (titleCounts.get(item.title) ?? 0) > 1;
+    const scope = item.claim_id && t(item.node_id ? "conversations.nodeScope" : "conversations.claimScope");
+    return {
+      id: item.id,
+      label: repeated ? `${recipient} · ${item.title}` : item.title,
+      detail: [repeated ? scope : recipient, conversationStatus(item), timeText(i18n.language, item.updated_at, true)]
+        .filter(Boolean)
+        .join(" · "),
+      onSelect: () => selectThread(item),
+    };
+  });
   const threadPicker = (
     <Picker
       label={t("agentDock.threadPicker")}
@@ -197,27 +217,11 @@ export function AgentChatDock({
       value={thread?.id}
       trigger={
         <>
-          <span>{thread?.title ?? t("agentDock.newConversation")}</span>
+          <span>{threadOptions.find((item) => item.id === chosenId)?.label ?? t("agentDock.newConversation")}</span>
           <Chevron />
         </>
       }
-      groups={[
-        {
-          options: threads.map((item) => ({
-            id: item.id,
-            label: item.title,
-            detail: [
-              agentsById.get(item.agent_id ?? "")?.name,
-              conversationStatus(item),
-              timeText(i18n.language, item.updated_at, true),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-            current: item.id === thread?.id,
-            onSelect: () => selectThread(item),
-          })),
-        },
-      ]}
+      groups={[{ options: threadOptions }]}
     />
   );
 
@@ -236,6 +240,8 @@ export function AgentChatDock({
         if (
           event.key !== "Escape" ||
           event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229 ||
           (event.target instanceof Element && event.target.closest("dialog[open]"))
         ) {
           return;

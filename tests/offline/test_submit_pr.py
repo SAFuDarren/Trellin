@@ -67,7 +67,12 @@ def test_repository_template_submits_one_task(submission, partial):
     (published,) = submitted_bodies
     assert published.splitlines()[0] == ("Refs #267" if partial else "Closes #267")
     assert "## Acceptance evidence\n" in published
-    assert "## Interface\n" in published
+    interface = published.partition("## Interface\n")[2].partition("\n## ")[0]
+    # Keep the review prompts in both submission paths without fixing their wording.
+    for topic in (
+        "Researcher task", "Visual hierarchy", "Interaction and recovery", "Performance", "Authorization and retries",
+    ):
+        assert f"- **{topic}.** " in interface
     assert ("## Partial delivery" in published) is partial
 
 

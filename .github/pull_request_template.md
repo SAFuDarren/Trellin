@@ -29,10 +29,15 @@ For a partial delivery, identify outstanding criteria and what remains to verify
 
 ## Interface
 
-<!-- Omit this section for changes with no interface impact. See docs/engineering.md#web-interface-rules. -->
+<!-- Keep applicable prompts, including performance and authorization for backend or native changes.
+Omit this section when none apply.
+See docs/engineering.md#web-interface-rules. -->
 
-- Link synthetic screenshots or reviewed snapshot updates for light and dark at 1440 px and 640 px. Explain any unchanged snapshots.
-- Which keyboard path did you test? What does Escape do and where does focus return?
+- **Researcher task.** What can a researcher now do from the usual entry point? How do they know it worked?
+- **Visual hierarchy.** What identifies the actor and primary action? Link synthetic screenshots or reviewed snapshots in light and dark at 1440 and 640 px. Explain unchanged snapshots.
+- **Interaction and recovery.** Which keyboard path did you test? What does Escape do and where does focus return? What survives a failure and how can the researcher continue?
+- **Performance.** For loading or rendering changes, compare request counts and timings on the same fixture before and after. Include the reproduction command.
+- **Authorization and retries.** Which test shows that the server blocks unauthorized writes or external sends? How did you rule out duplicate effects on retry?
 - Which shared tokens and UI primitives did you use?
 - Which stable keys determine ordering and layout? Check that both stay the same in English and Chinese.
 - If you replaced an entry or block, which one did you remove?

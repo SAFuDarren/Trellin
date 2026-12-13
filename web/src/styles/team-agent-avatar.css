@@ -1,14 +1,30 @@
 .team-agent-avatar {
+  --avatar-tone: var(--accent);
   display: inline-grid;
   flex: none;
   place-items: center;
   width: 26px;
   height: 26px;
   overflow: hidden;
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-control);
-  background: var(--track);
-  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--avatar-tone) 25%, var(--hair));
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--avatar-tone) 13%, var(--node));
+  color: color-mix(in srgb, var(--avatar-tone) 62%, var(--ink));
+  font-family: var(--font);
   font-size: var(--type-meta-size);
   font-weight: var(--type-semibold);
+  line-height: 1;
+}
+.team-agent-avatar[data-avatar="compass"] {
+  --avatar-tone: var(--cat-3);
+}
+.team-agent-avatar[data-avatar="book"] {
+  --avatar-tone: var(--cat-2);
+}
+.team-agent-avatar[data-avatar="spark"] {
+  --avatar-tone: var(--cat-1);
+}
+.team-agent-avatar > svg {
+  width: 70%;
+  height: 70%;
 }

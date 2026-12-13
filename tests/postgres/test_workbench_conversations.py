@@ -4,6 +4,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 import json
+from threading import Event, current_thread
 from time import monotonic, sleep
 from types import SimpleNamespace
 from uuid import uuid4
@@ -93,6 +94,90 @@ def test_workbench_conversation_consent_and_archive(workbench, monkeypatch):
         assert denied.value.state == "42501"
     _request(server, "POST", base + "/archive", body={"thread_id": thread["id"]})
     assert _request(server, "GET", base)["threads"] == []
+
+
+def test_lost_send_receipt_reuses_the_running_turn_and_its_reply(workbench, monkeypatch):
+    server, _, _, _ = workbench
+    base = "/api/conversations"
+    identity = {"id": str(uuid4()), "provider": "codex-cli", "model": "fixture", "fingerprint": "a" * 64}
+    config = ModelConfig("codex-cli", identity["model"], "openai", "", binary="/usr/bin/true")
+    monkeypatch.setattr(server.discussions.registry, "resolve", lambda _: (config, identity))
+    monkeypatch.setattr(server.discussions.registry, "use", lambda _: nullcontext((config, identity)))
+    started, release = Event(), Event()
+    calls = []
+    workers = []
+
+    def reply(selected, service, system, user, cap, timeout):
+        workers.append(current_thread())
+        calls.append({"system": system, "user": user})
+        started.set()
+        if not release.wait(timeout=30):
+            raise TimeoutError("Fixture reply was not released")
+        metadata = {"provider": selected.provider, "id": selected.model,
+                    "parameters": {"requested_model": selected.model, "model_id_reported": True}}
+        return SimpleNamespace(output={"reply": "Check the first premise."}, metadata=metadata)
+
+    monkeypatch.setattr(workbench_conversations, "complete_structured", reply)
+
+    def prepare(title):
+        thread = _request(server, "POST", base + "/create", body={"title": title})["thread"]
+        draft = {"thread_id": thread["id"], "connection_id": identity["id"],
+                 "request_id": str(uuid4()), "text": "Which premise should I check?"}
+        preview = _request(server, "POST", base + "/preview", body=draft)
+        return {**draft, "token": preview["token"], "confirm_external": True}, json.loads(preview["outgoing"])
+
+    def listed():
+        return {item["id"]: item for item in _request(server, "GET", base)["threads"]}
+
+    # Both windows have a valid preview before the first turn starts.
+    first, outgoing = prepare("First discussion")
+    second, _ = prepare("Second discussion")
+    thread_id = first["thread_id"]
+    detail = base + "/thread?thread_id=" + thread_id
+    send = server.send_conversation
+
+    def lose_receipt(document):
+        send(document)  # Commit the turn and start the real worker before losing the HTTP response.
+        raise ConnectionResetError
+
+    try:
+        with monkeypatch.context() as lost:
+            lost.setattr(server, "send_conversation", lose_receipt)
+            with pytest.raises(ConnectionResetError):
+                _request(server, "POST", base + "/send", body=first)
+        assert started.wait(timeout=10)
+        running = _request(server, "POST", base + "/send", body=first)["thread"]
+        assert running == _request(server, "GET", detail)["thread"]
+        [question] = running["messages"]
+        assert (question["id"], question["role"], question["text"]) == (first["request_id"], "user", first["text"])
+        assert running["running"] and running["latest_error"] is None
+        busy = {"error": "conversation.busy"}
+        assert _request(server, "POST", base + "/send", body=second, status=409) == busy
+        assert _request(server, "POST", base + "/archive", body={"thread_id": thread_id}, status=409) == busy
+        summaries = listed()
+        assert summaries[second["thread_id"]]["latest_turn"] is None
+        active = summaries[thread_id]
+        assert active["running"] and active["revision"] == running["revision"]
+        assert active["latest_turn"]["status"] == "running"
+        assert active["latest_turn"]["preview"] == first["text"]
+    finally:
+        release.set()
+        for worker in workers:
+            worker.join(timeout=10)
+            assert not worker.is_alive()
+
+    answered = _request(server, "GET", detail)["thread"]
+    assert not answered["running"] and answered["latest_error"] is None
+    assert answered["revision"] == running["revision"] + 1
+    original, answer = answered["messages"]
+    assert original == question
+    assert (answer["role"], answer["text"]) == ("assistant", "Check the first premise.")
+    assert _request(server, "POST", base + "/send", body=first)["thread"] == answered
+    summary = listed()[thread_id]
+    assert not summary["running"] and summary["revision"] == answered["revision"]
+    assert summary["latest_turn"]["status"] == "answered"
+    assert summary["latest_turn"]["preview"] == answer["text"]
+    assert calls == [outgoing]
 
 
 def test_workbench_conversation_checks_scope_before_external_preview(workbench, monkeypatch):

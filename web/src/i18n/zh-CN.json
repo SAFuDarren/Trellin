@@ -1625,7 +1625,9 @@
     "requestDetails": "请求详情",
     "previewRequest": "查看请求详情",
     "previewHint": "选择模型并输入消息后，可查看请求详情。",
-    "searchModels": "搜索模型"
+    "searchModels": "搜索模型",
+    "unavailableAgent": "Agent 资料暂不可用",
+    "directChat": "模型直聊"
   },
   "employeeChats": {
     "employees": "Agent",

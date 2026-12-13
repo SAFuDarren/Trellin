@@ -1625,7 +1625,9 @@
     "requestDetails": "Request details",
     "previewRequest": "Load request details",
     "previewHint": "Choose a model and enter a message to view the request.",
-    "searchModels": "Search models"
+    "searchModels": "Search models",
+    "unavailableAgent": "Agent profile unavailable",
+    "directChat": "Direct model chat"
   },
   "employeeChats": {
     "employees": "Agents",

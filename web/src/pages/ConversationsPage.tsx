@@ -84,10 +84,15 @@ export function ConversationsPage({
   const backToHistory = employees.length > 0 && (showProof || Boolean(selected && !employee));
   const proofRows = proof.data?.threads ?? [];
   const selectedProof = showProof ? proofRows.find((thread) => proofKey(thread) === sub) : undefined;
+  const backLabel = t(backToHistory ? "employeeChats.history" : "conversations.backToList");
   const back = (
-    <a href={destinationHref("chat", backToHistory ? HISTORY_ROUTE : "")} className="chat-back">
+    <a
+      href={destinationHref("chat", backToHistory ? HISTORY_ROUTE : "")}
+      className={employee ? "chat-back icon-button" : "chat-back"}
+      title={backLabel}
+    >
       <Chevron />
-      {t(backToHistory ? "employeeChats.history" : "conversations.backToList")}
+      <span className={employee ? "sr-only" : undefined}>{backLabel}</span>
     </a>
   );
 

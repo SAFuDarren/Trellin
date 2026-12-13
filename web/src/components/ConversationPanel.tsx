@@ -16,6 +16,7 @@ import { useConversationEditor } from "../shell/ConversationEditors";
 import { timeText } from "../workbench/text";
 import { SendArrow, Spin } from "./Icons";
 import { Menu } from "./FloatingControls";
+import { TeamAgentAvatar } from "./TeamAgentAvatar";
 import { ModelConnections } from "./ModelConnections";
 import { ConversationModelPicker, useConversationModels, previewMatchesModel } from "./ConversationModels";
 import {
@@ -39,16 +40,21 @@ export function ConversationPanel({
   thread: ConversationSummary;
   onRemove: () => void;
   header?: (actions: { remove: () => void; removeDisabled: boolean; triggerRef: Ref<HTMLButtonElement> }) => ReactNode;
-  employee?: Pick<TeamAgent, "id" | "name" | "connection_id" | "revision">;
+  employee?: Pick<TeamAgent, "id" | "name" | "avatar" | "connection_id" | "revision">;
   recipientChoice?: RecipientChoice;
   focusComposer?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const detail = useConversation(session, thread.id);
-  const employeeId = detail.data?.thread.agent_id ?? thread.agent_id;
-  const profiles = useTeamAgents(session, Boolean(employeeId && !employee));
+  // Never infer a speaker from a selected model or a different open conversation.
+  const employeeId = detail.data ? detail.data.thread.agent_id : thread.agent_id;
+  const profiles = useTeamAgents(session, Boolean(employeeId && employee?.id !== employeeId && !recipientChoice));
   const agent =
-    employee?.id === employeeId ? employee : profiles.data?.agents.find((profile) => profile.id === employeeId);
+    employee?.id === employeeId
+      ? employee
+      : (recipientChoice?.agents ?? profiles.data?.agents)?.find((profile) => profile.id === employeeId);
+  const missingProfile =
+    (recipientChoice?.pending ?? profiles.isPending) ? t("common.loading") : t("conversations.unavailableAgent");
   const employeeScoped = Boolean(employeeId);
   const actions = useConversationActions(session);
   const models = useConversationModels(session, { discoverLocal: !employeeScoped });
@@ -226,6 +232,7 @@ export function ConversationPanel({
     }
     return t("model.fallback");
   }
+  const avatar = agent && <TeamAgentAvatar avatar={agent.avatar} name={agent.name} />;
   const remove = (
     <button
       ref={archiveTrigger}
@@ -267,25 +274,35 @@ export function ConversationPanel({
               )}
             </li>
           )}
-          {messages.map((message) => (
-            <li key={message.id} data-from={message.role === "user" ? "you" : "model"}>
-              <span className="speaker">
-                <b>
-                  {message.role === "user" ? (
-                    t("conversations.you")
-                  ) : agent ? (
-                    <span title={modelSpeaker(message)}>{agent.name}</span>
-                  ) : (
-                    modelSpeaker(message)
-                  )}
-                </b>
-                {message.at && <time dateTime={message.at}>{timeText(i18n.language, message.at)}</time>}
-              </span>
-              <p className={message.role === "user" ? "bubble" : "message"}>{message.text}</p>
-            </li>
-          ))}
+          {messages.map((message) => {
+            const fromUser = message.role === "user";
+            const named = !fromUser && employeeScoped;
+            const showModel = named && message.provider && (message.model || message.requested_model);
+            return (
+              <li
+                key={message.id}
+                data-from={fromUser ? "you" : "model"}
+                className={named && agent ? "agent-reply" : undefined}
+              >
+                {named && avatar}
+                <span className="speaker">
+                  <b>
+                    {fromUser
+                      ? t("conversations.you")
+                      : named
+                        ? (agent?.name ?? missingProfile)
+                        : modelSpeaker(message)}
+                  </b>
+                  {showModel && <span>{modelSpeaker(message)}</span>}
+                  {message.at && <time dateTime={message.at}>{timeText(i18n.language, message.at)}</time>}
+                </span>
+                <p className={fromUser ? "bubble" : "message"}>{message.text}</p>
+              </li>
+            );
+          })}
           {(sending || running) && (
             <li className="chat-send-status">
+              {avatar}
               {employeeScoped && <Spin />}
               <span role="status">{running ? waiting : t("conversations.sending")}</span>
               {employeeScoped && startedAt && <ReplyElapsed start={startedAt} locale={i18n.language} />}
@@ -377,11 +394,14 @@ export function ConversationPanel({
           </button>
         </div>
         {models.error && <p role="alert">{t("modelConnections.failed")}</p>}
-        {employeeScoped && !connection && !models.pending && !(profiles.isPending && !employee) && (
-          <p className="composer-status" role="status">
-            {t("conversations.employeeConnectionUnavailable")}
-          </p>
-        )}
+        {employeeScoped &&
+          !connection &&
+          !models.pending &&
+          (agent || !(recipientChoice?.pending ?? profiles.isPending)) && (
+            <p className="composer-status" role="status">
+              {agent ? t("conversations.employeeConnectionUnavailable") : missingProfile}
+            </p>
+          )}
         {!sending && (error || latestError) && (
           <p className="composer-status" data-error="true" role="alert">
             {error || errorText(latestError ?? "")}
