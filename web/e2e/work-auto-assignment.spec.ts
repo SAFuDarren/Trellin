@@ -196,6 +196,109 @@ async function selectSquads(page: Page) {
   return dispatch;
 }
 
+const dispatchReads = /\/api\/squad-runs\/auto-claim(?:\?offer=[^/]+)?$/;
+const unavailable = { status: 503, json: { error: "Service unavailable" } };
+const readFailure = "Could not read the automatic dispatch status.";
+
+test("an unreadable dispatch status blocks assignment until a successful retry", async ({ page }) => {
+  const recorded = await fixture(page, false);
+  let fail = true;
+  let release = () => {};
+  const holdDetail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(dispatchReads, async (route) => {
+    if (route.request().url().includes("?offer=")) await holdDetail;
+    return fail ? route.fulfill(unavailable) : route.fallback();
+  });
+  await page.goto("/#session=fixture");
+  await openDestination(page, "Research issues");
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  const error = page.getByText(readFailure, { exact: true });
+  const manual = page.getByRole("heading", { name: "Assign a Squad" });
+  await expect(error).toBeVisible();
+  await expect(page.getByRole("region", { name: "Status unavailable" })).toContainText(researchIssue.direction.title);
+  await expect(issueCard(page)).not.toContainText("Ready to assign a Squad");
+  fail = false;
+  await retry.click();
+  await expect(issueCard(page)).toContainText("Ready to assign a Squad");
+  await expect(error).toHaveCount(0);
+
+  fail = true;
+  await issueCard(page).click();
+  await page.getByText("Properties", { exact: true }).click();
+  await expect(page.locator(".research-issue-properties")).toContainText("Status unavailable");
+  await expect(page.locator(".research-issue-main").getByText("Loading…", { exact: true })).toBeVisible();
+  await expect(manual).toHaveCount(0);
+  release();
+  await expect(error).toBeVisible();
+  await expect(manual).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Automatic dispatch" })).toHaveCount(0);
+  fail = false;
+  await retry.click();
+  await expect(manual).toBeVisible();
+  await expect(page.locator(".research-issue-properties")).toContainText("Backlog");
+  await expect(page.getByRole("button", { name: "Set up automatic dispatch" })).toBeVisible();
+  expect(recorded.approvals).toHaveLength(0);
+});
+
+test("a failed refresh discards stale assignment cues but preserves a known active run", async ({ page }) => {
+  const recorded = await fixture(page, false);
+  await openOffer(page);
+  await selectSquads(page);
+  await page.getByRole("button", { name: "Review dispatch", exact: true }).click();
+  await page.getByRole("button", { name: "Authorize automatic dispatch", exact: true }).click();
+  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toBeVisible();
+  const back = page.getByRole("link", { name: "All research issues", exact: true });
+  await back.click();
+  await expect(issueCard(page)).toContainText("Waiting for an eligible Agent");
+
+  await page.route(dispatchReads, (route) => route.fulfill(unavailable));
+  await issueCard(page).click();
+  await expect(page.getByText(readFailure)).toBeVisible();
+  await expect(page.getByRole("button", { name: /withdraw authorization/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Assign a Squad" })).toHaveCount(0);
+  await back.click();
+  await expect(page.getByText(readFailure)).toBeVisible();
+  await expect(issueCard(page)).not.toContainText("Waiting for an eligible Agent");
+  await recorded.changeRun("1", "review");
+  await expect(issueCard(page).getByText("Review", { exact: true })).toBeVisible();
+  await issueCard(page).click();
+  await expect(page.getByRole("link", { name: "Open active Squad run" })).toBeVisible();
+  expect(recorded.approvals).toHaveLength(1);
+});
+
+test("automatic setup waits for a readable run history (#558)", async ({ page }) => {
+  await fixture(page, false);
+  const path = `**/api/squad-runs?offer=${researchIssue.id}`;
+  await page.route(path, (route) => route.fulfill(unavailable));
+  await openOffer(page);
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("region", { name: "Automatic dispatch" })).toHaveCount(0);
+  await page.route(path, (route) => route.fulfill({ json: { available: true, runs: [] } }));
+  await retry.click();
+  await expect(page.getByRole("button", { name: "Set up automatic dispatch" })).toBeVisible();
+});
+
+test("servers without automatic dispatch still offer manual assignment", async ({ page }) => {
+  await fixture(page, false);
+  await page.route(dispatchReads, (route) =>
+    route.fulfill(
+      route.request().url().includes("?offer=")
+        ? { status: 409, json: { error: { code: "agentWork.upgrade" } } }
+        : { status: 404, json: { error: "Page unavailable." } },
+    ),
+  );
+  await page.goto("/#session=fixture");
+  await openDestination(page, "Research issues");
+  await expect(issueCard(page)).toContainText("Ready to assign a Squad");
+  await issueCard(page).click();
+  await expect(page.getByRole("heading", { name: "Assign a Squad" })).toBeVisible();
+  await expect(page.getByText(readFailure)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Automatic dispatch" })).toHaveCount(0);
+});
+
 test("one automatic dispatch authorization follows the issue onto the board and through review", async ({ page }) => {
   const recorded = await fixture(page, true);
   await openOffer(page);
