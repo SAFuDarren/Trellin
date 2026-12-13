@@ -64,6 +64,10 @@ async function withReferences(page: Page) {
   });
 }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("both shortcuts work throughout the shell and Escape restores the previous keyboard focus", async ({ page }) => {
   await page.goto("/#session=fixture");
   const home = page.locator("nav.rail").getByRole("link", { name: "Home", exact: true });
