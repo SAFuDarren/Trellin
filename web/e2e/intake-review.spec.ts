@@ -109,6 +109,10 @@ test.beforeEach(async ({ request }) => {
   await request.post("/__reset", { data: {} });
 });
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("Review shows the intake and confirms it with decisions, Lean and a signed reason", async ({ page }) => {
   const sent = await project(page);
   await page.goto(`/#session=fixture`);
