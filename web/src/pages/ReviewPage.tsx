@@ -9,6 +9,7 @@ import { DecisionRecords } from "../components/DecisionRecords";
 import { IntakeReview } from "../components/IntakeReview";
 import { ReviewSigner } from "../components/project/ReviewFields";
 import { rememberReviewer, savedReviewer } from "../components/project/review";
+import { EmptyState } from "../components/EmptyState";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
@@ -107,7 +108,14 @@ export function ReviewPage({
       ) : !selected ? (
         <>
           <PageHead title={t("rail.review")} />
-          <Empty>{inbox.isPending ? t("common.loading") : t("review.itemNoLongerWaiting")}</Empty>
+          {inbox.isPending ? (
+            <Empty>{t("common.loading")}</Empty>
+          ) : (
+            <EmptyState
+              title={t("review.itemNoLongerWaiting")}
+              action={{ label: t("decisionRecords.title"), href: destinationHref("review") }}
+            />
+          )}
         </>
       ) : selected.kind === "clarify_formalization" && clarification ? (
         <ClarificationReview

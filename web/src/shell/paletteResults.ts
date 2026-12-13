@@ -1,11 +1,12 @@
 import { createElement, useEffect, useState } from "react";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
+import type { AgentWorkSummary } from "../api/agentWork";
 import { api } from "../api/client";
 import { useConversations } from "../api/conversations";
 import { useProjectCanvasClaims } from "../api/projectCanvas";
-import { useAtlas, useClaimGraph, type LibraryItem } from "../api/sections";
-import { useTeamAgents } from "../api/teamAgents";
+import { useAtlas, useClaimGraph, type InboxItem, type LibraryItem } from "../api/sections";
+import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
 import { workspaceId as isWorkspaceId } from "../api/workspaceEvents";
 import type { FloatingGroup, FloatingOption } from "../components/FloatingControls";
 import { WorkbenchIcon } from "../components/Icons";
@@ -13,8 +14,108 @@ import { itemName } from "../workbench/libraryText";
 import { nodeTitle, normalizeReferenceCode } from "../workbench/text";
 import type { GraphNode } from "../workbench/types";
 import { paletteQuery, type PaletteScope } from "./paletteQuery";
+import { GOAL_REVIEW_ROUTE, reviewItemKindLabel, reviewResultName } from "./reviewItems";
 import type { Section } from "./route";
 import { paletteDestinations } from "./spaces";
+import { describeAgentTask } from "./workDescriptions";
+
+type ClarificationFollowup = { id: string; title: string; status: "answered" | "ready"; waiting_since: string };
+
+export type PaletteRecordEntry = {
+  id: string;
+  label: string;
+  detail?: string;
+  searchText?: string;
+  section: Section;
+  sub?: string;
+};
+
+/** #299: format current-project Agent tasks for command palette search (by title or exact record ID). */
+export function buildAgentTaskPaletteEntries({
+  tasks,
+  agents,
+  queryText,
+  t,
+}: {
+  tasks: readonly AgentWorkSummary[];
+  agents: ReadonlyMap<string, TeamAgent>;
+  queryText: string;
+  t: TFunction;
+}): PaletteRecordEntry[] {
+  const needle = queryText.trim().toLowerCase();
+  return tasks.map((task) => {
+    const described = describeAgentTask(t, task, { agents });
+    const exactId = Boolean(needle) && needle === task.id.toLowerCase();
+    return {
+      id: "task:" + task.id,
+      label: described.what,
+      detail: [described.actor, described.stateLabel].filter(Boolean).join(" · ") || undefined,
+      searchText: [described.kindLabel, exactId ? task.id : ""].filter(Boolean).join(" ") || undefined,
+      section: "agent-work",
+      sub: task.id,
+    };
+  });
+}
+
+/** #299: format current-project review items for command palette search (by claim, declaration, or exact record ID). */
+export function buildReviewPaletteEntries({
+  items,
+  followups = [],
+  queryText,
+  t,
+}: {
+  items: readonly InboxItem[];
+  followups?: readonly ClarificationFollowup[];
+  queryText: string;
+  t: TFunction;
+}): PaletteRecordEntry[] {
+  const needle = queryText.trim().toLowerCase();
+  const seen = new Set<string>();
+  const combined: InboxItem[] = [];
+  for (const item of items) {
+    const key = `${item.kind}:${item.item_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push(item);
+  }
+  for (const followup of followups) {
+    const key = `clarify_formalization:${followup.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push({
+      item_id: followup.id,
+      kind: "clarify_formalization",
+      claim_id: null,
+      claim_title: followup.title,
+      waiting_since: followup.waiting_since,
+      question: "",
+      detail: { clarification_status: followup.status },
+      priority: 1,
+    });
+  }
+  return combined.map((item) => {
+    const kindLabel = reviewItemKindLabel(t, item);
+    const resultName = reviewResultName(item);
+    const ownTitle = typeof item.detail?.title === "string" ? item.detail.title.trim() : "";
+    const declaration = typeof item.detail?.declaration === "string" ? item.detail.declaration.trim() : "";
+    const label = resultName || item.claim_title || ownTitle || kindLabel;
+    const claimDetail = item.claim_title && item.claim_title !== label ? item.claim_title : "";
+    const exactId = Boolean(needle) && needle === item.item_id.toLowerCase();
+    const isSquadRun = item.kind === "review_squad_run";
+    return {
+      id: `review:${item.kind}:${item.item_id}`,
+      label,
+      detail: [claimDetail, kindLabel].filter(Boolean).join(" · ") || undefined,
+      searchText:
+        [declaration, ownTitle, item.claim_title, kindLabel, exactId ? item.item_id : ""].filter(Boolean).join(" ") ||
+        undefined,
+      section: isSquadRun ? "agent-work" : "review",
+      sub: isSquadRun
+        ? `research-issues/run/${item.item_id}`
+        : (item.kind === "choose_conjecture" ? GOAL_REVIEW_ROUTE : "") + item.item_id,
+    };
+  });
+}
 
 const REFERENCE = /^[A-Z][A-Z0-9]{1,11}(?:-[0-9]{1,10})?$/;
 const REFERENCE_ID = "reference:";
@@ -39,6 +140,11 @@ export function usePaletteResults({
   claimId,
   query,
   enabled,
+  tasks,
+  tasksPending = false,
+  reviewItems,
+  followups,
+  reviewsPending = false,
   t,
   open,
   go,
@@ -48,6 +154,11 @@ export function usePaletteResults({
   claimId?: string | null;
   query: string;
   enabled: boolean;
+  tasks?: readonly AgentWorkSummary[];
+  tasksPending?: boolean;
+  reviewItems?: readonly InboxItem[];
+  followups?: readonly ClarificationFollowup[];
+  reviewsPending?: boolean;
   t: TFunction;
   open: (claimId: string, nodeId?: string) => void;
   go: (section: Section, sub?: string) => void;
@@ -149,7 +260,20 @@ export function usePaletteResults({
       ];
     });
   }
-  const agentNames = new Map(agents.data?.agents.map((agent) => [agent.id, agent.name]));
+  const agentById = new Map((agents.data?.agents ?? []).map((agent) => [agent.id, agent]));
+  const agentNames = new Map((agents.data?.agents ?? []).map((agent) => [agent.id, agent.name]));
+  const taskEntries = buildAgentTaskPaletteEntries({
+    tasks: tasks ?? [],
+    agents: agentById,
+    queryText: text,
+    t,
+  });
+  const reviewEntries = buildReviewPaletteEntries({
+    items: reviewItems ?? [],
+    followups: followups ?? [],
+    queryText: text,
+    t,
+  });
   const firstConversationByAgent = new Map<string, string>();
   currentConversations.forEach(({ id, agent_id }) => {
     if (agent_id && !firstConversationByAgent.has(agent_id)) firstConversationByAgent.set(agent_id, id);
@@ -228,6 +352,20 @@ export function usePaletteResults({
         ),
       ),
     },
+    {
+      icon: "work",
+      label: t("palette.agentTasks"),
+      options: taskEntries.map((entry) =>
+        result(entry.id, entry.label, () => go(entry.section, entry.sub), entry.detail, entry.searchText),
+      ),
+    },
+    {
+      icon: "review",
+      label: t("palette.reviews"),
+      options: reviewEntries.map((entry) =>
+        result(entry.id, entry.label, () => go(entry.section, entry.sub), entry.detail, entry.searchText),
+      ),
+    },
   ];
   const destinationGroup: FloatingGroup & { scope?: PaletteScope; icon?: string } = {
     label: t("palette.places"),
@@ -264,6 +402,8 @@ export function usePaletteResults({
       library.isPending ||
       conversations.isPending ||
       agents.isPending ||
+      tasksPending ||
+      reviewsPending ||
       (searchNodes && (atlas.isPending || (Boolean(claimId) && snapshot.isPending))) ||
       Boolean(exact && (exact !== settledReference || references[codes.indexOf(exact)]?.isPending)),
   };

@@ -25,7 +25,9 @@
     "navigate": "移动选择",
     "open": "打开",
     "referenceKeywords": "证明 节点 课题 编号 简码",
-    "places": "页面入口"
+    "places": "页面入口",
+    "agentTasks": "Agent 任务",
+    "reviews": "待审阅"
   },
   "session": {
     "missing": "请用 `research-multiplier workbench` 打印的链接打开工作台。"
