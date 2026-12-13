@@ -965,7 +965,7 @@
     "request.invalid": "请核对审阅决定和理由。",
     "request.unauthenticated": "请在 Trellin 中重新打开此项目以恢复连接。",
     "request.forbidden": "当前会话无法记录审阅决定。",
-    "review.identity_required": "请从 Trellin 应用重新打开此项目，再记录审阅决定。",
+    "review.identity_required": "此项目需要本机研究者身份。请用自己的身份在 Trellin 应用中重新打开项目，然后重试。",
     "review.not_found": "当前工作区中无法查看此证据。",
     "review.not_pending": "此证据已不在待审阅列表中。",
     "idempotency.conflict": "此请求编号已用于另一项决定。请重新打开审阅并核对当前状态。",
@@ -2915,6 +2915,15 @@
     }
   },
   "workPanel": {
+    "reads": {
+      "loading": "正在查看待办…",
+      "partial": "已载入 {{count}} 项",
+      "reviews": "无法载入待审事项和问题。",
+      "jobs": "无法载入运行任务。",
+      "tasks": "无法载入 Agent 任务。",
+      "upgrade": "请在 Trellin 应用中打开项目，备份并升级后再载入 Agent 任务。",
+      "retry": "重新载入"
+    },
     "kinds": {
       "review": "批准结果",
       "question": "回答问题",

@@ -17,7 +17,7 @@ import { Mark } from "./Icons";
 const FILTERS = ["all", ...ACTIVITY_STATES] as const;
 const TONE = { running: "ok", queued: "planned", review: "review", attention: "bad", completed: "" } as const;
 
-function relativeTime(language: string, at: string, now: number) {
+export function relativeTime(language: string, at: string, now: number) {
   const seconds = Math.round((Date.parse(at) - now) / 1000);
   const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   if (Math.abs(seconds) < 60) return format.format(seconds, "second");

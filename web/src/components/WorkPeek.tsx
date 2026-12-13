@@ -15,6 +15,7 @@ import type { AtlasClaim } from "../workbench/types";
 import { ClarificationReview } from "./ClarificationReview";
 import { IntakeReview } from "./IntakeReview";
 import { WorkbenchIcon } from "./Icons";
+import { WaitingStatus } from "./WorkPanel";
 import { workspaceActivityDisplay } from "./WorkspaceActivity";
 import "../styles/work-panel.css";
 
@@ -109,7 +110,9 @@ export function WorkPeek(data: WorkPeekData) {
 
   let title = t("workPeek.title");
   let body: ReactNode;
-  if (!waiting) {
+  if (!waiting && work.waitingStatus) {
+    body = <WaitingStatus />;
+  } else if (!waiting) {
     body = (
       <div className="work-peek-done" role="status">
         <strong>{t("workPeek.allDone")}</strong>
