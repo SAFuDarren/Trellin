@@ -1,16 +1,41 @@
+Closes #N
+
+<!-- Replace N with the issue number. Keep exactly one task link on the first line.
+If any criterion lacks evidence, keep the issue open. For an independently useful partial delivery,
+change the first line to Refs #N and pass --partial-reason to scripts/submit_pr.py.
+Use Related to #N for background links. See docs/engineering.md#closing-issues. -->
+
 ## What and why
 
-<!-- What does this change do, and why? Link the issue and roadmap task, for example "P1.3". -->
-
-Refs #
+<!-- Describe the completed outcome and why it matters. Link the roadmap task if relevant. -->
 
 ## Claim and verification
 
 - Confirmed claim and source repository/branch
 - Issue difficulty and Agent runner, exact model and effort, or human-only
 - Tested commit SHA
-- Verification command and result for each changed acceptance criterion
+- Normal entry exercised and verification commands
 - Remaining work or environment limits
+
+## Acceptance evidence
+
+<!-- For a closing PR, cover every issue criterion, including work delivered in earlier PRs.
+Use one row per criterion. Link to a named test, reviewed snapshot or synthetic screenshot.
+For a partial delivery, identify outstanding criteria and what remains to verify. -->
+
+| Issue criterion | Test name or visual evidence | Result or remaining work |
+| --- | --- | --- |
+| | | |
+
+## Interface
+
+<!-- Omit this section for changes with no interface impact. See docs/engineering.md#web-interface-rules. -->
+
+- Link synthetic screenshots or reviewed snapshot updates for light and dark at 1440 px and 640 px. Explain any unchanged snapshots.
+- Which keyboard path did you test? What does Escape do and where does focus return?
+- Which shared tokens and UI primitives did you use?
+- Which stable keys determine ordering and layout? Check that both stay the same in English and Chinese.
+- If you replaced an entry or block, which one did you remove?
 
 ## Decisions and contracts
 
@@ -28,9 +53,7 @@ Tick each item or say why it does not apply. See docs/engineering.md#change-chec
 - [ ] Data leaving the workspace is authorized and recorded (D4).
 - [ ] OpenAPI document and generated types are updated (D1; after P1.2).
 - [ ] User-facing strings are in the English and Chinese catalogs (E6).
-- [ ] Does this change replace an existing entry or block? If yes, which one did you remove?
 - [ ] Tests cover the change in the right lane, and CI passes.
-- [ ] Changes under `web/src/styles` or `web/src/ui` include reviewed visual snapshot updates or a reason no snapshots changed.
 - [ ] User docs are updated in English and Chinese, including both quickstarts if first use changed.
 - [ ] `research_multiplier/agent_guide.md` is updated if commands, decisions, model or network use changed.
 - [ ] `changes/<issue>.md` describes the change (optional front matter `bump: minor|major`; do not edit `pyproject.toml` version, `PACKAGE_VERSION`, or `CHANGELOG.md` directly).
