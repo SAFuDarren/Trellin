@@ -8,6 +8,13 @@
   min-height: 24px;
   padding: 0 10px 0 4px;
 }
+.work-waiting .work-section-head {
+  gap: 3px;
+  padding-right: 4px;
+}
+.work-waiting .work-section-toggle {
+  padding-right: 0;
+}
 /* A section folds from its heading. */
 .work-section-toggle {
   display: inline-flex;

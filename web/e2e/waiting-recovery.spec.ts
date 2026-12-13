@@ -42,6 +42,7 @@ for (const [path, reason, count] of [
       await rows(page).first().locator(".waiting-main").press("Enter");
       await expect(page.locator(".work-peek")).toContainText("reverseZeroAdd");
       await page.keyboard.press("Escape");
+      await expect(rows(page).first().locator(".waiting-main")).toBeFocused();
     }
     failed = false;
     await retry(page).press("Enter");

@@ -84,15 +84,15 @@ function WaitingRow({
 }) {
   const { t, i18n } = useTranslation();
   const work = useWork()!;
-  const { title, details, url } = workspaceActivityDisplay(t, agents, item.row);
+  const { title: activityTitle, details, url } = workspaceActivityDisplay(t, agents, item.row);
   const at = item.row.time?.at;
   const kindLabel = t(`workPanel.kinds.${item.kind}`);
-  // The first detail names the claim or Agent; a detail that repeats the kind adds nothing.
-  const detail = details.find((entry) => entry && entry !== kindLabel && entry !== title);
-  // #340: a detail that already says the kind, such as "Starting scope to confirm", replaces it.
-  const repeats = Boolean(detail?.toLocaleLowerCase().includes(kindLabel.toLocaleLowerCase()));
-  const evidence = item.row.source === "review" && item.row.item.kind === "review_evidence";
-  const meta = evidence && detail ? detail : [repeats ? null : kindLabel, detail].filter(Boolean).join(" · ");
+  // Activity distinguishes results on the same claim. Needs you puts the claim first.
+  const claim = item.row.source === "review" && item.row.item.kind === "review_evidence" && item.row.item.claim_title;
+  const title = claim || activityTitle;
+  const detail = (claim ? [activityTitle] : details).find((entry) => entry && entry !== kindLabel && entry !== title);
+  // A review detail already identifies the action or the exact result. Its mark names the kind.
+  const meta = item.row.source === "review" ? detail || kindLabel : [kindLabel, detail].filter(Boolean).join(" · ");
   const open = work.peek?.kind === "waiting" && work.peek.id === item.id;
   const opensPage =
     item.row.source === "review" && (item.row.item.kind === "review_squad_run" || currentRoute().section === "review");

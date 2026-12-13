@@ -73,11 +73,10 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
       // #340: an item without a claim, such as an intake, is named by its own recorded title.
       const own = typeof row.item.detail?.title === "string" ? row.item.detail.title.trim() : "";
       const name = row.item.claim_title || own;
-      const result = evidence ? reviewResultName(row.item) : undefined;
       return {
-        title: row.item.claim_title || result || own || kind,
+        title: evidence ? reviewResultName(row.item) || kind : name || kind,
         status: evidence ? t("review.title") : t(`workspaceActivity.filter.${row.state}`),
-        details: [evidence && row.item.claim_title ? result : name && kind],
+        details: [evidence ? row.item.claim_title : name && kind],
         url: reviewItemHref(row.item),
       };
     }
