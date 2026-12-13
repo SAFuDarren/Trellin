@@ -103,12 +103,13 @@ test("keeps an exact private note on the compact project map across sessions", a
   await page.getByRole("button", { name: "Pin note", exact: true }).press("Enter");
   await expect(page.getByText("Note pinned", { exact: true })).toBeVisible();
   await page.locator(".proof-return").click();
+  const mapCard = page.locator(`.project-canvas-plot button[data-claim-id="${claim}"]`);
+  await expect(mapCard).toBeFocused();
 
   const layer = page.getByRole("region", { name: "Pinned private notes" });
   const browse = layer.getByRole("button", { name: "Browse pinned notes" });
   await layer.getByRole("button", { name: "Show pinned notes" }).press("Enter");
   await expect(browse).toBeVisible();
-  const mapCard = page.locator(`.project-canvas-plot button[data-claim-id="${claim}"]`);
   await expect(mapCard).toHaveAttribute("data-pinned-note-count", "1");
   await layer.getByRole("button", { name: "Hide pinned notes" }).press("Enter");
   await expect(browse).toBeHidden();
@@ -126,6 +127,7 @@ test("keeps an exact private note on the compact project map across sessions", a
   const location = page.getByRole("navigation", { name: "Current location" });
   await expect(location.locator('[aria-current="page"]')).toHaveText("Proof obligation 2");
   await page.locator(".proof-return").click();
+  await expect(mapCard).toBeFocused();
 
   stale = true;
   await openPinnedNote(page);
