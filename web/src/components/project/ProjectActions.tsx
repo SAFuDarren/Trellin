@@ -23,6 +23,7 @@ type Mode = ProjectDialog | "premises";
  */
 export function ProjectActions({
   session,
+  workspace,
   claimId,
   claimCode,
   lemmaPlanScope,
@@ -43,6 +44,7 @@ export function ProjectActions({
   onOpenReference,
 }: {
   session: string;
+  workspace?: string;
   claimId: string | null;
   claimCode?: string | null;
   lemmaPlanScope: LemmaPlanScope | null;
@@ -127,6 +129,7 @@ export function ProjectActions({
               {mode === "add-idea" && onApplyIdea && (
                 <IdeaPane
                   key={editingIdea?.id ?? ideaAnchor ?? "new-idea"}
+                  workspace={workspace}
                   claims={claims}
                   initialAnchor={ideaAnchor}
                   editing={editingIdea}

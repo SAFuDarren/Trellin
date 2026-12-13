@@ -55,8 +55,6 @@ export type CanvasIdeaOperation =
   | { action: "move"; id: string; x: number; y: number }
   | { action: "delete"; id: string };
 
-export const PENDING_IDEA_ORIGIN_KEY = "trellin-pending-idea-origin";
-
 export function linkOfferToIdea(session: string, id: string, offerId: string) {
   return api<{ ideas: CanvasIdea[]; idea?: CanvasIdea }>(session, `${PATH}/ideas`, {
     data: { action: "link-offer", id, offer_id: offerId } satisfies CanvasIdeaOperation,
