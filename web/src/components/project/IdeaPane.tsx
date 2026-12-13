@@ -1,23 +1,25 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
+import { workspaceId } from "../../api/workspaceEvents";
 import {
   IDEA_RELATIONS,
-  PENDING_IDEA_ORIGIN_KEY,
   type CanvasIdea,
   type CanvasIdeaOperation,
   type IdeaRelation,
   type ProjectClaim,
 } from "../../api/projectCanvas";
-import { newResearchIssueHref, researchIssueHref } from "../../shell/route";
+import { newResearchIssueHref, openIdeaIssue, researchIssueHref } from "../../shell/route";
 
 export function IdeaPane({
+  workspace,
   claims,
   initialAnchor,
   editing,
   onApply,
   onDone,
 }: {
+  workspace?: string;
   claims: readonly ProjectClaim[];
   initialAnchor?: string | null;
   editing?: CanvasIdea | null;
@@ -220,12 +222,12 @@ export function IdeaPane({
             <a
               className="button"
               href={newResearchIssueHref(anchor || undefined)}
-              onClick={() => {
-                try {
-                  sessionStorage.setItem(PENDING_IDEA_ORIGIN_KEY, editing.id);
-                } catch {
-                  // Ignore storage unavailability; issue creation still succeeds.
-                }
+              aria-disabled={!workspaceId(workspace)}
+              title={workspaceId(workspace) ? undefined : t("squadRun.errors.identity")}
+              onClick={(event) => {
+                event.preventDefault();
+                if (!workspaceId(workspace)) return;
+                openIdeaIssue(event.currentTarget.hash, workspace, editing.id);
                 onDone();
               }}
             >
