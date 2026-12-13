@@ -371,3 +371,84 @@ def test_unambiguous_plain_prose_sentence_is_ineligible_as_lean(recorded):
     with pytest.raises(intake_fidelity.FidelityError, match=r"^intakeFidelity[.]unsupported$"):
         intake_fidelity.review(recorded.read, _DOCUMENT)
     assert not recorded.probes and not recorded.chat
+
+
+def test_public_intake_cloud_fidelity_enforces_d4_grant_and_blocks_restricted_drafts(recorded, monkeypatch):
+    from contextlib import contextmanager
+
+    conn_id = "9a33cb02-fa5c-40f4-bc2e-591c368e754e"
+    cloud_doc = {"id": _ID, "sha256": _DOCUMENT["sha256"], "item_id": "i1",
+                 "connection_id": conn_id, "definition_ids": ["i2"]}
+    cloud_identity = {"id": conn_id, "provider": "openai", "model": "gpt-5-mini", "fingerprint": "f" * 64}
+    cloud_config = SimpleNamespace(
+        provider="openai", model="gpt-5-mini", family="openai", private=False, adapter_factory=None,
+    )
+    grant_state = {"granted": True}
+    calls = []
+
+    @contextmanager
+    def _use(identifier):
+        assert identifier == conn_id
+        yield cloud_config, cloud_identity
+
+    public_intake = SimpleNamespace(
+        registry=SimpleNamespace(use=_use),
+        _grant=lambda _store, identifier: ({"sha256": "g" * 64}, {"kind": "workbench_intake_grant"})
+        if grant_state["granted"] and identifier == conn_id else None,
+    )
+
+    replies = [deepcopy(_READ_BACK), deepcopy(_COMPARISON)]
+
+    def _complete(config, role, prompt, payload, _max_tokens, _timeout):
+        calls.append((role, payload))
+        return SimpleNamespace(output=replies.pop(0))
+
+    monkeypatch.setattr(intake_fidelity, "complete_structured", _complete)
+
+    # 1. Restricted drafts must NEVER be sent to a cloud connection even with an active grant.
+    with pytest.raises(intake_fidelity.FidelityError, match=r"^intakeFidelity[.]unsupported$"):
+        intake_fidelity.review(recorded.read, cloud_doc, public_intake=public_intake)
+    assert not calls
+
+    # Convert draft to a genuine D4 public cloud-imported draft.
+    recorded.row["body"]["sensitivity"] = "public"
+    recorded.row["body"]["model"] = {
+        "call": {"parameters": {"workbench_public_intake": {"sha256": "1" * 64}}},
+    }
+
+    # 2. Without a standing project grant (D4, #355), cloud fidelity check fails closed.
+    grant_state["granted"] = False
+    with pytest.raises(intake_fidelity.FidelityError, match=r"^intakeFidelity[.]authorization_required$"):
+        intake_fidelity.review(recorded.read, cloud_doc, public_intake=public_intake)
+    assert not calls
+
+    # 3. With a standing grant, both independent readings execute and flag the dropped premise.
+    grant_state["granted"] = True
+    detail = recorded.read(workbench_intake.review_detail, UUID(_ID))
+    assert detail["source_fidelity"] == {"max_definitions": 4, "items": {
+        "i1": [{"id": "i2", "declaration": "Workbook.small"}],
+    }}
+    response = intake_fidelity.review(recorded.read, cloud_doc, public_intake=public_intake)
+    assert response["kind"] == "suggestion"
+    assert response["connection_id"] == conn_id
+    assert response["model"] == "gpt-5-mini"
+    assert response["comparison"]["status"] == "difference_found"
+    assert [role for role, _ in calls] == ["intake-fidelity-blind", "intake-fidelity-comparison"]
+    assert _QUOTE not in json.dumps(calls[0][1])
+    assert _EXPLANATION not in json.dumps(calls)
+
+    # 4. Revoking the grant between blind read-back and comparison stops stage 2 before sending source.
+    replies[:] = [deepcopy(_READ_BACK), deepcopy(_COMPARISON)]
+    calls.clear()
+
+    def _revoke_after_first(config, role, prompt, payload, _max_tokens, _timeout):
+        calls.append((role, payload))
+        grant_state["granted"] = False
+        return SimpleNamespace(output=replies.pop(0))
+
+    monkeypatch.setattr(intake_fidelity, "complete_structured", _revoke_after_first)
+    grant_state["granted"] = True
+    with pytest.raises(intake_fidelity.FidelityError, match=r"^intakeFidelity[.]authorization_required$"):
+        intake_fidelity.review(recorded.read, cloud_doc, public_intake=public_intake)
+    assert len(calls) == 1
+    assert _QUOTE not in json.dumps(calls)

@@ -279,6 +279,8 @@ class WorkbenchServer(ThreadingHTTPServer):
         try:
             # Keep the workspace bound for adapter accounting. Each snapshot gets a fresh read transaction.
             with paths.use_workspace(self.workspace, strict=True):
+                if isinstance(document, dict) and "connection_id" in document:
+                    return intake_fidelity.review(self.read, document, public_intake=self.public_intake)
                 return intake_fidelity.review(self.read, document)
         finally:
             self._intake_lock.release()

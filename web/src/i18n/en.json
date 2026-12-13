@@ -2888,8 +2888,10 @@
   "intakeFidelity": {
     "title": "Check source fidelity",
     "model": "On-device model",
+    "authorizedModel": "Model (on-device or authorized cloud)",
     "definitions": "Supporting definitions to include (up to {{count}})",
     "run": "Run local check",
+    "runCloud": "Run authorized check",
     "running": "Reading Lean, then comparing with the source…",
     "noModels": "Start Ollama with a supported on-device model to run this check.",
     "refresh": "Refresh local models",
@@ -2922,6 +2924,7 @@
       "unsupported": "The saved proposition or selected definitions are outside the scope of this check.",
       "source_unavailable": "The exact quote could not be verified in the saved source.",
       "busy": "Another local check is still running.",
+      "authorization_required": "Authorize this cloud model for this project's imports before running a cloud fidelity check.",
       "model_unavailable": "The selected on-device model is unavailable. Refresh the local models.",
       "budget_exhausted": "The project's model budget has been reached.",
       "model_failed": "The on-device model did not finish this check.",

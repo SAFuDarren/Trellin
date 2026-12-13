@@ -2888,8 +2888,10 @@
   "intakeFidelity": {
     "title": "检查与原文是否一致",
     "model": "本机模型",
+    "authorizedModel": "模型（本机或本项目已授权云端模型）",
     "definitions": "本次允许模型读取的辅助定义（最多 {{count}} 项）",
     "run": "运行本地检查",
+    "runCloud": "运行已授权云端检查",
     "running": "正在读取 Lean 命题，随后与原文比对…",
     "noModels": "请启动 Ollama 并使用受支持的本机模型，再运行检查。",
     "refresh": "刷新本机模型",
@@ -2922,6 +2924,7 @@
       "unsupported": "已保存的命题或所选定义超出此检查的适用范围。",
       "source_unavailable": "无法在已保存的材料中核对该原文引句。",
       "busy": "另一项本地检查仍在运行。",
+      "authorization_required": "使用云端模型进行忠实度核查前，请先为本项目授予该模型的导入许可。",
       "model_unavailable": "所选本机模型不可用，请刷新本机模型。",
       "budget_exhausted": "已达到课题的模型调用预算。",
       "model_failed": "本机模型未完成本次检查。",

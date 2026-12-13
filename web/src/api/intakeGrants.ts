@@ -15,11 +15,12 @@ export type IntakeGrant = {
 
 const grantsKey = (session: string) => ["project-intake-grants", session];
 
-export function useIntakeGrants(session: string) {
+export function useIntakeGrants(session: string, enabled = true) {
   return useQuery({
     queryKey: grantsKey(session),
     queryFn: ({ signal }) => api<{ grants: IntakeGrant[] }>(session, "/api/project-intake/grants", { signal }),
     retry: false,
+    enabled,
   });
 }
 

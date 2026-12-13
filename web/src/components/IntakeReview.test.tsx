@@ -136,3 +136,49 @@ it.each(["session", "checksum"])("aborts an old check when the %s changes", asyn
   expect(screen.queryByText(result.read_back.conclusion)).toBeNull();
   expect(screen.queryByText(labels.running)).toBeNull();
 });
+
+it("runs an authorized cloud fidelity check on a public draft without recording a decision", async () => {
+  const connectionId = "9a33cb02-fa5c-40f4-bc2e-591c368e754e";
+  const publicDraft = { ...draft, sensitivity: "public" };
+  const calls: { url: string; body?: unknown }[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (url === "/api/project-intake/models") return Response.json({ models: [] });
+    if (url === "/api/project-intake/grants") {
+      return Response.json({
+        grants: [
+          {
+            connection_id: connectionId,
+            provider: "openai",
+            model: "gpt-5-mini",
+            researcher_id: "r1",
+            granted_at: "2026-12-13T00:00:00Z",
+          },
+        ],
+      });
+    }
+    if (url === "/api/intake-review/fidelity") {
+      return Response.json({
+        ...result,
+        model: "gpt-5-mini",
+        connection_id: connectionId,
+      });
+    }
+    return Response.json(publicDraft);
+  });
+  vi.stubGlobal("fetch", fetch);
+  setup();
+  await expand();
+  fireEvent.click(await screen.findByRole("button", { name: labels.runCloud }));
+  expect(await screen.findByText(result.comparison.reason)).toBeTruthy();
+  const fidelityCall = calls.find((entry) => entry.url === "/api/intake-review/fidelity");
+  expect(fidelityCall?.body).toEqual({
+    id,
+    sha256: draft.sha256,
+    item_id: "i1",
+    connection_id: connectionId,
+    definition_ids: [],
+  });
+  expect(calls.some((entry) => entry.url.includes("confirm"))).toBe(false);
+});
