@@ -44,7 +44,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Python | 内核、流程、CLI、服务端、worker、插件 SDK | 支持 CI 矩阵里的 Python 版本（目前是 3.10 和 3.14）；提高最低版本要写进发布说明 | ruff | pyright：整个包用基础模式，新写的内核模块用严格模式 | pytest |
 | SQL（PostgreSQL） | 表结构、不变量、安全屏障视图、函数 | CI 矩阵里的 PostgreSQL 主版本，带 pgvector | 在 PR 里评审；命名规则见下文 | 约束和函数 | `postgres` 测试线 |
-| TypeScript | React 界面 | Node 用 LTS 版本，固定在 `.nvmrc` 和 `packageManager` 字段里；用 pnpm，锁文件提交进仓库 | ESLint 和 Prettier | 严格模式的 tsconfig；API 类型从 OpenAPI 生成 | Vitest 和 Playwright |
+| TypeScript | React 界面 | Node 用 LTS 版本，固定在 `.nvmrc` 和 `packageManager` 字段里；用 pnpm，锁文件提交进仓库 | ESLint、Stylelint 和 Prettier | 严格模式的 tsconfig；API 类型从 OpenAPI 生成 | Vitest 和 Playwright |
 | Lean | 通用验证器支持 | Lean 4.19.0 和固定版本的 Mathlib；升级必须单独做（见下文） | 遵循 Lean 惯例 | Lean 自身 | `lean` 测试线 |
 | 插件使用的语言 | 核心之外的验证器和工具 | 在各插件的清单里声明 | 插件自定 | 插件自定 | 插件一致性测试 |
 | Shell、YAML | CI 和部署脚本 | — | 脚本用 shellcheck 检查 | — | 由 CI 实际运行来检验 |
@@ -92,6 +92,10 @@
 | 提前显示成功（[#229](https://github.com/SAFuDarren/Trellin/issues/229)） | 只有本地可撤销的编辑可做乐观更新。提供撤销，失败时回滚并报错，请求结束后刷新。审批、退回和确认会留下正式记录，须等服务器响应后再显示回执（B4、B7）。 | 分别验证成功、失败和撤销。已记录的决定只提供查看操作。 |
 | API 类型失配（[#228](https://github.com/SAFuDarren/Trellin/issues/228)） | 从 [OpenAPI 契约](../research_multiplier/schemas/workbench.openapi.json) 生成响应类型。缺少的路由按契约评审流程补齐（D1）。 | 用 `pnpm --dir web typecheck` 核对已声明路由的生成类型。 |
 | 截断和遮挡（[#227](https://github.com/SAFuDarren/Trellin/issues/227)、[#283](https://github.com/SAFuDarren/Trellin/issues/283)） | 把改动的界面纳入[版面巡检](../web/e2e/layout-sweep.spec.ts)，包含子路由和需要额外准备的状态。 | 在 PR 的 Interface 栏附上 1440 和 640 像素宽度下浅色、深色两种主题的合成样例截图或已复核的[快照](../web/e2e/visual-baselines.spec.ts)更新。 |
+
+**新代码的检查。** 运行 `pnpm --dir web lint`。Stylelint 检查 CSS 颜色、字号、圆角和层级。主题变量在 `foundation.css` 或 `workbench.css` 的根元素上定义。ESLint 检查 `src/ui/` 外的原生按钮、选择框和弹出层，以及 `src/canvas/` 外的滚轮监听和相机坐标运算。菜单、选择器和弹出层复用 [FloatingControls](../web/src/components/FloatingControls.tsx)。确实需要共享组件无法提供的原生行为时，紧贴元素前写 `/* trellin-native: 原因 */` 说明理由。
+
+在有 Python 3.10 或更高版本的环境里运行 `pnpm --dir web typecheck`。它按方法和路径对照实际路由与 OpenAPI，检查成功响应的模式和生成的类型。引入新的路由分派方式时，同步扩展路由检查和离线测试。Web 维护者在 #223、#225、#226 跟踪[现有违规项](../web/scripts/interface-legacy.json)，在 #228 跟踪[尚未记录的操作](../web/scripts/legacy-api-routes.txt)。迁移时相应削减例外。CI 会拒绝新增违规项和未用的例外，评审时确认两份清单都没有扩大。
 
 ### 新代码应该写在哪
 

@@ -1,6 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
-import { URL } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 
 const source = new URL("../../research_multiplier/schemas/workbench.openapi.json", import.meta.url);
 const destination = new URL("../src/api/claims.generated.ts", import.meta.url);
@@ -40,6 +41,8 @@ const generated =
   ].join("\n\n") + "\n";
 
 if (process.argv[2] === "--check") {
+  const python = process.platform === "win32" ? "python" : "python3";
+  execFileSync(python, ["-B", fileURLToPath(new URL("./check_api_routes.py", import.meta.url))], { stdio: "inherit" });
   const current = await readFile(destination, "utf8").catch((error) => {
     if (error.code !== "ENOENT") throw error;
     return null;
