@@ -23,6 +23,7 @@ import { usePaletteResults } from "./shell/paletteResults";
 import { useRoute, workbenchSub } from "./shell/route";
 import { destinationHref, spaceOf } from "./shell/spaces";
 import {
+  canNavigateWork,
   usePinnedClaims,
   shownWaiting,
   waitingItems,
@@ -105,7 +106,12 @@ export function Shell({ session }: { session: string }) {
   const atlas = useAtlas(session, showsClaims || inWork);
   const workClaims = useClaims(session, inWork);
   const [pinnedIds, togglePin] = usePinnedClaims();
-  const [peekState, setPeekState] = useState<{ session: string; target: PeekTarget } | null>(null);
+  const [peekState, setPeekState] = useState<{ session: string; target: PeekTarget; route: typeof route } | null>(null);
+  const peekOrigin = useRef<HTMLElement | null>(null);
+  const peek =
+    inWork && peekState?.session === session && (peekState.target.kind === "waiting" || peekState.route === route)
+      ? peekState.target
+      : null;
   const [waitingFilter, setWaitingFilter] = useState<{ session: string; kind: WaitingKind } | null>(null);
   const projectClaims = useProjectCanvasClaims(session, showsClaimProgress);
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -121,7 +127,8 @@ export function Shell({ session }: { session: string }) {
   const [lastWorkbench, setLastWorkbench] = useState<{ session: string; position: WorkbenchPosition } | null>(null);
   const position = lastWorkbench?.session === session ? lastWorkbench.position : undefined;
   // Only the selected claim needs the detailed proof-task read. The indexes cover the rest of the map.
-  const proofTask = useProofTask(session, showsClaimProgress ? (position?.claimId ?? null) : null, live, 10000);
+  const proofClaimId = peek?.kind === "claim" ? peek.id : position?.claimId;
+  const proofTask = useProofTask(session, showsClaimProgress ? (proofClaimId ?? null) : null, live, 10000);
   const mapAgents = useProjectCanvasActiveAgents(session, section === "workbench");
   const mapAgentItems = Array.isArray(mapAgents.data?.agents) ? mapAgents.data.agents : undefined;
   const claimProgress = useMemo(
@@ -246,22 +253,42 @@ export function Shell({ session }: { session: string }) {
   // #326: the Work panel and its side panel read one snapshot built here.
   const workAgents = new Map(activityAgents.data?.agents?.map((agent) => [agent.id, agent]));
   const workClaimList = workClaims.data?.claims ?? [];
+  // A filtered board and the recent-claims response may both omit related claims.
+  const readerClaims = useMemo(
+    () =>
+      new Map(
+        [...(projectClaims.data?.claims ?? []), ...(workClaims.data?.claims ?? [])].map((claim) => [claim.id, claim]),
+      ),
+    [projectClaims.data, workClaims.data],
+  );
   const atlasById = new Map((atlas.data?.claims ?? []).map((claim) => [claim.id, claim]));
   const blockedByClaim = new Map([...atlasById].map(([id, claim]) => [id, claim.blocked ?? 0]));
-  const peek = inWork && peekState?.session === session ? peekState.target : null;
+  const setPeek = useCallback(
+    (target: PeekTarget | null) => {
+      if (target && !peek)
+        peekOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPeekState(target ? { session, target, route } : null);
+      if (!target && peek) {
+        const origin = peekOrigin.current;
+        requestAnimationFrame(() => {
+          const fallback = document.querySelector<HTMLElement>(".section-main");
+          (origin?.isConnected && origin !== document.body ? origin : fallback)?.focus({ preventScroll: true });
+        });
+      }
+    },
+    [peek, route, session],
+  );
+  // The shell handles Escape even before the lazy reading area or waiting item has loaded.
   useEffect(() => {
     if (!peek) return;
     const onEscape = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=true]")) return;
-      if (document.querySelector(".floating-popover")) return;
+      if (event.key !== "Escape" || !canNavigateWork(event)) return;
       event.preventDefault();
-      setPeekState(null);
+      setPeek(null);
     };
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
-  }, [peek]);
+  }, [peek, setPeek]);
   // #345: one list of waiting items; the rail badge, Needs you and its filters all count it.
   const waiting = waitingItems(activity.rows);
   const filterKind = waitingFilter?.session === session ? waitingFilter.kind : null;
@@ -284,23 +311,25 @@ export function Shell({ session }: { session: string }) {
       ).length,
     })),
     pinned: pinnedIds.flatMap((id) => {
-      const claim = workClaimList.find((entry) => entry.id === id);
+      const claim = readerClaims.get(id);
       return claim ? [{ id, title: claim.title, code: claimCode(claim) }] : [];
     }),
     isPinned: (id) => pinnedIds.includes(id),
     togglePin,
     peek,
-    setPeek: (target) => setPeekState(target ? { session, target } : null),
+    setPeek,
     renderPeek: () => (
       <Suspense fallback={null}>
         <WorkPeek
           key={peek?.kind === "claim" ? "claims" : "waiting"}
           session={session}
-          claims={workClaimList}
+          claims={readerClaims}
           atlas={atlasById}
           progress={claimProgress}
-          reviews={activity.reviewItemsByClaim}
-          running={activity.runningByClaim}
+          activity={activity.rows}
+          proofTask={proofTask.isError ? undefined : proofTask.data}
+          onAsk={(anchor) => setChatRequest({ session, value: anchor })}
+          onNewProof={(claimId) => runProjectAction({ id: "proof-task", claimId })}
           tasks={agentWorkList.data?.tasks ?? []}
           reviewWorkspace={inbox.data?.review_identity?.workspace_id}
           signer={inbox.data?.review_identity?.display_name || undefined}
