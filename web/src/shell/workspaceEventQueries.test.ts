@@ -3,6 +3,27 @@ import type { WorkspaceRefresh } from "../api/workspaceEvents";
 import { workspaceEventQueries } from "./workspaceEventQueries";
 
 describe("Workspace event read models", () => {
+  it("refreshes private pins once per session for claim changes and full workspace refreshes", () => {
+    const relevant: WorkspaceRefresh[] = [
+      { kind: "claim", claimId: "claim" },
+      { kind: "change", area: "claim", claimId: "claim" },
+      { kind: "change", area: "claim" },
+      { kind: "change", area: "workspace" },
+    ];
+    const unrelated: WorkspaceRefresh[] = [
+      { kind: "runtime" },
+      { kind: "job", claimId: "claim" },
+      { kind: "agent-work" },
+      { kind: "change", area: "activity" },
+      { kind: "change", area: "operations" },
+    ];
+    const pinKeys = (events: WorkspaceRefresh[]) =>
+      workspaceEventQueries(events, "active").filter(([name]) => name === "proof-note-pins");
+    for (const event of relevant) expect(pinKeys([event])).toEqual([["proof-note-pins", "active"]]);
+    expect(pinKeys([...relevant, ...unrelated])).toEqual([["proof-note-pins", "active"]]);
+    expect(pinKeys(unrelated)).toEqual([]);
+  });
+
   it("refreshes active intake drafts and theorem records when their committed area changes", () => {
     const keys = workspaceEventQueries(
       [

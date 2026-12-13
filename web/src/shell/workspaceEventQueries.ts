@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { autoAssignmentDetailKey, autoAssignmentKey } from "../api/autoAssignment";
+import { proofNotePinsPrefix } from "../api/proofNotePins";
 import { offerRunsKey, researchIssuesKey, squadRunKey, squadRunsKey } from "../api/squadRuns";
 import type { WorkspaceRefresh } from "../api/workspaceEvents";
 
@@ -19,6 +20,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
   const add = (...key: string[]) => keys.set(JSON.stringify(key), key);
   const inbox = () => add("inbox", session);
   const foundations = () => add("project-canvas-foundations", session);
+  const privatePins = () => add(...proofNotePinsPrefix(session));
   const claimIndexes = () => {
     add("claims");
     add("project-canvas-claims", session);
@@ -75,6 +77,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
         break;
       case "basis":
       case "claim":
+        if (event.kind === "claim") privatePins();
         inbox();
         goals();
         decisionRecords();
@@ -168,6 +171,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             graph();
             break;
           case "claim":
+            privatePins();
             decisionRecords();
             clarifications();
             claims();
@@ -187,6 +191,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             claims();
             break;
           case "workspace":
+            privatePins();
             add("conversations", session);
             add("agent-work", session);
             add(...researchIssuesKey(session));

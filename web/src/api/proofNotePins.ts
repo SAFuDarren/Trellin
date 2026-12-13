@@ -16,9 +16,9 @@ export type ProofNotePinChange =
   | { action: "visibility"; visible: boolean };
 
 const PATH = "/api/proof-note-pins";
+export const proofNotePinsPrefix = (session: string) => ["proof-note-pins", session];
 export const proofNotePinsKey = (session: string, workspace: string | undefined) => [
-  "proof-note-pins",
-  session,
+  ...proofNotePinsPrefix(session),
   workspace,
 ];
 export const proofNotePinId = ({ claim_id, node_id, revision }: ProofNotePinRef) =>
@@ -46,15 +46,26 @@ export function useProofNotePins(session: string, workspace: string | undefined)
     enabled: workspaceId(workspace),
     queryFn: ({ signal }) => api<ProofNotePinsSnapshot>(session, PATH, { signal }),
     retry: false,
+    gcTime: 0,
   });
   const save = useMutation({
     mutationFn: ({ session, change }: { session: string; workspace: string; change: ProofNotePinChange }) =>
       api<ProofNotePinsSnapshot>(session, PATH, { data: change }),
-    onMutate: ({ session, workspace }) => queries.cancelQueries({ queryKey: proofNotePinsKey(session, workspace) }),
-    onSuccess: (result, { session, workspace }) => queries.setQueryData(proofNotePinsKey(session, workspace), result),
+    onMutate: ({ session, workspace }) => queries.getQueryState(proofNotePinsKey(session, workspace)),
+    onSuccess: (result, { session, workspace }, before) => {
+      const queryKey = proofNotePinsKey(session, workspace);
+      // A concurrent read may already have removed a withdrawn claim. Resolve overlapping snapshots with a fresh read.
+      if (before?.fetchStatus !== "idle" || before !== queries.getQueryState(queryKey)) {
+        return queries.invalidateQueries({ queryKey, exact: true });
+      }
+      queries.setQueryData(queryKey, result);
+    },
   });
   return {
-    snapshot: snapshot.data?.available === true ? snapshot.data : undefined,
+    snapshot:
+      snapshot.isFetchedAfterMount && snapshot.isSuccess && snapshot.data?.available === true
+        ? snapshot.data
+        : undefined,
     busy: save.isPending,
     change: async (change: ProofNotePinChange) => {
       if (!workspaceId(workspace) || pending.current) throw new Error("proof_note_pin.unavailable");
