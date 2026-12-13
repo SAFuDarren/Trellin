@@ -1,8 +1,7 @@
 import { Fragment, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type ClaimsResponse } from "../api/client";
-import { useClaims, type InboxItem } from "../api/sections";
+import type { ClaimsResponse } from "../api/client";
+import { useClaimGraph, useClaims, type InboxItem } from "../api/sections";
 import { ClaimProgressSummary, claimProgressText } from "../components/ClaimProgress";
 import { ClaimReviewLinks } from "../components/ClaimReviewLinks";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
@@ -25,9 +24,9 @@ import {
   type ClaimView,
 } from "../workbench/claimBoard";
 import { claimCode, statusText } from "../workbench/text";
-import type { AtlasClaim, GraphSnapshot } from "../workbench/types";
+import type { AtlasClaim } from "../workbench/types";
 
-export function ClaimPreview({
+function ClaimPreview({
   session,
   claimId,
   id,
@@ -39,10 +38,7 @@ export function ClaimPreview({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const graph = useQuery({
-    queryKey: ["graph", claimId],
-    queryFn: ({ signal }) => api<GraphSnapshot>(session, "/api/graph?claim=" + encodeURIComponent(claimId), { signal }),
-  });
+  const graph = useClaimGraph(session, claimId, true);
   const goal = graph.data?.nodes.find((node) => node.kind === "goal");
   return (
     <div className="board-preview" id={id}>
@@ -118,7 +114,7 @@ export function ClaimsPage({
   });
   const columns = boardColumns(list.map((claim) => claim.status));
   const work = useWork();
-  // #345: the floating window shows a claim, or an item that belongs to one; the board marks that claim.
+  // Highlight the claim belonging to the open waiting item.
   const peekClaim =
     work?.peek?.kind === "claim"
       ? work.peek.id
@@ -129,7 +125,7 @@ export function ClaimsPage({
     columns,
     shown.map((claim) => claim.status),
   );
-  // The side panel moves through claims in the order the domain rows show them.
+  // The reading area follows the filtered domain rows and their status columns.
   const boardOrder = laneGroups(shown, i18n.language).flatMap((lane) =>
     shownColumns.flatMap((status) => lane.claims.filter((claim) => claim.status === status).map(({ id }) => id)),
   );

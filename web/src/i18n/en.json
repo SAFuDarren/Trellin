@@ -2845,6 +2845,26 @@
       "delivery": "Deliveries {{count}}"
     }
   },
+  "claimReader": {
+    "board": "Board",
+    "resize": "Resize claim list",
+    "proof": "Proof canvas",
+    "newProof": "New proof task",
+    "now": "Now",
+    "obligations": "Proof obligations",
+    "activity": "Recent activity",
+    "trust": "Evidence",
+    "review": "Review result",
+    "viewRun": "View run",
+    "blocker": "View blocker",
+    "start": "Start proof task",
+    "blocked": "Proof work is blocked.",
+    "inspect": "Inspect proof",
+    "noActivity": "Recent activity could not be loaded.",
+    "unavailable": "Could not load the claim statement.",
+    "noProof": "No verification method recorded.",
+    "reviewDecision": "View decision"
+  },
   "workPeek": {
     "title": "Item",
     "gone": "This claim is no longer on the board.",

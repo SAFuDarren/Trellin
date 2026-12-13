@@ -1,34 +1,32 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { AgentWorkSummary } from "../api/agentWork";
-import type { InboxItem } from "../api/sections";
+import type { Claim } from "../api/client";
+import type { ProofTask } from "../api/proofTask";
+import type { ActivityRow } from "../shell/workspaceActivity";
+import type { AgentChatAnchor } from "./AgentChatDock";
 import { AgentWorkDetail } from "../pages/AgentWorkPage";
-import { ClaimPreview } from "../pages/ClaimsPage";
+import { ClaimReader } from "./ClaimReader";
 import { EvidenceReview, OtherItem } from "../pages/ReviewPage";
-import { resolveWaiting, stepTarget, useWork, type PeekTarget } from "../shell/workContext";
-import { obligationSegments, segmentSummary } from "../workbench/claimBoard";
+import { canNavigateWork, resolveWaiting, stepTarget, useWork, type PeekTarget } from "../shell/workContext";
+import { laneGroups } from "../workbench/claimBoard";
 import type { ClaimProgress } from "../workbench/claimProgress";
-import { claimCode, statusText } from "../workbench/text";
 import type { AtlasClaim } from "../workbench/types";
 import { ClarificationReview } from "./ClarificationReview";
 import { IntakeReview } from "./IntakeReview";
-import { ClaimReviewLinks } from "./ClaimReviewLinks";
 import { WorkbenchIcon } from "./Icons";
-import { Segments, TrustBadge } from "./ResearchLanes";
 import { workspaceActivityDisplay } from "./WorkspaceActivity";
 import "../styles/work-panel.css";
 
-// #326: open a waiting item or a claim large, beside the board, and move through the list without leaving it.
-
-type PeekClaim = { id: string; title: string | null; status: string; domain: string | null; code?: string | null };
-
 export type WorkPeekData = {
   session: string;
-  claims: readonly PeekClaim[];
+  claims: ReadonlyMap<string, Claim>;
   atlas: ReadonlyMap<string, AtlasClaim>;
   progress: ReadonlyMap<string, ClaimProgress>;
-  reviews: ReadonlyMap<string, readonly InboxItem[]>;
-  running: ReadonlyMap<string, number>;
+  activity: readonly ActivityRow[];
+  proofTask?: ProofTask;
+  onAsk: (anchor: AgentChatAnchor) => void;
+  onNewProof: (claimId: string) => void;
   tasks: AgentWorkSummary[];
   reviewWorkspace?: string;
   signer?: string;
@@ -36,23 +34,24 @@ export type WorkPeekData = {
   onOpen: (claimId: string, nodeId?: string) => void;
 };
 
-function typing(target: EventTarget | null) {
-  return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable=true]"));
-}
-
 export function WorkPeek(data: WorkPeekData) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const work = useWork()!;
   const panel = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState("");
-  const target = work.peek!;
+  const selected = work.peek!;
+  // Pins and related claims can start outside the board order. Keep J/K in the same order as the list.
+  const lanes = laneGroups(
+    selected.kind === "claim"
+      ? [...new Set([...selected.order, selected.id])].flatMap((id) => data.claims.get(id) ?? [])
+      : [],
+    i18n.language,
+  );
+  const target =
+    selected.kind === "claim"
+      ? { ...selected, order: lanes.flatMap((lane) => lane.claims.map(({ id }) => id)) }
+      : selected;
   const waiting = target.kind === "waiting" ? resolveWaiting(work.shown, target) : null;
-  const position =
-    target.kind === "waiting"
-      ? waiting && { index: waiting.index, total: work.shown.length }
-      : target.order.includes(target.id)
-        ? { index: target.order.indexOf(target.id), total: target.order.length }
-        : null;
   const previous = stepTarget(target, work.shown, -1);
   const next = stepTarget(target, work.shown, 1);
   const move = (to: PeekTarget | null) => {
@@ -68,30 +67,50 @@ export function WorkPeek(data: WorkPeekData) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
-      if (document.querySelector(".floating-popover")) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      } else if (event.key === "j" || event.key === "J") {
-        event.preventDefault();
-        move(next);
-      } else if (event.key === "k" || event.key === "K") {
-        event.preventDefault();
-        move(previous);
-      }
+      const key = event.key.toLowerCase();
+      if ((key !== "j" && key !== "k") || !canNavigateWork(event)) return;
+      event.preventDefault();
+      move(key === "j" ? next : previous);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const navigation = (
+    <>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t("workPeek.previous")}
+        title={t("workPeek.previous")}
+        aria-keyshortcuts="K"
+        disabled={!previous}
+        onClick={() => move(previous)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m18 15-6-6-6 6" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t("workPeek.next")}
+        title={t("workPeek.next")}
+        aria-keyshortcuts="J"
+        disabled={!next}
+        onClick={() => move(next)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+    </>
+  );
+  if (target.kind === "claim") return <ClaimReader data={data} target={target} lanes={lanes} navigation={navigation} />;
+
   let title = t("workPeek.title");
   let body: ReactNode;
-  if (target.kind === "claim") {
-    const claim = data.claims.find((entry) => entry.id === target.id);
-    title = claim?.title || t("sidebar.untitled");
-    body = claim ? <ClaimBody claim={claim} {...data} /> : <p className="page-empty">{t("workPeek.gone")}</p>;
-  } else if (!waiting) {
+  if (!waiting) {
     body = (
       <div className="work-peek-done" role="status">
         <strong>{t("workPeek.allDone")}</strong>
@@ -167,37 +186,10 @@ export function WorkPeek(data: WorkPeekData) {
     <aside ref={panel} className="work-peek" role="dialog" aria-modal="false" aria-label={title} tabIndex={-1}>
       <header className="work-peek-head">
         <span className="work-peek-place">
-          {target.kind === "waiting" ? t("workPanel.waitingLabel") : t("workPeek.claims")}
-          {position && position.total > 0 && (
-            <small>{t("workPeek.position", { index: position.index + 1, count: position.total })}</small>
-          )}
+          {t("workPanel.waitingLabel")}
+          {waiting && <small>{t("workPeek.position", { index: waiting.index + 1, count: work.shown.length })}</small>}
         </span>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("workPeek.previous")}
-          title={t("workPeek.previous")}
-          aria-keyshortcuts="K"
-          disabled={!previous}
-          onClick={() => move(previous)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m18 15-6-6-6 6" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("workPeek.next")}
-          title={t("workPeek.next")}
-          aria-keyshortcuts="J"
-          disabled={!next}
-          onClick={() => move(next)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+        {navigation}
         <button
           type="button"
           className="icon-button"
@@ -216,91 +208,5 @@ export function WorkPeek(data: WorkPeekData) {
       )}
       <div className="work-peek-body">{body}</div>
     </aside>
-  );
-}
-
-function ClaimBody({ claim, ...data }: { claim: PeekClaim } & WorkPeekData) {
-  const { t } = useTranslation();
-  const work = useWork()!;
-  const segments = obligationSegments(
-    data.atlas.get(claim.id)?.nodes,
-    data.progress.get(claim.id)?.obligations,
-    (data.running.get(claim.id) ?? 0) > 0,
-  );
-  const { done, total, failed } = segmentSummary(segments);
-  const reviews = data.reviews.get(claim.id);
-  const pinned = work.isPinned(claim.id);
-  return (
-    <div className="work-peek-claim">
-      <p className="work-peek-meta">
-        <span className="lane-code">{claimCode(claim)}</span>
-        <span>{statusText(t, claim.status)}</span>
-        {claim.domain && <span>{claim.domain}</span>}
-        <TrustBadge status={claim.status} progress={data.progress.get(claim.id)} />
-      </p>
-      <h2 className="work-peek-title">{claim.title || t("sidebar.untitled")}</h2>
-      {total > 0 && (
-        <p className="lane-progress">
-          <Segments segments={segments} label={t("researchBoard.segmentsLabel", { done, total })} />
-          <span>
-            {failed
-              ? t("researchBoard.progressFailed", { done, total, count: failed })
-              : t("researchBoard.progress", { done, total })}
-          </span>
-        </p>
-      )}
-      {reviews && reviews.length > 0 && <ClaimReviewLinks items={reviews} />}
-      <ClaimRelations claim={claim} {...data} />
-      <div className="work-peek-actions">
-        <button type="button" className="button" aria-pressed={pinned} onClick={() => work.togglePin(claim.id)}>
-          {t(pinned ? "workPeek.unpin" : "workPeek.pin")}
-        </button>
-      </div>
-      <ClaimPreview
-        session={data.session}
-        claimId={claim.id}
-        id={`peek-preview-${claim.id}`}
-        onOpen={() => data.onOpen(claim.id)}
-      />
-    </div>
-  );
-}
-
-/** #342: the claims this claim relies on and the claims that rely on it, each opening here. */
-function ClaimRelations({ claim, ...data }: { claim: PeekClaim } & WorkPeekData) {
-  const { t } = useTranslation();
-  const work = useWork()!;
-  const progress = data.progress.get(claim.id);
-  const groups = [
-    { key: "uses", ids: progress?.uses ?? [] },
-    { key: "usedBy", ids: progress?.usedBy ?? [] },
-  ].filter(({ ids }) => ids.length > 0);
-  if (!groups.length) return null;
-  const order = work.peek?.kind === "claim" ? work.peek.order : [];
-  return (
-    <div className="work-peek-relations">
-      {groups.map(({ key, ids }) => (
-        <section key={key} aria-label={t(`workPeek.${key}`)}>
-          <h3>{t(`workPeek.${key}`)}</h3>
-          <ul role="list">
-            {ids.map((id) => {
-              const related = data.claims.find((entry) => entry.id === id);
-              if (!related) return null;
-              return (
-                <li key={id}>
-                  <button type="button" onClick={() => work.setPeek({ kind: "claim", id, order })}>
-                    <span className="lane-code">{claimCode(related)}</span>
-                    <span className="work-peek-relation-title">{related.title || t("sidebar.untitled")}</span>
-                    <span className="work-peek-relation-status" data-status={related.status}>
-                      {statusText(t, related.status)}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
   );
 }
