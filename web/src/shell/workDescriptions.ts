@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { agentWorkDisplayStatus, type AgentWorkStatus, type AgentWorkSummary } from "../api/agentWork";
 import type { Job } from "../api/sections";
 import type { TeamAgent } from "../api/teamAgents";
-import { harnessName, prettyModel } from "../workbench/text";
+import { activityStateText, harnessName, prettyModel } from "../workbench/text";
 
 export function measurement(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -61,12 +61,12 @@ export function describeJob(t: TFunction, job: Job, options?: { now?: number }):
       ? t("activityKind.lean")
       : job.kind === "prove"
         ? t("workspaceActivity.proofJob")
-        : `${t("activityKind.task")} · ${job.kind}`;
+        : t("activityKind.task");
   const obligationIndex = job.node_id?.match(/^obligation:[^:]+:(\d+)$/)?.[1];
   const targetLabel = obligationIndex
     ? t("workspaceActivity.obligation", { index: obligationIndex })
     : job.target
-      ? t(`team.targets.${job.target}`, { defaultValue: job.target })
+      ? t(`team.targets.${job.target}`, { defaultValue: "" })
       : "";
   const what = [kindLabel, targetLabel].filter(Boolean).join(" · ");
   const actor = providerModelLabel(t, job.provider, job.model) || (job.kind === "verify" ? t("team.verifier") : "");
@@ -78,7 +78,7 @@ export function describeJob(t: TFunction, job: Job, options?: { now?: number }):
     actor,
     actorDisplay: actor || t("team.unknown"),
     state: job.state,
-    stateLabel: t(`activityState.${job.state}`, { defaultValue: job.state }),
+    stateLabel: activityStateText(t, job.state),
     startedAt: job.running_since || job.submitted_at || job.enqueued_at || null,
     durationMs,
     durationLabel: formatDurationMs(t, durationMs),
@@ -112,10 +112,10 @@ export function describeAgentTask(
   }
   return {
     what: task.title,
-    kindLabel: t(`agentWork.mode.${task.mode}`),
+    kindLabel: t(`agentWork.mode.${task.mode}`, { defaultValue: t("activityKind.task") }),
     actor: options?.agents?.get(task.agent_id ?? "")?.name || task.agent_name,
     displayStatus,
-    stateLabel: t(`agentWork.status.${displayStatus}`, { defaultValue: displayStatus }),
+    stateLabel: t(`agentWork.status.${displayStatus}`, { defaultValue: activityStateText(t, displayStatus) }),
     updatedAt: task.updated_at,
     durationMs,
     durationLabel: formatDurationMs(t, durationMs),

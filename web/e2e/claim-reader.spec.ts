@@ -63,6 +63,49 @@ test("the claim list resizes with pointer and keyboard, remembers its width and 
 
 for (const locale of ["en", "zh-CN"] as const) {
   const zh = locale === "zh-CN";
+  test(`activity and blockers in ${locale} keep research text and put scheduling codes in the original record`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem("research-multiplier-language", value), locale);
+    await configureClaim(page, "blocked");
+    await page.route("**/api/graph?*", async (route) => {
+      const response = await route.fetch();
+      const graph: GraphSnapshot = await response.json();
+      graph.focus_id = OBLIGATION;
+      graph.blockers = [{ node_id: OBLIGATION, kind: "budget_exhausted", reason: "budget_exhausted" }];
+      await route.fulfill({ response, json: graph });
+    });
+    const feedback = "Apply Nat.add_zero after rewriting the premise.";
+    const reason = "Check the second premise first.";
+    const activity = [
+      { kind: "worker", state: "running", text: "Lean advancement has an active worker." },
+      { kind: "model", state: "running", text: "Model proposal leased to a worker." },
+      { kind: "task", state: "future_state", text: "Research task (other job) future state." },
+      { kind: "pass", state: "budget_exhausted", text: `Lean advancement recorded: budget exhausted. ${reason}` },
+      { kind: "agent_feedback", state: "recorded", text: feedback },
+    ].map((item, index) => ({ ...item, id: String(index), node_id: OBLIGATION }));
+    await page.route("**/api/activity?*", (route) => route.fulfill({ json: { claim_id: CLAIM, activity } }));
+    const reader = await openReader(page);
+    const recent = reader.locator(".claim-reader-activity");
+    const budget = zh ? "预算用完" : "Budget used up";
+    await expect(recent).toContainText(feedback);
+    await expect(recent).toContainText(reason);
+    await expect(recent).toContainText(budget);
+    await expect(recent).toContainText(zh ? "状态暂不可用" : "Status unavailable");
+    await expect(recent).not.toContainText(
+      /worker|Lean advancement|Model proposal|Research task|future_state|budget_exhausted/,
+    );
+    const now = reader.locator(".claim-reader-now");
+    await expect(now).toContainText(budget);
+    await now.getByRole("button").click();
+    const inspector = page.locator("#node-detail");
+    await expect(inspector.locator(".detail-note")).toContainText(budget);
+    const raw = inspector.getByText("budget_exhausted", { exact: true });
+    await expect(raw).toBeHidden();
+    await inspector.getByText(zh ? "原始记录" : "Original record", { exact: true }).click();
+    await expect(raw).toBeVisible();
+  });
+
   test(`the ${locale} reading area keeps its actions and stacks the columns in a compact window`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("research-multiplier-language", value), locale);
     await page.emulateMedia({ colorScheme: zh ? "dark" : "light" });

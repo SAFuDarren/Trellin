@@ -179,6 +179,22 @@ test("proof node titles are searchable with the open claim first and move focus 
   expect([...reads]).toEqual([CLAIM_ID, OTHER_CLAIM_ID]);
 });
 
+test("domain searches accept localized names and codes and announce the readable name", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
+  await page.goto("/#session=fixture");
+  const launcher = page.locator("nav.rail").getByRole("button", { name: "命令面板", exact: true });
+  await launcher.click();
+  const dialog = page.getByRole("dialog", { name: "命令面板", exact: true });
+  const search = dialog.getByRole("combobox");
+  const claims = dialog.getByRole("group", { name: "课题", exact: true });
+  for (const query of ["网络流", "flow"]) {
+    await search.fill(query);
+    const result = claims.getByRole("option", { name: "固定网络最大流", exact: true });
+    await expect(result).toHaveAccessibleDescription("网络流");
+    await expect(claims.getByRole("option")).toHaveCount(1);
+  }
+});
+
 test("the # prefix searches claims and exact proof references with the keyboard", async ({ page }) => {
   await withReferences(page);
   await page.goto("/#session=fixture");
@@ -188,6 +204,9 @@ test("the # prefix searches claims and exact proof references with the keyboard"
   const results = palette(page).getByRole("listbox");
   const claimResult = results.getByRole("option", { name: FIXTURE_CLAIM_TITLE, exact: true });
   await expect(claimResult.locator("svg.workbench-icon")).toBeVisible();
+  await query.fill("# lean-core");
+  await expect(claimResult).toHaveAccessibleDescription("Lean");
+  await query.fill("#");
   await expect(results.getByRole("option", { name: "Nat.add_zero", exact: true })).toHaveCount(0);
   await expect(results.getByRole("option", { name: "New theorem…", exact: true })).toHaveCount(0);
   await query.press("Escape");
@@ -195,6 +214,8 @@ test("the # prefix searches claims and exact proof references with the keyboard"
   const map = page.getByRole("application", { name: "Project map", exact: true });
   await expect(map).toBeVisible();
   await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toHaveAttribute("aria-pressed", "true");
+  await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toHaveAccessibleDescription(/\bLean\b/);
+  await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).not.toHaveAccessibleDescription(/lean-core/);
 
   await page.goto("/#team");
   await choose(page, "zadd", "ZADD");

@@ -8,7 +8,7 @@ const destinations = {
   "#team": ["Team", "团队"],
   "#progress": ["Automation", "自动化"],
   "#settings": ["Settings", "设置"],
-  "#team/agents": ["Agents", "执行者"],
+  "#team/agents": ["Agents", "Agent"],
   "#agent-work": ["Work", "工作"],
 } as const;
 type Destination = keyof typeof destinations;

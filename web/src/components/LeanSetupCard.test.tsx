@@ -58,6 +58,20 @@ it("does not probe or download Lean automatically on mount and prepares on click
   expect(screen.getByRole("button", { name: "Download Mathlib cache" })).toBeTruthy();
 });
 
+it("offers installation commands only on request when Lean is missing", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ state: "missing_toolchain", toolchain: "leanprover/lean4:v4.19.0" })),
+  );
+  render(<LeanSetupCard session="test-session" />);
+  fireEvent.click(screen.getByRole("button", { name: "Check Lean environment" }));
+  expect(await screen.findByText("Lean 4.19.0 is missing")).toBeTruthy();
+  const help = screen.getByText("elan toolchain install leanprover/lean4:v4.19.0").closest("details");
+  expect(help?.open).toBe(false);
+  fireEvent.click(screen.getByText("Install Lean using Terminal"));
+  expect(help?.open).toBe(true);
+});
+
 it("renders readable localized Lean errors with raw compiler log collapsed inside TechnicalDetails", async () => {
   const raw = "foo.lean:14:2: error: unknown identifier 'MissingLemma'";
   render(<LeanErrorBanner rawLog={raw} />);

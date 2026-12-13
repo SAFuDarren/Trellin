@@ -98,7 +98,7 @@ test("keeps an exact private note on the compact project map across sessions", a
     .getByRole("button", { name: /^Proof obligation 2\b/ })
     .click();
   const activity = page.locator("details.inspector-activity");
-  if ((await activity.getAttribute("open")) === null) await activity.locator("summary").click();
+  if ((await activity.getAttribute("open")) === null) await activity.locator(":scope > summary").click();
   await expect(page.getByRole("textbox", { name: "Proof opinion" })).toHaveValue(text);
   await page.getByRole("button", { name: "Pin note", exact: true }).press("Enter");
   await expect(page.getByText("Note pinned", { exact: true })).toBeVisible();

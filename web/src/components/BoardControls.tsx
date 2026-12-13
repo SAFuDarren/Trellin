@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Menu, type FloatingGroup } from "./FloatingControls";
 import { WorkbenchIcon } from "./Icons";
 import { statusText } from "../workbench/text";
+import { domainName } from "../workbench/domains";
 import "../styles/research-board.css";
 
 // #326: one row of controls above the board. Filters pick which claims show; Display picks how they are laid out.
@@ -76,7 +77,7 @@ export function useCollapsedLanes() {
 }
 
 export type BoardFilters = {
-  domain: string;
+  domain: string | null;
   domains: string[];
   statuses: ReadonlySet<string>;
   allStatuses: string[];
@@ -94,7 +95,7 @@ export function BoardControls({
 }: {
   filters: BoardFilters;
   display: BoardDisplay;
-  onDomain: (domain: string) => void;
+  onDomain: (domain: string | null) => void;
   onToggleStatus: (status: string) => void;
   onSearch: (text: string) => void;
   onDisplay: (display: BoardDisplay) => void;
@@ -102,21 +103,21 @@ export function BoardControls({
 }) {
   const { t } = useTranslation();
   const [searching, setSearching] = useState(Boolean(filters.search));
-  const active = Number(Boolean(filters.domain)) + filters.statuses.size;
+  const active = Number(filters.domain !== null) + filters.statuses.size;
 
   const filterGroups: FloatingGroup[] = [
     {
       label: t("researchBoard.filter.domain"),
       options: [
         {
-          id: "domain:",
+          id: "domain",
           label: t("researchBoard.filter.anyDomain"),
-          current: !filters.domain,
-          onSelect: () => onDomain(""),
+          current: filters.domain === null,
+          onSelect: () => onDomain(null),
         },
         ...filters.domains.map((domain) => ({
           id: "domain:" + domain,
-          label: domain,
+          label: domainName(t, domain),
           current: filters.domain === domain,
           onSelect: () => onDomain(domain),
         })),
@@ -253,7 +254,7 @@ export function BoardFilterChips({
   onClear,
 }: {
   filters: BoardFilters;
-  onDomain: (domain: string) => void;
+  onDomain: (domain: string | null) => void;
   onToggleStatus: (status: string) => void;
   onSearch: (text: string) => void;
   onClear: () => void;
@@ -269,12 +270,12 @@ export function BoardFilterChips({
           },
         ]
       : []),
-    ...(filters.domain
+    ...(filters.domain !== null
       ? [
           {
             id: "domain",
-            label: t("researchBoard.chips.domain", { domain: filters.domain }),
-            remove: () => onDomain(""),
+            label: t("researchBoard.chips.domain", { domain: domainName(t, filters.domain) }),
+            remove: () => onDomain(null),
           },
         ]
       : []),

@@ -372,8 +372,8 @@ it("offers a hypothesis for an eligible goal without files and retires consent w
   expect(screen.queryByRole("combobox", { name: "Source directory" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Preview Squad scope" }));
   const authorize = await screen.findByRole<HTMLButtonElement>("button", { name: "Authorize Squad run" });
-  expect(screen.getByText("Goal statement sent to both agents")).toBeTruthy();
-  expect(screen.getByText("Lean proposition sent to both agents")).toBeTruthy();
+  expect(screen.getByText("Goal statement sent to both Agents")).toBeTruthy();
+  expect(screen.getByText("Lean proposition sent to both Agents")).toBeTruthy();
   expect(screen.getByText(goal.lean)).toBeTruthy();
   expect(authorize.disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox"));

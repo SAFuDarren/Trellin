@@ -133,7 +133,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     const approve = dialog.getByRole("button", { name: "Approve and run", exact: true });
     await approve.click();
-    await expect(dialog.getByRole("alert")).toContainText("worker logins are missing");
+    await expect(dialog.getByRole("alert")).toContainText("Check project access");
     await approve.click();
     await expect(dialog).toBeHidden();
     await expect(main.getByRole("status")).toHaveText("Approved. The first run has started.");
@@ -276,7 +276,7 @@ test("rules waiting for approval are reviewed in place, and a running rule is st
   await dialog.getByRole("button", { name: "Approve and run", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(main.getByRole("status")).toHaveText(
-    "Approved. The worker is busy. This rule can run on a later worker pass.",
+    "Approved. Another task is running. This rule can run on a later check.",
   );
   expect(writes[0]).toMatchObject({
     path: "/api/automation/approve",
@@ -286,7 +286,7 @@ test("rules waiting for approval are reviewed in place, and a running rule is st
   const running = cards.nth(1);
   await running.getByRole("button", { name: "Remove automation", exact: true }).click();
   const stop = running.getByRole("group", { name: "Remove automation" });
-  await expect(stop.getByText("Stopping keeps its results and run history.")).toBeVisible();
+  await expect(stop.getByText("Stopping is permanent. Results and run history stay available.")).toBeVisible();
   await stop.getByRole("textbox", { name: "Why stop this rule" }).fill("Enough for now.");
   await stop.getByRole("button", { name: "Stop rule", exact: true }).click();
   await expect(stop.getByRole("alert")).toHaveText("This rule changed. Review it again.");
@@ -310,6 +310,9 @@ for (const language of ["en", "zh-CN"]) {
       "review_returned",
       "waiting_review",
       "waiting_verifier",
+      "ready",
+      "running",
+      "future_state",
       "waiting_retry",
       "route_stopped",
       "awaiting_evidence",
@@ -327,6 +330,9 @@ for (const language of ["en", "zh-CN"]) {
       state,
       paused: state === "paused",
       pause_revision: state === "paused" ? 1 : 0,
+      last_run_at: state === "ready" ? "2026-11-20T02:00:00Z" : null,
+      last_status: state === "ready" ? "budget_exhausted" : null,
+      last_reason: state === "ready" ? "goal_call_budget" : null,
       approved_at: index ? "2026-11-20T02:00:00Z" : null,
       stopped_at: state === "stopped" ? "2026-11-20T02:01:00Z" : null,
       policy: { actions: [] },
@@ -339,6 +345,21 @@ for (const language of ["en", "zh-CN"]) {
     await expect(labels).toHaveCount(states.length);
     await expect(labels.first()).toHaveText(language === "en" ? "Waiting for approval" : "待批准");
     await expect(labels.nth(states.indexOf("paused"))).toHaveText(language === "en" ? "Paused" : "已暂停");
+    await expect(labels.nth(states.indexOf("ready"))).toHaveText(language === "en" ? "Ready to run" : "可以运行");
+    await expect(labels.nth(states.indexOf("running"))).toHaveText(language === "en" ? "Running" : "运行中");
+    await expect(labels.nth(states.indexOf("future_state"))).toHaveText(
+      language === "en" ? "Status unavailable" : "状态暂不可用",
+    );
+    const readyRule = page.locator(".policy-card").nth(states.indexOf("ready"));
+    const latest = readyRule.locator(".facts > dd").nth(1);
+    await expect(latest).toContainText(
+      language === "en" ? "The model call limit for this goal was reached" : "该目标的模型调用次数已达上限",
+    );
+    await expect(latest).not.toContainText(/budget_exhausted|goal_call_budget/);
+    const original = readyRule.getByText("budget_exhausted · goal_call_budget", { exact: true });
+    await expect(original).toBeHidden();
+    await readyRule.getByText(language === "en" ? "Original record" : "原始记录", { exact: true }).click();
+    await expect(original).toBeVisible();
     const displayed = await labels.allTextContents();
     expect(displayed.filter((label) => !label || states.includes(label))).toEqual([]);
   });

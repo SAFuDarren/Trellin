@@ -5,6 +5,7 @@ import en from "../i18n/en.json";
 import { buildGraph } from "../workbench/graph";
 import type { GuidanceNote } from "../workbench/types";
 import { ProofActivity } from "./ChatPanel";
+import { FeedEntry } from "./FeedEntry";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -61,6 +62,25 @@ const panel = (
 
 const opinion = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: en.composer.label });
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+it("keeps scheduling text out of feed labels and tooltips while preserving the original record", () => {
+  const text = "Research task (other job) worker lease expired.";
+  const record = { id: "job:3", kind: "task", state: "lease_expired", text };
+  const { container, rerender } = render(<FeedEntry record={record} />);
+  const summary = container.querySelector("summary");
+  expect(container.querySelector("[title]")).toBeNull();
+  expect(summary?.textContent).toContain(en.activityState.lease_expired);
+  expect(summary?.textContent).not.toContain(text);
+  const details = container.querySelector("details")!;
+  expect(details.open).toBe(false);
+  fireEvent.click(summary!);
+  expect(details.open).toBe(true);
+  expect(details.textContent).toContain(text);
+
+  const feedback = "The theorem worker_lemma applies to Nat.";
+  rerender(<FeedEntry record={{ ...record, kind: "agent_feedback", text: feedback }} />);
+  expect(screen.getByText(feedback).closest("details")).toBeNull();
+});
 
 it("keeps a blocked proof opinion on its exact node until a later explicit release", async () => {
   const fetch = vi.fn<typeof window.fetch>(async () => Response.json({}));
@@ -302,7 +322,11 @@ it("submits once while queueing and retries a failed receipt with the same note 
   expect(opinion().value).toBe(note);
 
   finishQueue!();
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("retry failed receipt"));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      en.composer.queueFailed.replace("{{reason}}", en.requestErrors.note),
+    ),
+  );
   expect(opinion().value).toBe(note);
   fireEvent.click(button(en.composer.retry));
   await screen.findByText(en.composer.sentDelivered);

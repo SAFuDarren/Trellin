@@ -7,8 +7,18 @@ import { useClaimGraph } from "../api/sections";
 import { reviewItemHref } from "../shell/reviewItems";
 import { useWork, type PeekTarget } from "../shell/workContext";
 import { trustMark, type Lane } from "../workbench/claimBoard";
+import { domainName } from "../workbench/domains";
 import { activityNode, buildGraph } from "../workbench/graph";
-import { claimCode, nodeStatus, nodeTitle, statusText, summarize, timeText } from "../workbench/text";
+import {
+  activityText,
+  blockerText,
+  claimCode,
+  nodeStatus,
+  nodeTitle,
+  statusText,
+  summarize,
+  timeText,
+} from "../workbench/text";
 import type { ActivitySnapshot, GraphNode, GraphSnapshot } from "../workbench/types";
 import { TrustBadge } from "./ResearchLanes";
 import { Splitter } from "./Splitter";
@@ -85,7 +95,7 @@ export function ClaimReader({
           <div className="claim-reader-rows">
             {lanes.map(({ key, claims }) => (
               <section key={key}>
-                <h3>{key || t("sidebar.uncategorized")}</h3>
+                <h3>{domainName(t, key)}</h3>
                 {claims.map((entry) => {
                   // The index counts discharged obligations that the graph folds into lemma links.
                   const count = data.progress.get(entry.id)?.obligations;
@@ -175,7 +185,7 @@ export function ClaimReader({
                       <span className="lanes-dot" aria-hidden="true" />
                       <span className="lane-code">{claimCode(claim)}</span>
                       <span>{statusText(t, claim.status)}</span>
-                      {claim.domain && <span>{claim.domain}</span>}
+                      {claim.domain && <span>{domainName(t, claim.domain)}</span>}
                     </div>
                     <h2 id="claim-reader-title" className="claim-reader-title" aria-live="polite">
                       {claim.title || t("sidebar.untitled")}
@@ -291,12 +301,11 @@ function ClaimNow({ claim, data, graph }: Reading) {
       state === "recheck"
     )
       return {
-        text:
-          blocker?.reason ||
-          blocker?.detail ||
-          (task?.blocker
+        text: blocker
+          ? blockerText(t, blocker)
+          : task?.blocker
             ? t(`errors.${task.blocker}`, { defaultValue: t("claimReader.blocked") })
-            : t("claimReader.blocked")),
+            : t("claimReader.blocked"),
         label: t("claimReader.blocker"),
         act: () => data.onOpen(id, blocker?.node_id),
       };
@@ -377,26 +386,24 @@ function RecentActivity({ claim, data, graph }: Reading) {
       ) : (
         !recent.length && <p>{t("chat.emptyClaim")}</p>
       )}
-      {recent.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() =>
-            data.onOpen(claim.id, graph ? (activityNode(buildGraph(graph), item) ?? undefined) : undefined)
-          }
-        >
-          <span>{t(`activityKind.${item.kind}`, { defaultValue: t("chat.record") })}</span>
-          <small>
-            {[
-              t(`activityState.${item.state}`, { defaultValue: statusText(t, item.state) }),
-              timeText(i18n.language, item.at || item.created_at, true),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </small>
-          {item.text && <span>{summarize(item.text, 120)}</span>}
-        </button>
-      ))}
+      {recent.map((item) => {
+        const { label, state, detail } = activityText(t, item);
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() =>
+              data.onOpen(claim.id, graph ? (activityNode(buildGraph(graph), item) ?? undefined) : undefined)
+            }
+          >
+            <span>{label}</span>
+            <small>
+              {[state, timeText(i18n.language, item.at || item.created_at, true)].filter(Boolean).join(" · ")}
+            </small>
+            {detail && <span>{summarize(detail, 120)}</span>}
+          </button>
+        );
+      })}
     </section>
   );
 }

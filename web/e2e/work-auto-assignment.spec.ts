@@ -248,10 +248,10 @@ test("a failed refresh discards stale assignment cues but preserves a known acti
   await selectSquads(page);
   await page.getByRole("button", { name: "Review dispatch", exact: true }).click();
   await page.getByRole("button", { name: "Authorize automatic dispatch", exact: true }).click();
-  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for an eligible Squad", { exact: true })).toBeVisible();
   const back = page.getByRole("link", { name: "All research issues", exact: true });
   await back.click();
-  await expect(issueCard(page)).toContainText("Waiting for an eligible Agent");
+  await expect(issueCard(page)).toContainText("Waiting for an eligible Squad");
 
   await page.route(dispatchReads, (route) => route.fulfill(unavailable));
   await issueCard(page).click();
@@ -260,7 +260,7 @@ test("a failed refresh discards stale assignment cues but preserves a known acti
   await expect(page.getByRole("heading", { name: "Assign a Squad" })).toHaveCount(0);
   await back.click();
   await expect(page.getByText(readFailure)).toBeVisible();
-  await expect(issueCard(page)).not.toContainText("Waiting for an eligible Agent");
+  await expect(issueCard(page)).not.toContainText("Waiting for an eligible Squad");
   await recorded.changeRun("1", "review");
   await expect(issueCard(page).getByText("Review", { exact: true })).toBeVisible();
   await issueCard(page).click();
@@ -319,13 +319,13 @@ test("one automatic dispatch authorization follows the issue onto the board and 
   expect(recorded.approvals).toHaveLength(0);
 
   await authorize.click();
-  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for an eligible Squad", { exact: true })).toBeVisible();
   await expect(authorize).toHaveCount(0);
   expect(recorded.approvals).toHaveLength(1);
 
   await page.getByRole("link", { name: "All research issues", exact: true }).click();
   const card = issueCard(page);
-  await expect(card).toContainText("Waiting for an eligible Agent");
+  await expect(card).toContainText("Waiting for an eligible Squad");
 
   // Send only committed events while staying on the board.
   await recorded.changeRun("1", "review");
@@ -334,7 +334,7 @@ test("one automatic dispatch authorization follows the issue onto the board and 
   await expect(card).toContainText("Reviewer");
   await expect(card).toContainText("Review Agent");
   await expect(card.getByText("Review", { exact: true })).toBeVisible();
-  await expect(card).not.toContainText("Waiting for an eligible Agent");
+  await expect(card).not.toContainText("Waiting for an eligible Squad");
 
   await recorded.changeRun("2", "blocked");
   await expect(card).toContainText(/provider may have received a call/i);
@@ -354,18 +354,18 @@ test("withdrawing pending automatic dispatch survives reopening without another 
   await selectSquads(page);
   await page.getByRole("button", { name: "Review dispatch", exact: true }).click();
   await page.getByRole("button", { name: "Authorize automatic dispatch", exact: true }).click();
-  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for an eligible Squad", { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for an eligible Squad", { exact: true })).toBeVisible();
   expect(recorded.approvals).toHaveLength(1);
 
   await page.getByRole("button", { name: /withdraw authorization/i }).click();
   await expect(page.getByText("Automatic dispatch was withdrawn.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Waiting for an eligible Squad", { exact: true })).toHaveCount(0);
   expect(recorded.revocations).toEqual([{ run_id: recorded.previews[0]!.run_id }]);
   await page.reload();
   await expect(page.getByText("Automatic dispatch was withdrawn.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Waiting for an eligible Agent", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Waiting for an eligible Squad", { exact: true })).toHaveCount(0);
   expect(recorded.approvals).toHaveLength(1);
 });

@@ -257,15 +257,15 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
     "href",
     `#workbench/claim/${CLAIM}`,
   );
-  const offer = detail.getByRole("combobox", { name: "Work offer to compare" });
-  await expect(detail.getByText(/Several offers refer to this claim/)).toBeVisible();
+  const offer = detail.getByRole("combobox", { name: "Research issue to compare" });
+  await expect(detail.getByText(/Several issues refer to this claim/)).toBeVisible();
   await expect(preview).toBeDisabled();
   await offer.selectOption({ label: "Matching offer (1)" });
   await expect(offer).toHaveValue(OFFER);
   await expect(preview).toBeEnabled();
   expect(requests.filter(({ url }) => url.pathname === "/api/work-results/placement-preview")).toHaveLength(0);
   await preview.click();
-  await expect(detail.getByText("The chosen offer and evidence share the same frozen claim.")).toBeVisible();
+  await expect(detail.getByText("The chosen issue and evidence share the same frozen claim.")).toBeVisible();
   expect(
     requests.some(
       ({ url }) => url.searchParams.get("offer") === OFFER && url.searchParams.get("evidence") === EVIDENCE,

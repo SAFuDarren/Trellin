@@ -1,9 +1,11 @@
+import type { TFunction } from "i18next";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type Claim } from "../api/client";
 import { readResearchOffer, researchIssuesPath, type InputPin, type ResearchDirection } from "../api/squadRuns";
 import { proposeResearchIssue, type ResearchIssueProposal, type Squad } from "../api/teamSquads";
 import { workspaceId as isUuid } from "../api/workspaceEvents";
+import { domainOption } from "../workbench/domains";
 import { Picker } from "./FloatingControls";
 import { TechnicalDetails } from "./TechnicalDetails";
 
@@ -40,21 +42,21 @@ const RETENTION_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES = 16;
 const SOURCE_OBSERVATIONS = "/api/source-observations?view=work-inputs";
 
-function claimPickerOptions(claims: readonly Claim[], untitled: string) {
+function claimPickerOptions(claims: readonly Claim[], t: TFunction) {
   const labels = new Map<string, number>();
   const references = new Map<string, number>();
   const choices = claims.map(({ id, title, domain }) => {
-    const label = title?.trim() || untitled;
+    const label = title?.trim() || t("sidebar.untitled");
     const key = label.toLocaleLowerCase();
     const short = id.slice(-8).toUpperCase();
     const reference = key + "\0" + short;
     labels.set(key, (labels.get(key) ?? 0) + 1);
     references.set(reference, (references.get(reference) ?? 0) + 1);
-    return { id, label, key, short, reference, detail: domain ?? undefined };
+    return { id, label, key, short, reference, domain };
   });
-  return choices.map(({ id, label, key, short, reference, detail }) => ({
+  return choices.map(({ id, label, key, short, reference, domain }) => ({
     id,
-    detail,
+    ...domainOption(t, domain),
     label: labels.get(key) === 1 ? label : label + " · " + (references.get(reference) === 1 ? short : id),
   }));
 }
@@ -295,7 +297,7 @@ export function ResearchIssueOfferForm({
     failure === "inputUnavailable" ||
     (failure === "denied" && Boolean(preview?.files.length));
   const waitingForSelection = requireFileSelection && selectedFiles.length === 0;
-  const claimChoices = source.kind === "inline" ? claimPickerOptions(source.claims, t("sidebar.untitled")) : [];
+  const claimChoices = source.kind === "inline" ? claimPickerOptions(source.claims, t) : [];
   const associatedClaim = claimChoices.find(({ id }) => id === claimId);
   const unavailableClaim = Boolean(claimId && !associatedClaim);
   const scopeLabel =

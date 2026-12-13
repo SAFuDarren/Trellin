@@ -88,18 +88,11 @@
   padding-inline-start: 20px;
 }
 
-.agent-work-view a.button,
-.team-agent-work-actions a.button {
+.agent-work-view a.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
-}
-
-.team-agent-work-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 @media (width > 740px) {

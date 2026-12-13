@@ -6,8 +6,9 @@ import type { TFunction } from "i18next";
 import type { Claim } from "../api/client";
 import type { InboxItem } from "../api/sections";
 import type { ClaimProgress } from "../workbench/claimProgress";
+import { domainName } from "../workbench/domains";
 import { impactItems, impactLineKey, workLabel, type Graph, type NodeWork, type View } from "../workbench/graph";
-import { kindText, nodeStatus, nodeTitle, nodeTone, statusText } from "../workbench/text";
+import { blockerText, kindText, nodeStatus, nodeTitle, nodeTone, statusText } from "../workbench/text";
 import type { ImpactEntry, ImpactPreview } from "../workbench/types";
 import { ClaimProgressSummary, claimProgressText } from "./ClaimProgress";
 import { ClaimReviewLinks } from "./ClaimReviewLinks";
@@ -287,7 +288,11 @@ function NodeDetail({
             </span>
           )}
           {otherReviews && <ClaimReviewLinks items={otherReviews} />}
-          <span>{[graph.codes.get(node.id), kindText(t, node.kind), node.domain].filter(Boolean).join(" · ")}</span>
+          <span>
+            {[graph.codes.get(node.id), kindText(t, node.kind), node.domain && domainName(t, node.domain)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
         </div>
         {actions ? (
           <InspectorActions
@@ -310,12 +315,19 @@ function NodeDetail({
         )}
       </header>
       {blockers.map((blockage, position) => {
-        const explanation = blockage.reason || blockage.detail || blockage.status;
-        return explanation ? (
-          <p className="detail-note" key={position}>
-            {t("node.blockedReason", { reason: explanation })}
-          </p>
-        ) : null;
+        const explanation = blockerText(t, blockage);
+        const original = blockage.reason || blockage.detail || blockage.status || blockage.kind;
+        return (
+          <div key={`${node.id}:${position}`}>
+            <p className="detail-note">{t("node.blockedReason", { reason: explanation })}</p>
+            {original && original !== explanation && (
+              <details>
+                <summary>{t("activityCopy.original")}</summary>
+                <p className="message">{original}</p>
+              </details>
+            )}
+          </div>
+        );
       })}
       {isImpact && node.id === assumption && (
         <p className="detail-note">

@@ -3,14 +3,27 @@
   border-bottom: 1px solid var(--hair);
 }
 
-.team-agent-profiles > header h3,
-.team-agent-history-heading h3 {
+.team-agent-profiles > header h3 {
   font-size: var(--type-section-title-size);
   font-weight: var(--type-semibold);
 }
 
-.team-agent-history-heading {
-  padding-block-end: 0;
+.team-agent-work-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.team-agent-work-actions a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+@media (max-width: 840px) {
+  .team-agent-work-actions {
+    flex-direction: column;
+  }
 }
 
 .team-agent-feedback,
