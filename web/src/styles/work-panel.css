@@ -228,7 +228,6 @@
   font-size: 11px;
 }
 
-/* The side panel sits beside the page and takes room from it, so nothing is covered; its border resizes it. */
 /* #345: the page and, while it is open, the window floating over it. */
 .section-stage {
   position: relative;
@@ -236,6 +235,10 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+}
+/* #346: leave the board mounted at its original size so both scroll axes survive reading. */
+.section-stage > .section-main[inert] {
+  visibility: hidden;
 }
 /* The window floats over the page below its header, so the header's search, filter and buttons stay usable and
    the board keeps its layout. */
@@ -357,32 +360,12 @@
 .work-peek-body .page-head {
   position: static;
 }
-.work-peek-claim,
 .work-peek-run,
 .work-peek-done {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 22px 26px;
-}
-.work-peek-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0;
-  color: var(--sub);
-  font-size: var(--type-meta-size);
-}
-.work-peek-title {
-  margin: 0;
-  font-family: var(--math);
-  font-size: 24px;
-  font-weight: var(--type-semibold);
-  line-height: 1.25;
-}
-.work-peek-claim .lane-progress {
-  margin: 0;
-  max-width: 320px;
 }
 .work-peek-actions {
   display: flex;
@@ -392,35 +375,6 @@
 .work-peek-actions .button {
   display: inline-flex;
   align-items: center;
-}
-.work-peek-claim .board-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 0 0;
-}
-.work-peek-claim .board-preview > p {
-  margin: 0;
-  font-family: var(--math);
-  font-size: 16px;
-}
-/* The main result, set large like a displayed formula. */
-.work-peek-claim .board-preview > .math {
-  padding: 20px 16px;
-  border-radius: 12px;
-  background: var(--canvas);
-  font-size: 24px;
-  text-align: center;
-}
-.work-peek-claim .board-preview > .button {
-  align-self: flex-start;
-}
-/* A long Lean statement wraps and stays inside its box. */
-.work-peek-claim .board-preview > .code-block {
-  max-height: none;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .work-peek-status {
   margin: 0;
@@ -440,7 +394,7 @@
   box-shadow: 0 0 0 2px var(--accent-wash);
 }
 
-/* #342: dependencies and dependents of the claim in the side panel. */
+/* #342: dependencies and dependents of the claim in the reading area. */
 .work-peek-relations {
   display: grid;
   gap: 12px;
