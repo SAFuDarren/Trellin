@@ -18,6 +18,9 @@
     font: 13px/1.45 var(--font);
     -webkit-font-smoothing: antialiased;
   }
+  :root:not([data-theme]) body {
+    background: transparent;
+  }
   a {
     color: inherit;
   }

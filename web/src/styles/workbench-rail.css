@@ -36,10 +36,8 @@
     cursor: pointer;
     transition: box-shadow var(--duration-base) var(--ease);
   }
-  @media (prefers-color-scheme: dark) {
-    .rail-project-tile {
-      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%);
-    }
+  :where(:root[data-theme="dark"]) .rail-project-tile {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%);
   }
   .rail-project-tile:hover,
   .rail-project-tile[aria-expanded="true"] {

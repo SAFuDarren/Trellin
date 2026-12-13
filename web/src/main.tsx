@@ -6,7 +6,9 @@ import "./styles/foundation.css";
 import { i18nReady, isI18nReadySync } from "./i18n";
 import { App } from "./App";
 import { readSession } from "./api/client";
+import { startAppearance } from "./appearance";
 
+startAppearance();
 const session = readSession();
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 const root = document.getElementById("root");
