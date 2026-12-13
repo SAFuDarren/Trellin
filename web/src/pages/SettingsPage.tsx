@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { DEFAULT_APPEARANCE, setAppearance, THEMES, useAppearance } from "../appearance";
 import type { ReleaseUpdates } from "../api/releaseUpdates";
 import { LANGUAGES, setLanguage, type Language } from "../i18n";
 import { LeanSetupCard } from "../components/LeanSetupCard";
@@ -84,6 +85,18 @@ export function SettingsPage({
               ))}
             </div>
           ),
+        },
+        {
+          id: "appearance",
+          label: t("settings.appearance.title"),
+          terms: [
+            t("settings.appearance.theme"),
+            ...THEMES.map((theme) => t(`settings.appearance.${theme}`)),
+            t("settings.appearance.motion"),
+            t("settings.appearance.reset"),
+            t("settings.appearance.keywords"),
+          ],
+          control: <AppearanceSettings desktop={Boolean(desktop)} />,
         },
         {
           id: "layout",
@@ -242,6 +255,7 @@ export function SettingsPage({
                     <strong>{entry.label}</strong>
                     <span>{group}</span>
                   </a>
+                  {entry.id === "appearance" && entry.control}
                 </li>
               ))}
             </ul>
@@ -266,6 +280,48 @@ export function SettingsPage({
         </div>
       )}
     </SectionLayout>
+  );
+}
+
+function AppearanceSettings({ desktop }: { desktop: boolean }) {
+  const { t } = useTranslation();
+  const { theme, reduceMotion, unsaved } = useAppearance();
+  return (
+    <div className="appearance-settings">
+      <div role="radiogroup" aria-labelledby="appearance-theme" className="appearance-themes">
+        <span id="appearance-theme">{t("settings.appearance.theme")}</span>
+        {THEMES.map((choice) => (
+          <label key={choice}>
+            <input
+              type="radio"
+              name="appearance-theme"
+              value={choice}
+              checked={theme === choice}
+              onChange={() => setAppearance({ theme: choice })}
+            />
+            {t(`settings.appearance.${choice}`)}
+          </label>
+        ))}
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={reduceMotion}
+          aria-describedby="appearance-motion-note"
+          onChange={(event) => setAppearance({ reduceMotion: event.currentTarget.checked })}
+        />
+        {t("settings.appearance.motion")}
+      </label>
+      <p id="appearance-motion-note">{t("settings.appearance.motionNote")}</p>
+      <button type="button" className="button" onClick={() => setAppearance(DEFAULT_APPEARANCE)}>
+        {t("settings.appearance.reset")}
+      </button>
+      {unsaved ? (
+        <p role="status">{t("settings.appearance.unsaved")}</p>
+      ) : (
+        <p>{t(desktop ? "settings.appearance.desktop" : "settings.appearance.browser")}</p>
+      )}
+    </div>
   );
 }
 

@@ -2282,6 +2282,20 @@
       "about": "About",
       "advanced": "Advanced"
     },
+    "appearance": {
+      "title": "Appearance",
+      "theme": "Color theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark",
+      "motion": "Reduce motion",
+      "motionNote": "Trellin also reduces motion whenever your device requests it.",
+      "reset": "Reset appearance",
+      "browser": "Saved in this browser for this site. Open tabs update together.",
+      "desktop": "Applies to this Mac window until you close it.",
+      "unsaved": "Appearance changes are not saved. They apply only until you reload this page.",
+      "keywords": "animations reduced motion color scheme mode"
+    },
     "leanSetup": {
       "title": "Lean verification environment",
       "note": "Check or prepare the pinned Lean 4.19.0 project and optional Mathlib cache on demand. Non-Lean projects do not download anything automatically."
