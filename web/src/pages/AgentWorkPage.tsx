@@ -910,7 +910,13 @@ export function AgentWorkDetail({
   const result = useAgentWorkTask(session, id);
   if (result.isPending) return <Empty>{t("common.loading")}</Empty>;
   const task = result.data;
-  if (!task) return <Empty>{t("agentWork.errors.loadTask")}</Empty>;
+  if (!task)
+    return (
+      <EmptyState
+        title={t("agentWork.errors.loadTask")}
+        action={{ label: t("agentWork.showAll"), href: agentWorkHref() }}
+      />
+    );
   const inputTitle = tasks.find((entry) => entry.id === task.predecessor_id)?.title;
   const canManage = canManageAgentWork(task);
   const canHandoff = task.delivery && task.mode !== "review" && eligibleInput(task);

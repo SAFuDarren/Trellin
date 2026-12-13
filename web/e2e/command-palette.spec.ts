@@ -420,3 +420,128 @@ test("destinations from the registry appear in the command palette and open thei
   await choose(page, "Team", "Team", "Destinations");
   await expect(page).toHaveURL((url) => url.hash === "#team");
 });
+
+test("palette finds Agent tasks and review records by title, claim, declaration, and exact ID across pages and projects (#299)", async ({
+  page,
+}) => {
+  const workspaceA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const workspaceB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const taskA = {
+    id: "11111111-aaaa-4111-8111-111111111111",
+    title: "Check induction boundary alpha",
+    agent_id: null,
+    agent_name: "Formal Reviewer",
+    mode: "review",
+    status: "delivered",
+    created_at: "2026-11-20T10:00:00Z",
+    updated_at: "2026-11-20T10:05:00Z",
+    delivery_sha256: "a".repeat(64),
+    predecessor_id: null,
+    error: null,
+  };
+  const taskB = {
+    ...taskA,
+    id: "22222222-bbbb-4222-8222-222222222222",
+    title: "Check induction boundary beta",
+  };
+  const reviewA = {
+    kind: "review_evidence",
+    item_id: "77777777-7777-4777-8777-777777777777",
+    claim_id: CLAIM_ID,
+    claim_title: FIXTURE_CLAIM_TITLE,
+    waiting_since: "2026-11-20T10:00:00Z",
+    question: "Approve alphaZeroAdd?",
+    detail: { declaration: "Research.alphaZeroAdd", title: "alphaZeroAdd" },
+    priority: 1,
+  };
+  const reviewB = {
+    ...reviewA,
+    item_id: "88888888-8888-4888-8888-888888888888",
+    claim_title: "Beta symmetry claim",
+    detail: { declaration: "Research.betaZeroAdd", title: "betaZeroAdd" },
+  };
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/")) {
+      posts.push(new URL(request.url()).pathname);
+    }
+  });
+  await page.route("**/api/agent-work*", (route) => {
+    const url = new URL(route.request().url());
+    const session = route.request().headers()["x-rm-session"];
+    const task = session === "project-b" ? taskB : taskA;
+    const requested = url.searchParams.get("task");
+    if (requested) {
+      if (requested === task.id) {
+        return route.fulfill({
+          json: {
+            task: {
+              ...task,
+              instructions: "Check the boundary condition.",
+              delivery: { kind: "review", summary: "Boundary holds.", body: "Checked.", checks: [] },
+              review: null,
+            },
+          },
+        });
+      }
+      return route.fulfill({ status: 404, json: { error: "agent_work.not_found" } });
+    }
+    return route.fulfill({ json: { available: true, tasks: [task] } });
+  });
+  await page.route("**/api/inbox", (route) => {
+    const session = route.request().headers()["x-rm-session"];
+    const isB = session === "project-b";
+    return route.fulfill({
+      json: {
+        items: [isB ? reviewB : reviewA],
+        workspace_events: { workspace_id: isB ? workspaceB : workspaceA, cursor: "1" },
+      },
+    });
+  });
+
+  // Start on Library: find Agent task by title (keyboard) and review item by exact ID (pointer).
+  await page.goto("/?project=a#session=project-a");
+  await page.goto("/?project=a#library");
+  await choose(page, "boundary alpha", taskA.title, "Agent tasks");
+  await expect(page).toHaveURL((url) => url.hash === `#agent-work/${taskA.id}`);
+  await expect(page.getByRole("heading", { name: taskA.title })).toBeVisible();
+
+  // Start on Team: find review item by exact record ID and open by pointer, then find Agent task by exact ID.
+  await page.goto("/?project=a#team");
+  const reviewSearch = await openPalette(page);
+  await reviewSearch.fill(reviewA.item_id);
+  const reviewOption = palette(page)
+    .getByRole("group", { name: "Review", exact: true })
+    .getByRole("option", { name: "alphaZeroAdd", exact: true });
+  await expect(reviewOption).toBeVisible();
+  await reviewOption.click();
+  await expect(page).toHaveURL((url) => url.hash === `#review/${reviewA.item_id}`);
+  await expect(page.getByRole("heading", { name: "alphaZeroAdd" })).toBeVisible();
+
+  await choose(page, taskA.id, taskA.title, "Recent");
+  await expect(page).toHaveURL((url) => url.hash === `#agent-work/${taskA.id}`);
+
+  // Switch to project B: project A's similarly named task and review are excluded from search and Recent.
+  await page.goto("/?project=b#session=project-b");
+  const searchB = await openPalette(page);
+  await searchB.fill("Check induction boundary");
+  await expect(palette(page).getByRole("option", { name: taskB.title, exact: true })).toBeVisible();
+  await expect(palette(page).getByRole("option", { name: taskA.title, exact: true })).toHaveCount(0);
+  await searchB.fill("ZeroAdd");
+  await expect(palette(page).getByRole("option", { name: "betaZeroAdd", exact: true })).toBeVisible();
+  await expect(palette(page).getByRole("option", { name: "alphaZeroAdd", exact: true })).toHaveCount(0);
+  await searchB.press("Escape");
+
+  // Missing task and review records offer usable return paths.
+  await page.goto(`/?project=b#agent-work/${taskA.id}`);
+  await expect(page.getByRole("main").getByRole("link", { name: "Show all tasks", exact: true })).toHaveAttribute(
+    "href",
+    "#agent-work",
+  );
+  await page.goto(`/?project=b#review/${reviewA.item_id}`);
+  await expect(page.getByRole("main").getByRole("link", { name: "Decision records", exact: true })).toHaveAttribute(
+    "href",
+    "#review",
+  );
+  expect(posts).toEqual([]);
+});

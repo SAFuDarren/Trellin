@@ -25,7 +25,9 @@
     "navigate": "Navigate",
     "open": "Open",
     "referenceKeywords": "proof node claim code short reference",
-    "places": "Destinations"
+    "places": "Destinations",
+    "agentTasks": "Agent tasks",
+    "reviews": "Review"
   },
   "session": {
     "missing": "Open the workbench with the link printed by `research-multiplier workbench`."
