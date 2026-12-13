@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Offline checks for the dispatch-to-OpenAPI guard used by gen:api."""
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -8,9 +9,13 @@ from textwrap import dedent
 
 import pytest
 
-from web.scripts import check_api_routes as guard
-
 pytestmark = pytest.mark.offline
+
+# Installed-wheel jobs collect every test outside the checkout, without web/ on sys.path.
+SCRIPT = Path(__file__).resolve().parents[2] / "web" / "scripts" / "check_api_routes.py"
+SPEC = importlib.util.spec_from_file_location("check_api_routes", SCRIPT)
+guard = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(guard)
 
 
 def collect(tmp_path, *, api="", v1="", server=""):
@@ -21,7 +26,7 @@ def collect(tmp_path, *, api="", v1="", server=""):
 
 
 def test_checkout_contract_from_another_directory(tmp_path):
-    subprocess.run([sys.executable, "-B", str(Path(guard.__file__).resolve())], cwd=tmp_path, check=True)
+    subprocess.run([sys.executable, "-B", str(SCRIPT)], cwd=tmp_path, check=True)
 
 
 def test_composed_routes_and_dispatch_tables_are_checked_without_imports(tmp_path):
