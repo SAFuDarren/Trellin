@@ -19,6 +19,7 @@ import { EmptyState } from "../components/EmptyState";
 import { RoleModelsCard } from "../components/RoleModelsCard";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
+import { StatusMark } from "../ui/StatusMark";
 import { activityStateText, proofReason, timeText } from "../workbench/text";
 import "../styles/automation.css";
 
@@ -264,8 +265,8 @@ function PolicyCard({
           <strong>{policy.claim_title || t("sidebar.untitled")}</strong>
           <span>{t(automationDescription(review, "name"))}</span>
         </div>
-        <span className="pill" data-tone={state === "proposed" ? "warn" : undefined}>
-          <span className="status-dot" data-tone={state === "active" ? "ok" : state === "proposed" ? "warn" : "none"} />
+        <span className="pill">
+          <StatusMark kind="automation" value={state} />
           {t(`progressPage.state.${state}`)}
         </span>
         <div className="automation-card-actions">

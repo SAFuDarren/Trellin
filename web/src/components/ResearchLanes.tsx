@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { StatusMark } from "../ui/StatusMark";
 import type { InboxItem } from "../api/sections";
 import { claimCode, statusText } from "../workbench/text";
 import { domainName } from "../workbench/domains";
@@ -183,10 +184,7 @@ export function ResearchLanes({
             aria-controls={expanded && !opensPanel ? previewId : undefined}
             onClick={() => onToggleClaim(claim.id)}
           >
-            <svg className="lane-row-mark" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="m8.5 12.3 2.4 2.4 4.6-5" />
-            </svg>
+            <StatusMark kind="claim" value={claim.status} />
             <span className="lane-code">{code}</span>
             <span className="lane-row-title">{name}</span>
             <DependencyLine progress={progress.get(claim.id)} codeOf={codeOf} usedByOnly />
@@ -209,21 +207,33 @@ export function ResearchLanes({
         <button
           type="button"
           className="lane-card-toggle"
+          aria-description={statusText(t, claim.status)}
           aria-expanded={opensPanel ? undefined : expanded}
           aria-controls={expanded && !opensPanel ? previewId : undefined}
           onClick={() => onToggleClaim(claim.id)}
         >
           <span className="lane-card-head">
+            <span title={statusText(t, claim.status)}>
+              <StatusMark kind="claim" value={claim.status} />
+            </span>
             <span className="lane-code">{code}</span>
             <TrustBadge status={claim.status} progress={progress.get(claim.id)} />
             {live > 0 && (
               <span className="lane-live">
-                <span aria-hidden="true" />
+                <StatusMark kind="job" value="running" />
                 {t("claimsPage.running", { count: live })}
               </span>
             )}
           </span>
           <span className="lane-title">{name}</span>
+          {claim.status !== "proved" &&
+            claim.status !== "awaiting_interpretation_review" &&
+            progress.get(claim.id)?.state === "decision" && (
+              <span className="lane-decision">
+                <StatusMark kind="progress" value="decision" />
+                {t("claimProgress.states.decision")}
+              </span>
+            )}
           {total > 0 && (
             <span className="lane-progress">
               <Segments segments={segments} />
@@ -260,7 +270,7 @@ export function ResearchLanes({
           <span className="lanes-corner" />
           {columns.map((status) => (
             <span key={status} className="lanes-column" data-status={status}>
-              <span className="lanes-dot" aria-hidden="true" />
+              <StatusMark kind="claim" value={status} />
               <span>
                 {statusText(t, status)}{" "}
                 <span className="lanes-count">{claims.filter((claim) => claim.status === status).length}</span>
@@ -303,7 +313,7 @@ export function ResearchLanes({
                         <strong>{cards.length}</strong>
                         <span className="lane-folded-bar" aria-hidden="true">
                           {Array.from({ length: Math.min(cards.length, 6) }, (_, index) => (
-                            <span key={index} />
+                            <StatusMark key={index} kind="claim" value={status} />
                           ))}
                         </span>
                       </span>

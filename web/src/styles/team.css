@@ -94,12 +94,6 @@
   gap: 6px;
 }
 
-.team-job-state svg {
-  width: 13px;
-  height: 13px;
-  flex: none;
-}
-
 .team-relation {
   overflow-wrap: anywhere;
 }

@@ -395,7 +395,10 @@
     "blocked": "Blocked",
     "blockedReason": "Blocked: {{reason}}"
   },
+  "checkStatus": { "ok": "Passed", "fail": "Failed", "warn": "Needs attention", "skip": "Skipped" },
   "status": {
+    "archived": "Archived",
+    "superseded": "Superseded",
     "open": "In progress",
     "active": "Active",
     "confirmed": "Confirmed",

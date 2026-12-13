@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { StatusMark } from "../ui/StatusMark";
 import { Menu } from "./FloatingControls";
 import { Chevron, WorkbenchIcon } from "./Icons";
 import "../styles/work-display.css";
@@ -62,18 +63,20 @@ export function WorkDisplayMenu({ layout, onChange }: { layout: WorkLayout; onCh
 export function WorkStatusColumn({
   label,
   count,
-  tone,
+  kind,
+  value,
   children,
 }: {
   label: string;
   count: number;
-  tone: "ok" | "bad" | "warn" | "live" | "none";
+  kind: "claim" | "task" | "issue";
+  value: string;
   children: ReactNode;
 }) {
   return (
     <section className="board-column" aria-label={label}>
       <header>
-        <span className="status-dot" data-tone={tone} aria-hidden="true" />
+        <StatusMark kind={kind} value={value} label={label} />
         <span>{label}</span>
         <span>{count}</span>
       </header>

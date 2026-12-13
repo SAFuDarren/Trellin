@@ -148,21 +148,7 @@
   cursor: pointer;
 }
 .waiting-mark {
-  flex: 0 0 auto;
-  width: 15px;
-  height: 15px;
   margin-top: 2px;
-  stroke-width: 2;
-  stroke: var(--accent);
-}
-.waiting-mark[data-kind="question"] {
-  stroke: var(--warn);
-}
-.waiting-mark[data-kind="failed"] {
-  stroke: var(--crit);
-}
-.waiting-mark[data-kind="delivery"] {
-  stroke: var(--good);
 }
 .waiting-status {
   display: grid;

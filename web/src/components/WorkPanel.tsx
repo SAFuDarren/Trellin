@@ -2,7 +2,8 @@ import { useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TeamAgent } from "../api/teamAgents";
 import { currentEntry, currentRoute, entryHref, SPACES } from "../shell/spaces";
-import { useWork, waitingKindCounts, type WaitingItem, type WaitingKind } from "../shell/workContext";
+import { useWork, waitingKindCounts, type WaitingItem } from "../shell/workContext";
+import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
 import { Chevron, WorkbenchIcon } from "./Icons";
 import { SpaceCounts } from "./SectionLayout";
@@ -12,40 +13,6 @@ import "../styles/work-panel.css";
 // #326: the Work panel — what waits for you, claim views, pinned claims and the record pages.
 
 const WAITING_ROWS = 4;
-
-function KindMark({ kind }: { kind: WaitingKind }) {
-  const { t } = useTranslation();
-  const label = t(`workPanel.kinds.${kind}`);
-  return (
-    <svg className="waiting-mark" data-kind={kind} viewBox="0 0 24 24" role="img" aria-label={label}>
-      {kind === "review" && (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="m8.5 12.2 2.4 2.4 4.8-5" />
-        </>
-      )}
-      {kind === "confirm" && (
-        <>
-          <rect x="5" y="4" width="14" height="16" rx="2" />
-          <path d="m8.8 12.4 2.2 2.2 4.2-4.6" />
-        </>
-      )}
-      {kind === "question" && (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.3M12 16.6h.01" />
-        </>
-      )}
-      {kind === "failed" && (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
-        </>
-      )}
-      {kind === "delivery" && <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5zM4 8.5 12 13l8-4.5M12 13v7" />}
-    </svg>
-  );
-}
 
 export function WaitingStatus() {
   const { t } = useTranslation();
@@ -105,7 +72,13 @@ function WaitingRow({
   return (
     <li className="waiting-row" data-open={open}>
       <button type="button" className="waiting-main" aria-haspopup={opensPage ? undefined : "dialog"} onClick={handle}>
-        <KindMark kind={item.kind} />
+        <StatusMark
+          className="waiting-mark"
+          kind="waiting"
+          value={item.kind}
+          label={kindLabel}
+          named={item.row.source === "review" && Boolean(detail)}
+        />
         <span className="waiting-text">
           <strong title={title}>{title}</strong>
           <span className="waiting-meta">

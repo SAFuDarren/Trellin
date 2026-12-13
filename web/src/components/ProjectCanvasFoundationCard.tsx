@@ -1,22 +1,19 @@
 import { useTranslation } from "react-i18next";
 import type { ProjectFoundation } from "../api/projectCanvas";
 import { destinationHref } from "../shell/spaces";
+import { statusSpec } from "../ui/status";
+import { StatusMark } from "../ui/StatusMark";
 import type { Point } from "../workbench/graph";
 import { CANVAS_CARD_HEIGHT, CANVAS_CARD_WIDTH } from "../workbench/projectCanvasLayout";
 import "./project-canvas-foundations.css";
 
-const STATUS = {
-  current: { label: "projectCanvas.foundations.current", tone: "ok" },
-  stale: { label: "library.needsRecheck", tone: "warn" },
-  retired: { label: "projectCanvas.foundations.retired", tone: "bad" },
-} as const;
-
 export function ProjectFoundationState({ status }: { status: ProjectFoundation["status"] }) {
   const { t } = useTranslation();
+  const label = t(statusSpec("foundation", status).key);
   return (
     <span className="project-canvas-foundation-state">
-      <span className="status-dot" data-tone={STATUS[status].tone} aria-hidden="true" />
-      <span>{t(STATUS[status].label)}</span>
+      <StatusMark kind="foundation" value={status} label={label} />
+      <span>{label}</span>
     </span>
   );
 }
@@ -36,8 +33,7 @@ export function ProjectCanvasFoundationCard({
 }) {
   const { t } = useTranslation();
   const kind = t(`library.kinds.${node.kind}`);
-  const status = STATUS[node.status];
-  const label = t(status.label);
+  const label = t(statusSpec("foundation", node.status).key);
   const version = t("projectCanvas.foundations.version", { version: node.reference.version });
   const description = t("projectCanvas.foundations.usedBy", {
     claims: targets.join(t("projectCanvas.foundations.separator")),

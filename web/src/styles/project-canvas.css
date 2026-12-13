@@ -537,17 +537,8 @@
   color: var(--main);
 }
 
-.project-canvas-agent-dot {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.project-canvas-agent-badge:hover .project-canvas-agent-dot,
-.project-canvas-agent-badge:focus-visible .project-canvas-agent-dot {
-  background: currentColor;
+.project-canvas-agent-badge:is(:hover, :focus-visible) .status-mark {
+  color: inherit;
 }
 
 .idea-related-fieldset {

@@ -1,5 +1,3 @@
-import type { Tone } from "../workbench/text";
-
 const ICONS: Record<string, string> = {
   search: "M20 20l-4.2-4.2M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z",
   workbench: "M3.5 10.5 12 3.5l8.5 7M5.5 9v10.5a1 1 0 0 0 1 1h3.25v-6h4.5v6h3.25a1 1 0 0 0 1-1V9",
@@ -51,10 +49,6 @@ export function WorkbenchIcon({ name }: { name: string }) {
       {FILLED[name] && <path d={FILLED[name]} fill="currentColor" />}
     </svg>
   );
-}
-
-export function Mark({ tone, shape }: { tone?: Tone; shape?: "square" }) {
-  return <span className="mark" aria-hidden="true" data-tone={tone || undefined} data-shape={shape} />;
 }
 
 export function Spin({ className = "spin" }: { className?: string }) {

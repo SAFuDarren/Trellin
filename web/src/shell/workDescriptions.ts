@@ -1,3 +1,4 @@
+import { statusSpec } from "../ui/status";
 // #282: single display description for proof jobs and Agent tasks across Team -> Jobs, Agent tasks, and Activity.
 import type { TFunction } from "i18next";
 import { agentWorkDisplayStatus, type AgentWorkStatus, type AgentWorkSummary } from "../api/agentWork";
@@ -115,7 +116,7 @@ export function describeAgentTask(
     kindLabel: t(`agentWork.mode.${task.mode}`, { defaultValue: t("activityKind.task") }),
     actor: options?.agents?.get(task.agent_id ?? "")?.name || task.agent_name,
     displayStatus,
-    stateLabel: t(`agentWork.status.${displayStatus}`, { defaultValue: activityStateText(t, displayStatus) }),
+    stateLabel: t(statusSpec("task", displayStatus).key),
     updatedAt: task.updated_at,
     durationMs,
     durationLabel: formatDurationMs(t, durationMs),

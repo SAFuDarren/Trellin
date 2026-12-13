@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ApiError, api } from "../api/client";
 import { useTeam, type Doctor, type Team } from "../api/sections";
-import { Clock, Mark, Spin } from "../components/Icons";
 import { ModelConnections } from "../components/ModelConnections";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { TeamAgentDetail } from "../components/TeamAgentDetail";
@@ -14,6 +13,7 @@ import { TeamSquads } from "../components/TeamSquads";
 import { destinationHref } from "../shell/spaces";
 import { describeJob, formatDurationMs, measurement } from "../shell/workDescriptions";
 import { buildWorkspaceActivity } from "../shell/workspaceActivity";
+import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
 import { activityStateText, harnessName, prettyModel, timeText } from "../workbench/text";
 import "../styles/team.css";
@@ -21,7 +21,6 @@ import "../styles/team.css";
 const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs"] as const;
 type Page = (typeof PAGES)[number];
 type Option = { value: string; label: string };
-const WAITING = new Set(["queued", "waiting_retry"]);
 
 function recordedSum(values: (string | number | null | undefined)[]): number | null {
   const recorded = values.map(measurement).filter((value) => value !== null);
@@ -239,18 +238,7 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
               <ul className="checks">
                 {doctor.data.checks.map((check) => (
                   <li key={check.id}>
-                    <span
-                      className="status-dot"
-                      data-tone={
-                        check.status === "ok"
-                          ? "ok"
-                          : check.status === "fail"
-                            ? "bad"
-                            : check.status === "warn"
-                              ? "warn"
-                              : "none"
-                      }
-                    />
+                    <StatusMark kind="check" value={check.status} named />
                     <span>{check.title}</span>
                     <span className="detail">
                       {check.status === "ok" || !check.fix ? check.detail : `${check.detail} — ${check.fix}`}
@@ -531,17 +519,7 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
                   <tr key={job.id}>
                     <td>
                       <span className="team-job-state">
-                        {job.state === "running" ? (
-                          <Spin />
-                        ) : WAITING.has(job.state) ? (
-                          <Clock />
-                        ) : (
-                          <Mark
-                            tone={
-                              job.state === "failed" || job.failure_code ? "bad" : job.state === "succeeded" ? "ok" : ""
-                            }
-                          />
-                        )}
+                        <StatusMark kind="job" value={described.state} />
                         {described.stateLabel}
                       </span>
                     </td>

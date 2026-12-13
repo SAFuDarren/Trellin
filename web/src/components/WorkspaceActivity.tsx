@@ -11,11 +11,10 @@ import {
   type ActivityState,
   type WorkspaceActivity,
 } from "../shell/workspaceActivity";
+import { StatusMark } from "../ui/StatusMark";
 import { timeText } from "../workbench/text";
-import { Mark } from "./Icons";
 
 const FILTERS = ["all", ...ACTIVITY_STATES] as const;
-const TONE = { running: "ok", queued: "planned", review: "review", attention: "bad", completed: "" } as const;
 
 export function relativeTime(language: string, at: string, now: number) {
   const seconds = Math.round((Date.parse(at) - now) / 1000);
@@ -27,12 +26,15 @@ export function relativeTime(language: string, at: string, now: number) {
 }
 
 export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<string, TeamAgent>, row: ActivityRow) {
+  // The Completed filter also contains cancelled jobs and returned tasks. Keep their original status.
+  const activityMark = { kind: "activity", value: row.state } as const;
   switch (row.source) {
     case "job": {
       const { job } = row;
       const described = describeJob(t, job);
       return {
         title: job.claim_title || described.kindLabel,
+        mark: { kind: "job", value: described.state } as const,
         status: described.stateLabel,
         details: [job.claim_title && described.kindLabel, described.targetLabel, described.actor],
         url: destinationHref("team", "jobs"),
@@ -42,6 +44,7 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
       const described = describeAgentTask(t, row.task, { agents });
       return {
         title: described.what,
+        mark: { kind: "task", value: described.displayStatus } as const,
         status: described.stateLabel,
         details: [described.actor, t("agentWork.title")],
         url: destinationHref("agent-work", row.task.id),
@@ -52,6 +55,7 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
       const turn = thread.latest_turn;
       return {
         title: thread.title,
+        mark: activityMark,
         status: t(
           row.state === "running"
             ? "conversations.working"
@@ -75,6 +79,7 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
       const name = row.item.claim_title || own;
       return {
         title: evidence ? reviewResultName(row.item) || kind : name || kind,
+        mark: activityMark,
         status: evidence ? t("review.title") : t(`workspaceActivity.filter.${row.state}`),
         details: [evidence ? row.item.claim_title : name && kind],
         url: reviewItemHref(row.item),
@@ -130,7 +135,7 @@ export function WorkspaceActivityList({
         {rows.length ? (
           <ul>
             {rows.map((row) => {
-              const { title, status, details, url } = workspaceActivityDisplay(t, agents, row);
+              const { title, status, mark, details, url } = workspaceActivityDisplay(t, agents, row);
               const summary = details.filter(Boolean).join(" · ");
               const caption =
                 row.time &&
@@ -140,8 +145,8 @@ export function WorkspaceActivityList({
               const content = (
                 <>
                   <strong>{title}</strong>
-                  <span className="activity-row-state" data-tone={TONE[row.state]}>
-                    <Mark tone={TONE[row.state]} />
+                  <span className="activity-row-state">
+                    <StatusMark {...mark} />
                     {status}
                   </span>
                   {(summary || row.time) && (

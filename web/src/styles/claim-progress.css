@@ -14,13 +14,9 @@
   gap: 6px;
 }
 
-.claim-progress-state .mark {
-  flex-shrink: 0;
-}
-
-.claim-progress-state .mark[data-tone="live"] {
-  border-color: var(--live);
-  background: var(--live);
+.claim-primary {
+  margin-inline-end: 6px;
+  white-space: nowrap;
 }
 
 .claim-progress-count {

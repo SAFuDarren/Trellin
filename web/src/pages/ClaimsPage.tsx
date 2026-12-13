@@ -1,11 +1,11 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { StatusMark } from "../ui/StatusMark";
 import type { ClaimsResponse } from "../api/client";
 import { useClaimGraph, useClaims, type InboxItem } from "../api/sections";
 import { ClaimProgressSummary, claimProgressText } from "../components/ClaimProgress";
 import { ClaimReviewLinks } from "../components/ClaimReviewLinks";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
-import { Spin } from "../components/Icons";
 import { BoardControls, BoardFilterChips, useBoardDisplay, useCollapsedLanes } from "../components/BoardControls";
 import { ResearchLanes, TrustBadge } from "../components/ResearchLanes";
 import { WorkStatusColumn, WorkTable } from "../components/WorkDisplay";
@@ -190,14 +190,21 @@ export function ClaimsPage({
         <span className="done" style={{ width: `${Math.round((obligations.verified / obligations.total) * 100)}%` }} />
       </span>
     );
-    const progressSummary = <ClaimProgressSummary {...summary} showState={!repeatColumn && !repeatCount} />;
+    const primary = (
+      <span className="claim-primary" title={statusText(t, claim.status)}>
+        <StatusMark kind="claim" value={claim.status} />
+      </span>
+    );
+    const progressSummary = (
+      <ClaimProgressSummary primaryShown {...summary} showState={!repeatColumn && !repeatCount} />
+    );
     const trusted = trustMark(claim.status, progress?.assurance) !== null;
     const tags = (trusted || showReview || showBlocked || live > 0) && (
       <div className="tags board-card-tags">
         <TrustBadge status={claim.status} progress={progress} />
         {live > 0 && (
           <span className="tag" data-tone="live">
-            <Spin />
+            <StatusMark kind="job" value="running" />
             {t("claimsPage.running", { count: live })}
           </span>
         )}
@@ -221,7 +228,13 @@ export function ClaimsPage({
           <tr data-expanded={expanded} data-work-selected={selected}>
             <td className="work-selection-cell">{checkbox}</td>
             <th scope="row">
-              <button type="button" className="work-display-name" {...toggleProps}>
+              <button
+                type="button"
+                className="work-display-name"
+                aria-description={statusText(t, claim.status)}
+                {...toggleProps}
+              >
+                {primary}
                 {name}
               </button>
             </th>
@@ -244,8 +257,16 @@ export function ClaimsPage({
 
     const content = (
       <>
-        <button type="button" className="board-card-toggle" {...toggleProps}>
-          <span className="title">{name}</span>
+        <button
+          type="button"
+          className="board-card-toggle"
+          aria-description={statusText(t, claim.status)}
+          {...toggleProps}
+        >
+          <span className="title">
+            {primary}
+            {name}
+          </span>
           {bar}
           {progressSummary}
           <span className="meta">{claimDomain}</span>
@@ -349,15 +370,8 @@ export function ClaimsPage({
                 key={status}
                 label={statusText(t, status)}
                 count={cards.length}
-                tone={
-                  status === "proved"
-                    ? "ok"
-                    : status === "needs_recheck" || status === "refuted"
-                      ? "bad"
-                      : status === "open"
-                        ? "none"
-                        : "warn"
-                }
+                kind="claim"
+                value={status}
               >
                 {cards.map(renderClaim)}
               </WorkStatusColumn>

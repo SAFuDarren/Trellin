@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { activityText, modelName, timeText } from "../workbench/text";
 import type { ActivityRecord } from "../workbench/types";
-import { Chevron, Mark, Spin } from "./Icons";
+import { StatusMark } from "../ui/StatusMark";
+import { Chevron } from "./Icons";
 
 type GuidanceContext = { channels?: string[]; blocker: string };
 
@@ -66,13 +67,6 @@ export function FeedEntry({
   }
   const { label, state, detail } = activityText(t, record);
   const live = record.state === "running" && ["model", "worker", "lean", "task"].includes(record.kind);
-  const tone = ["failed", "blocked", "lease_expired", "budget_exhausted", "proof_search_blocked"].includes(record.state)
-    ? "bad"
-    : ["queued", "waiting_retry", "waiting_dependency"].includes(record.state)
-      ? "planned"
-      : ["succeeded", "completed", "finished", "lemma_verified", "route_checked"].includes(record.state)
-        ? "ok"
-        : "";
   return (
     <li>
       <details>
@@ -80,7 +74,7 @@ export function FeedEntry({
           <Chevron />
           {live ? (
             <>
-              <Spin />
+              <StatusMark kind="job" value="running" />
               <b>{record.kind === "model" ? modelName(t, record) : label}</b>
               {record.kind === "worker" ? t("chat.workerRunning") : t("chat.taskRunning")}
             </>
@@ -88,7 +82,7 @@ export function FeedEntry({
             <>
               {record.kind === "model" ? `${label} · ${modelName(t, record)}` : label}
               <span className="result">
-                <Mark tone={tone} />
+                <StatusMark kind="job" value={record.state} label={state} />
                 {state}
               </span>
               {timeText(i18n.language, at, true)}

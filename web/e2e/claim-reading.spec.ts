@@ -99,12 +99,16 @@ test("Library shows the same state in the list and the inspector", async ({ page
   const workspace = page.locator(".page-body");
   const admitted = workspace.getByRole("row", { name: /Nat.add_zero/ });
   const needsRecheck = workspace.getByRole("row", { name: /Nat.mul_comm/ });
-  await expect(admitted.locator('.status-dot[data-tone="ok"]')).toBeVisible();
+  await expect(
+    admitted.locator('[data-status-kind="library"][data-status="admitted"][data-glyph="check"]'),
+  ).toBeVisible();
   await expect(admitted.getByText("In use", { exact: true })).toBeVisible();
   await needsRecheck.click();
   const inspector = workspace.getByRole("complementary", { name: "Nat.mul_comm", exact: true });
   for (const surface of [needsRecheck, inspector]) {
-    await expect(surface.locator('.status-dot[data-tone="warn"]')).toBeVisible();
+    await expect(
+      surface.locator('[data-status-kind="library"][data-status="needsRecheck"][data-glyph="refresh"]'),
+    ).toBeVisible();
     await expect(surface.getByText("Needs recheck", { exact: true })).toBeVisible();
   }
 });

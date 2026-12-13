@@ -37,12 +37,11 @@ import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
 import { EVIDENCE_RESULTS_PATH, parseEvidenceResultId, researchIssueHref, workbenchHref } from "../shell/route";
 import { destinationHref } from "../shell/spaces";
+import { StatusMark } from "../ui/StatusMark";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
 
 const ROOT = "results";
-
-const TONES: Record<string, string> = { attached: "ok", candidate: "live", needs_recheck: "warn", unresolved: "warn" };
 
 function placementLabel(t: TFunction, status: string) {
   return t(`workResults.placement.${status}`, { defaultValue: t("workResults.unknown") });
@@ -63,7 +62,7 @@ function PlacementState({ status, reason }: { status: string; reason?: string })
   return (
     <div className="work-results-placement">
       <span>
-        <span className="status-dot" data-tone={TONES[status] ?? "none"} aria-hidden="true" />
+        <StatusMark kind="placement" value={status} />
         {placementLabel(t, status)}
       </span>
       {reason && <span className="work-results-muted">{reasonLabel(t, reason)}</span>}

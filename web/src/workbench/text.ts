@@ -2,15 +2,9 @@
 import type { TFunction } from "i18next";
 import type { ActivityRecord, Blocker, GraphNode } from "./types";
 
-export type Tone = "ok" | "review" | "bad" | "open" | "planned" | "";
+import { statusSpec, type Tone as StatusTone } from "../ui/status";
 
-const TONES: [Exclude<Tone, "">, string[]][] = [
-  ["ok", ["verified", "proved", "proved_goal", "approved", "route_checked", "lemma_verified"]],
-  ["review", ["awaiting_review", "awaiting_statement_review"]],
-  ["bad", ["needs_recheck", "blocked", "failed", "rejected", "returned", "stale"]],
-  ["open", ["open", "unsolved", "pending", "ready"]],
-  ["planned", ["planned", "awaiting_obligations", "waiting_for_theorems", "waiting_for_reduction"]],
-];
+export type Tone = Exclude<StatusTone, "live">;
 
 const UUID_TITLE = /^(?:[^:]+:)?[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -118,23 +112,28 @@ export function nodeFormula(node: GraphNode): string {
   return "";
 }
 
-export function nodeTone(node: GraphNode, blocked: boolean): Tone {
-  if (blocked) return "bad";
-  if (
-    ["evidence", "proposed_premise"].includes(node.kind) &&
-    ["pending", "awaiting_review"].includes(node.status ?? "")
-  )
-    return "review";
-  // An approved premise or library entry is an input, not a checked result.
+// An approved input is distinct from a checked result, even when the wire
+// status is the same. Blockers and pending evidence take precedence.
+export function nodeStatusValue(node: GraphNode, blocked: boolean): string {
+  const status = node.status ?? "";
+  if (blocked) return "blocked";
+  if (["evidence", "proposed_premise"].includes(node.kind) && ["pending", "awaiting_review"].includes(status))
+    return "awaiting_review";
   if (
     ["hypothesis", "library"].includes(node.kind) &&
-    ["approved", "confirmed", "active", "available"].includes(node.status ?? "")
+    ["approved", "confirmed", "active", "available"].includes(status)
   )
-    return "";
-  for (const [tone, values] of TONES) {
-    if (values.includes(node.status ?? "")) return node.kind === "goal" && tone === "planned" ? "open" : tone;
-  }
-  return node.kind === "goal" ? "open" : "";
+    return "input";
+  if (node.kind === "goal" && ["planned", "awaiting_obligations", "waiting_for_theorems", ""].includes(status))
+    return "open";
+  return status;
+}
+
+export function nodeTone(node: GraphNode, blocked: boolean): Tone {
+  const { tone } = statusSpec("node", nodeStatusValue(node, blocked));
+  // Running work is counted separately in the proof legend.
+  if (tone === "live") return "open";
+  return tone || (node.kind === "goal" ? "open" : "");
 }
 
 const PROVIDERS: Record<string, string> = { "codex-cli": "Codex", codex: "Codex", "claude-code": "Claude Code" };

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { StatusMark } from "../ui/StatusMark";
 import { api, type Claim } from "../api/client";
 import { useFallbackInterval } from "../api/liveUpdates";
 import { useClaimGraph } from "../api/sections";
@@ -14,6 +15,7 @@ import {
   blockerText,
   claimCode,
   nodeStatus,
+  nodeStatusValue,
   nodeTitle,
   statusText,
   summarize,
@@ -111,7 +113,7 @@ export function ClaimReader({
                       data-status={entry.status}
                       onClick={() => work.setPeek({ ...target, id: entry.id })}
                     >
-                      <span className="lanes-dot" aria-hidden="true" />
+                      <StatusMark kind="claim" value={entry.status} />
                       <span className="sr-only">{statusText(t, entry.status)}</span>
                       <span className="lane-code">{claimCode(entry)}</span>
                       <span className="claim-reader-name">{entry.title || t("sidebar.untitled")}</span>
@@ -182,7 +184,7 @@ export function ClaimReader({
                 <div className="claim-reader-main">
                   <div className="claim-reader-statement">
                     <div className="claim-reader-meta" data-status={claim.status}>
-                      <span className="lanes-dot" aria-hidden="true" />
+                      <StatusMark kind="claim" value={claim.status} />
                       <span className="lane-code">{claimCode(claim)}</span>
                       <span>{statusText(t, claim.status)}</span>
                       {claim.domain && <span>{domainName(t, claim.domain)}</span>}
@@ -349,7 +351,7 @@ function Obligations({ claim, data, graph }: Reading) {
             {node.proposition && <span className="math">{node.proposition}</span>}
           </span>
           <small data-status={node.status}>
-            <span className="lanes-dot" aria-hidden="true" />
+            <StatusMark kind="node" value={nodeStatusValue(node, false)} />
             {nodeStatus(t, node) || t("status.open")}
           </small>
         </button>
@@ -434,7 +436,7 @@ function ClaimRelations({ claim, data }: { claim: Claim; data: WorkPeekData }) {
                     <span className="lane-code">{claimCode(related)}</span>
                     <span className="work-peek-relation-title">{related.title || t("sidebar.untitled")}</span>
                     <span className="work-peek-relation-status" data-status={related.status}>
-                      {statusText(t, related.status)}
+                      <StatusMark kind="claim" value={related.status} /> {statusText(t, related.status)}
                     </span>
                   </button>
                 </li>

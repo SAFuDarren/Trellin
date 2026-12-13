@@ -70,11 +70,6 @@
   color: var(--live);
 }
 
-.agent-dock-status > span[data-tone="live"] .mark,
-.agent-dock-activity-body li[data-activity-state="running"] .mark {
-  background: var(--live);
-}
-
 .agent-dock-review {
   color: var(--ink);
   text-decoration: none;
