@@ -11,7 +11,7 @@ import {
 } from "../api/modelConnections";
 import { AGENT_AVATARS, useSaveTeamAgent, useTeamAgents, type TeamAgent } from "../api/teamAgents";
 import { AgentTemplateList, agentDraft } from "./AgentTemplates";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { ModelConnections } from "./ModelConnections";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
 import "../styles/team-agent-profiles.css";
@@ -118,7 +118,7 @@ export function TeamAgentProfiles({ session }: { session: string }) {
                       <span className="team-agent-identity">
                         <TeamAgentAvatar avatar={agent.avatar} name={agent.name} />
                         <span>
-                          <a className="team-agent-name" href={href("team", "agent/" + agent.id)}>
+                          <a className="team-agent-name" href={destinationHref("team", "agent/" + agent.id)}>
                             {agent.name}
                           </a>
                           {agent.description && <span className="team-secondary">{agent.description}</span>}
@@ -137,7 +137,7 @@ export function TeamAgentProfiles({ session }: { session: string }) {
                       <div className="team-agent-work-actions">
                         <a
                           className="button"
-                          href={href("agent-work", "new/agent/" + agent.id)}
+                          href={destinationHref("agent-work", "new/agent/" + agent.id)}
                           aria-label={t("agentWork.assignNamed", { name: agent.name })}
                         >
                           {t("agentWork.assign")}

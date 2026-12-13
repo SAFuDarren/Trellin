@@ -410,3 +410,13 @@ test("palette actions open the existing forms and wait for explicit authorizatio
   await expect(page).toHaveURL((url) => url.hash === "#library");
   expect(posts).toEqual([]);
 });
+
+test("destinations from the registry appear in the command palette and open their routes (#282)", async ({ page }) => {
+  await page.goto("/#session=fixture");
+  await choose(page, "Settings", "Settings", "Destinations");
+  await expect(page).toHaveURL((url) => url.hash === "#settings");
+  await choose(page, "Agent tasks", "Agent tasks", "Destinations");
+  await expect(page).toHaveURL((url) => url.hash === "#agent-work");
+  await choose(page, "Team", "Team", "Destinations");
+  await expect(page).toHaveURL((url) => url.hash === "#team");
+});

@@ -35,7 +35,7 @@ test("the claim, inspector queue and selected result open the evidence review di
   await expectReview(page, EVIDENCE, resultName);
   await expect(page.getByText(/records acceptance of this verified proof of the claim’s Lean statement/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Open in workbench", exact: true }).click();
+  await page.getByRole("button", { name: "Open in Project map", exact: true }).click();
   await expect(inspector.getByRole("heading", { name: resultName, exact: true })).toBeVisible();
   await expect(review).toHaveClass(/\bprimary\b/);
   await review.click();

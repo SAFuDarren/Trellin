@@ -106,7 +106,7 @@ test("Chats shows recorded recipients and statuses, keeps the input visible, and
   await expect(composer).toBeInViewport();
   await main.getByLabel("Conversation actions").click();
   await expect(page.getByRole("menuitem", { name: "Remove conversation" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Open in workbench" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open in Project map" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem", { name: "Remove conversation" })).toBeHidden();
   const actions = main.getByRole("button", { name: "Conversation actions" });

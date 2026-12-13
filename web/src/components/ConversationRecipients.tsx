@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConversationAnchor } from "../api/conversations";
 import type { TeamAgent } from "../api/teamAgents";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { Picker } from "./FloatingControls";
 import { Chevron } from "./Icons";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
@@ -63,7 +63,7 @@ export function ConversationRecipient({
       ]}
       footer={
         !choice.agents.length && !choice.pending ? (
-          <a className="conversation-text-action" href={href("team", "agents")}>
+          <a className="conversation-text-action" href={destinationHref("team", "agents")}>
             {t("agentDock.addAgent")}
           </a>
         ) : undefined

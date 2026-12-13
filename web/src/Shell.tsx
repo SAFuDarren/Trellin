@@ -20,8 +20,8 @@ import { ShortcutSheet } from "./components/ShortcutSheet";
 import { WorkspaceActivityList } from "./components/WorkspaceActivity";
 import { ConversationEditors } from "./shell/ConversationEditors";
 import { usePaletteResults } from "./shell/paletteResults";
-import { href, useRoute, workbenchSub } from "./shell/route";
-import { spaceOf } from "./shell/spaces";
+import { useRoute, workbenchSub } from "./shell/route";
+import { destinationHref, spaceOf } from "./shell/spaces";
 import {
   usePinnedClaims,
   shownWaiting,
@@ -274,7 +274,7 @@ export function Shell({ session }: { session: string }) {
     shown: shownWaiting(waiting, shownKind),
     views: CLAIM_VIEWS.map((key) => ({
       key,
-      href: href("claims", key === "all" ? "" : key),
+      href: destinationHref("claims", key === "all" ? "" : key),
       count: workClaimList.filter((claim) =>
         inClaimView(key, claim.id, {
           blocked: blockedByClaim,
@@ -352,6 +352,7 @@ export function Shell({ session }: { session: string }) {
                     <AgentWorkPage
                       session={session}
                       sub={sub}
+                      proofRunCounts={activity.countsByKind.proofRuns}
                       onOpenClaim={open}
                       activity={
                         showsActivity && (
@@ -396,7 +397,12 @@ export function Shell({ session }: { session: string }) {
                       runningByProofNode={activity.runningByProofNode}
                     />
                   ) : section === "team" ? (
-                    <TeamPage session={session} sub={sub} onOpen={open} />
+                    <TeamPage
+                      session={session}
+                      sub={sub}
+                      onOpen={open}
+                      runningJobs={activity.countsByKind.proofRuns.running}
+                    />
                   ) : section === "progress" ? (
                     <ProgressPage
                       session={session}

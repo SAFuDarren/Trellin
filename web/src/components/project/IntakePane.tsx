@@ -8,7 +8,7 @@ import { connectionChoiceLabel, dispatchableConnection, useModelConnections } fr
 import { useInbox } from "../../api/sections";
 import { draggingFiles } from "./MapDrop";
 import { Picker } from "../FloatingControls";
-import { href } from "../../shell/route";
+import { destinationHref } from "../../shell/spaces";
 import { ReviewFields } from "./ReviewFields";
 import { formalText, reviewIdentity, useReviewSigner } from "./review";
 
@@ -351,7 +351,7 @@ export function IntakePane({
           {!checking && !canChoose ? (
             <div className="import-model">
               <span>{t("projectEntry.intake.noModel")}</span>
-              <a className="conversation-text-action" href={href("team", "runtimes")}>
+              <a className="conversation-text-action" href={destinationHref("team", "models")}>
                 {t("projectEntry.intake.connectModel")}
               </a>
               <button

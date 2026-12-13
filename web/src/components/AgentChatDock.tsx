@@ -11,7 +11,8 @@ import {
   type ChatSize,
 } from "../shell/agentChatGeometry";
 import { useConversationSending } from "../shell/ConversationEditors";
-import { href, type Route } from "../shell/route";
+import { type Route } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import type { ActivityState, WorkspaceActivity } from "../shell/workspaceActivity";
 import { timeText } from "../workbench/text";
 import { AgentChatResizeHandles } from "./AgentChatResizeHandles";
@@ -118,7 +119,7 @@ export function AgentChatDock({
       setView(null);
       const input = document.querySelector<HTMLTextAreaElement>(".chats-main .direct-composer textarea:not(:disabled)");
       if (input) input.focus();
-      else window.location.hash = href("chat", "new");
+      else window.location.hash = destinationHref("chat", "new");
       return;
     }
     if (view === kind) {
@@ -163,7 +164,7 @@ export function AgentChatDock({
     setFocusComposer(true);
     if (route.section === "chat") {
       setView(null);
-      window.location.hash = href("chat", item.id);
+      window.location.hash = destinationHref("chat", item.id);
     } else {
       setView("chat");
     }
@@ -271,7 +272,7 @@ export function AgentChatDock({
                 </svg>
               </button>
               {thread && (
-                <a className="conversation-text-action" href={href("chat", thread.id)}>
+                <a className="conversation-text-action" href={destinationHref("chat", thread.id)}>
                   {t("agentDock.openChats")}
                 </a>
               )}
@@ -283,7 +284,7 @@ export function AgentChatDock({
           <div className="agent-dock-heading-actions">
             <a
               className="conversation-text-action"
-              href={href("agent-work", "activity")}
+              href={destinationHref("agent-work", "activity")}
               onClick={(event) => {
                 if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) setView(null);
               }}

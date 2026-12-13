@@ -95,7 +95,7 @@ test("Work opens on the board with rows by domain, obligation progress and a lim
   await expect(proved).toContainText("GR04");
   await proved.click();
   await expect(proved).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { name: "Open in Workbench" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in Project map" })).toBeVisible();
 });
 
 test("a folded row shows counts and stays folded after reload", async ({ page }) => {

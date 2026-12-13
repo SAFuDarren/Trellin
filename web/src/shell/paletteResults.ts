@@ -14,6 +14,7 @@ import { nodeTitle, normalizeReferenceCode } from "../workbench/text";
 import type { GraphNode } from "../workbench/types";
 import { paletteQuery, type PaletteScope } from "./paletteQuery";
 import type { Section } from "./route";
+import { paletteDestinations } from "./spaces";
 
 const REFERENCE = /^[A-Z][A-Z0-9]{1,11}(?:-[0-9]{1,10})?$/;
 const REFERENCE_ID = "reference:";
@@ -228,9 +229,23 @@ export function usePaletteResults({
       ),
     },
   ];
-  const scopedGroups = groups
+  const destinationGroup: FloatingGroup & { scope?: PaletteScope; icon?: string } = {
+    label: t("palette.places"),
+    options: paletteDestinations(t).map((destination) => ({
+      ...result(
+        destination.id,
+        destination.label,
+        () => go(destination.section, destination.sub),
+        destination.detail,
+        destination.searchText,
+      ),
+      icon: createElement(WorkbenchIcon, { name: destination.icon }),
+    })),
+  };
+  const scopedGroups = [...groups, destinationGroup]
     .filter((group) => !scope || group.scope === scope)
     .map(({ label, icon, options }) => {
+      if (!icon) return { label, options };
       const glyph = createElement(WorkbenchIcon, { name: icon });
       return { label, options: options.map((option) => ({ ...option, icon: glyph })) };
     });

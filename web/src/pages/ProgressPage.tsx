@@ -6,7 +6,7 @@ import { AutomationDialog, AutomationTemplateCards, automationError } from "../c
 import { EmptyState } from "../components/EmptyState";
 import { RoleModelsCard } from "../components/RoleModelsCard";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
-import { href } from "../shell/route";
+import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { statusText, timeText } from "../workbench/text";
 import "../styles/automation.css";
 
@@ -73,7 +73,7 @@ export function ProgressPage({
                 entries: FILTERS.map((key) => ({
                   key,
                   label: t(`progressPage.filter.${key}`),
-                  href: href("progress", key === "all" ? "" : key),
+                  href: destinationHref("progress", key === "all" ? "" : key),
                   current: filter === key,
                   count: key === "all" ? policies.length : policies.filter((policy) => bucket(policy) === key).length,
                 })),
@@ -112,7 +112,7 @@ export function ProgressPage({
           <EmptyState
             title={t(`progressPage.noneIn.${filter}`)}
             reason={t("progressPage.noneReason")}
-            action={{ label: t("progressPage.showAll"), href: href("progress") }}
+            action={{ label: t("progressPage.showAll"), href: destinationHref("progress") }}
           />
         ) : (
           <div className="policy-cards">
@@ -224,7 +224,7 @@ function PolicyCard({
             </button>
           )}
           <button type="button" className="button" onClick={() => onOpen(policy.claim_id)}>
-            {t("common.openInWorkbench")}
+            {openInDestinationLabel(t, "map")}
           </button>
         </div>
       </header>

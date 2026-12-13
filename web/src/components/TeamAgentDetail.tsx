@@ -4,7 +4,8 @@ import { useAgentWork } from "../api/agentWork";
 import { useConversations } from "../api/conversations";
 import { connectionChoiceLabel, useModelConnections } from "../api/modelConnections";
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
-import { EMPLOYEE_CHAT_PATH, href } from "../shell/route";
+import { EMPLOYEE_CHAT_PATH } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { buildWorkspaceActivity, type ActivityState } from "../shell/workspaceActivity";
 import { Empty, PageHead } from "./SectionLayout";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
@@ -73,11 +74,11 @@ function AgentProfile({
         title={agent.name}
         actions={
           <>
-            <a className="button" href={href("chat", threads?.[0]?.id ?? EMPLOYEE_CHAT_PATH + agent.id)}>
+            <a className="button" href={destinationHref("chat", threads?.[0]?.id ?? EMPLOYEE_CHAT_PATH + agent.id)}>
               {t("teamAgents.openChat")}
             </a>
             {work.data?.available && (
-              <a className="button primary" href={href("agent-work", "new/agent/" + agent.id)}>
+              <a className="button primary" href={destinationHref("agent-work", "new/agent/" + agent.id)}>
                 {t("agentWork.assign")}
               </a>
             )}
@@ -102,7 +103,7 @@ function AgentProfile({
               loading={work.isPending || chats.isPending}
               unavailable={work.isError || chats.isError}
               onOpenProof={onOpenProof}
-              onOpenThread={(thread) => (window.location.hash = href("chat", thread.id))}
+              onOpenThread={(thread) => (window.location.hash = destinationHref("chat", thread.id))}
             />
           </section>
           <section aria-labelledby="agent-detail-instructions">
@@ -124,14 +125,14 @@ function AgentProfile({
           <dl>
             <dt>{t("teamAgents.connection")}</dt>
             <dd>
-              <a href={href("team", "models")}>
+              <a href={destinationHref("team", "models")}>
                 {connection ? connectionChoiceLabel(t, connection) : t("team.pages.models")}
               </a>
             </dd>
             <dt>{t("team.connectionStatus")}</dt>
             <dd>{connectionStatus}</dd>
           </dl>
-          <a href={href("team", "runtimes")}>{t("team.pages.runtimes")}</a>
+          <a href={destinationHref("team", "runtimes")}>{t("team.pages.runtimes")}</a>
         </aside>
       </div>
       {editing && (

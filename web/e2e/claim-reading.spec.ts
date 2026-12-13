@@ -43,7 +43,7 @@ test("a claim expands and collapses in place with its recorded statement", async
   await expect(page.getByText(WORDING, { exact: true })).toHaveCount(0);
 
   await card.click();
-  await page.getByRole("button", { name: "Open in Workbench", exact: true }).click();
+  await page.getByRole("button", { name: "Open in Project map", exact: true }).click();
   await expect(page.locator("#node-detail").getByRole("heading", { name: CLAIM_TITLE })).toBeVisible();
   await expect(page.getByRole("application", { name: "Project map", exact: true })).toBeVisible();
 });

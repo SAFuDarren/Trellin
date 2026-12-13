@@ -10,10 +10,12 @@ export function EmptyState({
   title,
   reason,
   action,
+  extra,
 }: {
   title: ReactNode;
   reason?: ReactNode;
   action?: EmptyStateAction;
+  extra?: ReactNode;
 }) {
   return (
     <div className="empty-state">
@@ -31,6 +33,7 @@ export function EmptyState({
             {action.label}
           </button>
         ))}
+      {extra}
     </div>
   );
 }

@@ -104,7 +104,7 @@ test("a board card opens its claim in the panel, which can pin it", async ({ pag
   await card.click();
   await expect(card).toHaveAttribute("aria-expanded", "true");
   await expect(peek(page)).toContainText(/1 of \d/);
-  await expect(peek(page).getByRole("button", { name: "Open in Workbench" })).toBeVisible();
+  await expect(peek(page).getByRole("button", { name: "Open in Project map" })).toBeVisible();
   const title = (await peek(page).locator(".work-peek-title").textContent())!;
 
   await peek(page).getByRole("button", { name: "Pin" }).click();
@@ -173,7 +173,7 @@ test("a long Lean statement stays inside its box in the panel and in a preview",
   const code = peek(page).locator(".code-block");
   await expect(code).toContainText("h13");
   const codeBox = (await code.boundingBox())!;
-  const button = (await peek(page).getByRole("button", { name: "Open in Workbench" }).boundingBox())!;
+  const button = (await peek(page).getByRole("button", { name: "Open in Project map" }).boundingBox())!;
   expect(codeBox.y + codeBox.height).toBeLessThanOrEqual(button.y);
   await page.keyboard.press("Escape");
 

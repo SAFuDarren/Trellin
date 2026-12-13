@@ -510,13 +510,15 @@ test("approving a verified result records it and clears it from the inbox", asyn
 test("a result can be opened from review in the workbench", async ({ page }) => {
   await open(page, "Review");
   await page.evaluate(() => (location.hash = "review/77777777-7777-4777-8777-777777777777"));
-  await page.getByRole("button", { name: "Open in workbench" }).click();
+  await page.getByRole("button", { name: "Open in Project map" }).click();
   await expect(page.locator(".node-detail h2")).toHaveText("reverseZeroAdd");
 });
 
-test("Team shows model management at the local runtime", async ({ page }) => {
+test("Team links Runtimes to Models and manages Model connections in Models", async ({ page }) => {
   const errors = await open(page, "Team");
   await page.getByRole("link", { name: "Runtimes", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Model connections" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open Models", exact: true }).click();
   const connections = page.getByRole("region", { name: "Model connections" });
   await expect(connections.getByText("Add the models you want to use.")).toBeVisible();
   await expect(connections.getByRole("button", { name: "Add connection" })).toBeEnabled();

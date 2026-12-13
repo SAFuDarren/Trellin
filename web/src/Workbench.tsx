@@ -30,7 +30,8 @@ import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
 import { Splitter } from "./components/Splitter";
-import { href, parseWorkbenchAddress, workbenchSub, type AddressMode, type WorkbenchAddress } from "./shell/route";
+import { parseWorkbenchAddress, workbenchSub, type AddressMode, type WorkbenchAddress } from "./shell/route";
+import { destinationHref } from "./shell/spaces";
 import {
   graphAction,
   graphCopyActions,
@@ -615,7 +616,7 @@ export function Workbench({
           graphAction(
             t,
             "show-library",
-            hasLibrarySources ? () => (window.location.hash = href("library", "claim:" + id)) : undefined,
+            hasLibrarySources ? () => (window.location.hash = destinationHref("library", "claim:" + id)) : undefined,
             libraryLabel,
           ),
         ],

@@ -1,13 +1,14 @@
 import type { TFunction } from "i18next";
 import type { InboxItem } from "../api/sections";
 import { timeText } from "../workbench/text";
-import { href, squadRunHref } from "./route";
+import { squadRunHref } from "./route";
+import { destinationHref } from "./spaces";
 
 export const GOAL_REVIEW_ROUTE = "goal:";
 
 export function reviewItemHref(item: Pick<InboxItem, "item_id" | "kind">) {
   if (item.kind === "review_squad_run") return squadRunHref(item.item_id);
-  return href("review", (item.kind === "choose_conjecture" ? GOAL_REVIEW_ROUTE : "") + item.item_id);
+  return destinationHref("review", (item.kind === "choose_conjecture" ? GOAL_REVIEW_ROUTE : "") + item.item_id);
 }
 
 export function reviewItemKindLabel(t: TFunction, item: InboxItem): string {

@@ -22,7 +22,7 @@ import {
   type SquadConnection,
   type SquadTemplate,
 } from "../api/teamSquads";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 
 function getRoster(agents: TeamAgent[], connections: SquadConnection[]) {
   const available = new Set(connections.filter(dispatchableConnection).map(({ id }) => id));
@@ -182,9 +182,9 @@ export function TeamSquads({ session }: { session: string }) {
       {snapshot.isSuccess && !supported && <p role="alert">{t("teamSquads.errors.template_unavailable")}</p>}
       {roster && roster.available.size < 2 && (
         <p className="inline-note">
-          {t("teamSquads.needTwoAgents")} <a href={href("team", "agents")}>{t("team.pages.agents")}</a>
+          {t("teamSquads.needTwoAgents")} <a href={destinationHref("team", "agents")}>{t("team.pages.agents")}</a>
           {" · "}
-          <a href={href("team", "models")}>{t("team.pages.models")}</a>
+          <a href={destinationHref("team", "models")}>{t("team.pages.models")}</a>
         </p>
       )}
       {snapshot.isSuccess && !squads.length && <p className="team-empty">{t("teamSquads.empty")}</p>}

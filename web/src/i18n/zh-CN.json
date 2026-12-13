@@ -24,7 +24,8 @@
     "keyboardHelp": "键盘快捷键",
     "navigate": "移动选择",
     "open": "打开",
-    "referenceKeywords": "证明 节点 课题 编号 简码"
+    "referenceKeywords": "证明 节点 课题 编号 简码",
+    "places": "页面入口"
   },
   "session": {
     "missing": "请用 `research-multiplier workbench` 打印的链接打开工作台。"
@@ -913,7 +914,7 @@
     "conversation.unavailable": "此模型暂时无法用于此对话。",
     "intake.public_failed": "所选模型未能完成请求。请检查模型连接后重试。",
     "intake.project_budget_exhausted": "此课题的模型预算已用完。",
-    "proof_task.external_unavailable": "已授权的模型连接不可用。请检查「团队 → 运行环境」中的模型连接。",
+    "proof_task.external_unavailable": "这个已授权的模型连接当前不可用。请在「团队 → 模型」中检查模型连接。",
     "proof_task.public_release_required": "当前证明依据尚未获准发给外部模型。请先核对依据。",
     "connection.model_unavailable": "当前账号无法使用此模型。",
     "connection.invalid": "请检查服务商、模型和连接设置。",
@@ -1011,8 +1012,8 @@
     "cancel": "取消",
     "loading": "正在加载…",
     "shortcutHint": "{{label}}（{{shortcut}}）",
-    "openInWorkbench": "在工作台中打开",
-    "technicalDetails": "技术详情"
+    "technicalDetails": "技术详情",
+    "openIn": "在{{destination}}中打开"
   },
   "navigation": {
     "resourcePath": "当前位置",
@@ -1077,7 +1078,6 @@
     "copyFailed": "无法使用剪贴板，请重试。"
   },
   "claimsPage": {
-    "openWorkbench": "在工作台打开",
     "noStatement": "这项课题没有已记录的陈述。",
     "noLean": "尚未记录 Lean 陈述。",
     "filter": {
@@ -1481,7 +1481,10 @@
     "unavailableBrowser": "此项目需要先完成一次格式更新，才能给 Agent 分配工作。请在 Trellin 应用中打开项目完成备份升级后重试。",
     "emptyReason": "给 Agent 一个有明确边界的任务，进度和交付会出现在这里。",
     "emptyWaitingReason": "需要你决定的交付会出现在这里。",
-    "showAll": "显示全部任务"
+    "showAll": "显示全部任务",
+    "proofRunsNote": "正在进行的证明作业（{{running}} 项运行中，{{queued}} 项排队中）单独列在「课题」和「团队 → 任务队列」中。",
+    "openClaims": "打开课题",
+    "openJobs": "打开任务队列"
   },
   "libraryEdit": {
     "fixedScope": "现有 Lean 参数和前提",
@@ -1763,6 +1766,11 @@
     },
     "diagnostics": {
       "title": "本机详情与环境检查"
+    },
+    "who": "执行者",
+    "runtimes": {
+      "modelsMoved": "模型连接统一在「模型」页面管理。",
+      "openModels": "打开模型"
     }
   },
   "agentTemplates": {
@@ -2353,7 +2361,9 @@
       "work": "课题看板，以及判断记录、科研议题、Agent 任务、成果、定理库和学习。",
       "chat": "与 Agent 对话、切换对话或查看证明动态。",
       "team": "设置 Agent 和模型连接，查看任务、用量和运行环境。",
-      "automation": "查看推进证明的规则，并跟进它们的运行。"
+      "automation": "查看推进证明的规则，并跟进它们的运行。",
+      "help": "使用指南、功能导航与键盘快捷键。",
+      "settings": "语言、布局、Lean 环境、更新与工作区设置。"
     }
   },
   "premise": {

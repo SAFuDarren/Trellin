@@ -11,7 +11,7 @@ import { ReviewSigner } from "../components/project/ReviewFields";
 import { rememberReviewer, savedReviewer } from "../components/project/review";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
-import { href } from "../shell/route";
+import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { GOAL_REVIEW_ROUTE, reviewItemHref, reviewItemKindLabel, reviewResultName } from "../shell/reviewItems";
 import { formatShortcut } from "../shortcuts";
 import { nodeFormula, nodeTitle, statusText, timeText } from "../workbench/text";
@@ -68,7 +68,7 @@ export function ReviewPage({
     const next = others[Math.max(0, Math.min(index, others.length - 1))];
     const at = next ? subOf(next) : "";
     setNotice({ text, at });
-    window.location.hash = next ? reviewItemHref(next) : href("review");
+    window.location.hash = next ? reviewItemHref(next) : destinationHref("review");
   };
   return (
     <SectionLayout
@@ -80,7 +80,7 @@ export function ReviewPage({
           entries: openGoals.map((goal) => ({
             key: goal.id,
             label: goal.title,
-            href: href("review", GOAL_REVIEW_ROUTE + goal.id),
+            href: destinationHref("review", GOAL_REVIEW_ROUTE + goal.id),
             current: goal.id === goalId,
           })),
         },
@@ -241,7 +241,7 @@ export function EvidenceReview({
         note={`${t("review.kinds.review_evidence")} · ${timeText(i18n.language, item.waiting_since, true)}`}
         actions={
           <button type="button" className="button" onClick={() => onOpen(item.claim_id!, node?.id)}>
-            {t("common.openInWorkbench")}
+            {openInDestinationLabel(t, "map")}
           </button>
         }
       />
@@ -384,7 +384,7 @@ export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId:
             </a>
           ) : item.claim_id ? (
             <button type="button" className="button" onClick={() => onOpen(item.claim_id!)}>
-              {t("common.openInWorkbench")}
+              {openInDestinationLabel(t, "map")}
             </button>
           ) : undefined
         }

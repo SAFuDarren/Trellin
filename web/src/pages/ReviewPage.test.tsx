@@ -5,6 +5,7 @@ import type { InboxItem } from "../api/sections";
 import "../i18n";
 import en from "../i18n/en.json";
 import { reviewItemHref, reviewOptions } from "../shell/reviewItems";
+import { openInDestinationLabel } from "../shell/spaces";
 import { OtherItem } from "./ReviewPage";
 
 const claimId = "20000000-0000-4000-8000-000000000001";
@@ -35,7 +36,7 @@ it("shows the review question and workbench action before the audit payload", ()
 
   fireEvent.click(screen.getByText(en.common.technicalDetails));
   expect(screen.getByText(runId).closest("details")?.open).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: en.common.openInWorkbench }));
+  fireEvent.click(screen.getByRole("button", { name: openInDestinationLabel(i18n.getFixedT("en"), "map") }));
   expect(onOpen).toHaveBeenCalledWith(claimId);
 });
 

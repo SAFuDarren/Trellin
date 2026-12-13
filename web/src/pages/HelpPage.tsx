@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { navigationShortcutRows } from "../components/ShortcutSheet";
-import { href, type Section } from "../shell/route";
-import { entryHref, SPACES } from "../shell/spaces";
+import type { Section } from "../shell/route";
+import { destinationHref, entryHref, helpDestinations } from "../shell/spaces";
 import { formatShortcut, SHORTCUTS } from "../shortcuts";
 
 const STEPS = ["first", "second", "third"] as const;
@@ -35,13 +35,13 @@ export function HelpPage({ sub, onShowShortcuts }: { sub: string; onShowShortcut
     <SectionLayout
       title={t("rail.help")}
       groups={[
-        { entries: [{ key: "basics", label: t("help.basics"), href: href("help"), current: !guide }] },
+        { entries: [{ key: "basics", label: t("help.basics"), href: destinationHref("help"), current: !guide }] },
         {
           name: t("help.guides"),
           entries: GUIDES.map(({ id }) => ({
             key: id,
             label: t(`help.guide.${id}.title`),
-            href: href("help", id),
+            href: destinationHref("help", id),
             current: guide?.id === id,
           })),
         },
@@ -72,7 +72,7 @@ export function HelpPage({ sub, onShowShortcuts }: { sub: string; onShowShortcut
             </ol>
             <div className="choices">
               {guide.links.map((link) => (
-                <a key={link.label} className="button" href={href(link.section, link.sub)}>
+                <a key={link.label} className="button" href={destinationHref(link.section, link.sub)}>
                   {t(link.label)}
                 </a>
               ))}
@@ -84,14 +84,14 @@ export function HelpPage({ sub, onShowShortcuts }: { sub: string; onShowShortcut
             <section className="block" aria-labelledby="help-places">
               <h3 id="help-places">{t("help.sections")}</h3>
               <dl className="keys">
-                {SPACES.map((space) => (
+                {helpDestinations().map((space) => (
                   <div key={space.id} className="contents">
                     <dt>
                       <a className="relation" href={entryHref(space.entries[0]!)}>
                         {t(space.labelKey)}
                       </a>
                     </dt>
-                    <dd>{t(`help.spaces.${space.id}`)}</dd>
+                    <dd>{t(space.descriptionKey)}</dd>
                   </div>
                 ))}
               </dl>
