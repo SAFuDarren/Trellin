@@ -199,6 +199,7 @@ INTAKE_FIDELITY_ERRORS = {
     "intakeFidelity.unsupported": HTTPStatus.CONFLICT,
     "intakeFidelity.source_unavailable": HTTPStatus.CONFLICT,
     "intakeFidelity.busy": HTTPStatus.CONFLICT,
+    "intakeFidelity.authorization_required": HTTPStatus.CONFLICT,
     "intakeFidelity.model_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "intakeFidelity.budget_exhausted": HTTPStatus.CONFLICT,
     "intakeFidelity.model_failed": HTTPStatus.BAD_GATEWAY,

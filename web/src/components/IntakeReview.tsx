@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
+import { useIntakeGrants } from "../api/intakeGrants";
 import { useLocalTextModels } from "../api/localModels";
 import type { InboxItem } from "../api/sections";
 import { reviewItemKindLabel } from "../shell/reviewItems";
@@ -27,14 +28,28 @@ type IntakeItem = {
   matched_item?: { version: number; natural: string; formal: Formal; stale: boolean };
 };
 type DefinitionOption = { id: string; declaration: string };
-type FidelityRequest = {
+type FidelityRequest =
+  | {
+      id: string;
+      sha256: string;
+      item_id: string;
+      model: string;
+      definition_ids: string[];
+    }
+  | {
+      id: string;
+      sha256: string;
+      item_id: string;
+      connection_id: string;
+      definition_ids: string[];
+    };
+type FidelitySuggestion = {
   id: string;
   sha256: string;
   item_id: string;
   model: string;
+  connection_id?: string;
   definition_ids: string[];
-};
-type FidelitySuggestion = FidelityRequest & {
   kind: "suggestion";
   source_quote: string;
   read_back: { premises: string[]; quantifiers: string[]; definitions: string[]; conclusion: string };
@@ -267,6 +282,7 @@ function IntakeReviewBody({
                         id={intake.id}
                         sha256={intake.sha256}
                         itemId={entry.id}
+                        sensitivity={intake.sensitivity}
                         options={definitionOptions}
                         draftItems={intake.items}
                         maximum={fidelity.max_definitions}
@@ -403,6 +419,7 @@ function SourceFidelity({
   id,
   sha256,
   itemId,
+  sensitivity,
   options,
   draftItems,
   maximum,
@@ -414,6 +431,7 @@ function SourceFidelity({
   id: string;
   sha256: string;
   itemId: string;
+  sensitivity: string;
   options: DefinitionOption[];
   draftItems: IntakeItem[];
   maximum: number;
@@ -423,8 +441,25 @@ function SourceFidelity({
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
+  const allowCloud = sensitivity === "public";
   const models = useLocalTextModels(session, expanded);
-  const choices = models.data?.models ?? [];
+  const grants = useIntakeGrants(session, expanded && allowCloud);
+  const localChoices = (models.data?.models ?? []).map((name) => ({
+    key: `local:${name}`,
+    label: name,
+    kind: "local" as const,
+    model: name,
+  }));
+  const cloudChoices = allowCloud
+    ? (grants.data?.grants ?? []).map((grant) => ({
+        key: `cloud:${grant.connection_id}`,
+        label: `${t(`team.providers.${grant.provider}`, { defaultValue: grant.provider })} · ${grant.model}`,
+        kind: "cloud" as const,
+        connectionId: grant.connection_id,
+        model: grant.model,
+      }))
+    : [];
+  const allChoices = [...localChoices, ...cloudChoices];
   const [selected, setSelected] = useState("");
   const [definitions, setDefinitions] = useState<string[]>([]);
   const [checking, setChecking] = useState(false);
@@ -432,38 +467,39 @@ function SourceFidelity({
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
-  const model = choices.includes(selected) ? selected : (choices[0] ?? "");
+  const chosen = allChoices.find((entry) => entry.key === selected) ?? allChoices[0];
+  const loadingChoices = models.isFetching || (allowCloud && grants.isFetching);
   const changeSelection = () => {
     setFailure("");
     onSuggestion();
   };
   const run = async () => {
-    if (!model || active.current) return;
+    if (!chosen || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setChecking(true);
     changeSelection();
-    const data: FidelityRequest = {
-      id,
-      sha256,
-      item_id: itemId,
-      model,
-      definition_ids: options.map((option) => option.id).filter((definition) => definitions.includes(definition)),
-    };
+    const definitionIds = options.map((option) => option.id).filter((definition) => definitions.includes(definition));
+    const data: FidelityRequest =
+      chosen.kind === "cloud"
+        ? { id, sha256, item_id: itemId, connection_id: chosen.connectionId, definition_ids: definitionIds }
+        : { id, sha256, item_id: itemId, model: chosen.model, definition_ids: definitionIds };
     try {
       const response = await api<FidelitySuggestion>(session, "/api/intake-review/fidelity", {
         data,
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
+      const matchesTarget =
+        chosen.kind === "cloud" ? response.connection_id === chosen.connectionId : response.model === chosen.model;
       if (
         !response ||
         response.kind !== "suggestion" ||
         response.id !== id ||
         response.sha256 !== sha256 ||
         response.item_id !== itemId ||
-        response.model !== model ||
-        JSON.stringify(response.definition_ids) !== JSON.stringify(data.definition_ids)
+        !matchesTarget ||
+        JSON.stringify(response.definition_ids) !== JSON.stringify(definitionIds)
       )
         throw new Error("intakeFidelity.stale");
       onSuggestion(response);
@@ -473,6 +509,7 @@ function SourceFidelity({
       setFailure(key.startsWith("intakeFidelity.") ? key.slice("intakeFidelity.".length) : "unavailable");
       if (key === "intakeFidelity.stale" || key === "intakeFidelity.missing") onStale();
       if (key === "intakeFidelity.model_unavailable") void models.refetch();
+      if (key === "intakeFidelity.authorization_required" && allowCloud) void grants.refetch();
     } finally {
       if (!controller.signal.aborted) {
         active.current = null;
@@ -486,8 +523,8 @@ function SourceFidelity({
       <summary>{t("intakeFidelity.title")}</summary>
       <div className="intake-fidelity-body">
         {suggestion && <FidelityResults suggestion={suggestion} />}
-        {models.isFetching && !model && <p role="status">{t("common.loading")}</p>}
-        {expanded && !models.isFetching && !model && (
+        {loadingChoices && !chosen && <p role="status">{t("common.loading")}</p>}
+        {expanded && !loadingChoices && !chosen && (
           <div className="intake-fidelity-controls">
             <p role="status">{t("intakeFidelity.noModels")}</p>
             <button type="button" className="button" onClick={() => void models.refetch()}>
@@ -495,21 +532,21 @@ function SourceFidelity({
             </button>
           </div>
         )}
-        {model && (
+        {chosen && (
           <div className="intake-fidelity-controls">
             <label>
-              {t("intakeFidelity.model")}
+              {t(allowCloud ? "intakeFidelity.authorizedModel" : "intakeFidelity.model")}
               <select
-                value={model}
+                value={chosen.key}
                 disabled={checking}
                 onChange={(event) => {
                   setSelected(event.target.value);
                   changeSelection();
                 }}
               >
-                {choices.map((name) => (
-                  <option value={name} key={name}>
-                    {name}
+                {allChoices.map((entry) => (
+                  <option value={entry.key} key={entry.key}>
+                    {entry.label}
                   </option>
                 ))}
               </select>
@@ -544,7 +581,7 @@ function SourceFidelity({
               </fieldset>
             )}
             <button type="button" className="button" disabled={checking} onClick={() => void run()}>
-              {t("intakeFidelity.run")}
+              {t(chosen.kind === "cloud" ? "intakeFidelity.runCloud" : "intakeFidelity.run")}
             </button>
           </div>
         )}
