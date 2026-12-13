@@ -52,6 +52,25 @@ def submit(submission, **kwargs):
     return module.submit(UPSTREAM, SOURCE, BRANCH, HEAD, "fix: validate submission", body, None, **kwargs)
 
 
+@pytest.mark.parametrize("partial", [False, True], ids=["complete", "partial"])
+def test_repository_template_submits_one_task(submission, partial):
+    _, body, pull, _, _, submitted_bodies = submission
+    template = Path(__file__).resolve().parents[2] / ".github" / "pull_request_template.md"
+    draft = template.read_text(encoding="utf-8").replace("#N", "#267", 1)
+    reason = None
+    if partial:
+        draft = draft.replace("Closes #267", "Refs #267", 1)
+        reason = "The standalone read unblocks a coordinated client rollout."
+    body.write_text(draft, encoding="utf-8")
+
+    assert submit(submission, partial_reason=reason) == pull
+    (published,) = submitted_bodies
+    assert published.splitlines()[0] == ("Refs #267" if partial else "Closes #267")
+    assert "## Acceptance evidence\n" in published
+    assert "## Interface\n" in published
+    assert ("## Partial delivery" in published) is partial
+
+
 def test_create_after_exact_preflight(submission, monkeypatch):
     module, body, pull, _, calls, submitted_bodies = submission
     versions = []

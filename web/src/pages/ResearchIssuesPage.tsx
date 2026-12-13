@@ -1,8 +1,8 @@
 import { useCallback, useRef, type RefObject } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { useAutoAssignment } from "../api/autoAssignment";
-import { linkOfferToIdea, PENDING_IDEA_ORIGIN_KEY, useProjectCanvasClaims } from "../api/projectCanvas";
+import { linkOfferToIdea, projectCanvasIdeasKey, useProjectCanvasClaims } from "../api/projectCanvas";
 import { useTranslation } from "react-i18next";
 import { useInbox, useLearningGraph } from "../api/sections";
 import {
@@ -38,6 +38,7 @@ import {
   newResearchIssueHref,
   researchIssueHref as offerHref,
   squadRunHref,
+  useIssueIdea,
 } from "../shell/route";
 import { timeText } from "../workbench/text";
 import "../styles/agent-work.css";
@@ -88,9 +89,9 @@ function OfferWork({
   const running = runs.data?.runs.find(runActive);
   const latest = runs.data?.runs[0];
   const auto = useAutoAssignment(session, offer.id);
-  const authorization = auto.data?.authorizations[0];
+  const authorization = auto.isSuccess ? auto.data.authorizations[0] : undefined;
   const autoPending = authorization?.state === "pending";
-  const status = statusOf(offer, latest, runs.isPending || runs.isError || !runs.data?.available, autoPending);
+  const status = statusOf(offer, latest, !auto.isSuccess || !runs.isSuccess || !runs.data.available, autoPending);
   const owner = ownerOf(latest);
   const { claim_id: claim, proof_note: note } = offer.direction;
   const claims = useProjectCanvasClaims(session, Boolean(claim));
@@ -153,13 +154,15 @@ function OfferWork({
               <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
               {offer.inputs.length > 0 && <InputPins pins={offer.inputs} />}
             </section>
-            {auto.data?.available && (!running || authorization?.state === "pending") && (
-              <WorkAutoAssignment session={session} offer={offer} latest={authorization} />
-            )}
+            {auto.isSuccess &&
+              auto.data.available &&
+              (autoPending || (runs.isSuccess && runs.data.available && !running)) && (
+                <WorkAutoAssignment session={session} offer={offer} latest={authorization} />
+              )}
             {auto.isError && (
               <div className="project-entry-buttons">
                 <p role="alert">{t("autoAssignment.loadFailed")}</p>
-                <button type="button" className="button" onClick={() => void auto.refetch()}>
+                <button type="button" className="button" disabled={auto.isFetching} onClick={() => void auto.refetch()}>
                   {t("teamAgents.retry")}
                 </button>
               </div>
@@ -181,7 +184,9 @@ function OfferWork({
                   {t("squadRun.openActive")}
                 </a>
               </div>
-            ) : !autoPending ? (
+            ) : auto.isPending ? (
+              <p role="status">{t("common.loading")}</p>
+            ) : auto.isSuccess && !autoPending ? (
               <SquadRunApproval
                 session={session}
                 workspace={workspace}
@@ -233,23 +238,38 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
   const selectable = (claims.data?.claims ?? []).filter(
     ({ status }) => status !== "archived" && status !== "superseded",
   );
-  const recorded = useCallback(
+  const origin = useIssueIdea(workspace);
+  const openRecorded = useCallback(
     (id: string) => {
-      try {
-        const originIdea = sessionStorage.getItem(PENDING_IDEA_ORIGIN_KEY);
-        if (originIdea) {
-          sessionStorage.removeItem(PENDING_IDEA_ORIGIN_KEY);
-          void linkOfferToIdea(session, originIdea, id)
-            .then(() => queryClient.invalidateQueries({ queryKey: ["project-canvas-ideas", session] }))
-            .catch(() => {});
-        }
-      } catch {
-        // Ignore storage errors.
-      }
-      void queryClient.invalidateQueries({ queryKey: researchIssuesKey(session) });
       if (window.location.hash === newResearchIssueHref(claim)) window.location.hash = offerHref(id);
     },
-    [queryClient, session, claim],
+    [claim],
+  );
+  const { mutate, isPending, isError, variables } = useMutation({
+    mutationFn: async ({ idea, issue }: { idea: string; issue: string }) => {
+      const result = await linkOfferToIdea(session, idea, issue);
+      if (result.idea?.id !== idea || !result.idea.linked_offer_ids?.includes(issue)) {
+        throw new Error("Unconfirmed idea link");
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: projectCanvasIdeasKey(session) });
+    },
+  });
+  const link = useCallback(
+    (pair: { idea: string; issue: string }) => {
+      // Only redirect a still-mounted draft. Retrying reuses the original receipt.
+      mutate(pair, { onSuccess: () => openRecorded(pair.issue) });
+    },
+    [mutate, openRecorded],
+  );
+  const recorded = useCallback(
+    (id: string) => {
+      void queryClient.invalidateQueries({ queryKey: researchIssuesKey(session) });
+      if (origin) link({ idea: origin, issue: id });
+      else openRecorded(id);
+    },
+    [queryClient, session, origin, link, openRecorded],
   );
   return (
     <>
@@ -279,6 +299,15 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
               onRecorded: recorded,
             }}
           />
+          {isPending && <p role="status">{t("researchIssueCreate.linkingIdea")}</p>}
+          {isError && (
+            <div className="project-entry-buttons">
+              <p role="alert">{t("researchIssueCreate.ideaLinkFailed")}</p>
+              <button className="button" type="button" onClick={() => link(variables)}>
+                {t("researchIssueCreate.retryIdeaLink")}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>

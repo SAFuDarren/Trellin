@@ -748,6 +748,7 @@ export function Workbench({
           actions={
             <ProjectActions
               session={session}
+              workspace={workspace}
               claimId={(projectAction === "proof-task" ? claimId : actionsClaim?.id) ?? null}
               claimCode={actionsClaim?.code}
               lemmaPlanScope={lemmaPlanScope}

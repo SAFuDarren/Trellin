@@ -44,7 +44,7 @@ Keep real research projects, runnable public examples and documentation demos, p
 | --- | --- | --- | --- | --- | --- |
 | Python | Kernel, workflows, CLI, server, workers, plugin SDK | Support the Python versions in the CI matrix (currently 3.10 and 3.14); raising the minimum is a release note item | ruff | pyright: basic for the package, strict for new kernel modules | pytest |
 | SQL (PostgreSQL) | Schema, invariants, security-barrier views, functions | The PostgreSQL major versions in the CI matrix, with pgvector | Reviewed in pull requests; naming rules below | Constraints and functions | `postgres` lane |
-| TypeScript | React interface | Node LTS pinned in `.nvmrc` and the `packageManager` field; pnpm with a committed lockfile | ESLint and Prettier | `strict` tsconfig; API types generated from OpenAPI | Vitest and Playwright |
+| TypeScript | React interface | Node LTS pinned in `.nvmrc` and the `packageManager` field; pnpm with a committed lockfile | ESLint, Stylelint and Prettier | `strict` tsconfig; API types generated from OpenAPI | Vitest and Playwright |
 | Lean | Generic verifier support | Lean 4.19.0 and the pinned Mathlib; upgrade only as a dedicated change (below) | Lean conventions | Lean | `lean` lane |
 | Plugin languages | Verifiers and tools outside the core | Declared in each plugin manifest | The plugin's own | The plugin's own | Plugin conformance suite |
 | Shell, YAML | CI and deployment glue | — | shellcheck for scripts | — | Exercised by CI |
@@ -75,6 +75,24 @@ Rules by language:
   - A Lean or Mathlib upgrade is its own pull request. It records the new versions and runs the `lean` lane and the release regressions. It follows the existing upgrade path (`lean-reset-after-upgrade`, regression replay), and evidence from the old version is preserved, not rewritten.
 - **Plugins**
   - Any language. A plugin must ship a manifest and pass the conformance suite (C1–C3).
+
+### Web interface rules
+
+When reviewing the Workbench, check the rules that lint and tests do not yet cover. Match walkthrough findings to the causes below. Add a reproduction and the missing acceptance case to the issue for that cause ([#230](https://github.com/SAFuDarren/Trellin/issues/230)).
+
+| Recurring problem | Rule | What to verify |
+| --- | --- | --- |
+| Inconsistent controls and layers ([#225](https://github.com/SAFuDarren/Trellin/issues/225), [#226](https://github.com/SAFuDarren/Trellin/issues/226)) | Use only design tokens for colour, type, radius and layering. Reuse shared controls. As primitives move into `ui/`, use those exclusively. Keep new variants out of individual pages. | Review the changed states in both themes. Distinguish selected, focused, running and disabled states by more than colour. |
+| Conflicting gestures ([#223](https://github.com/SAFuDarren/Trellin/issues/223)) | Only canvas modules handle pan, zoom, fit and drag. Keep the map and proof graph consistent as their handlers converge. Give every interaction a keyboard path and define what Escape does. | Test pointer and keyboard activation, cancellation and focus return. |
+| Cards move on language change ([#224](https://github.com/SAFuDarren/Trellin/issues/224)) | Base ordering and layout on recorded order, codes and stable IDs. Keep translated labels out of sort and placement keys. | Compare the same fixture in English and Chinese. |
+| Conflicting counts and duplicate entries ([#282](https://github.com/SAFuDarren/Trellin/issues/282), [#271](https://github.com/SAFuDarren/Trellin/issues/271)) | In [`shell/`](../web/src/shell/), use `spaces.ts` for destinations, `workspaceActivity.ts` for work counts and `workDescriptions.ts` for job descriptions. Share one glyph, colour and translated label per status. Remove the old entry or block when replacing it. | Compare navigation, search and the destination with the same records. Name the removed entry in the PR. |
+| Premature success ([#229](https://github.com/SAFuDarren/Trellin/issues/229)) | Only local, reversible edits may update optimistically. Offer Undo, roll back and report failures, then refresh when the request finishes. For recorded approvals, returns and confirmations, wait for the server and show the receipt (B4, B7). | Exercise success, failure and Undo. Verify recorded decisions offer View only. |
+| API drift ([#228](https://github.com/SAFuDarren/Trellin/issues/228)) | Generate response types from the [OpenAPI contract](../research_multiplier/schemas/workbench.openapi.json). Extend coverage for missing routes through contract review (D1). | Run `pnpm --dir web typecheck` to check generated types for declared routes. |
+| Clipping and overlap ([#227](https://github.com/SAFuDarren/Trellin/issues/227), [#283](https://github.com/SAFuDarren/Trellin/issues/283)) | Exercise changed screens in the [layout sweep](../web/e2e/layout-sweep.spec.ts). Include subroutes and states that need extra setup. | In the PR's Interface section, link synthetic screenshots or reviewed [snapshot](../web/e2e/visual-baselines.spec.ts) updates in light and dark at 1440 and 640 px. |
+
+**Checks for new code.** Run `pnpm --dir web lint`. Stylelint checks CSS colours, font sizes, radii and stacking levels. Define theme tokens on the root in `foundation.css` or `workbench.css`. ESLint checks native buttons, selects and popovers outside `src/ui/`, and wheel listeners and camera coordinate arithmetic outside `src/canvas/`. Reuse [FloatingControls](../web/src/components/FloatingControls.tsx) for menus, pickers and popovers. If a control needs native behaviour that a shared primitive cannot provide, explain it immediately before the element with `/* trellin-native: reason */`.
+
+Run `pnpm --dir web typecheck` with Python 3.10+ available. It checks dispatched methods and paths against OpenAPI, checks success response schemas and compares generated types. For new dispatch patterns, extend the route check and its offline tests. The Web maintainers track [existing violations](../web/scripts/interface-legacy.json) under #223, #225 and #226 and [undocumented operations](../web/scripts/legacy-api-routes.txt) under #228. Reduce the matching entry when migrating code. CI rejects new violations and unused allowances. Reviewers check that neither list grows.
 
 ### Where each new piece of code goes
 
@@ -190,7 +208,7 @@ Deprecations warn for at least one minor release before removal.
 | `offline` | Python only | Every pull request | CLI parsing, offline briefs, replay, pure logic, server request validation |
 | `postgres` | Disposable PostgreSQL with pgvector | PRs with `full=true`, pushes to main, scheduled and manual Checks runs | Migrations from empty and from the previous release, invariants, workflows, API routes, row-level security (after P3.1) |
 | `lean` | Pinned Lean and Mathlib | PRs with `lean=true`, pushes to main, scheduled and manual Checks runs | Lean verification, replay, upgrade paths |
-| `web` | Node | Every pull request | Vitest units, Playwright parity and section flows through `pnpm --dir web e2e` with a per-run fixture server on an assigned port, and the layout sweep (`web/e2e/layout-sweep.spec.ts`), which checks every destination at three window sizes in both themes for page scroll, clipped text, cards outside or under canvas controls, a narrow canvas, underlined link buttons and small targets. A new destination is covered by adding it to `SECTIONS`. |
+| `web` | Node | Every pull request | Vitest units and Playwright flows via `pnpm --dir web e2e` with a dedicated fixture server. The [layout sweep](../web/e2e/layout-sweep.spec.ts) checks scrolling, clipping, canvas bounds, link buttons and target sizes at three window sizes in both themes. It visits the root of each `SECTIONS` entry. Add subroutes and other states explicitly to `SCREENS`. |
 | `plugins` | Per-plugin environments | Every pull request touching the runner or plugins | Conformance suite for reference plugins |
 | package smoke | Built wheel on Linux, macOS and Windows | Every pull request | Build the Vite bundle before the wheel. Exercise first-use commands and load the installed Workbench page, JavaScript and CSS over HTTP |
 
@@ -352,7 +370,7 @@ Apply `status:in-review` when a reviewable PR is open. Keep the claim while you 
 
 ## Closing issues
 
-The original issue holds the acceptance criteria. The owner reviews evidence for those criteria before approving completion.
+Use one row per criterion from the original issue in the [PR template](../.github/pull_request_template.md) under **Acceptance evidence**. Give the test name or link to a reviewed snapshot or synthetic screenshot and record the result. Include evidence from earlier PRs where applicable. If any row lacks evidence, keep the issue open. The submission tool checks the task link and partial delivery reason. The owner checks the evidence.
 
 - **Complete delivery.** Open the review PR once its claimed outcome works and start its body with `Closes #N`. The owner verifies all criteria from this PR and any linked earlier PRs before merging. GitHub closes the issue on merge. If no final PR remains, close the issue with the evidence for each criterion.
 - **Partial delivery.** When a completed, independently valuable outcome needs to land before its issue can close, start the PR body with `Refs #N` and pass `--partial-reason` to `submit_pr.py` with what works and why it needs to land separately. Keep the evidence and remaining acceptance on the original issue. Relate other issues using `Related to #N`.
