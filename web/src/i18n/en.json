@@ -2203,7 +2203,22 @@
       "stopped": "Stopped"
     },
     "states": {
-      "waiting_review": "Waiting for your review"
+      "awaiting_approval": "Waiting for approval",
+      "scope_unavailable": "The approved scope is unavailable",
+      "conflicting_receipts": "Verification results conflict",
+      "needs_reopen": "Reopen the claim to check it again",
+      "resolved": "Goal resolved",
+      "review_returned": "Result returned for revision",
+      "waiting_review": "Waiting for your review",
+      "waiting_verifier": "Waiting for verification",
+      "waiting_retry": "Waiting to retry",
+      "route_stopped": "Proof route stopped",
+      "awaiting_evidence": "Waiting for evidence",
+      "checker_unavailable": "No compatible solver available",
+      "budget_exhausted": "Budget used up",
+      "needs_plan": "Waiting for a plan",
+      "waiting_dependency": "Waiting for a prerequisite",
+      "stopped": "Stopped"
     },
     "now": "Now",
     "lastRun": "Last run",

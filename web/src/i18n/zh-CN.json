@@ -2203,7 +2203,22 @@
       "stopped": "已停止"
     },
     "states": {
-      "waiting_review": "等你审阅"
+      "awaiting_approval": "待批准",
+      "scope_unavailable": "已批准的范围不可用",
+      "conflicting_receipts": "核验结果相互矛盾",
+      "needs_reopen": "需重新打开课题并核验",
+      "resolved": "目标已解决",
+      "review_returned": "结果已退回修改",
+      "waiting_review": "等你审阅",
+      "waiting_verifier": "等待核验",
+      "waiting_retry": "等待重试",
+      "route_stopped": "证明路线已停止",
+      "awaiting_evidence": "等待证据",
+      "checker_unavailable": "暂无适用的求解器",
+      "budget_exhausted": "预算已用尽",
+      "needs_plan": "等待制定计划",
+      "waiting_dependency": "等待前置条件",
+      "stopped": "已停止"
     },
     "now": "当前",
     "lastRun": "最近一次",

@@ -250,6 +250,50 @@ test("rules waiting for approval are reviewed in place, and a running rule is st
   });
 });
 
+for (const language of ["en", "zh-CN"]) {
+  test(`saved automation states use readable labels in ${language}`, async ({ page }) => {
+    await page.addInitScript((value) => window.localStorage.setItem("research-multiplier-language", value), language);
+    const states = [
+      "awaiting_approval",
+      "scope_unavailable",
+      "conflicting_receipts",
+      "needs_reopen",
+      "resolved",
+      "review_returned",
+      "waiting_review",
+      "waiting_verifier",
+      "waiting_retry",
+      "route_stopped",
+      "awaiting_evidence",
+      "checker_unavailable",
+      "budget_exhausted",
+      "needs_plan",
+      "waiting_dependency",
+      "stopped",
+    ];
+    const policies = states.map((state, index) => ({
+      id: String(index),
+      claim_id: READY,
+      claim_title: "Sample " + index,
+      state,
+      approved_at: index ? "2026-11-20T02:00:00Z" : null,
+      stopped_at: state === "stopped" ? "2026-11-20T02:01:00Z" : null,
+      policy: { actions: [] },
+    }));
+    await page.route("**/api/progress", (route) => route.fulfill({ json: { policies } }));
+    await page.goto("/#session=fixture");
+    await page
+      .locator("nav.rail")
+      .getByRole("link", { name: /^(Automation|自动化)/ })
+      .click();
+    const labels = page.locator(".policy-card .facts > dd:first-of-type");
+    await expect(labels).toHaveCount(states.length);
+    await expect(labels.first()).toHaveText(language === "en" ? "Waiting for approval" : "待批准");
+    const displayed = await labels.allTextContents();
+    expect(displayed.filter((label) => !label || states.includes(label))).toEqual([]);
+  });
+}
+
 test("a connected model requires the dedicated proof task confirmation", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
