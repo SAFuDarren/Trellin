@@ -12,6 +12,7 @@ import {
   sameResearchLink,
   useProjectCanvas,
   useProjectCanvasIdeas,
+  useIdeaVisibility,
   type CanvasIdea,
   type ProjectCanvasOperation,
   type ResearchLink,
@@ -25,12 +26,19 @@ import { Chevron, WorkbenchIcon } from "./components/Icons";
 import type { FloatingGroup, FloatingOption } from "./components/FloatingControls";
 import { ProjectCanvas } from "./components/ProjectCanvas";
 import { ProofNotePins } from "./components/ProofNotePins";
+import { IdeaBrowser } from "./components/project/IdeaBrowser";
 import { ProjectActions } from "./components/project/ProjectActions";
 import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
 import { Splitter } from "./components/Splitter";
-import { parseWorkbenchAddress, workbenchSub, type AddressMode, type WorkbenchAddress } from "./shell/route";
+import {
+  useMapIdea,
+  parseWorkbenchAddress,
+  workbenchSub,
+  type AddressMode,
+  type WorkbenchAddress,
+} from "./shell/route";
 import { destinationHref } from "./shell/spaces";
 import {
   graphAction,
@@ -144,7 +152,7 @@ export function Workbench({
   const [allNodes, setAllNodes] = useState(false);
   const [premiseDialog, setPremiseDialog] = useState<{ id?: string } | null>(null);
   const [projectAction, setProjectAction] = useState<ProjectDialog | null>(null);
-  const [ideaAnchor, setIdeaAnchor] = useState<string | null>(null);
+  const [ideaSource, setIdeaSource] = useState<{ claim: string; node?: string } | null>(null);
   const [editingIdea, setEditingIdea] = useState<CanvasIdea | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [droppingFile, setDroppingFile] = useState(false);
@@ -155,6 +163,29 @@ export function Workbench({
   const [liveRight, setLiveRight] = useState<number>();
   const canvas = useProjectCanvas(session, true);
   const canvasIdeas = useProjectCanvasIdeas(session, true);
+  const ideaLayer = useIdeaVisibility(session, workspace);
+  const mapIdeas = useMemo(
+    () => (ideaLayer.visible ? canvasIdeas.ideas.filter((idea) => !ideaLayer.hidden.has(idea.id)) : []),
+    [canvasIdeas.ideas, ideaLayer.visible, ideaLayer.hidden],
+  );
+  const requestedIdea = useMapIdea();
+  const handledIdea = useRef(false);
+  const editIdea = useCallback((idea: CanvasIdea) => {
+    setIdeaSource(null);
+    setEditingIdea(idea);
+  }, []);
+  useEffect(() => {
+    if (!requestedIdea || handledIdea.current || !workspace || !canvasIdeas.refreshed) return;
+    handledIdea.current = true;
+    if (workspace !== requestedIdea.workspace) return;
+    const match = canvasIdeas.ideas.find(
+      (idea) => idea.id === requestedIdea.idea && idea.linked_offer_ids?.includes(requestedIdea.offer),
+    );
+    if (match) {
+      setProofOpen(false);
+      editIdea(match);
+    }
+  }, [requestedIdea, workspace, canvasIdeas.refreshed, canvasIdeas.ideas, editIdea]);
   const claims = useClaims(session);
   const atlas = useAtlas(session, mapAtlasOpen);
   const notePins = useProofNotePins(session, workspace);
@@ -228,19 +259,22 @@ export function Workbench({
     onFocusHandled(null);
   }, [focus, onFocusHandled, rememberMap]);
 
-  const openProjectAction = useCallback((id: ProjectAction) => {
-    if (id === "proof-task") setDetailsOpen(true);
-    if (id === "organize-research") setImportFile(null);
-    if (id === "add-idea") {
-      setIdeaAnchor(null);
-      setEditingIdea(null);
-    }
-    setProjectAction(id);
-  }, []);
+  const openProjectAction = useCallback(
+    (id: ProjectAction) => {
+      if (id === "proof-task") setDetailsOpen(true);
+      if (id === "organize-research") setImportFile(null);
+      if (id === "add-idea") {
+        setIdeaSource(proofOpen && claimId && selected ? { claim: claimId, node: selected } : null);
+        setEditingIdea(null);
+      }
+      setProjectAction(id);
+    },
+    [proofOpen, claimId, selected],
+  );
 
   const openIdeaForClaim = useCallback((anchorId: string) => {
     setEditingIdea(null);
-    setIdeaAnchor(anchorId);
+    setIdeaSource({ claim: anchorId });
     setProjectAction("add-idea");
   }, []);
   /** #353: a file dropped on the map or chosen from its empty state opens the import with it. */
@@ -758,14 +792,16 @@ export function Workbench({
               projectAction={projectAction}
               importFile={importFile}
               claims={mapClaims}
-              ideaAnchor={ideaAnchor}
+              ideaAnchor={ideaSource?.claim}
+              ideaNode={ideaSource?.node}
+              ideaLayer={ideaLayer}
               editingIdea={editingIdea}
               onApplyIdea={canvasIdeas.apply}
               onProjectAction={openProjectAction}
               onClose={() => {
                 setPremiseDialog(null);
                 setProjectAction(null);
-                setIdeaAnchor(null);
+                setIdeaSource(null);
                 setEditingIdea(null);
                 setImportFile(null);
               }}
@@ -833,6 +869,9 @@ export function Workbench({
                     {t("mapDrop.release")}
                   </p>
                 )}
+                {!proofOpen && (
+                  <IdeaBrowser ideas={canvasIdeas.ideas} claims={mapClaims} layer={ideaLayer} onOpen={editIdea} />
+                )}
                 {!proofOpen && pinControls && (
                   <ProofNotePins
                     key={JSON.stringify([session, workspace])}
@@ -864,14 +903,11 @@ export function Workbench({
                   onAtlasBox={(box, persist) => layout.update({ atlas: box }, persist)}
                   layout={canvas.layout}
                   onLayout={applyCanvas}
-                  ideas={canvasIdeas.ideas}
+                  ideas={mapIdeas}
                   onMoveIdea={(id, x, y) => {
                     void canvasIdeas.apply({ action: "move", id, x, y });
                   }}
-                  onSelectIdea={(idea) => {
-                    setIdeaAnchor(idea.anchor_claim_id);
-                    setEditingIdea(idea);
-                  }}
+                  onSelectIdea={editIdea}
                   layoutUnavailable={canvas.loading || Boolean(canvas.loadError)}
                   saving={canvas.saving}
                   empty={<MapDrop onFile={importDropped} onNewTheorem={() => openProjectAction("add-theorem")} />}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { CanvasIdea, CanvasIdeaOperation, ProjectClaim } from "../../api/projectCanvas";
+import type { CanvasIdea, CanvasIdeaOperation, IdeaLayer, ProjectClaim } from "../../api/projectCanvas";
 import { graphAction, graphDialogTitle, type ProjectAction, type ProjectDialog } from "../../workbench/actions";
 import type { PremiseReview } from "../../workbench/types";
 import { Menu } from "../FloatingControls";
@@ -34,6 +34,8 @@ export function ProjectActions({
   importFile,
   claims = [],
   ideaAnchor,
+  ideaNode,
+  ideaLayer,
   editingIdea,
   onApplyIdea,
   onProjectAction,
@@ -56,6 +58,8 @@ export function ProjectActions({
   importFile?: File | null;
   claims?: readonly ProjectClaim[];
   ideaAnchor?: string | null;
+  ideaNode?: string;
+  ideaLayer: IdeaLayer;
   editingIdea?: CanvasIdea | null;
   onApplyIdea?: (operation: CanvasIdeaOperation) => Promise<unknown>;
   onProjectAction: (id: ProjectAction) => void;
@@ -63,7 +67,7 @@ export function ProjectActions({
   onPremiseRecorded: () => Promise<void>;
   onRecorded: (claimId?: string) => void | Promise<void>;
   onGoalRecorded: (claimId: string) => void | Promise<void>;
-  onOpenReference: (claimId: string, nodeId: string | null) => void;
+  onOpenReference: (claimId: string, nodeId: string | null, exact?: boolean) => void;
 }) {
   const { t } = useTranslation();
   const mode: Mode | null = premiseDialog ? "premises" : editingIdea ? "add-idea" : projectAction;
@@ -132,6 +136,12 @@ export function ProjectActions({
                   workspace={workspace}
                   claims={claims}
                   initialAnchor={ideaAnchor}
+                  initialNode={ideaNode}
+                  layer={ideaLayer}
+                  onOpen={(claim, node) => {
+                    dialog.current?.close();
+                    onOpenReference(claim, node, Boolean(node));
+                  }}
                   editing={editingIdea}
                   onApply={onApplyIdea}
                   onDone={() => dialog.current?.close()}

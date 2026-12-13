@@ -68,7 +68,7 @@ const BOUND = 1_000_000;
 const DOUBLE_CLICK_MS = 400;
 const LINK_DETAIL_HEIGHT = 38;
 const IDEA_WIDTH = 224;
-const IDEA_HEIGHT = 86;
+const IDEA_HEIGHT = 112;
 const NO_IDEA_POSITIONS: ReadonlyMap<string, Point> = new Map();
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -343,7 +343,7 @@ export function ProjectCanvas({
   const autoIdeaPositions = useMemo(() => {
     if (!ideas.length) return NO_IDEA_POSITIONS;
     const map = new Map<string, Point>();
-    const placed: { x: number; y: number; w: number; h: number }[] = cards.map((card) => ({
+    const placed: { x: number; y: number; w: number; h: number }[] = placedCards.map((card) => ({
       x: card.point.x,
       y: card.point.y,
       w: WIDTH,
@@ -357,26 +357,38 @@ export function ProjectCanvas({
           y < box.y + box.h + 16 &&
           y + IDEA_HEIGHT + 16 > box.y,
       );
-    const maxY = cards.reduce((acc, card) => Math.max(acc, card.point.y + HEIGHT), 0);
-    let unanchoredIndex = 0;
+    const maxY = placedCards.reduce((acc, card) => Math.max(acc, card.point.y + HEIGHT), 0);
+    // Reserve manual placements first, even when a newer idea precedes them in the list.
     for (const idea of ideas) {
       if (idea.x !== null && idea.y !== null) {
         map.set(idea.id, { x: idea.x, y: idea.y });
         placed.push({ x: idea.x, y: idea.y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
-        continue;
       }
+    }
+    // Let anchored cards take the nearest row so their links do not run behind standalone ideas.
+    const pending = ideas.filter((idea) => !map.has(idea.id));
+    const anchored = (idea: CanvasIdea) => Boolean(idea.anchor_claim_id && byId.has(idea.anchor_claim_id));
+    const columns = Math.max(1, Math.ceil(Math.sqrt(pending.length)));
+    let unanchoredIndex = 0;
+    for (const idea of pending.sort((a, b) => Number(anchored(b)) - Number(anchored(a)))) {
       const anchor = idea.anchor_claim_id ? byId.get(idea.anchor_claim_id) : undefined;
-      const x = anchor ? anchor.point.x : 24 + unanchoredIndex * (IDEA_WIDTH + 24);
+      let x: number;
       let y = maxY + 48;
-      if (!anchor) unanchoredIndex += 1;
-      while (collides(x, y)) {
-        y += IDEA_HEIGHT + 18;
+      if (anchor) {
+        x = anchor.point.x;
+        while (collides(x, y)) y += IDEA_HEIGHT + 18;
+      } else {
+        do {
+          x = 24 + (unanchoredIndex % columns) * (IDEA_WIDTH + 24);
+          y = maxY + 48 + Math.floor(unanchoredIndex / columns) * (IDEA_HEIGHT + 18);
+          unanchoredIndex += 1;
+        } while (collides(x, y));
       }
       map.set(idea.id, { x, y });
       placed.push({ x, y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
     }
     return map;
-  }, [ideas, cards, byId]);
+  }, [ideas, placedCards, byId]);
 
   const cardBounds = useCallback(() => {
     const bounds = placedCards.map((card) => ({
@@ -472,7 +484,11 @@ export function ProjectCanvas({
       if (!all && k < 0.6) {
         // Open at a readable scale on extensive maps; Fit to window can zoom out to the whole layout.
         const scale = 0.6;
-        const next = { x: viewportWidth / 2 - (first.x + first.w / 2) * scale, y: 28 - first.y * scale, k: scale };
+        // A row of ideas can exhaust the vertical margin while the entire claim grid still fits.
+        const center =
+          autoIdeaPositions.size && width * scale <= viewportWidth ? left + width / 2 : first.x + first.w / 2;
+        const inset = autoIdeaPositions.size ? Math.min(28, Math.max(0, (viewportHeight - height * scale) / 2)) : 28;
+        const next = { x: viewportWidth / 2 - center * scale, y: inset - first.y * scale, k: scale };
         setCamera(next);
         return next;
       }
@@ -484,7 +500,7 @@ export function ProjectCanvas({
       setCamera(next);
       return next;
     },
-    [cardBounds, viewportWidth, viewportHeight],
+    [autoIdeaPositions, cardBounds, viewportWidth, viewportHeight],
   );
 
   const lastAutomaticFit = useRef<typeof fit | null>(null);
@@ -1729,6 +1745,9 @@ export function ProjectCanvas({
             if (!at) return null;
             const anchorTitle = idea.anchor_claim_id ? byId.get(idea.anchor_claim_id)?.title : undefined;
             const relationText = t(`projectCanvas.ideas.relations.${idea.relation}`);
+            const state = t(
+              idea.linked_offer_ids?.length ? "projectCanvas.ideas.offered" : "projectCanvas.ideas.unstarted",
+            );
             return (
               <button
                 key={idea.id}
@@ -1746,7 +1765,9 @@ export function ProjectCanvas({
                   relation: relationText,
                   title: idea.title,
                 })}
-                aria-description={anchorTitle ? t("projectCanvas.ideas.anchoredTo", { claim: anchorTitle }) : undefined}
+                aria-description={[state, anchorTitle && t("projectCanvas.ideas.anchoredTo", { claim: anchorTitle })]
+                  .filter(Boolean)
+                  .join(" · ")}
                 onPointerDown={(event) => startGesture(event, idea.id, "idea")}
                 onClick={() => {
                   if (draggedCard.current === idea.id) {
@@ -1756,10 +1777,16 @@ export function ProjectCanvas({
                   onSelectIdea?.(idea);
                 }}
               >
-                <span className="project-canvas-idea-tag" data-relation={idea.relation}>
-                  {relationText}
+                <span
+                  className="project-canvas-idea-tag"
+                  title={relationText + " · " + state}
+                  data-relation={idea.relation}
+                >
+                  {relationText} · {state}
                 </span>
-                <span className="project-canvas-idea-title">{idea.title}</span>
+                <span className="project-canvas-idea-title" title={idea.title}>
+                  {idea.title}
+                </span>
                 {idea.note && <span className="project-canvas-idea-note">{idea.note}</span>}
               </button>
             );

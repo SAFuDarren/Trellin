@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   DELIVERY_PREVIEW,
   LEAN_TYPE,
+  OFFER,
   PIN,
   PROPOSAL_DIGEST,
   REVIEWED_DELIVERY,
@@ -27,6 +28,7 @@ import type {
 } from "../api/workResults";
 import "../i18n";
 import en from "../i18n/en.json";
+import { researchIssueHref } from "../shell/route";
 import { CanvasWorkResults, WorkResultsPage } from "./WorkResultsPage";
 
 const CLAIM = "20000000-0000-4000-8000-000000000001";
@@ -223,12 +225,14 @@ function openDeliveryLedger({
   scopePreview,
   scopeDecision,
   selected = REVIEWED_DELIVERY,
+  detail,
 }: {
   preview: (session: string | null) => DeliveryPreview;
   post: (body: Parameters<typeof recordedPlacement>[0]) => Response | Promise<Response>;
   saved?: () => DeliveryPlacementReceipt | undefined;
   scopePreview?: () => PremisePreview;
   selected?: typeof REVIEWED_DELIVERY;
+  detail?: typeof REVIEWED_DELIVERY;
   scopeDecision?: (body: {
     run_id: string;
     proposal_sha256: string;
@@ -257,7 +261,8 @@ function openDeliveryLedger({
       expect(url.searchParams.get("run")).toBe(RUN);
       return Response.json(preview(session));
     }
-    if (url.pathname.endsWith("/detail")) return Response.json({ available: true, original_available: true, item });
+    if (url.pathname.endsWith("/detail"))
+      return Response.json({ available: true, original_available: true, item: detail ?? item });
     expect(url.pathname).toBe("/api/work-results");
     return Response.json({
       available: true,
@@ -281,6 +286,32 @@ async function previewDelivery() {
   fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
   fireEvent.click(await screen.findByRole("button", { name: labels.previewAction }));
 }
+
+it("opens the exact research issue from a verified current delivery", async () => {
+  openDeliveryLedger({ preview: () => DELIVERY_PREVIEW, post: vi.fn() });
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+  const link = await screen.findByRole("link", { name: en.projectCanvas.ideas.viewIssue });
+  expect(link.getAttribute("href")).toBe(researchIssueHref(OFFER));
+});
+
+it.each([
+  { archived_workspace_id: CHECK },
+  { placement: { status: "historical", reason: "archived_delivery" } },
+  { squad: undefined },
+  { squad: { ...REVIEWED_DELIVERY.squad!, offer_id: EVIDENCE } },
+  { squad: { ...REVIEWED_DELIVERY.squad!, run_id: CHECK } },
+])("withholds the research issue for an archived or unconfirmed origin %j", async (change) => {
+  const detail = { ...REVIEWED_DELIVERY, ...change };
+  openDeliveryLedger({
+    preview: () => DELIVERY_PREVIEW,
+    post: vi.fn(),
+    selected: detail.archived_workspace_id ? detail : REVIEWED_DELIVERY,
+    detail,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
+  await screen.findByRole("link", { name: labels.openTask });
+  expect(screen.queryByRole("link", { name: en.projectCanvas.ideas.viewIssue })).toBeNull();
+});
 
 it("shows the exact input and target before explicit attach, retries the same lost decision and rereads it on reopen", async () => {
   let saved: DeliveryPlacementReceipt | undefined;

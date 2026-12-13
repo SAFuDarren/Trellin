@@ -1,6 +1,9 @@
 """Verify typed Project Map links and workspace-scoped research ideas."""
 
+from concurrent.futures import ThreadPoolExecutor
 import sqlite3
+from threading import Barrier
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -159,6 +162,13 @@ def test_ideas_optimistic_revisions_archival_origin_links_and_legacy_migration(t
     assert loaded[0]["linked_offer_ids"] == []
     assert loaded[0]["proof_node_id"] is None
 
+    store = SimpleNamespace(workspace_id=workspace_id, local_user=lambda: {"id": "author"})
+    assert canvas_workflow.idea_visibility(store, canvas) == {"available": True, "visible": True, "hidden_ids": []}
+    assert canvas_workflow.apply_idea(store, canvas, {
+        "action": "visibility", "id": legacy_id, "visible": False,
+    })["hidden_ids"] == [legacy_id]
+    assert canvas.ideas()["ideas"] == loaded
+
     # Update with matching revision increments revision and accepts proof_node_id.
     first_update = canvas.apply_idea(
         {
@@ -206,6 +216,9 @@ def test_ideas_optimistic_revisions_archival_origin_links_and_legacy_migration(t
 
     reopened = canvas_workflow.ProjectCanvas(workspace, settings_file=settings)
     assert reopened.ideas()["ideas"] == []
+    assert canvas_workflow.idea_visibility(store, reopened)["hidden_ids"] == []
+    with pytest.raises(canvas_workflow.ProjectCanvasError, match="project_canvas.missing"):
+        canvas_workflow.apply_idea(store, reopened, {"action": "visibility", "id": legacy_id, "visible": True})
     all_ideas = reopened.ideas(include_archived=True)["ideas"]
     assert len(all_ideas) == 1
     assert all_ideas[0]["archived"] is True
@@ -218,3 +231,79 @@ def test_ideas_optimistic_revisions_archival_origin_links_and_legacy_migration(t
     assert len(restored["ideas"]) == 1
     assert restored["idea"]["archived"] is False
     assert restored["idea"]["linked_offer_ids"] == [offer_1, offer_2]
+    assert canvas_workflow.idea_visibility(store, reopened)["hidden_ids"] == [legacy_id]
+
+
+def test_idea_visibility_survives_concurrent_writes_and_reopen_without_changing_ideas(tmp_path):
+    workspace = paths.initialize_workspace(tmp_path / "workspace")
+    settings = tmp_path / "canvas.sqlite3"
+    store = SimpleNamespace(workspace_id=paths.workspace_id(workspace), local_user=lambda: {"id": "author"})
+    canvas = canvas_workflow.ProjectCanvas(workspace, settings_file=settings)
+    defaults = {"available": True, "visible": True, "hidden_ids": []}
+    assert canvas_workflow.idea_visibility(store, canvas) == defaults
+    assert not settings.exists()
+    ids = [canvas_workflow.apply_idea(store, canvas, {"action": "create", "title": title})["idea"]["id"]
+           for title in ("First idea", "Second idea")]
+    original = canvas.ideas()
+    hide = {"action": "visibility", "visible": False}
+    changes = [hide, {**hide, "id": ids[0]}, {**hide, "id": ids[1]}, {**hide, "id": ids[0]}]
+    barrier = Barrier(len(changes), timeout=5)
+
+    def change(document):
+        barrier.wait()
+        return canvas_workflow.apply_idea(store, canvas, document)
+
+    with ThreadPoolExecutor(max_workers=len(changes)) as workers:
+        list(workers.map(change, changes))
+    reopened = canvas_workflow.ProjectCanvas(workspace, settings_file=settings)
+    assert canvas_workflow.idea_visibility(store, reopened) == {
+        "available": True, "visible": False, "hidden_ids": sorted(ids),
+    }
+    with sqlite3.connect(settings) as db:
+        rows = db.execute("SELECT * FROM canvas_hidden_ideas").fetchall()
+        assert set(rows) == {(str(store.workspace_id), "author", target) for target in ["", *ids]}
+    show = {"action": "visibility", "visible": True}
+    assert canvas_workflow.apply_idea(store, reopened, show) == {**defaults, "hidden_ids": sorted(ids)}
+    assert canvas_workflow.apply_idea(store, reopened, {**show, "id": ids[0]}) == {**defaults, "hidden_ids": ids[1:]}
+    assert reopened.ideas() == original
+    assert reopened.snapshot() == {"positions": {}, "links": []}
+
+
+def test_idea_visibility_is_bound_to_the_verified_author_and_project(tmp_path):
+    workspace = paths.initialize_workspace(tmp_path / "first")
+    other_workspace = paths.initialize_workspace(tmp_path / "second")
+    settings = tmp_path / "canvas.sqlite3"
+    canvas = canvas_workflow.ProjectCanvas(workspace, settings_file=settings)
+    other = canvas_workflow.ProjectCanvas(other_workspace, settings_file=settings)
+    store = SimpleNamespace(workspace_id=paths.workspace_id(workspace), local_user=lambda: {"id": "first"})
+    colleague = SimpleNamespace(workspace_id=store.workspace_id, local_user=lambda: {"id": "second"})
+    foreign = SimpleNamespace(workspace_id=paths.workspace_id(other_workspace), local_user=store.local_user)
+    idea = canvas_workflow.apply_idea(store, canvas, {"action": "create", "title": "Shared project idea"})["idea"]
+    hide = {"action": "visibility", "visible": False}
+    hide_one = {**hide, "id": idea["id"]}
+    defaults = {"available": True, "visible": True, "hidden_ids": []}
+    canvas_workflow.apply_idea(store, canvas, hide)
+    canvas_workflow.apply_idea(store, canvas, hide_one)
+    assert canvas_workflow.idea_visibility(colleague, canvas) == defaults
+    assert canvas_workflow.idea_visibility(foreign, other) == defaults
+    with pytest.raises(canvas_workflow.ProjectCanvasError, match="project_canvas.missing"):
+        canvas_workflow.apply_idea(foreign, other, hide_one)
+
+    def mismatched_marker():
+        raise ValueError("Fixture identity mismatch")
+
+    unbound = SimpleNamespace(workspace_id=store.workspace_id, local_user=lambda: None)
+    mismatched = SimpleNamespace(workspace_id=store.workspace_id, local_user=mismatched_marker)
+    for invalid in (foreign, unbound, mismatched):
+        assert canvas_workflow.idea_visibility(invalid, canvas) == {**defaults, "available": False}
+        with pytest.raises(canvas_workflow.ProjectCanvasError, match="project_canvas.unavailable"):
+            canvas_workflow.apply_idea(invalid, canvas, hide)
+    assert canvas.ideas() == {"ideas": [idea]}
+    assert canvas_workflow.apply_idea(colleague, canvas, hide_one) == {**defaults, "hidden_ids": [idea["id"]]}
+    assert canvas_workflow.apply_idea(store, canvas, {"action": "delete", "id": idea["id"]}) == {"ideas": []}
+    assert canvas_workflow.idea_visibility(store, canvas) == {**defaults, "visible": False}
+    assert canvas_workflow.idea_visibility(colleague, canvas) == defaults
+    with sqlite3.connect(settings) as db:
+        assert db.execute("SELECT COUNT(*) FROM canvas_hidden_ideas WHERE target = ?", (idea["id"],)).fetchone() == (0,)
+    with pytest.raises(canvas_workflow.ProjectCanvasError, match="project_canvas.missing"):
+        canvas_workflow.apply_idea(store, canvas, hide_one)

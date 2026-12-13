@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Claim } from "./client";
 
@@ -230,14 +230,18 @@ export function useProjectCanvasIdeas(session: string, enabled: boolean) {
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => api<{ ideas: CanvasIdea[] }>(session, `${PATH}/ideas`, { signal }),
+    refetchOnMount: "always",
     enabled,
     retry: false,
   });
   const save = useMutation({
     mutationFn: (change: CanvasIdeaOperation) =>
       api<{ ideas: CanvasIdea[]; idea?: CanvasIdea }>(session, `${PATH}/ideas`, { data: change }),
-    onSuccess: (result) => {
+    onSuccess: (result, operation) => {
       queries.setQueryData(key, { ideas: result.ideas });
+      if (["archive", "unarchive", "delete"].includes(operation.action)) {
+        void queries.invalidateQueries({ queryKey: ["idea-visibility", session] });
+      }
     },
     onError: () => {
       void queries.invalidateQueries({ queryKey: key });
@@ -250,9 +254,50 @@ export function useProjectCanvasIdeas(session: string, enabled: boolean) {
     : baseIdeas;
   return {
     ideas,
+    refreshed: query.isSuccess && query.isFetchedAfterMount,
     loading: query.isPending,
     saving: save.isPending,
     error: query.error || save.error,
     apply: (operation: CanvasIdeaOperation) => save.mutateAsync(operation),
   };
 }
+
+type IdeaVisibility = { available: boolean; visible: boolean; hidden_ids: string[] };
+const visibilityKey = (session: string, workspace?: string) => ["idea-visibility", session, workspace];
+
+export function useIdeaVisibility(session: string, workspace?: string) {
+  const queries = useQueryClient();
+  const key = visibilityKey(session, workspace);
+  const snapshot = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => api<IdeaVisibility>(session, PATH + "/ideas?view=visibility", { signal }),
+    refetchOnMount: "always",
+    retry: false,
+    gcTime: 0,
+  });
+  const save = useMutation({
+    mutationFn: ({ session, visible, id }: { session: string; workspace?: string; visible: boolean; id?: string }) =>
+      api<IdeaVisibility>(session, PATH + "/ideas", { data: { action: "visibility", visible, id } }),
+    onSuccess: async (data, change) => {
+      const key = visibilityKey(change.session, change.workspace);
+      await queries.cancelQueries({ queryKey: key, exact: true });
+      queries.setQueryData(key, data);
+    },
+    onError: (_, change) => {
+      void queries.invalidateQueries({ queryKey: visibilityKey(change.session, change.workspace), exact: true });
+    },
+  });
+  const data = snapshot.isSuccess && snapshot.isFetchedAfterMount ? snapshot.data : undefined;
+  return {
+    available: Boolean(data?.available),
+    visible: data?.visible === true,
+    hidden: useMemo(() => new Set(data?.hidden_ids ?? []), [data?.hidden_ids]),
+    busy: save.isPending,
+    failed: save.isError || snapshot.isError,
+    change: (visible: boolean, id?: string) => {
+      if (data?.available && !save.isPending) save.mutate({ session, workspace, visible, id });
+    },
+  };
+}
+
+export type IdeaLayer = ReturnType<typeof useIdeaVisibility>;

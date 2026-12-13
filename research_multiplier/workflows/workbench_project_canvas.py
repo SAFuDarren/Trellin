@@ -70,6 +70,16 @@ _IDEA_EXTRA_COLUMNS = (
     ("linked_offer_ids", "TEXT NOT NULL DEFAULT '[]'"),
     ("proof_node_id", "TEXT"),
 )
+# Only hidden targets need a row. An empty target denotes the layer and can never be an idea UUID.
+_IDEA_LAYER = ""
+_HIDDEN_IDEAS_TABLE = """
+    CREATE TABLE IF NOT EXISTS canvas_hidden_ideas (
+        workspace_id TEXT NOT NULL,
+        author_id TEXT NOT NULL,
+        target TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, author_id, target)
+    )
+"""
 
 
 def _utc_now():
@@ -119,6 +129,7 @@ def _ensure_schema(database):
     for column, definition in _IDEA_EXTRA_COLUMNS:
         if not _has_column(database, "canvas_ideas", column):
             database.execute(f"ALTER TABLE canvas_ideas ADD COLUMN {column} {definition}")
+    database.execute(_HIDDEN_IDEAS_TABLE)
 
 
 def _operation(document):
@@ -243,6 +254,17 @@ def _read_ideas(database, workspace, *, include_archived=False):
         ORDER BY updated_at DESC, id ASC
     """, (workspace,))
     return [_idea_row(row) for row in rows]
+
+
+def _visibility_target(document):
+    if (not isinstance(document, dict) or document.get("action") != "visibility"
+            or document.keys() not in ({"action", "visible"}, {"action", "id", "visible"})
+            or type(document["visible"]) is not bool):
+        raise ProjectCanvasError("project_canvas.invalid")
+    try:
+        return uuid_text(document["id"]) if "id" in document else _IDEA_LAYER
+    except ValueError:
+        raise ProjectCanvasError("project_canvas.invalid") from None
 
 
 def _validate_revision(document):
@@ -390,6 +412,53 @@ class ProjectCanvas:
     def ideas(self, *, include_archived=False):
         with self._database() as database:
             return {"ideas": _read_ideas(database, self._workspace, include_archived=include_archived)}
+
+    def idea_visibility(self, store, document=None):
+        """Resolve the researcher on the bound server connection. Preferences never contain idea text."""
+        target = _visibility_target(document) if document is not None else None
+        try:
+            bound = store.workspace_id and str(store.workspace_id) == self._workspace
+            user = store.local_user() if bound else None
+        except DatabaseOperationError:
+            raise
+        except ValueError:
+            # A mismatched identity marker cannot grant access to anyone's preferences.
+            user = None
+        if not user or not user.get("id"):
+            if document is not None:
+                raise ProjectCanvasError("project_canvas.unavailable")
+            return {"available": False, "visible": True, "hidden_ids": []}
+
+        scope = (self._workspace, str(user["id"]))
+        with self._database(write=document is not None) as database:
+            if not has_table(database, "canvas_hidden_ideas"):
+                return {"available": True, "visible": True, "hidden_ids": []}
+            if document is not None:
+                if target != _IDEA_LAYER and not database.execute("""
+                    SELECT 1 FROM canvas_ideas WHERE workspace_id = ? AND id = ? AND archived = 0
+                """, (self._workspace, target)).fetchone():
+                    raise ProjectCanvasError("project_canvas.missing")
+                if document["visible"]:
+                    database.execute("""
+                        DELETE FROM canvas_hidden_ideas WHERE workspace_id = ? AND author_id = ? AND target = ?
+                    """, (*scope, target))
+                else:
+                    database.execute("""
+                        INSERT INTO canvas_hidden_ideas (workspace_id, author_id, target)
+                        VALUES (?, ?, ?) ON CONFLICT DO NOTHING
+                    """, (*scope, target))
+            # Keep archived preferences for restoration, but only return active IDs.
+            rows = database.execute("""
+                SELECT target FROM canvas_hidden_ideas WHERE workspace_id = ? AND author_id = ?
+                AND (target = ? OR target IN (SELECT id FROM canvas_ideas WHERE workspace_id = ? AND archived = 0))
+                ORDER BY target
+            """, (*scope, _IDEA_LAYER, self._workspace))
+            hidden = [identifier for identifier, in rows]
+            return {
+                "available": True,
+                "visible": _IDEA_LAYER not in hidden,
+                "hidden_ids": [identifier for identifier in hidden if identifier != _IDEA_LAYER],
+            }
 
     def _fetch_idea(self, database, idea_id):
         columns, _ = _idea_select_columns(database)
@@ -572,6 +641,10 @@ class ProjectCanvas:
                     "DELETE FROM canvas_ideas WHERE workspace_id = ? AND id = ?",
                     (self._workspace, idea_id),
                 )
+                database.execute(
+                    "DELETE FROM canvas_hidden_ideas WHERE workspace_id = ? AND target = ?",
+                    (self._workspace, idea_id),
+                )
                 items = _read_ideas(database, self._workspace)
             return {"ideas": items}
 
@@ -594,5 +667,11 @@ def apply(store, canvas, document):
     return canvas.apply(document, lambda identifiers: proof_graph.visible_claim_ids(store, identifiers))
 
 
+def idea_visibility(store, canvas):
+    return canvas.idea_visibility(store)
+
+
 def apply_idea(store, canvas, document):
+    if isinstance(document, dict) and document.get("action") == "visibility":
+        return canvas.idea_visibility(store, document)
     return canvas.apply_idea(document, lambda identifiers: proof_graph.visible_claim_ids(store, identifiers))
