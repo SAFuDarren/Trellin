@@ -327,6 +327,8 @@ test("the task picker and legacy history are reachable in a narrow window", asyn
   // #328: Chats opens on the latest Agent conversation, even where the list and the chat cannot sit side by side.
   const picker = page.getByRole("button", { name: "Switch task: " + longTitle });
   await expect(picker).toBeVisible();
+  const heading = page.getByRole("heading", { name: analyst.name, exact: true });
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await picker.click();
   const entry = page.getByRole("option", { name: new RegExp(longTitle) });
   await expect(entry).toBeInViewport({ ratio: 1 });
