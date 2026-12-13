@@ -3,7 +3,7 @@ import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import type { AgentWorkSummary } from "../api/agentWork";
 import { api } from "../api/client";
-import { useConversations } from "../api/conversations";
+import type { ConversationSummary } from "../api/conversations";
 import { useProjectCanvasClaims } from "../api/projectCanvas";
 import { useAtlas, useClaimGraph, type InboxItem, type LibraryItem } from "../api/sections";
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
@@ -141,6 +141,8 @@ export function usePaletteResults({
   claimId,
   query,
   enabled,
+  conversations = [],
+  conversationsPending,
   tasks,
   tasksPending = false,
   reviewItems,
@@ -155,6 +157,8 @@ export function usePaletteResults({
   claimId?: string | null;
   query: string;
   enabled: boolean;
+  conversations?: readonly ConversationSummary[];
+  conversationsPending: boolean;
   tasks?: readonly AgentWorkSummary[];
   tasksPending?: boolean;
   reviewItems?: readonly InboxItem[];
@@ -193,7 +197,6 @@ export function usePaletteResults({
     enabled,
     retry: false,
   });
-  const conversations = useConversations(session);
   const agents = useTeamAgents(session, enabled);
 
   const recentReferences = ids
@@ -239,7 +242,6 @@ export function usePaletteResults({
   }
 
   const currentClaims = claims.data?.claims ?? [];
-  const currentConversations = conversations.data?.threads ?? [];
   const claimTitles = new Map(currentClaims.map((claim) => [claim.id, claim.title || t("sidebar.untitled")]));
   const indexedClaims = atlas.data?.claims ?? [];
   const currentNodes =
@@ -276,7 +278,7 @@ export function usePaletteResults({
     t,
   });
   const firstConversationByAgent = new Map<string, string>();
-  currentConversations.forEach(({ id, agent_id }) => {
+  conversations.forEach(({ id, agent_id }) => {
     if (agent_id && !firstConversationByAgent.has(agent_id)) firstConversationByAgent.set(agent_id, id);
   });
   const groups: (FloatingGroup & { scope?: PaletteScope; icon: string })[] = [
@@ -336,7 +338,7 @@ export function usePaletteResults({
     {
       icon: "chat",
       label: t("palette.conversations"),
-      options: currentConversations.map(({ id, title, agent_id }) =>
+      options: conversations.map(({ id, title, agent_id }) =>
         result("conversation:" + id, title, () => go("chat", id), agentNames.get(agent_id ?? "")),
       ),
     },
@@ -402,7 +404,7 @@ export function usePaletteResults({
     isLoading:
       claims.isPending ||
       library.isPending ||
-      conversations.isPending ||
+      conversationsPending ||
       agents.isPending ||
       tasksPending ||
       reviewsPending ||
