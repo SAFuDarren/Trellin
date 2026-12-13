@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
+import i18n from "i18next";
+import "../i18n";
 import en from "../i18n/en.json";
 import zhCN from "../i18n/zh-CN.json";
 import { parseRoute, SECTIONS } from "./route";
-import { currentEntry, entryHref, SPACES, spaceOf, UTILITY_SECTIONS } from "./spaces";
+import {
+  currentEntry,
+  destinationHref,
+  entryHref,
+  helpDestinations,
+  openInDestinationLabel,
+  paletteDestinations,
+  SPACES,
+  spaceOf,
+  UTILITY_DESTINATIONS,
+  UTILITY_SECTIONS,
+} from "./spaces";
 
 describe("navigation spaces (#289)", () => {
   it("puts every page in exactly one space or the rail foot", () => {
@@ -88,8 +101,40 @@ describe("navigation spaces (#289)", () => {
         expect(spaceLabels).not.toContain(label);
       }
       for (const space of SPACES) {
-        expect(readKey(catalog, `help.spaces.${space.id}`).length).toBeGreaterThan(0);
+        expect(readKey(catalog, space.descriptionKey).length).toBeGreaterThan(0);
+      }
+      for (const utility of UTILITY_DESTINATIONS) {
+        expect(readKey(catalog, utility.labelKey).length).toBeGreaterThan(0);
+        expect(readKey(catalog, utility.descriptionKey).length).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("exposes every rail destination in Help and the command palette (#282)", () => {
+    i18n.addResourceBundle("zh-CN", "translation", zhCN, true, true);
+    const helpHrefs = helpDestinations().map((space) => entryHref(space.entries[0]!));
+    expect(helpHrefs).toEqual(SPACES.map((space) => entryHref(space.entries[0]!)));
+
+    for (const language of ["en", "zh-CN"] as const) {
+      const t = i18n.getFixedT(language);
+      const palette = paletteDestinations(t);
+      const paletteHrefs = new Set(palette.map((item) => item.href));
+      for (const space of SPACES) {
+        for (const entry of space.entries) {
+          expect(paletteHrefs.has(entryHref(entry)), `${language}:${entry.key}`).toBe(true);
+        }
+      }
+      for (const utility of UTILITY_DESTINATIONS) {
+        expect(paletteHrefs.has(destinationHref(utility.section)), `${language}:${utility.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("derives Open-in labels from the destination registry instead of Workbench (#282)", () => {
+    i18n.addResourceBundle("zh-CN", "translation", zhCN, true, true);
+    expect(openInDestinationLabel(i18n.getFixedT("en"), "map")).toBe(`Open in ${en.spaces.entries.map}`);
+    expect(openInDestinationLabel(i18n.getFixedT("zh-CN"), "map")).toBe(`在${zhCN.spaces.entries.map}中打开`);
+    expect(JSON.stringify(en)).not.toMatch(/Open in workbench/i);
+    expect(JSON.stringify(zhCN)).not.toMatch(/在工作台中?打开/);
   });
 });

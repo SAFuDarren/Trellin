@@ -28,6 +28,7 @@ Tick each item or say why it does not apply. See docs/engineering.md#change-chec
 - [ ] Data leaving the workspace is authorized and recorded (D4).
 - [ ] OpenAPI document and generated types are updated (D1; after P1.2).
 - [ ] User-facing strings are in the English and Chinese catalogs (E6).
+- [ ] Does this change replace an existing entry or block? If yes, which one did you remove?
 - [ ] Tests cover the change in the right lane, and CI passes.
 - [ ] Changes under `web/src/styles` or `web/src/ui` include reviewed visual snapshot updates or a reason no snapshots changed.
 - [ ] User docs are updated in English and Chinese, including both quickstarts if first use changed.

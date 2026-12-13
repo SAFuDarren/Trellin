@@ -3,15 +3,17 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ApiError, api } from "../api/client";
-import { useTeam, type Doctor, type Job, type Team } from "../api/sections";
+import { useTeam, type Doctor, type Team } from "../api/sections";
 import { Clock, Mark, Spin } from "../components/Icons";
 import { ModelConnections } from "../components/ModelConnections";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { TeamAgentDetail } from "../components/TeamAgentDetail";
 import { TeamAgentProfiles } from "../components/TeamAgentProfiles";
 import { TeamSquads } from "../components/TeamSquads";
-import { href } from "../shell/route";
-import { harnessName, modelName, prettyModel, timeText } from "../workbench/text";
+import { destinationHref } from "../shell/spaces";
+import { describeJob, formatDurationMs, measurement } from "../shell/workDescriptions";
+import { buildWorkspaceActivity } from "../shell/workspaceActivity";
+import { harnessName, prettyModel, timeText } from "../workbench/text";
 import "../styles/team.css";
 
 const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs"] as const;
@@ -19,37 +21,13 @@ type Page = (typeof PAGES)[number];
 type Option = { value: string; label: string };
 const WAITING = new Set(["queued", "waiting_retry"]);
 
-function measurement(value: string | number | null | undefined): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
 function recordedSum(values: (string | number | null | undefined)[]): number | null {
   const recorded = values.map(measurement).filter((value) => value !== null);
   return recorded.length ? recorded.reduce((sum, value) => sum + value, 0) : null;
 }
 
-function duration(t: TFunction, ms: string | number | null | undefined): string {
-  const value = measurement(ms);
-  if (value === null) return t("team.unknown");
-  const seconds = Math.round(value / 1000);
-  return seconds < 60
-    ? t("team.seconds", { count: seconds })
-    : t("team.minutes", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
-}
-
 function providerName(t: TFunction, provider: string): string {
   return t(`team.providers.${provider}`, { defaultValue: harnessName(provider) });
-}
-
-function jobLabel(t: TFunction, job: Job): string {
-  if (job.model_job || job.model) return modelName(t, job);
-  if (job.kind === "verify")
-    return (
-      t("activityKind.lean") + (job.target ? " · " + t(`team.targets.${job.target}`, { defaultValue: job.target }) : "")
-    );
-  return t("activityKind.task") + " · " + job.kind;
 }
 
 function includes(query: string, ...values: (string | null | undefined)[]) {
@@ -107,21 +85,23 @@ export function TeamPage({
   session,
   sub,
   onOpen,
+  runningJobs,
 }: {
   session: string;
   sub: string;
   onOpen: (claimId: string, nodeId?: string) => void;
+  runningJobs?: number;
 }) {
   const { t } = useTranslation();
   const team = useTeam(session);
   const page: Page = (PAGES as readonly string[]).includes(sub) ? (sub as Page) : "agents";
   const agentId = sub.startsWith("agent/") ? sub.slice("agent/".length) : "";
   const data = team.data;
-  const running = data?.jobs.filter((job) => job.state === "running").length ?? 0;
+  const running = runningJobs ?? buildWorkspaceActivity({ jobs: data?.jobs }).countsByKind.proofRuns.running;
   const entry = (key: Page, count?: number) => ({
     key,
     label: t(`team.pages.${key}`),
-    href: href("team", key),
+    href: destinationHref("team", key),
     current: page === key,
     count,
     countTone: key === "jobs" && running > 0 ? ("live" as const) : undefined,
@@ -197,7 +177,12 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
   const failing = doctor.data?.checks.filter((check) => check.status === "fail" || check.status === "warn") ?? [];
   return (
     <div className="page-body team-body">
-      <ModelConnections session={session} />
+      <div className="team-heading">
+        <p className="team-check-summary">{t("team.runtimes.modelsMoved")}</p>
+        <a className="button" href={destinationHref("team", "models")}>
+          {t("team.runtimes.openModels")}
+        </a>
+      </div>
       <details className="team-diagnostics">
         <summary>{t("team.diagnostics.title")}</summary>
         <div className="team-diagnostics-body">
@@ -342,7 +327,7 @@ function Agents({ data }: { data: Team }) {
                   <td>{agent.model ? prettyModel(agent.model) : t("team.unknown")}</td>
                   <td>{timeText(i18n.language, agent.last_at, true) || t("team.unknown")}</td>
                   <td className="num">{agent.runs}</td>
-                  <td className="num">{duration(t, agent.average_ms)}</td>
+                  <td className="num">{formatDurationMs(t, agent.average_ms)}</td>
                   <td className="num">{agent.failures}</td>
                 </tr>
               ))}
@@ -498,11 +483,18 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(tick);
+  }, []);
   const stateLabel = (value: string) => t(`activityState.${value}`, { defaultValue: value });
   const states = [...new Set([...data.jobs.map((job) => job.state), state])].filter(Boolean);
-  const filtered = data.jobs.filter(
-    (job) =>
-      (!state || state === job.state) && includes(query, job.claim_title, job.model, job.provider, jobLabel(t, job)),
+  const rows = data.jobs.map((job) => ({ job, described: describeJob(t, job, { now }) }));
+  const filtered = rows.filter(
+    ({ job, described }) =>
+      (!state || state === job.state) &&
+      includes(query, job.claim_title, job.model, job.provider, described.what, described.actor),
   );
   return (
     <div className="page-body team-body">
@@ -523,6 +515,7 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
               <tr>
                 <th scope="col">{t("team.status")}</th>
                 <th scope="col">{t("team.what")}</th>
+                <th scope="col">{t("team.who")}</th>
                 <th scope="col">{t("team.claim")}</th>
                 <th scope="col">{t("team.when")}</th>
                 <th scope="col" className="num">
@@ -531,7 +524,7 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
               </tr>
             </thead>
             <tbody>
-              {filtered.map((job) => {
+              {filtered.map(({ job, described }) => {
                 const claimId = job.claim_id;
                 const claim = job.claim_title || (claimId ? t("sidebar.untitled") : t("team.unknown"));
                 return (
@@ -549,10 +542,11 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
                             }
                           />
                         )}
-                        {stateLabel(job.state)}
+                        {described.stateLabel}
                       </span>
                     </td>
-                    <td>{jobLabel(t, job)}</td>
+                    <td>{described.what}</td>
+                    <td>{described.actorDisplay}</td>
                     <td>
                       {claimId ? (
                         <button
@@ -566,11 +560,8 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
                         claim
                       )}
                     </td>
-                    <td>
-                      {timeText(i18n.language, job.running_since || job.submitted_at || job.enqueued_at, true) ||
-                        t("team.unknown")}
-                    </td>
-                    <td className="num">{duration(t, job.execution_ms)}</td>
+                    <td>{timeText(i18n.language, described.startedAt, true) || t("team.unknown")}</td>
+                    <td className="num">{described.durationLabel}</td>
                   </tr>
                 );
               })}

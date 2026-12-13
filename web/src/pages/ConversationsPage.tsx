@@ -24,7 +24,8 @@ import { AgentTemplateList, agentDraft } from "../components/AgentTemplates";
 import { TeamAgentAvatar } from "../components/TeamAgentAvatar";
 import { TeamAgentWizard } from "../components/TeamAgentProfiles";
 import { useStickyValue } from "../hooks/useStickyValue";
-import { EMPLOYEE_CHAT_PATH, href } from "../shell/route";
+import { EMPLOYEE_CHAT_PATH } from "../shell/route";
+import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { proofActivityKey } from "../shell/workspaceActivity";
 import { nodeTitle, timeText } from "../workbench/text";
 import "../styles/chats-page.css";
@@ -84,7 +85,7 @@ export function ConversationsPage({
   const proofRows = proof.data?.threads ?? [];
   const selectedProof = showProof ? proofRows.find((thread) => proofKey(thread) === sub) : undefined;
   const back = (
-    <a href={href("chat", backToHistory ? HISTORY_ROUTE : "")} className="chat-back">
+    <a href={destinationHref("chat", backToHistory ? HISTORY_ROUTE : "")} className="chat-back">
       <Chevron />
       {t(backToHistory ? "employeeChats.history" : "conversations.backToList")}
     </a>
@@ -95,7 +96,7 @@ export function ConversationsPage({
   // #328: with saved Agents, Chats opens on the latest Agent conversation, or the first Agent's chat.
   const landing =
     !sub && profiles.isSuccess && !direct.isPending && employees.length > 0
-      ? href(
+      ? destinationHref(
           "chat",
           recentAgentConversation(
             conversations,
@@ -123,11 +124,11 @@ export function ConversationsPage({
   }, [currentEmployeeId, currentId]);
 
   function openEmployee(profile: TeamAgent) {
-    if (profile.id === currentEmployeeId && currentId) return href("chat", currentId);
+    if (profile.id === currentEmployeeId && currentId) return destinationHref("chat", currentId);
     const previous = lastTask.current.get(profile.id);
     const matches = tasksByEmployee.get(profile.id) ?? [];
     const thread = matches.find((item) => item.id === previous) ?? matches[0];
-    return href("chat", thread?.id ?? EMPLOYEE_CHAT_PATH + profile.id);
+    return destinationHref("chat", thread?.id ?? EMPLOYEE_CHAT_PATH + profile.id);
   }
 
   async function create(agent?: TeamAgent, title = t("conversations.defaultTitle")) {
@@ -141,7 +142,7 @@ export function ConversationsPage({
     try {
       const thread = await actions.create(title, {}, agent?.id, requestId);
       if (key) createRequests.current.delete(key);
-      if (window.location.hash === from) window.location.hash = href("chat", thread.id);
+      if (window.location.hash === from) window.location.hash = destinationHref("chat", thread.id);
       return true;
     } catch (error) {
       const retry = key && error instanceof ApiError && (error.code ?? error.message) === "conversation.stale";
@@ -172,7 +173,7 @@ export function ConversationsPage({
       <li key={thread.id}>
         <a
           className="chat-list-item"
-          href={href("chat", thread.id)}
+          href={destinationHref("chat", thread.id)}
           aria-current={current?.id === thread.id ? "page" : undefined}
         >
           <span className="chat-list-item-heading">
@@ -209,7 +210,7 @@ export function ConversationsPage({
       aria-label={t("conversations.new")}
       title={t("conversations.new")}
       onClick={() => {
-        window.location.hash = href("chat", NEW_ROUTE);
+        window.location.hash = destinationHref("chat", NEW_ROUTE);
       }}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -249,7 +250,7 @@ export function ConversationsPage({
         initialRecipient={recipient}
         focusComposer={focus}
         onCreated={(thread) => {
-          if (window.location.hash === currentHash) window.location.hash = href("chat", thread.id);
+          if (window.location.hash === currentHash) window.location.hash = destinationHref("chat", thread.id);
         }}
       />
     );
@@ -282,7 +283,7 @@ export function ConversationsPage({
                 ? [
                     {
                       id: "open-workbench",
-                      label: t("common.openInWorkbench"),
+                      label: openInDestinationLabel(t, "map"),
                       onSelect: () => onOpen(claimId, nodeId ?? undefined),
                     },
                   ]
@@ -320,7 +321,7 @@ export function ConversationsPage({
         switcherRef={taskSwitcher}
         onSwitch={(threadId) => {
           refocusTaskSwitcher.current = true;
-          window.location.hash = href("chat", threadId);
+          window.location.hash = destinationHref("chat", threadId);
         }}
       />
     );
@@ -333,7 +334,7 @@ export function ConversationsPage({
         employees.length > 0 ? (
           <a
             className="icon-button employee-chat-history-link"
-            href={href("chat", HISTORY_ROUTE)}
+            href={destinationHref("chat", HISTORY_ROUTE)}
             aria-current={historyView ? "page" : undefined}
             aria-label={t("employeeChats.history")}
             title={t("employeeChats.history")}
@@ -410,7 +411,7 @@ export function ConversationsPage({
           initialStep="details"
           onClose={() => setTemplateDraft(null)}
           onSaved={(agent) => {
-            window.location.hash = href("chat", EMPLOYEE_CHAT_PATH + agent.id);
+            window.location.hash = destinationHref("chat", EMPLOYEE_CHAT_PATH + agent.id);
           }}
         />
       )}
@@ -438,13 +439,16 @@ export function ConversationsPage({
               if (id === (current.agent_id ?? DIRECT_MODEL)) return;
               const recipient = employees.find((profile) => profile.id === id);
               if (recipient) window.location.hash = openEmployee(recipient);
-              else if (id === DIRECT_MODEL) window.location.hash = href("chat", DIRECT_ROUTE);
+              else if (id === DIRECT_MODEL) window.location.hash = destinationHref("chat", DIRECT_ROUTE);
             },
           }}
           onRemove={() => {
             window.location.hash = employee
-              ? href("chat", tasks.find((task) => task.id !== current.id)?.id ?? EMPLOYEE_CHAT_PATH + employee.id)
-              : href("chat", employees.length ? HISTORY_ROUTE : "");
+              ? destinationHref(
+                  "chat",
+                  tasks.find((task) => task.id !== current.id)?.id ?? EMPLOYEE_CHAT_PATH + employee.id,
+                )
+              : destinationHref("chat", employees.length ? HISTORY_ROUTE : "");
           }}
           header={({ remove, removeDisabled, triggerRef }) =>
             employee ? (
@@ -547,7 +551,7 @@ function History({
                 <li key={proofKey(thread)}>
                   <a
                     className="chat-list-item"
-                    href={href("chat", proofKey(thread))}
+                    href={destinationHref("chat", proofKey(thread))}
                     aria-current={thread === selectedProof ? "page" : undefined}
                   >
                     <span className="chat-list-item-heading">
@@ -600,7 +604,7 @@ function ProofHistory({
               className="conversation-text-action"
               onClick={() => onOpen(thread.claim_id, thread.node_id)}
             >
-              {t("common.openInWorkbench")}
+              {openInDestinationLabel(t, "map")}
             </button>
           </>
         }

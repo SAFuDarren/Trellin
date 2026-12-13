@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
 import { useFallbackInterval } from "../api/liveUpdates";
 import { useLibrary } from "../api/sections";
-import { href } from "../shell/route";
+import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { statusText } from "../workbench/text";
 import { Empty, PageHead } from "./SectionLayout";
 import { TechnicalDetails } from "./TechnicalDetails";
@@ -233,13 +233,13 @@ function RelatedWork({
               {match.claim_id && (
                 <div>
                   <button type="button" className="button" onClick={() => onOpen(match.claim_id!)}>
-                    {t(match.kind === "claim" ? "common.openInWorkbench" : "goalReview.related.openClaim")}
+                    {match.kind === "claim" ? openInDestinationLabel(t, "map") : t("goalReview.related.openClaim")}
                   </button>
                 </div>
               )}
               {match.kind === "basis" && listedBasis.has(match.id) && (
                 <div>
-                  <a className="button" href={href("library", "~" + match.id)}>
+                  <a className="button" href={destinationHref("library", "~" + match.id)}>
                     {t("goalReview.related.openLibrary")}
                   </a>
                 </div>
@@ -322,7 +322,7 @@ export function GoalReview({
         actions={
           goal.status === "selected" && goal.claim_id ? (
             <button type="button" className="button" onClick={() => onOpen(goal.claim_id!)}>
-              {t("common.openInWorkbench")}
+              {openInDestinationLabel(t, "map")}
             </button>
           ) : undefined
         }

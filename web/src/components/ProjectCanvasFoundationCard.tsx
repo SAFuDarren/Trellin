@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { ProjectFoundation } from "../api/projectCanvas";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import type { Point } from "../workbench/graph";
 import { CANVAS_CARD_HEIGHT, CANVAS_CARD_WIDTH } from "../workbench/projectCanvasLayout";
 import "./project-canvas-foundations.css";
@@ -48,7 +48,7 @@ export function ProjectCanvasFoundationCard({
       data-foundation-id={node.id}
       data-kind={node.kind}
       data-status={node.status}
-      href={disabled ? undefined : href("library", `foundation~${node.reference.basis_version_id}`)}
+      href={disabled ? undefined : destinationHref("library", `foundation~${node.reference.basis_version_id}`)}
       aria-label={node.title}
       aria-description={[kind, label, version, description].join(" · ")}
       title={`${node.title} · ${description}`}

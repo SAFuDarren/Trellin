@@ -21,7 +21,7 @@ import {
   type SquadRunRequest,
 } from "../api/squadRuns";
 import { SQUAD_ROLES, useTeamSquads } from "../api/teamSquads";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { TechnicalDetails } from "./TechnicalDetails";
 
 export function squadRunError(t: TFunction, error: unknown, fallback: string) {
@@ -371,7 +371,7 @@ export function SquadRunApproval({
         </div>
       ) : !saved.length ? (
         <p>
-          {t("teamSquads.empty")} <a href={href("team", "squads")}>{t("squadRun.configure")}</a>
+          {t("teamSquads.empty")} <a href={destinationHref("team", "squads")}>{t("squadRun.configure")}</a>
         </p>
       ) : (
         <>

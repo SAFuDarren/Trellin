@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { TeamAgent } from "../api/teamAgents";
-import { agentWorkDisplayStatus } from "../api/agentWork";
 import { reviewItemHref, reviewItemKindLabel, reviewResultName } from "../shell/reviewItems";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
+import { describeAgentTask, describeJob, providerModelLabel } from "../shell/workDescriptions";
 import {
   ACTIVITY_STATES,
   type ActivityRow,
   type ActivityState,
   type WorkspaceActivity,
 } from "../shell/workspaceActivity";
-import { harnessName, prettyModel, timeText } from "../workbench/text";
+import { timeText } from "../workbench/text";
 import { Mark } from "./Icons";
 
 const FILTERS = ["all", ...ACTIVITY_STATES] as const;
@@ -27,35 +27,26 @@ function relativeTime(language: string, at: string, now: number) {
 }
 
 export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<string, TeamAgent>, row: ActivityRow) {
-  function providerLabel(provider?: string | null, model?: string | null) {
-    return [
-      provider && t(`team.providers.${provider}`, { defaultValue: harnessName(provider) || provider }),
-      model && prettyModel(model),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }
-
   switch (row.source) {
     case "job": {
       const { job } = row;
-      const title = t(job.kind === "verify" ? "activityKind.lean" : "workspaceActivity.proofJob");
-      const actor = providerLabel(job.provider, job.model) || (job.kind === "verify" ? t("team.verifier") : "");
-      const node = row.nodeId?.match(/^obligation:[^:]+:(\d+)$/)?.[1];
+      const described = describeJob(t, job);
       return {
-        title: job.claim_title || title,
-        status: t(`activityState.${job.state}`, { defaultValue: job.state }),
-        details: [job.claim_title && title, node && t("workspaceActivity.obligation", { index: node }), actor],
-        url: href("team", "jobs"),
+        title: job.claim_title || described.kindLabel,
+        status: described.stateLabel,
+        details: [job.claim_title && described.kindLabel, described.targetLabel, described.actor],
+        url: destinationHref("team", "jobs"),
       };
     }
-    case "work":
+    case "work": {
+      const described = describeAgentTask(t, row.task, { agents });
       return {
-        title: row.task.title,
-        status: t(`agentWork.status.${agentWorkDisplayStatus(row.task)}`),
-        details: [agents.get(row.task.agent_id ?? "")?.name || row.task.agent_name, t("agentWork.title")],
-        url: href("agent-work", row.task.id),
+        title: described.what,
+        status: described.stateLabel,
+        details: [described.actor, t("agentWork.title")],
+        url: destinationHref("agent-work", row.task.id),
       };
+    }
     case "chat": {
       const { thread } = row;
       const turn = thread.latest_turn;
@@ -70,10 +61,10 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
         ),
         details: [
           agents.get(thread.agent_id ?? "")?.name ||
-            providerLabel(turn?.provider, turn?.model || turn?.requested_model),
+            providerModelLabel(t, turn?.provider, turn?.model || turn?.requested_model),
           thread.claim_id ? t(thread.node_id ? "conversations.nodeScope" : "conversations.claimScope") : "",
         ],
-        url: href("chat", thread.id),
+        url: destinationHref("chat", thread.id),
       };
     }
     case "review": {
@@ -121,7 +112,7 @@ export function WorkspaceActivityList({
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(tick);
   }, []);
-  const rows = filter === "all" ? activity.rows : activity.rows.filter((entry) => entry.state === filter);
+  const rows = filter === "all" ? activity.rows : activity.rowsByState[filter];
 
   return (
     <div className="agent-dock-activity">
@@ -211,7 +202,7 @@ export function WorkspaceActivityList({
             <p className="agent-dock-activity-empty">
               <span>{t(filter === "all" ? "agentDock.noActivity" : "workspaceActivity.noMatches")}</span>{" "}
               {filter === "all" ? (
-                <a href={href("agent-work")} onClick={onNavigate}>
+                <a href={destinationHref("agent-work")} onClick={onNavigate}>
                   {t("workspaceActivity.openWork")}
                 </a>
               ) : (

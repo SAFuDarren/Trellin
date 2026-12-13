@@ -6,7 +6,7 @@ import { LeanSetupCard } from "../components/LeanSetupCard";
 import { ReleaseNotesLink } from "../components/ReleaseUpdateNotice";
 import { SectionLayout } from "../components/SectionLayout";
 import { SourceWorkspaceBar } from "../components/SourceWorkspaceBar";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { desktopProjectLibrary } from "../workbench/desktop";
 import "../styles/settings.css";
 
@@ -21,7 +21,7 @@ type Setting = {
 };
 
 function settingHref(entry: Setting): string {
-  return href("settings", entry.id);
+  return destinationHref("settings", entry.id);
 }
 
 function focusSetting(id: string): void {

@@ -53,7 +53,7 @@ test("Claims preserves progress, review links and previews in Board, List and Ta
   await expect(card.getByText(COUNT, { exact: true })).toBeVisible();
   await expect(card.getByRole("link", { name: REVIEW })).toBeVisible();
   await card.getByRole("button", { name: new RegExp(CLAIM) }).click();
-  await expect(page.getByRole("button", { name: "Open in Workbench" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in Project map" })).toBeVisible();
 
   await display(page).press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Display" });
@@ -77,7 +77,7 @@ test("Claims preserves progress, review links and previews in Board, List and Ta
   await expect(row.getByText(COUNT, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(row.getByRole("link", { name: REVIEW })).toBeVisible();
   await expect(row.getByRole("button", { name: CLAIM, exact: true })).toHaveAttribute("aria-expanded", "true");
-  const preview = table.getByRole("button", { name: "Open in Workbench" });
+  const preview = table.getByRole("button", { name: "Open in Project map" });
   await expect(preview).toBeVisible();
   await preview.click();
   await expect(page.locator("#node-detail").getByRole("heading", { name: CLAIM })).toBeVisible();

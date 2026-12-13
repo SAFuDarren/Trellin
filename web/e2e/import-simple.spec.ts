@@ -68,7 +68,7 @@ test("without a usable model the import says so in one line and links to model c
   await models(page, []);
   const dialog = await openImport(page);
   await expect(dialog.getByText("No model can read it yet.")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Connect a model" })).toHaveAttribute("href", /#team\/runtimes/);
+  await expect(dialog.getByRole("link", { name: "Connect a model" })).toHaveAttribute("href", /#team\/models/);
   await expect(dialog.getByRole("button", { name: "Model", exact: true })).toHaveCount(0);
 });
 
@@ -133,7 +133,7 @@ test("a cloud model is allowed once per project, then imports go straight out an
   expect(sent.every((body) => body.connection_id === CONNECTION.id && !("token" in body))).toBe(true);
   await page.keyboard.press("Escape");
 
-  await page.goto("/#team/runtimes");
+  await page.goto("/#team/models");
   const row = page.getByRole("row", { name: /Fixture remote/ });
   await expect(row).toContainText("Allowed for this project's imports");
   await row.getByRole("button", { name: "Withdraw Fixture remote from this project's imports" }).click();

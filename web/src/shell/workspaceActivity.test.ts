@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AgentWorkSummary } from "../api/agentWork";
 import type { ConversationSummary } from "../api/conversations";
 import type { InboxItem, Job } from "../api/sections";
-import { buildWorkspaceActivity, proofActivityKey } from "./workspaceActivity";
+import { waitingItems } from "./workContext";
+import { ACTIVITY_STATES, buildWorkspaceActivity, proofActivityKey } from "./workspaceActivity";
 
 const at = "2026-11-21T12:00:00Z";
 const job: Job = {
@@ -69,5 +70,36 @@ describe("workspace activity", () => {
     expect(activity.runningByProofNode.get(proofActivityKey("claim", "proof-node"))).toBe(1);
     expect(activity.reviewItemsByClaim.get("claim")).toEqual([item]);
     expect(activity.inboxCount).toBe(2);
+    expect(activity.countsByKind.proofRuns).toEqual({ running: 1, queued: 1, review: 0, attention: 0, completed: 0 });
+    expect(activity.countsByKind.agentTasks).toEqual({ running: 1, queued: 0, review: 1, attention: 0, completed: 0 });
+  });
+
+  it("matches status bar counts to the lengths of the lists they link to on fixture data (#269, #282)", () => {
+    const runningJobs: Job[] = [
+      { ...job, id: "j1", kind: "prove", node_id: "obligation:55555555-5555-4555-8555-555555555555:2" },
+      { ...job, id: "j2", kind: "prove", node_id: "obligation:55555555-5555-4555-8555-555555555555:2" },
+    ];
+    const queuedJobs: Job[] = [{ ...job, id: "j3", kind: "verify", state: "queued", running_since: null }];
+    const completedJobs: Job[] = [
+      { ...job, id: "j4", kind: "verify", state: "succeeded", running_since: null, execution_ms: 4200 },
+    ];
+    const reviewItems: InboxItem[] = [item, { ...item, item_id: "clarify-1", kind: "resolve_clarification" }];
+    const activity = buildWorkspaceActivity({
+      jobs: [...runningJobs, ...queuedJobs, ...completedJobs],
+      tasks: [],
+      threads: [],
+      items: reviewItems,
+    });
+
+    for (const state of ACTIVITY_STATES) {
+      expect(activity.counts[state], state).toBe(activity.rowsByState[state].length);
+    }
+    expect(activity.counts.running).toBe(runningJobs.length);
+    expect(activity.counts.queued).toBe(queuedJobs.length);
+    expect(activity.countsByKind.proofRuns.running).toBe(runningJobs.length);
+    expect(activity.countsByKind.proofRuns.queued).toBe(queuedJobs.length);
+    expect(activity.countsByKind.agentTasks.running).toBe(0);
+    expect(activity.runningByClaim.get(job.claim_id!)).toBe(runningJobs.length);
+    expect(waitingItems(activity.rows)).toHaveLength(reviewItems.length);
   });
 });

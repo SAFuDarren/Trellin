@@ -17,7 +17,7 @@ import {
   type RecordedUsageTotals,
 } from "../../api/proofTask";
 import { Picker } from "../FloatingControls";
-import { href } from "../../shell/route";
+import { destinationHref } from "../../shell/spaces";
 import { looksLikeLeanDiagnostic } from "../../workbench/leanErrors";
 import { LeanErrorBanner } from "../LeanErrorBanner";
 
@@ -186,7 +186,7 @@ function StartTaskForm({
               setApprovedScope(null);
             }}
           />
-          {!connections.length && <a href={href("team", "runtimes")}>{t("proofTask.connectModel")}</a>}
+          {!connections.length && <a href={destinationHref("team", "models")}>{t("proofTask.connectModel")}</a>}
         </div>
       )}
       {(localModelAllowed || selected) && !policy && (
@@ -453,7 +453,7 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
           })}
         </p>
       )}
-      {Boolean(decisions.length || receipt) && <a href={href("review")}>{t("proofTask.openReview")}</a>}
+      {Boolean(decisions.length || receipt) && <a href={destinationHref("review")}>{t("proofTask.openReview")}</a>}
       {action.error &&
         (looksLikeLeanDiagnostic(action.error.message) ? (
           <LeanErrorBanner rawLog={action.error.message} />

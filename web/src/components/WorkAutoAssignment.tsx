@@ -14,7 +14,8 @@ import {
 } from "../api/autoAssignment";
 import { squadRunsKey, type ResearchOffer } from "../api/squadRuns";
 import { SQUAD_ROLES, useTeamSquads } from "../api/teamSquads";
-import { href, squadRunHref } from "../shell/route";
+import { squadRunHref } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { squadRunError } from "./SquadRunApproval";
 
 const LIMIT = 12;
@@ -196,7 +197,7 @@ export function WorkAutoAssignment({
             </>
           ) : (
             <p>
-              {t("teamSquads.empty")} <a href={href("team", "squads")}>{t("squadRun.configure")}</a>
+              {t("teamSquads.empty")} <a href={destinationHref("team", "squads")}>{t("squadRun.configure")}</a>
             </p>
           )}
           {review && (

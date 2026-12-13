@@ -134,14 +134,33 @@ export function buildWorkspaceActivity({ jobs, tasks, threads, items, followups 
   }
   for (const item of items ?? []) addReview(item);
 
-  const counts: Record<ActivityState, number> = { running: 0, queued: 0, review: 0, attention: 0, completed: 0 };
+  const emptyCounts = (): Record<ActivityState, number> => ({
+    running: 0,
+    queued: 0,
+    review: 0,
+    attention: 0,
+    completed: 0,
+  });
+  const counts = emptyCounts();
+  const countsByKind = {
+    proofRuns: emptyCounts(),
+    agentTasks: emptyCounts(),
+    conversations: emptyCounts(),
+    reviews: emptyCounts(),
+  };
   const runningByClaim = new Map<string, number>();
   const runningByProofNode = new Map<string, number>();
   const reviewItemsByClaim = new Map<string, InboxItem[]>();
   let inboxCount = 0;
   for (const row of entries.values()) {
     counts[row.state]++;
-    if (row.source === "review") inboxCount++;
+    if (row.source === "job") countsByKind.proofRuns[row.state]++;
+    else if (row.source === "work") countsByKind.agentTasks[row.state]++;
+    else if (row.source === "chat") countsByKind.conversations[row.state]++;
+    else if (row.source === "review") {
+      countsByKind.reviews[row.state]++;
+      inboxCount++;
+    }
     if (!row.claimId) continue;
     if (row.source === "review" && row.state === "review") {
       const items = reviewItemsByClaim.get(row.claimId);
@@ -161,7 +180,24 @@ export function buildWorkspaceActivity({ jobs, tasks, threads, items, followups 
       (right.time ? Date.parse(right.time.at) : 0) - (left.time ? Date.parse(left.time.at) : 0) ||
       left.id.localeCompare(right.id),
   );
-  return { rows, counts, runningByClaim, runningByProofNode, reviewItemsByClaim, inboxCount };
+  const rowsByState: Record<ActivityState, ActivityRow[]> = {
+    running: [],
+    queued: [],
+    review: [],
+    attention: [],
+    completed: [],
+  };
+  for (const row of rows) rowsByState[row.state].push(row);
+  return {
+    rows,
+    rowsByState,
+    counts,
+    countsByKind,
+    runningByClaim,
+    runningByProofNode,
+    reviewItemsByClaim,
+    inboxCount,
+  };
 }
 
 export type WorkspaceActivity = ReturnType<typeof buildWorkspaceActivity>;

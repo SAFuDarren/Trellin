@@ -3,7 +3,8 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWorkTask } from "../api/agentWork";
 import { ApiError } from "../api/client";
-import { href, newResearchIssueHref } from "../shell/route";
+import { newResearchIssueHref } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import {
   applyReviewedPatch,
   confirmRetirement,
@@ -370,7 +371,7 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
                 </p>
               )}
               <div className="project-entry-buttons">
-                <a className="button" href={href("agent-work", "results")}>
+                <a className="button" href={destinationHref("agent-work", "results")}>
                   {t("squadRun.promotion.openResults")}
                 </a>
                 <a className="button" href={newResearchIssueHref(run.plan.scope_target?.claim_id)}>
@@ -398,7 +399,7 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
                 {t("squadRun.reviewPremise")}
               </button>
             ))}
-          {patchTask && <a href={href("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
+          {patchTask && <a href={destinationHref("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
           {patchTask &&
             !run.progress.archived &&
             !run.archived_workspace_id &&

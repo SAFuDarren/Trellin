@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { href, type Section } from "../shell/route";
-import { entryHref, SPACES, spaceOf, type Space, type SpaceId } from "../shell/spaces";
+import type { Section } from "../shell/route";
+import {
+  destinationHref,
+  entryHref,
+  SPACES,
+  spaceOf,
+  UTILITY_DESTINATIONS,
+  type Space,
+  type SpaceId,
+} from "../shell/spaces";
 import { formatShortcut, SHORTCUTS } from "../shortcuts";
 import { WorkbenchIcon } from "./Icons";
 import { ProjectTile } from "./SidebarProjects";
 
-const SPACE_ICONS: Record<SpaceId, string> = {
-  home: "workbench",
-  work: "work",
-  chat: "chat",
-  team: "team",
-  automation: "progress",
-};
-const UTILITIES = ["help", "settings"] as const;
 const brandMark = new URL("../brand/favicon.svg", import.meta.url).href;
 const HOVER_DELAY = 300;
 const SWITCH_WINDOW = 450;
@@ -113,7 +113,7 @@ export function Rail({
           id: space.id,
           target: entryHref(space.entries[0]!),
           label: t(space.labelKey),
-          icon: SPACE_ICONS[space.id],
+          icon: space.icon,
           isCurrent: active === space.id,
           badge,
           badgeLabel: badge?.count ? t(`rail.badge.${space.id}`, { count: badge.count }) : "",
@@ -126,7 +126,12 @@ export function Rail({
     <nav className="rail" aria-label={t("rail.label")}>
       <ProjectTile
         fallback={
-          <a className="rail-brand" href={href("workbench")} title={t("app.name")} aria-label={t("app.name")}>
+          <a
+            className="rail-brand"
+            href={entryHref(SPACES[0]!.entries[0]!)}
+            title={t("app.name")}
+            aria-label={t("app.name")}
+          >
             <img src={brandMark} alt="" width={32} height={32} />
           </a>
         }
@@ -147,13 +152,13 @@ export function Rail({
           <WorkbenchIcon name="search" />
         </button>
         {/* #293: Help and Settings each open in one click; Settings no longer hides behind a menu. */}
-        {UTILITIES.map((section) =>
+        {UTILITY_DESTINATIONS.map((destination) =>
           railLink({
-            id: section,
-            target: href(section),
-            label: t(`rail.${section}`),
-            icon: section,
-            isCurrent: current === section,
+            id: destination.id,
+            target: destinationHref(destination.section),
+            label: t(destination.labelKey),
+            icon: destination.icon,
+            isCurrent: current === destination.section,
           }),
         )}
       </div>

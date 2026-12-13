@@ -35,7 +35,8 @@ import {
 import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
-import { EVIDENCE_RESULTS_PATH, href, parseEvidenceResultId, workbenchHref } from "../shell/route";
+import { EVIDENCE_RESULTS_PATH, parseEvidenceResultId, workbenchHref } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
 
@@ -84,10 +85,13 @@ export function WorkResultsPage({ session, sub, workspace }: ResultsScope & { su
     <SectionLayout space="work" title={t("spaces.entries.results")} groups={[]}>
       <PageHead title={t("spaces.entries.results")} />
       <nav className="work-results-tabs" aria-label={t("workResults.views")}>
-        <a href={href("agent-work", ROOT)} aria-current={!showingEvidence ? "page" : undefined}>
+        <a href={destinationHref("agent-work", ROOT)} aria-current={!showingEvidence ? "page" : undefined}>
           {t("workResults.deliveries")}
         </a>
-        <a href={href("agent-work", EVIDENCE_RESULTS_PATH)} aria-current={showingEvidence ? "page" : undefined}>
+        <a
+          href={destinationHref("agent-work", EVIDENCE_RESULTS_PATH)}
+          aria-current={showingEvidence ? "page" : undefined}
+        >
           {t("workResults.evidence")}
         </a>
       </nav>
@@ -447,7 +451,7 @@ function DeliveryDetail({
           />
           {query.data.originalAvailable === true ? (
             <div className="work-results-links">
-              <a href={href("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>
+              <a href={destinationHref("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>
             </div>
           ) : (
             <p>

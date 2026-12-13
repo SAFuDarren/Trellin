@@ -1693,7 +1693,7 @@ describe("App", () => {
   });
 
   it.each(NATIVE_CONNECTIONS)("discovers both tools and connects only the selected $label login", async (choice) => {
-    window.history.replaceState(null, "", "#team/runtimes");
+    window.history.replaceState(null, "", "#team/models");
     let existing = false;
     let scans = 0;
     const other = NATIVE_CONNECTIONS.find(({ id }) => id !== choice.id)!;
@@ -1772,7 +1772,7 @@ describe("App", () => {
   });
 
   it("opens a separate password-masked form for API connections", async () => {
-    window.history.replaceState(null, "", "#team/runtimes");
+    window.history.replaceState(null, "", "#team/models");
     const fetch = vi.fn(async (path: string, init?: RequestInit) => {
       if (path === "/api/model-connections") return Response.json({ connections: [] });
       if (path === "/api/model-connections/native") return Response.json({ providers: [] });
@@ -1804,7 +1804,7 @@ describe("App", () => {
   });
 
   it("shows endpoint URL for OpenAI-compatible connections and allows localhost without an API key", async () => {
-    window.history.replaceState(null, "", "#team/runtimes");
+    window.history.replaceState(null, "", "#team/models");
     let posted: unknown = null;
     const fetch = vi.fn(async (path: string, init?: RequestInit) => {
       if (path === "/api/model-connections") return Response.json({ connections: [] });

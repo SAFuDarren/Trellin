@@ -12,7 +12,7 @@ import {
 import type { TeamAgent } from "../api/teamAgents";
 import { useComposerKeyboard } from "../hooks/useComposerKeyboard";
 import { useConversationEditor } from "../shell/ConversationEditors";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { ConversationModelPicker, previewMatchesModel, useConversationModels } from "./ConversationModels";
 import { ContextIcon } from "./ConversationPanel";
 import {
@@ -298,7 +298,7 @@ export function NewConversation({
         )}
         {!agents.length && !agentsPending && !agentsError && !direct && (
           <p className="composer-status">
-            {t("agentDock.addAgentHint")} <a href={href("team", "agents")}>{t("agentDock.addAgent")}</a>
+            {t("agentDock.addAgentHint")} <a href={destinationHref("team", "agents")}>{t("agentDock.addAgent")}</a>
           </p>
         )}
         {agent && !connection && !models.pending && (

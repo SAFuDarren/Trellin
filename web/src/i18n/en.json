@@ -24,7 +24,8 @@
     "keyboardHelp": "Keyboard shortcuts",
     "navigate": "Navigate",
     "open": "Open",
-    "referenceKeywords": "proof node claim code short reference"
+    "referenceKeywords": "proof node claim code short reference",
+    "places": "Destinations"
   },
   "session": {
     "missing": "Open the workbench with the link printed by `research-multiplier workbench`."
@@ -913,7 +914,7 @@
     "conversation.unavailable": "This model is currently unavailable for this conversation.",
     "intake.public_failed": "The selected model could not complete this request. Check the model connection and try again.",
     "intake.project_budget_exhausted": "This project’s model budget is exhausted.",
-    "proof_task.external_unavailable": "This authorized model connection is unavailable. Check Model connections in Team → Runtimes.",
+    "proof_task.external_unavailable": "This authorized model connection is unavailable. Check Model connections in Team → Models.",
     "proof_task.public_release_required": "This proof basis is not released for external models. Review the basis before authorizing this task.",
     "connection.model_unavailable": "This model is unavailable for the configured account.",
     "connection.invalid": "Check the provider, model and connection settings.",
@@ -1011,8 +1012,8 @@
     "cancel": "Cancel",
     "loading": "Loading…",
     "shortcutHint": "{{label}} ({{shortcut}})",
-    "openInWorkbench": "Open in workbench",
-    "technicalDetails": "Technical details"
+    "technicalDetails": "Technical details",
+    "openIn": "Open in {{destination}}"
   },
   "navigation": {
     "resourcePath": "Current location",
@@ -1077,7 +1078,6 @@
     "copyFailed": "Clipboard unavailable. Try copying again."
   },
   "claimsPage": {
-    "openWorkbench": "Open in Workbench",
     "noStatement": "There is no recorded statement for this claim.",
     "noLean": "No Lean statement has been recorded.",
     "filter": {
@@ -1481,7 +1481,10 @@
     "unavailableBrowser": "This project needs a one-time format update before assigning Agent tasks. Open the project in the Trellin app to back it up and upgrade it, then try again.",
     "emptyReason": "Give an Agent a task with clear limits. Its progress and delivery appear here.",
     "emptyWaitingReason": "Deliveries that need your decision appear here.",
-    "showAll": "Show all tasks"
+    "showAll": "Show all tasks",
+    "proofRunsNote": "Active proof runs ({{running}} running, {{queued}} queued) are listed separately under Claims and Team → Jobs.",
+    "openClaims": "Open Claims",
+    "openJobs": "Open Team → Jobs"
   },
   "libraryEdit": {
     "fixedScope": "Existing Lean parameters and prerequisites",
@@ -1763,6 +1766,11 @@
     },
     "diagnostics": {
       "title": "System details and environment check"
+    },
+    "who": "Who",
+    "runtimes": {
+      "modelsMoved": "Model connections are managed on the Models page.",
+      "openModels": "Open Models"
     }
   },
   "agentTemplates": {
@@ -2353,7 +2361,9 @@
       "work": "The claims board, plus Decision records, Research issues, Agent tasks, Results, Library and Learning.",
       "chat": "Talk with an Agent, switch conversations or read proof activity.",
       "team": "Set up Agents and model connections. Check jobs, usage and runtimes.",
-      "automation": "Review the rules that advance proofs and follow their runs."
+      "automation": "Review the rules that advance proofs and follow their runs.",
+      "help": "Guides, navigation overview and keyboard shortcuts.",
+      "settings": "Language, layout, Lean setup, updates and workspace settings."
     }
   },
   "premise": {

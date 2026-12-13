@@ -11,7 +11,7 @@ async function openTeam(page: Page, name = /^Team/) {
   await page.locator("nav.rail").getByRole("link", { name }).click();
 }
 
-test("Team groups real data views and keeps both model connection entries", async ({ page }) => {
+test("Team groups real data views and keeps Model connections on Models only", async ({ page }) => {
   await page.route("**/api/model-connections", (route) =>
     route.fulfill({
       json: {
@@ -40,21 +40,22 @@ test("Team groups real data views and keeps both model connection entries", asyn
   ]);
   await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText(["Runtimes", "Usage"]);
   await sidebar.getByRole("link", { name: "Runtimes", exact: true }).click();
-  const connections = main.getByRole("region", { name: "Model connections" });
-  const row = connections.getByRole("row", { name: /Research Codex/ });
-  await expect(row.getByRole("button", { name: "Test connection" })).toBeEnabled();
-  await expect(connections.getByRole("button", { name: "Add connection" })).toBeEnabled();
+  await expect(main.getByRole("region", { name: "Model connections" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Open Models", exact: true })).toHaveAttribute("href", "#team/models");
   await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeHidden();
   await main.getByText("System details and environment check", { exact: true }).click();
   await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeVisible();
   const environment = main.getByRole("region", { name: "Environment check", exact: true });
   await expect(environment.getByRole("heading", { name: "Environment check", exact: true })).toBeVisible();
-  await expect(connections.getByRole("region", { name: "Environment check", exact: true })).toHaveCount(0);
   await environment.getByRole("button", { name: "Run check" }).click();
   await expect(environment.getByRole("status")).toHaveText("All 2 checks passed.");
 
-  await sidebar.getByRole("link", { name: "Models", exact: true }).click();
+  await main.getByRole("link", { name: "Open Models", exact: true }).click();
+  const connections = main.getByRole("region", { name: "Model connections" });
+  const row = connections.getByRole("row", { name: /Research Codex/ });
   await expect(row).toBeVisible();
+  await expect(row.getByRole("button", { name: "Test connection" })).toBeEnabled();
+  await expect(connections.getByRole("button", { name: "Add connection" })).toBeEnabled();
   await expect(row.getByText("Connection tested", { exact: true })).toBeVisible();
   await row.getByRole("button", { name: "Remove connection", exact: true }).click();
   await expect(row.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
@@ -77,6 +78,11 @@ test("Team groups real data views and keeps both model connection entries", asyn
   await sidebar.getByRole("link", { name: /^Jobs/ }).click();
   const jobs = main.getByRole("table");
   await expect(jobs.getByText("Running", { exact: true })).toHaveCount(2);
+  const runningRow = jobs.locator("tbody tr", { hasText: "Running" }).first();
+  await expect(runningRow.locator("td").nth(1)).toContainText("Proof job");
+  await expect(runningRow.locator("td").nth(1)).not.toContainText("GPT-5 Codex");
+  await expect(runningRow.locator("td").nth(2)).toContainText("GPT-5 Codex");
+  await expect(runningRow.locator("td").nth(5)).not.toHaveText("Not recorded");
   await main.getByRole("combobox", { name: "Filter by status" }).selectOption("queued");
   await expect(jobs.getByText("Running", { exact: true })).toHaveCount(0);
   await expect(jobs.getByText("Queued", { exact: true })).toBeVisible();

@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { Empty, PageHead } from "./SectionLayout";
 
 type ClarificationState = "waiting" | "answered" | "ready" | "continued" | "confirmed" | "stale" | "dismissed";
@@ -66,7 +66,8 @@ export function ClarificationReview({
     onSuccess: (updated, requested) => {
       queries.setQueryData(queryKey, updated);
       if (requested.path === "confirm" && updated.status === "confirmed") onConfirmed(updated.kind);
-      if (requested.path === "prepare" && updated.next_id) window.location.hash = href("review", updated.next_id);
+      if (requested.path === "prepare" && updated.next_id)
+        window.location.hash = destinationHref("review", updated.next_id);
       void queries.invalidateQueries({ queryKey: ["inbox", session] });
     },
     onError: (error) => {
@@ -212,7 +213,7 @@ export function ClarificationReview({
           </form>
         )}
         {item.next_id && (
-          <a href={href("review", item.next_id)} className="button">
+          <a href={destinationHref("review", item.next_id)} className="button">
             {t("clarifications.next")}
           </a>
         )}

@@ -224,7 +224,7 @@ test("an item kind without a form says so plainly, with no command or checksum",
   await expect(
     page.getByText("Trellin cannot record this decision in the workbench yet.", { exact: false }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open in Workbench" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in Project map" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("research-multiplier");
   await expect(page.locator("main")).not.toContainText("b".repeat(64));
 });

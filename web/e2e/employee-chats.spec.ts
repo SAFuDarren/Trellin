@@ -253,7 +253,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await chatNav.getByRole("link", { name: "Conversation history" }).click();
   await page.getByRole("link", { name: /Proof obligation 2/ }).click();
   await expect(page.getByRole("heading", { name: "Proof obligation 2" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open in Workbench" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in Project map" })).toBeVisible();
 
   await analystRow.click();
   await switcher.click();

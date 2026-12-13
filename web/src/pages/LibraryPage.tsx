@@ -6,7 +6,7 @@ import { useLibrary, type LibraryItem } from "../api/sections";
 import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDialog";
 import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
-import { href } from "../shell/route";
+import { destinationHref } from "../shell/spaces";
 import { itemName } from "../workbench/libraryText";
 import { summarize, timeText } from "../workbench/text";
 
@@ -77,7 +77,7 @@ export function LibraryPage({
   const selected =
     items.find((item) => item.id === selectedId && matchesFilter(item)) ?? (isFoundation ? undefined : shown[0]);
   const selectedName = selected && itemName(t, selected);
-  const link = (filter: string) => href("library", filter);
+  const link = (filter: string) => destinationHref("library", filter);
   const choose = (id: string) => (window.location.hash = link(filterKey + "~" + id));
   const edit = (id: string) => {
     choose(id);

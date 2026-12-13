@@ -11,7 +11,7 @@ import { BoardControls, BoardFilterChips, useBoardDisplay, useCollapsedLanes } f
 import { ResearchLanes, TrustBadge } from "../components/ResearchLanes";
 import { WorkStatusColumn, WorkTable } from "../components/WorkDisplay";
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
-import { href } from "../shell/route";
+import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { resolveWaiting, useWork } from "../shell/workContext";
 import type { ClaimProgress } from "../workbench/claimProgress";
 import {
@@ -69,7 +69,7 @@ export function ClaimPreview({
         <p>{t("claimsPage.noStatement")}</p>
       )}
       <button type="button" className="button" onClick={onOpen}>
-        {t("claimsPage.openWorkbench")}
+        {openInDestinationLabel(t, "map")}
       </button>
     </div>
   );
@@ -134,7 +134,7 @@ export function ClaimsPage({
     shownColumns.flatMap((status) => lane.claims.filter((claim) => claim.status === status).map(({ id }) => id)),
   );
   const routeFor = (nextDomain: string) =>
-    href("claims", nextDomain ? "domain:" + nextDomain : filter === "all" ? "" : filter);
+    destinationHref("claims", nextDomain ? "domain:" + nextDomain : filter === "all" ? "" : filter);
   const filters = {
     domain,
     domains,

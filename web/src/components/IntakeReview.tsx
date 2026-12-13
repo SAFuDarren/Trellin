@@ -6,6 +6,7 @@ import { useIntakeGrants } from "../api/intakeGrants";
 import { useLocalTextModels } from "../api/localModels";
 import type { InboxItem } from "../api/sections";
 import { reviewItemKindLabel } from "../shell/reviewItems";
+import { openInDestinationLabel } from "../shell/spaces";
 import { formatShortcut } from "../shortcuts";
 import { timeText } from "../workbench/text";
 import { ReviewSigner } from "./project/ReviewFields";
@@ -113,7 +114,7 @@ export function IntakeReview({ session, item, signer, onOpen, onDecided }: Intak
       actions={
         intake?.claim_id ? (
           <button type="button" className="button" onClick={() => onOpen(intake.claim_id!)}>
-            {t("common.openInWorkbench")}
+            {openInDestinationLabel(t, "map")}
           </button>
         ) : undefined
       }

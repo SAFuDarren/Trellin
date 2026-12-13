@@ -99,7 +99,7 @@ test("running proof jobs agree across Agent activity, Claims, Chats and the Team
   await expect(review).toHaveAttribute("href", `#review/${EVIDENCE_ID}`);
   await review.click();
   await expect(page).toHaveURL(new RegExp(`#review/${EVIDENCE_ID}$`));
-  await expect(page.getByRole("button", { name: "Open in workbench", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in Project map", exact: true })).toBeVisible();
 
   await launcher.click();
   await activity.getByRole("button", { name: "Running", exact: true }).click();
@@ -128,4 +128,34 @@ test("an empty Agent activity panel offers a path to Agent tasks", async ({ page
   await assignment.press("Enter");
   await expect(page).toHaveURL(/#agent-work$/);
   await expect(page.getByRole("main").getByRole("heading", { name: "Agent tasks", exact: true })).toBeVisible();
+});
+
+test("Agent tasks empty state explains active proof runs and links to Claims and Team Jobs (#269, #282)", async ({
+  page,
+  request,
+}) => {
+  await request.post("/__reset", { data: {} });
+  await page.goto("/#session=fixture");
+  const launcher = page.getByRole("button", { name: /^Agent activity/ });
+  await expect(launcher.getByText("2 running", { exact: true })).toBeVisible();
+  await expect(launcher.getByText("1 queued", { exact: true })).toBeVisible();
+
+  await launcher.click();
+  const activity = page.getByRole("region", { name: "Agent activity", exact: true });
+  await activity.getByRole("button", { name: "Running", exact: true }).click();
+  await expect(activity.locator("[data-activity-state]")).toHaveCount(2);
+  await activity.getByRole("button", { name: "Queued", exact: true }).click();
+  await expect(activity.locator("[data-activity-state]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  await openDestination(page, "Agent tasks");
+  const main = page.getByRole("main");
+  await expect(main.getByText("No agent tasks in this project yet.", { exact: true })).toBeVisible();
+  await expect(
+    main.getByText("Active proof runs (2 running, 1 queued) are listed separately under Claims and Team → Jobs."),
+  ).toBeVisible();
+  await expect(main.getByRole("link", { name: "Open Claims", exact: true })).toHaveAttribute("href", "#claims");
+  await main.getByRole("link", { name: "Open Team → Jobs", exact: true }).click();
+  await expect(page).toHaveURL(/#team\/jobs$/);
+  await expect(main.getByRole("table").getByText("Running", { exact: true })).toHaveCount(2);
 });
