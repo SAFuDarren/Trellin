@@ -164,67 +164,48 @@ export function CanvasWorkResults({
 }: ResultsScope & { claimTitle: (id: string) => string | undefined; onLocate: (id: string) => void }) {
   const { t } = useTranslation();
   const query = useCanvasDeliveries(scope);
-  const [status, setStatus] = useState("");
-  const counts = query.data?.pages[0]?.counts;
   return (
-    <>
-      {counts && Object.values(counts).some((count) => count > 0) && (
-        <label className="canvas-result-filter">
-          {t("workResults.disposition")}
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">{t("workResults.allDispositions")}</option>
-            {Object.entries(counts)
-              .filter(([, count]) => count > 0)
-              .map(([key, count]) => (
-                <option key={key} value={key}>
-                  {t("workResults.dispositionCount", { label: placementLabel(t, key), count })}
-                </option>
-              ))}
-          </select>
-        </label>
-      )}
-      <Ledger<CanvasDelivery>
-        key={status}
-        visible={(item) => !status || item.placement.status === status}
-        query={query}
-        identifier={deliveryKey}
-        empty={t("workResults.deliveriesEmpty")}
-        renderRow={(item) => <DeliveryRow item={item} />}
-        renderDetail={(item) => {
-          const locatePlacement: LocatePlacement = (id, verify, pending) => {
-            const title = claimTitle(id);
-            return title ? (
-              <button
-                type="button"
-                className="button"
-                disabled={pending}
-                onClick={async (event) => {
-                  const button = event.currentTarget;
-                  if ((await verify()) && button.isConnected) onLocate(id);
-                }}
-              >
-                {t("workResults.locateClaim", { title })}
-              </button>
-            ) : null;
-          };
-          const recordedTarget = item.placement_decision?.target_claim_status;
-          const locateAttachment =
-            recordedTarget && !["archived", "superseded"].includes(recordedTarget) ? locatePlacement : undefined;
-          return (
-            <>
-              {item.source_fidelity === "needs_recheck" && <p>{t("squadRun.inputStatus.needs_recheck")}</p>}
-              {item.source_fidelity === "source_unavailable" && <p>{t("squadRun.inputStatus.source_unavailable")}</p>}
-              <DeliveryDetail
-                {...scope}
-                selected={item}
-                locateAttachment={locateAttachment}
-                locateRevision={locatePlacement}
-              />
-            </>
-          );
-        }}
-      />
-    </>
+    <Ledger<CanvasDelivery>
+      key={JSON.stringify([scope.session, scope.workspace])}
+      placement={(item) => item.placement.status}
+      query={query}
+      identifier={deliveryKey}
+      empty={t("workResults.deliveriesEmpty")}
+      renderRow={(item) => <DeliveryRow item={item} />}
+      renderDetail={(item) => {
+        const locatePlacement: LocatePlacement = (id, verify, pending) => {
+          const title = claimTitle(id);
+          return title ? (
+            <button
+              type="button"
+              className="button"
+              disabled={pending}
+              onClick={async (event) => {
+                const button = event.currentTarget;
+                if ((await verify()) && button.isConnected) onLocate(id);
+              }}
+            >
+              {t("workResults.locateClaim", { title })}
+            </button>
+          ) : null;
+        };
+        const recordedTarget = item.placement_decision?.target_claim_status;
+        const locateAttachment =
+          recordedTarget && !["archived", "superseded"].includes(recordedTarget) ? locatePlacement : undefined;
+        return (
+          <>
+            {item.source_fidelity === "needs_recheck" && <p>{t("squadRun.inputStatus.needs_recheck")}</p>}
+            {item.source_fidelity === "source_unavailable" && <p>{t("squadRun.inputStatus.source_unavailable")}</p>}
+            <DeliveryDetail
+              {...scope}
+              selected={item}
+              locateAttachment={locateAttachment}
+              locateRevision={locatePlacement}
+            />
+          </>
+        );
+      }}
+    />
   );
 }
 
@@ -257,6 +238,7 @@ type LedgerQuery<T> = {
   data?: { pages: Page<T>[] };
   error: unknown;
   isPending: boolean;
+  isRefetchError: boolean;
   isFetchNextPageError: boolean;
   hasNextPage: boolean;
   isFetching: boolean;
@@ -268,31 +250,30 @@ type LedgerQuery<T> = {
 function Ledger<T>({
   query,
   identifier,
-  visible,
+  placement,
   empty,
   renderRow,
   renderDetail,
 }: {
   query: LedgerQuery<T>;
   identifier: (item: T) => string;
-  visible?: (item: T) => boolean;
+  placement?: (item: T) => string;
   empty: string;
   renderRow: (item: T) => ReactNode;
   renderDetail: (item: T) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState<T>();
+  const [selectedKey, setSelectedKey] = useState<string>();
+  const [status, setStatus] = useState("");
+  const filter = useRef<HTMLSelectElement>(null);
   const detail = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const first = query.data?.pages[0];
-  const items = [
-    ...new Map(
-      query.data?.pages.flatMap((page) => page.items.map((item) => [identifier(item), item] as const)),
-    ).values(),
-  ];
-  const visibleItems = visible ? items.filter(visible) : items;
-  const selectedKey = selected && identifier(selected);
-  const currentSelection = visibleItems.find((item) => identifier(item) === selectedKey);
+  // A placement can move out of the filtered rows while its exact version is still open.
+  const records = new Map(
+    query.data?.pages.flatMap((page) => page.items.map((item) => [identifier(item), item] as const)),
+  );
+  const currentSelection = selectedKey && records.get(selectedKey);
 
   useEffect(() => {
     if (selectedKey) detail.current?.focus();
@@ -301,10 +282,14 @@ function Ledger<T>({
   if (query.isPending) return <Empty>{t("common.loading")}</Empty>;
   if (!first) return <Fault error={query.error} fallback="load" retry={() => void query.refetch()} />;
   if (!first.available) return <Unavailable />;
-  if (items.length === 0) return <Empty>{empty}</Empty>;
+  // Counts span every page. Clear a vanished option without treating a refresh as a manual selection.
+  if (status && !first.counts[status]) setStatus("");
+  if (!records.size) return <Empty>{empty}</Empty>;
 
+  const items = [...records.values()];
+  const visibleItems = status && placement ? items.filter((item) => placement(item) === status) : items;
   const total = Object.values(first.counts).reduce((sum, count) => sum + count, 0);
-  return (
+  const ledger = (
     <div className="work-results-ledger">
       <div className="work-results-list">
         <p className="work-results-count">{t("workResults.loaded", { total, count: items.length })}</p>
@@ -319,7 +304,7 @@ function Ledger<T>({
                   aria-pressed={key === selectedKey}
                   onClick={(event) => {
                     trigger.current = event.currentTarget;
-                    setSelected(item);
+                    setSelectedKey(key);
                   }}
                 >
                   {renderRow(item)}
@@ -329,6 +314,7 @@ function Ledger<T>({
           })}
         </ul>
         {query.isFetchNextPageError && <Fault error={query.error} fallback="page" />}
+        {query.isRefetchError && <Fault error={query.error} fallback="load" retry={() => void query.refetch()} />}
         {query.hasNextPage && (
           <button
             type="button"
@@ -348,8 +334,8 @@ function Ledger<T>({
               type="button"
               className="button"
               onClick={() => {
-                trigger.current?.focus();
-                setSelected(undefined);
+                (trigger.current?.isConnected ? trigger.current : filter.current)?.focus();
+                setSelectedKey(undefined);
               }}
             >
               {t("workResults.closeDetail")}
@@ -359,6 +345,32 @@ function Ledger<T>({
         </section>
       )}
     </div>
+  );
+  if (!placement || !total) return ledger;
+  return (
+    <>
+      <label className="canvas-result-filter">
+        {t("workResults.disposition")}
+        <select
+          ref={filter}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setSelectedKey(undefined);
+          }}
+        >
+          <option value="">{t("workResults.allDispositions")}</option>
+          {Object.entries(first.counts)
+            .filter(([, count]) => count > 0)
+            .map(([key, count]) => (
+              <option key={key} value={key}>
+                {t("workResults.dispositionCount", { label: placementLabel(t, key), count })}
+              </option>
+            ))}
+        </select>
+      </label>
+      {ledger}
+    </>
   );
 }
 
@@ -407,7 +419,7 @@ function DeliveryDetail({
 }) {
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
-  const record = query.data?.item ?? selected;
+  const record = query.isError ? selected : (query.data?.item ?? selected);
   const taskStatus = record.status === "delivered" ? "deliveryRecorded" : record.status;
   const recordedDecision = record.placement_decision ?? selected.placement_decision;
   const issue = record.squad;
@@ -480,16 +492,16 @@ function DeliveryDetail({
             selected={selected}
             locateRevision={locateRevision}
           />
-          {canPreview ? (
-            <DeliveryPreview
-              {...scope}
-              selected={{ ...selected, placement_decision: recordedDecision }}
-              locateAttachment={locateAttachment}
-            />
-          ) : (
-            <p>{t("workResults.noRunContext")}</p>
-          )}
+          {!canPreview && <p>{t("workResults.noRunContext")}</p>}
         </>
+      )}
+      {query.data && canPreview && (
+        <DeliveryPreview
+          {...scope}
+          selected={{ ...selected, placement_decision: recordedDecision }}
+          detailFailed={query.isError}
+          locateAttachment={query.isError ? undefined : locateAttachment}
+        />
       )}
       <AuditFields
         rows={[
@@ -833,16 +845,23 @@ function DeliveryPlacementContext({
 function DeliveryPreview({
   selected,
   locateAttachment,
+  detailFailed,
   ...scope
 }: ResultsScope & {
   selected: DeliveryResult;
   locateAttachment?: LocatePlacement;
+  detailFailed: boolean;
 }) {
   const query = useDeliveryPlacementPreview(scope, selected);
   const decision = useDeliveryPlacementDecision(scope, selected);
   const { t, i18n } = useTranslation();
   const result = query.data;
   const receipt = decision.data ?? result?.decision;
+  const receiptRegion = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Only a local write can leave focus on the body when its submit button disappears.
+    if (decision.data && document.activeElement === document.body) receiptRegion.current?.focus();
+  }, [decision.data]);
   const candidate = deliveryPlacementCandidate(result);
   const submitted = decision.variables;
   const error = decision.error;
@@ -877,10 +896,17 @@ function DeliveryPreview({
     );
   }
 
+  // Keep the verified receipt visible through a failed refresh, with no decision controls.
+  if (detailFailed && !decision.data) return null;
   if (receipt) {
     const status = receipt.decision === "attach" ? "attached" : "dismissed";
     return (
-      <section className="work-results-subsection" aria-label={t("workResults.placementDecision.receipt")}>
+      <section
+        ref={receiptRegion}
+        tabIndex={-1}
+        className="work-results-subsection"
+        aria-label={t("workResults.placementDecision.receipt")}
+      >
         <h5>{t("workResults.placementDecision.receipt")}</h5>
         {result?.decision && result.placement.status !== status && (
           <div role="status">
