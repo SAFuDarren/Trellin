@@ -1285,7 +1285,10 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
         for stage, text in (("execute", first_text), ("rework", accepted_text))
     }
     file_before = source.read_bytes(), source.stat().st_mode
-    with recorded_local_ollama(monkeypatch, deliveries=deliveries) as requests:
+    with (
+        recorded_local_ollama(monkeypatch, deliveries=deliveries) as requests,
+        monkeypatch.context() as review,
+    ):
         with linked_workbench(linked_source_project, pause=lambda: bool(requests)) as server:
             connect_local_agents(server)
             document, preview = preview_run(
@@ -1380,6 +1383,9 @@ def test_reviewed_patch_uses_final_accepted_receipts_and_checks_current_source(
             source.unlink()
             displaced.rename(source)
 
+        # The run is complete. A background poll on a read-only server can hold
+        # a shared workspace lease during the exclusive repair and rebind below.
+        review.delenv("RM_SCHEDULER_DSN")
         with fixture_workbench(workspace) as server:
             assert _request(server, "GET", route) == {
                 **reply, "source_status": "unavailable", "source_conflicts": [{"reason": "source_unavailable"}],
