@@ -19,7 +19,7 @@ import { EmptyState } from "../components/EmptyState";
 import { RoleModelsCard } from "../components/RoleModelsCard";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
-import { statusText, timeText } from "../workbench/text";
+import { activityStateText, proofReason, timeText } from "../workbench/text";
 import "../styles/automation.css";
 
 const FILTERS = ["all", "active", "paused", "proposed", "stopped"] as const;
@@ -217,6 +217,9 @@ function PolicyCard({
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState("");
   const review = reviewOf(policy);
+  const lastStatus = policy.last_status ? activityStateText(t, policy.last_status) : "";
+  const reasonText = policy.last_reason ? proofReason(t, policy.last_reason) : "";
+  const original = [policy.last_status, policy.last_reason].filter(Boolean).join(" · ");
 
   useLayoutEffect(() => {
     if (pending) {
@@ -332,16 +335,18 @@ function PolicyCard({
       <dl className="facts">
         <dt>{t("progressPage.now")}</dt>
         <dd>
-          {policy.state ? t(`progressPage.states.${policy.state}`, { defaultValue: statusText(t, policy.state) }) : "—"}
+          {policy.state
+            ? t(`progressPage.states.${policy.state}`, { defaultValue: activityStateText(t, policy.state) })
+            : "—"}
         </dd>
         <dt>{t("progressPage.lastRun")}</dt>
         <dd>
           {policy.last_run_at
-            ? `${timeText(language, policy.last_run_at, true)} · ${t(`activityState.${policy.last_status}`, { defaultValue: policy.last_status ?? "" })}`
+            ? [timeText(language, policy.last_run_at, true), lastStatus].filter(Boolean).join(" · ")
             : policy.observation_at
               ? `${timeText(language, policy.observation_at, true)} · ${t("progressPage.observation")}`
               : t("progressPage.never")}
-          {policy.last_reason ? ` — ${policy.last_reason}` : ""}
+          {reasonText && reasonText !== lastStatus ? ` — ${reasonText}` : ""}
         </dd>
         <dt>{t("progressPage.approved")}</dt>
         <dd>
@@ -356,6 +361,12 @@ function PolicyCard({
           </>
         )}
       </dl>
+      {original && (
+        <details className="automation-scope">
+          <summary>{t("activityCopy.original")}</summary>
+          <p>{original}</p>
+        </details>
+      )}
       <FrozenScope review={review} />
     </article>
   );

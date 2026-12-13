@@ -1,6 +1,6 @@
 // Human-readable names and tones for graph records, through the message catalogs.
 import type { TFunction } from "i18next";
-import type { GraphNode } from "./types";
+import type { ActivityRecord, Blocker, GraphNode } from "./types";
 
 export type Tone = "ok" | "review" | "bad" | "open" | "planned" | "";
 
@@ -19,13 +19,64 @@ export function summarize(value: string, limit: number): string {
   return summary.length > limit ? summary.slice(0, limit).trimEnd() + " …" : summary;
 }
 
+// The graph and the activity feed have different wording for a few shared states.
+function recordedState(t: TFunction, value: string, activity: boolean): string {
+  if (!/^[a-z][a-z0-9_]*$/.test(value)) return "";
+  const keys = [`status.${value}`, `activityState.${value}`];
+  if (activity) keys.reverse();
+  return t([...keys, `progressPage.states.${value}`, `activityCopy.states.${value}`], { defaultValue: "" });
+}
+
 export function statusText(t: TFunction, value: string | undefined): string {
-  if (!value) return "";
-  return t(`status.${value}`, { defaultValue: value });
+  return value ? recordedState(t, value, false) || t("activityCopy.unknownState") : "";
+}
+
+export function activityStateText(t: TFunction, value: string): string {
+  return recordedState(t, value, true) || t("activityCopy.unknownState");
 }
 
 export function kindText(t: TFunction, kind: string): string {
-  return t(`kind.${kind}`, { defaultValue: kind });
+  return t(`kind.${kind}`, { defaultValue: t("kind.record") });
+}
+
+// A reason can be prose or a machine code. Leave propositions and research messages untouched.
+export function proofReason(t: TFunction, value: string): string {
+  const code = value.trim();
+  // Non-retryable verification queue diagnostics are recorded as sentences by runtime.py.
+  if (code === "The verify task was cancelled by the researcher.") return t("activityCopy.verificationCancelled");
+  if (code === "The verify stage exhausted its recovery attempts.") return t("activityCopy.verificationRetries");
+  if (/^(?:Lean advancement has an active worker|Model proposal |Research task \(|Lean verification )/.test(code))
+    return "";
+  return recordedState(t, code, true) || (/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(code) ? "" : value);
+}
+
+export function blockerText(t: TFunction, blocker: Blocker): string {
+  if (blocker.kind === "open_obligation" && blocker.reason) return blocker.reason;
+  for (const reason of [blocker.reason, blocker.detail]) {
+    if (!reason || reason === blocker.kind || reason === blocker.status) continue;
+    const explanation = proofReason(t, reason);
+    if (explanation) return explanation;
+  }
+  return (
+    recordedState(t, blocker.kind || "", true) ||
+    recordedState(t, blocker.status || "", true) ||
+    t("claimReader.blocked")
+  );
+}
+
+export function activityText(t: TFunction, record: ActivityRecord) {
+  const label = t(`activityKind.${record.kind}`, { defaultValue: t("chat.record") });
+  const state = activityStateText(t, record.state);
+  const text = record.text ?? "";
+  let detail = "";
+  if (["guidance", "agent_feedback", "verifier_feedback"].includes(record.kind)) detail = text;
+  // workbench_activity generates the job/worker sentences. Only a pass may append a recorded reason.
+  if (record.kind === "pass") {
+    const reason = text.replace(/^Lean advancement recorded: [^.]+\.\s*/, "");
+    detail = proofReason(t, reason);
+    if (detail === state) detail = "";
+  }
+  return { label, state, detail };
 }
 
 export function nodeStatus(t: TFunction, node: GraphNode): string {

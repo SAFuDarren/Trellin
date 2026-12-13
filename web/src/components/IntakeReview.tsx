@@ -8,6 +8,8 @@ import type { InboxItem } from "../api/sections";
 import { reviewItemKindLabel } from "../shell/reviewItems";
 import { openInDestinationLabel } from "../shell/spaces";
 import { formatShortcut } from "../shortcuts";
+import { domainName } from "../workbench/domains";
+import { errorText } from "../workbench/errorText";
 import { timeText } from "../workbench/text";
 import { ReviewSigner } from "./project/ReviewFields";
 import { formalText, rememberReviewer, savedReviewer } from "./project/review";
@@ -84,11 +86,6 @@ function errorKey(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function errorText(t: (key: string, options?: Record<string, unknown>) => string, error: unknown) {
-  const key = errorKey(error);
-  return key.startsWith("intakeReview.") ? t(`errors.${key}`) : t("errors.intakeReview.unavailable");
-}
-
 type IntakeReviewProps = {
   session: string;
   item: InboxItem;
@@ -131,7 +128,7 @@ export function IntakeReview({ session, item, signer, onOpen, onDecided }: Intak
     return (
       <>
         {head}
-        <Empty>{errorText(t, detail.error)}</Empty>
+        <Empty>{errorText(t, detail.error, "errors.intakeReview.unavailable")}</Empty>
       </>
     );
 
@@ -220,7 +217,7 @@ function IntakeReviewBody({
       for (const key of ["inbox", "claims", "atlas", "project-canvas-claims", "intake-review", "decision-records"])
         void queries.invalidateQueries({ queryKey: [key] });
     } catch (error) {
-      setState({ message: errorText(t, error), error: true });
+      setState({ message: errorText(t, error, "errors.intakeReview.unavailable"), error: true });
       if (errorKey(error) === "intakeReview.stale") reload();
     } finally {
       sending.current = false;
@@ -234,7 +231,7 @@ function IntakeReviewBody({
         <p className="page-note">{t("intakeReview.explain")}</p>
         <dl className="facts">
           <dt>{t("intakeReview.domain")}</dt>
-          <dd>{intake.domain}</dd>
+          <dd>{domainName(t, intake.domain)}</dd>
           <dt>{t("intakeReview.objective")}</dt>
           <dd>{intake.objective}</dd>
           <dt>{t("intakeReview.sensitivity")}</dt>

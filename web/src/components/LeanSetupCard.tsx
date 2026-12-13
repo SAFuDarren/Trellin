@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchLeanSetup, prepareLeanSetup, type LeanErrorTranslation, type LeanSetupStatus } from "../api/leanSetup";
 import { LeanErrorBanner } from "./LeanErrorBanner";
+import { TechnicalDetails } from "./TechnicalDetails";
 
 export function LeanSetupCard({ session }: { session?: string }) {
   const { t } = useTranslation();
@@ -69,9 +70,12 @@ export function LeanSetupCard({ session }: { session?: string }) {
           </p>
           <p>{t(`leanSetup.states.${status.state}.detail`, { toolchain: status.toolchain })}</p>
           {status.state === "missing_toolchain" && (
-            <p className="lean-setup-command">
-              <code>{`elan toolchain install ${status.toolchain}`}</code>
-            </p>
+            <TechnicalDetails summary={t("leanSetup.installHelp")}>
+              <p>{t("leanSetup.installSteps")}</p>
+              <p className="lean-setup-command">
+                <code>{`elan toolchain install ${status.toolchain}`}</code>
+              </p>
+            </TechnicalDetails>
           )}
         </div>
       )}

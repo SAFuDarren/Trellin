@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { modelName, statusText, timeText } from "../workbench/text";
+import { activityText, modelName, timeText } from "../workbench/text";
 import type { ActivityRecord } from "../workbench/types";
 import { Chevron, Mark, Spin } from "./Icons";
 
@@ -52,19 +52,6 @@ export function FeedEntry({
       </li>
     );
   }
-  if (record.state === "running" && ["model", "worker", "lean", "task"].includes(record.kind)) {
-    const who = record.kind === "model" ? modelName(t, record) : t(`activityKind.${record.kind}`);
-    return (
-      <li>
-        <span className="live">
-          <Spin />
-          <b>{who}</b>
-          {record.kind === "worker" ? t("chat.workerRunning") : t("chat.taskRunning")}
-        </span>
-        {link}
-      </li>
-    );
-  }
   if (record.kind === "agent_feedback" || record.kind === "verifier_feedback") {
     return (
       <li>
@@ -77,26 +64,42 @@ export function FeedEntry({
       </li>
     );
   }
-  const label =
-    record.kind === "model"
-      ? `${t("activityKind.model")} · ${modelName(t, record)}`
-      : t(`activityKind.${record.kind}`, { defaultValue: t("chat.record") });
-  const tone = ["failed", "blocked", "lease_expired"].includes(record.state)
+  const { label, state, detail } = activityText(t, record);
+  const live = record.state === "running" && ["model", "worker", "lean", "task"].includes(record.kind);
+  const tone = ["failed", "blocked", "lease_expired", "budget_exhausted", "proof_search_blocked"].includes(record.state)
     ? "bad"
     : ["queued", "waiting_retry", "waiting_dependency"].includes(record.state)
       ? "planned"
-      : "ok";
+      : ["succeeded", "completed", "finished", "lemma_verified", "route_checked"].includes(record.state)
+        ? "ok"
+        : "";
   return (
     <li>
-      <span className="tool" title={record.text ?? ""}>
-        <Chevron />
-        {label}
-        <span className="result">
-          <Mark tone={tone} />
-          {t(`activityState.${record.state}`, { defaultValue: statusText(t, record.state) })}
-        </span>
-        {timeText(i18n.language, at, true)}
-      </span>
+      <details>
+        <summary className={live ? "live" : "tool"}>
+          <Chevron />
+          {live ? (
+            <>
+              <Spin />
+              <b>{record.kind === "model" ? modelName(t, record) : label}</b>
+              {record.kind === "worker" ? t("chat.workerRunning") : t("chat.taskRunning")}
+            </>
+          ) : (
+            <>
+              {record.kind === "model" ? `${label} · ${modelName(t, record)}` : label}
+              <span className="result">
+                <Mark tone={tone} />
+                {state}
+              </span>
+              {timeText(i18n.language, at, true)}
+            </>
+          )}
+          <span className="sr-only">{t("activityCopy.original")}</span>
+        </summary>
+        <p className="message">{[record.kind, record.state].join(" · ")}</p>
+        {record.text && record.text !== detail && <p className="message">{record.text}</p>}
+      </details>
+      {detail && <p className="message">{detail}</p>}
       {link}
     </li>
   );

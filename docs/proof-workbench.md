@@ -31,7 +31,7 @@ Drag a card to move it. To move it with the keyboard, focus the card, open its c
 
 Select a claim on the map and open **Proof task** from its inspector. The panel shows the confirmed Lean proposition, its basis, and any decision that blocks work. If the Lean statement still needs preparation or review, follow [the Lean scope review](lean-core.md) before starting.
 
-When the scope is ready, confirm it in the panel and record your reason to start. The worker runs deterministic checks and proof reuse first. The default allows zero model rounds. For restricted research, the panel can authorize a bounded number of rounds with the exact configured private Lean model once that route is available. For a public goal with a released scope, [add a connection](project-intake.md#connect-a-model) in **Team → Runtimes**. Select it in **Proof task**, set the maximum model rounds, and check the theorem and released basis before allowing the send. The authorization covers that connection, scope and cap. A changed scope or connection needs a new authorization.
+When the scope is ready, confirm it in the panel and record your reason to start. The worker runs deterministic checks and proof reuse first. The default allows zero model rounds. For restricted research, the panel can authorize a bounded number of rounds with the exact configured private Lean model once that route is available. For a public goal with a released scope, [add a connection](project-intake.md#connect-a-model) in **Team → Models**. Select it in **Proof task**, set the maximum model rounds, and check the theorem and released basis before allowing the send. The authorization covers that connection, scope and cap. A changed scope or connection needs a new authorization.
 
 The panel shows the proof task state, selected model, reported model usage, open obligations when the worker reports them, and the verified receipt when one is issued. The existing [public Codex note flow](#send-a-public-note-to-codex) is also available. Review and adoption remain researcher decisions. **Stop** ends the selected policy and prevents new work on it. Reopen the same workspace and proof task to see the recorded checkpoint. If an authorized pass was interrupted, use **Continue** to return to the same policy.
 
@@ -98,22 +98,22 @@ When earlier proof rounds left something behind, the claim's inspector shows **V
 
 ## Assign project work
 
-With database revision `0083`, open **Team → Agents** and choose **Assign task**. Give the agent an outcome and acceptance criteria. The workbench previews the selected agent, its model connection, the allowed operations, and the exact input. Confirm before starting. The project needs its configured scheduler login to dispatch work.
+With database revision `0083`, open **Team → Agents** and choose **Assign task**. Give the Agent an outcome and acceptance criteria. The workbench previews the selected Agent, its model connection, the allowed operations, and the exact input. Confirm before starting. The project needs its configured scheduler login to dispatch work.
 
-For an implementation task, choose an independent Git checkout under the project's `inputs/` directory, a full commit ID, and the exact files to change. The agent proposes text replacements. Trellin builds a patch and checks that it applies to the recorded inputs in a temporary directory. The patch is a delivery for review. The apply check measures patch applicability.
+For an implementation task, choose an independent Git checkout under the project's `inputs/` directory, a full commit ID, and the exact files to change. The Agent proposes text replacements. Trellin builds a patch and checks that it applies to the recorded inputs in a temporary directory. The patch is a delivery for review. The apply check measures patch applicability.
 
-Choose **Assign review** on a delivery to send that version to another agent. Drafts and code patches use the same review flow. **Work → Agent tasks** shows queued work, failures, delivered artifacts, and human decisions. Open a delivery to accept or return that exact version. Failed or interrupted work requires a new confirmation to retry the recorded input. Pending deliveries remain in the project after restarting the app.
+Choose **Assign review** on a delivery to send that version to another Agent. Drafts and code patches use the same review flow. **Work → Agent tasks** shows queued work, failures, delivered artifacts, and human decisions. Open a delivery to accept or return that exact version. Failed or interrupted work requires a new confirmation to retry the recorded input. Pending deliveries remain in the project after restarting the app.
 
 ## Work with the models
 
 With database revision `0079` or later, use **Chats** to start a workspace
-discussion before creating a claim. Select an agent saved in **Team** and
-name a new task. The header shows the agent and current task. Click the task
-title to switch among that agent's tasks and see which ones are waiting for a
+discussion before creating a claim. Choose an Agent saved in **Team → Agents**, then select
+**New task** and name it. The header shows the Agent and current task. Click the task
+title to switch among that Agent's tasks and see which ones are waiting for a
 reply or have failed. Use the arrow keys to move through the list, Enter to
 select a task and Escape to close it. Drafts stay with their task while you
 switch in Chats. A waiting turn shows its elapsed time from acceptance. The
-agent and task link are stored with this project's settings on this device.
+Agent and task link are stored with this project's settings on this device.
 
 Use the **Conversation history** clock beside the Chats heading to find
 earlier unassigned conversations and proof activity. Saved conversation and
@@ -157,7 +157,7 @@ On database revision `0081` or later, open **Proof activity** for a node with a
 confirmed public statement and shareable basis. Select the recipient and use
 **Queue proof note** or Enter to release this note for a later authorized attempt.
 Start a bounded **Proof task** with a
-Codex connection from Team. The task checks its signed model, statement,
+Codex connection from **Team → Models**. The task checks its signed model, statement,
 basis and budget before using the queued note. The status beside each note tells you whether it is waiting for an authorized
 proof task, blocked, tied to an older statement, or included in an attempt.
 Inclusion appears when the task records a receipt.

@@ -801,13 +801,14 @@ describe("App", () => {
     expect(screen.queryByRole("complementary", { name: en.settings.updates.title })).toBeNull();
   });
 
-  it("shows the server's error", async () => {
+  it("explains access failures without echoing server text", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error: "Forbidden." }), { status: 403 })),
     );
     renderApp("token");
-    expect((await screen.findByText("Forbidden.")).getAttribute("data-error")).toBe("true");
+    expect((await screen.findByText(en.requestErrors.forbidden)).getAttribute("data-error")).toBe("true");
+    expect(screen.queryByText("Forbidden.")).toBeNull();
   });
 
   it("records an authenticated review with only the decision and reason", async () => {
@@ -1749,7 +1750,11 @@ describe("App", () => {
     const connect = await connections.findByRole("button", { name: `Connect ${choice.label}` });
     const otherConnect = connections.getByRole("button", { name: `Connect ${other.label}` });
     expect(otherConnect.hasAttribute("disabled")).toBe(true);
-    expect(connections.getByText(new RegExp(other.login))).toBeTruthy();
+    expect(connections.getByText(en.modelConnections.signIn.replace("{{name}}", other.label))).toBeTruthy();
+    const help = connections.getByText(other.login).closest("details");
+    expect(help?.open).toBe(false);
+    fireEvent.click(connections.getByText(en.modelConnections.signInHelp));
+    expect(help?.open).toBe(true);
     expect(connections.queryByLabelText(en.modelConnections.provider)).toBeNull();
     expect(connections.queryByLabelText(en.modelConnections.model)).toBeNull();
     expect(connections.queryByLabelText(en.modelConnections.apiKey)).toBeNull();

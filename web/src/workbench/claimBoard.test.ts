@@ -60,7 +60,7 @@ describe("board layout", () => {
 
   it("groups claims by domain in name order with the unnamed group last", () => {
     const claims = [{ domain: "topology" }, { domain: null }, { domain: "algebra" }, { domain: "topology" }];
-    expect(laneGroups(claims, "en").map(({ key, claims }) => [key, claims.length])).toEqual([
+    expect(laneGroups(claims).map(({ key, claims }) => [key, claims.length])).toEqual([
       ["algebra", 1],
       ["topology", 2],
       ["", 1],

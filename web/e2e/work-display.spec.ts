@@ -171,14 +171,40 @@ test("Claims preserves progress, review links and previews in Board, List and Ta
   await expect(table).toBeVisible();
   // #326: domains are a Filter on the board, no longer panel entries.
   await page.getByRole("button", { name: "Filter", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "flow", exact: true }).click();
-  const filtered = page.getByRole("table", { name: "flow" });
+  await page.getByRole("menuitemradio", { name: "Network flow", exact: true }).click();
+  await expect(page).toHaveURL(/#claims\/domain%3Aflow$/);
+  const filtered = page.getByRole("table", { name: "Network flow", exact: true });
   await expect(filtered.getByRole("rowheader")).toHaveCount(1);
   await expect(filtered.getByRole("rowheader")).toHaveText("固定网络最大流");
   await page.reload();
   await expect(filtered).toBeVisible();
   await layout(page, "Status board");
   await expect(page.locator(".board article")).toHaveCount(1);
+});
+
+test("the board searches localized domains and raw codes while keeping the original filter route", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
+  await page.goto("/#session=fixture");
+  await page.goto("/#claims");
+  const lanes = page.locator(".research-lanes");
+  const flow = lanes.getByRole("region", { name: "网络流", exact: true });
+  await expect(lanes.getByRole("region", { name: "定理库", exact: true })).toBeVisible();
+  await expect(lanes.getByRole("region", { name: "Lean", exact: true })).toBeVisible();
+  const controls = page.locator(".board-controls");
+  await controls.getByRole("button", { name: "搜索课题" }).click();
+  const search = controls.getByRole("searchbox");
+  for (const query of ["网络流", "flow"]) {
+    await search.fill(query);
+    await expect(lanes.locator(".lane")).toHaveCount(1);
+    await expect(flow).toContainText("固定网络最大流");
+  }
+  await search.press("Escape");
+  await controls.getByRole("button", { name: "筛选", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "网络流", exact: true }).click();
+  await expect(page).toHaveURL(/#claims\/domain%3Aflow$/);
+  await expect(page.locator(".board-chips")).toContainText("网络流");
+  await expect(lanes.locator(".lane")).toHaveCount(1);
+  await expect(flow).toBeVisible();
 });
 
 test("Agent work remembers its layout separately and opens the same handoff record from every layout", async ({

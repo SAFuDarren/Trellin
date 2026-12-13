@@ -150,7 +150,7 @@ test("Agent tasks empty state explains active proof runs and links to Claims and
 
   await openDestination(page, "Agent tasks");
   const main = page.getByRole("main");
-  await expect(main.getByText("No agent tasks in this project yet.", { exact: true })).toBeVisible();
+  await expect(main.getByText("No Agent tasks in this project yet.", { exact: true })).toBeVisible();
   await expect(
     main.getByText("Active proof runs (2 running, 1 queued) are listed separately under Claims and Team → Jobs."),
   ).toBeVisible();

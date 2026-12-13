@@ -38,8 +38,8 @@ test("Team groups real data views and keeps Model connections on Models only", a
     "Models",
     /Jobs/,
   ]);
-  await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText(["Runtimes", "Usage"]);
-  await sidebar.getByRole("link", { name: "Runtimes", exact: true }).click();
+  await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText(["This computer", "Usage"]);
+  await sidebar.getByRole("link", { name: "This computer", exact: true }).click();
   await expect(main.getByRole("region", { name: "Model connections" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Open Models", exact: true })).toHaveAttribute("href", "#team/models");
   await expect(main.getByRole("rowheader", { name: new RegExp(HOST) })).toBeHidden();
@@ -63,10 +63,13 @@ test("Team groups real data views and keeps Model connections on Models only", a
 
   await sidebar.getByRole("link", { name: "Agents", exact: true }).click();
   const agent = main.getByRole("row", { name: /GPT-5 Codex/ });
+  await expect(agent).toBeHidden();
+  const history = main.getByText("Run history by provider and model", { exact: true });
+  await history.press("Enter");
   await expect(agent).toBeVisible();
   await expect(agent.getByRole("cell", { name: "5", exact: true })).toBeVisible();
   await expect(main.getByText("Running", { exact: true })).toHaveCount(0);
-  const search = main.getByRole("searchbox", { name: "Search agents or models" });
+  const search = main.getByRole("searchbox", { name: "Search providers or models" });
   await search.fill(MODEL);
   await expect(agent).toBeVisible();
   await expect(main.getByRole("rowheader", { name: "Lean verifier" })).toHaveCount(0);
@@ -139,8 +142,9 @@ test("Team limits long text to its table in a compact Chinese window", async ({ 
   await openTeam(page, /^团队/);
   const sidebar = page.locator(".section-nav");
   const main = page.locator(".section-main");
-  await sidebar.getByRole("link", { name: "执行者", exact: true }).click();
-  await expect(main.getByRole("searchbox", { name: "搜索执行者或模型" })).toBeVisible();
+  await sidebar.getByRole("link", { name: "Agent", exact: true }).click();
+  await main.getByText("按服务商和模型查看运行记录", { exact: true }).press("Enter");
+  await expect(main.getByRole("searchbox", { name: "搜索服务商或模型" })).toBeVisible();
   const long = main.getByRole("cell", { name: longModel, exact: true });
   await expect(long).toBeVisible();
   await expect(long.evaluate((element) => element.scrollWidth <= element.clientWidth)).resolves.toBe(true);
@@ -173,8 +177,9 @@ test("Team reports loading, empty and failed data without placeholder rows", asy
   const main = page.locator(".section-main");
   await expect(main.getByRole("status")).toContainText("Loading");
   release();
+  await main.getByText("Run history by provider and model", { exact: true }).click();
   await expect(
-    main.getByRole("status").filter({ hasText: "No agent runs have been recorded in this project." }),
+    main.getByRole("status").filter({ hasText: "No runs have been recorded in this project." }),
   ).toBeVisible();
   await expect(main.getByRole("table")).toHaveCount(0);
   fail = true;

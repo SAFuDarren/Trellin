@@ -144,6 +144,22 @@ test("the reading list follows board order and both exits preserve the scrolled 
   await expect.poll(() => boardLayout(page)).toEqual(resting);
 });
 
+test("the uncategorized filter survives a language change without selecting custom domains", async ({ page }) => {
+  const lanes = await board(page, [
+    { ...CLAIMS[0]!, domain: null },
+    { ...CLAIMS[1]!, domain: "未分类" },
+  ]);
+  await expect(lanes.locator(".lane")).toHaveCount(2);
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Uncategorized", exact: true }).click();
+  await expect(page).toHaveURL(/#claims\/domain%3A$/);
+  await page.evaluate(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
+  await page.reload();
+  await expect(page.locator(".board-chips")).toContainText("未分类");
+  await expect(lane(page, "未分类")).toContainText("Addition is commutative");
+  await expect(lanes).not.toContainText("Infinitely many primes");
+});
+
 test("a folded row shows counts and stays folded after reload", async ({ page }) => {
   await board(page);
   const toggle = lane(page, "Number theory").getByRole("button", { name: /Number theory/ });

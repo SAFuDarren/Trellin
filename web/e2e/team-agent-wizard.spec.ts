@@ -21,7 +21,7 @@ async function openAgents(page: Page) {
   await page.goto("/#session=fixture");
   await page.locator("nav.rail").getByRole("link", { name: /^Team/ }).click();
   await page.locator(".section-nav").getByRole("link", { name: "Agents", exact: true }).click();
-  return page.getByRole("region", { name: "Saved agents" });
+  return page.getByRole("region", { name: "Saved Agents" });
 }
 
 test("the Team wizard preserves drafts, retries the same create, and reopens the saved agent", async ({ page }) => {
@@ -52,7 +52,7 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
   });
 
   const roster = await openAgents(page);
-  const add = page.getByRole("button", { name: "Add agent", exact: true });
+  const add = page.getByRole("button", { name: "Add Agent", exact: true });
   const wizard = page.getByRole("dialog");
   const next = wizard.getByRole("button", { name: "Next", exact: true });
   const name = wizard.getByRole("textbox", { name: "Name", exact: true });
@@ -63,12 +63,12 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
     // #323: a new Agent starts with the role choice; Start blank opens the details with the working connection.
     await expect(wizard.getByRole("heading", { name: "Choose a role", exact: true })).toBeVisible();
     await wizard.getByRole("button", { name: "Start blank", exact: true }).click();
-    await expect(wizard.getByRole("heading", { name: "Configure agent", exact: true })).toBeVisible();
+    await expect(wizard.getByRole("heading", { name: "Configure Agent", exact: true })).toBeVisible();
     await wizard.getByRole("button", { name: "Back", exact: true }).click();
-    await expect(wizard.getByRole("heading", { name: "Choose runtime", exact: true })).toBeVisible();
+    await expect(wizard.getByRole("heading", { name: "Choose a model connection", exact: true })).toBeVisible();
     await wizard.getByRole("radio", { name: /Research Codex/ }).check();
     await next.click();
-    await expect(wizard.getByRole("heading", { name: "Configure agent", exact: true })).toBeVisible();
+    await expect(wizard.getByRole("heading", { name: "Configure Agent", exact: true })).toBeVisible();
   };
 
   await add.click();
@@ -87,7 +87,7 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
       .getByRole("combobox", { name: "Avatar", exact: true })
       .evaluate((element) => element.getBoundingClientRect().height);
   await expect.poll(avatarHeight).toBe(await name.evaluate((element) => element.getBoundingClientRect().height));
-  const create = wizard.getByRole("button", { name: "Create agent", exact: true });
+  const create = wizard.getByRole("button", { name: "Create Agent", exact: true });
   await name.fill("   ");
   await expect(create).toBeDisabled();
   await expect(wizard.getByRole("alert")).toBeVisible();
@@ -127,7 +127,14 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
     starters: ["What is still unproved?", "Suggest a checking order"],
   });
   expect(saved.size).toBe(1);
-  await expect(roster.getByRole("row", { name: /Proof Scout/ })).toBeVisible();
+  const profile = roster.getByRole("row", { name: /Proof Scout/ });
+  await expect(profile).toBeVisible();
+  // The two actions must be usable even before visiting Agent tasks and loading its styles.
+  const assign = profile.getByRole("link", { name: /^Assign/ });
+  const edit = profile.getByRole("button", { name: /^Edit/ });
+  const height = (element: Element) => element.getBoundingClientRect().height;
+  await expect(assign).toBeVisible();
+  expect(await assign.evaluate(height)).toBe(await edit.evaluate(height));
 
   await page.reload();
   await roster
@@ -162,10 +169,10 @@ test("an unavailable runtime cannot be used to create an agent", async ({ page }
   });
 
   await openAgents(page);
-  await page.getByRole("button", { name: "Add agent", exact: true }).click();
+  await page.getByRole("button", { name: "Add Agent", exact: true }).click();
   // With no working connection, a role still leads to the connection step that explains how to add one.
   await page.getByRole("dialog").getByRole("button", { name: "Lean prover", exact: false }).click();
-  const wizard = page.getByRole("dialog", { name: "Choose runtime" });
+  const wizard = page.getByRole("dialog", { name: "Choose a model connection" });
   await expect(wizard.getByText(/No available connections/)).toBeVisible();
   await expect(wizard.getByRole("radio", { name: /Unavailable runtime/ })).toBeDisabled();
   await expect(wizard.getByRole("radio", { name: /Research Codex/ })).toBeDisabled();
