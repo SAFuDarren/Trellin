@@ -320,7 +320,7 @@ def _proposal_payload(statement, config, request, input_ref, route, private, pol
 
 def _propose(store, artifacts, subject, contract, statement, config, request, allowed, retry, *, key, route,
              prompt, continue_work, private, policy_id=None, parallel_batch=None, allow_codex_guidance=False,
-             public_model=None, use_public_model=None):
+             public_model=None, use_public_model=None, budget_policy_id=None):
     if len(json_text(request).encode("utf-8")) > MAX_REQUEST_BYTES:
         raise ValueError("The exact scope and checked lemma context exceed the Lean search budget.")
     input_ref = artifacts.put(request)
@@ -367,7 +367,7 @@ def _propose(store, artifacts, subject, contract, statement, config, request, al
         store, artifacts, subject, contract, "prove", propose, seconds=120, operation_key=key, retry=retry,
         payload=_proposal_payload(statement, config, request, input_ref, route, private, policy_id, parallel_batch,
                                   public_model),
-        model_calls=1, budgeted=True, resume_undispatched=True,
+        model_calls=1, budgeted=True, resume_undispatched=True, budget_policy_id=budget_policy_id,
     )
 
 
@@ -849,7 +849,7 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
            mathlib_project=None, output=None,
            continue_work=None, continuation=None, max_new_rounds=None, strategy="ranked", author_config=None,
            parallel_routes=1, route_stall_limit=3, route_slots=1, policy_id=None, authorize_local=False,
-           workbench_guidance_enabled=False, public_model=None, use_public_model=None):
+           workbench_guidance_enabled=False, public_model=None, use_public_model=None, budget_policy_id=None):
     """Try deterministic proofs and optionally take one step in a durable search."""
     from ..composed_lean import NativeCompositionBlocked, select_runtime
 
@@ -1156,7 +1156,10 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                     attempt = _propose(store, artifacts, subject, contract, statement, config, request, allowed, retry,
                                        key=key, route=route, prompt=prompt, continue_work=continue_work, private=private,
                                        policy_id=policy_id, allow_codex_guidance=allow_codex_guidance,
-                                       public_model=public_model, use_public_model=use_public_model)
+                                       public_model=public_model, use_public_model=use_public_model,
+                                       budget_policy_id=budget_policy_id)
+                except lean_budget.Inactive:
+                    return {"status": "stopped"}
                 except lean_budget.Exhausted:
                     return _record(artifacts, statement_id, history, "budget_exhausted", reason="goal_call_budget",
                                    **native_fields)

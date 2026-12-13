@@ -6,6 +6,54 @@
     "description": "Local workbench contract for claim views, Agent work reads and research issue previews."
   },
   "paths": {
+    "/api/automation/pause": {
+      "post": {
+        "operationId": "setAutomationPaused",
+        "summary": "Pause or resume an approved automation in the local workbench",
+        "description": "This private operation requires database revision 0093. It checks the current local researcher, rule fingerprint and pause revision. Pausing prevents new work while tasks already underway can finish. Resuming restores eligibility on a later worker pass with the original approval and remaining budget.",
+        "security": [{ "LocalSession": [] }],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "The exact origin of the local workbench launcher.",
+            "schema": { "type": "string", "format": "uri" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One UTF-8 JSON document of at most 16384 bytes.",
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated rule with its new pause revision and unchanged approval fingerprint.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseReview" } } }
+          },
+          "400": {
+            "description": "Malformed JSON request, invalid fields (automation.invalid) or missing or invalid reason (automation.reason).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+          },
+          "403": {
+            "description": "The Host, Origin or local session does not match the launcher.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+          },
+          "409": {
+            "description": "The rule is missing (automation.missing), stopped (automation.stopped), unapproved or stale (automation.stale). The same status covers a required database upgrade (automation.upgrade) or unavailable worker access on resume (automation.worker_unavailable).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+          },
+          "500": {
+            "description": "Unexpected workbench failure (automation.unavailable).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+          },
+          "503": {
+            "description": "Temporary database failure (automation.unavailable).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/claims": {
       "get": {
         "operationId": "listRecentClaims",
@@ -1096,6 +1144,70 @@
           "issue": {
             "$ref": "#/components/schemas/ResearchOffer"
           }
+        }
+      },
+      "AutomationPauseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["policy_id", "fingerprint", "revision", "paused", "reason"],
+        "properties": {
+          "policy_id": { "type": "string", "format": "uuid" },
+          "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "The pause_revision from the most recent rule review."
+          },
+          "paused": { "type": "boolean", "description": "Send true to pause or false to resume." },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" }
+        }
+      },
+      "AutomationPauseReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "policy_id", "claim_id", "claim_title", "statement", "packet_id", "packet_sha256",
+          "contract_sha256", "lean_statement_id", "lean_statement_sha256", "priority", "proof_timeout_seconds",
+          "proof_max_attempts", "fingerprint", "state", "paused", "pause_revision", "approved", "stopped",
+          "template", "metric", "actions", "model_rounds", "budget_seconds", "max_rounds"
+        ],
+        "properties": {
+          "policy_id": { "type": "string", "format": "uuid" },
+          "claim_id": { "type": "string", "format": "uuid" },
+          "claim_title": { "type": ["string", "null"] },
+          "statement": { "type": ["string", "null"] },
+          "packet_id": { "type": "string", "format": "uuid" },
+          "packet_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "lean_statement_id": { "type": ["string", "null"], "format": "uuid" },
+          "lean_statement_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "priority": { "type": "integer", "minimum": -100, "maximum": 100 },
+          "proof_timeout_seconds": { "type": "integer", "minimum": 0, "maximum": 240 },
+          "proof_max_attempts": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "state": { "type": "string" },
+          "paused": { "type": "boolean" },
+          "pause_revision": { "type": "integer", "minimum": 1 },
+          "approved": { "type": "boolean", "const": true },
+          "stopped": { "type": "boolean", "const": false },
+          "template": { "type": "string", "enum": ["lean-reuse", "observe", "proof"] },
+          "metric": { "type": "string", "enum": ["exact-closure", "flow-interval-width"] },
+          "actions": { "type": "array", "items": { "type": "string" } },
+          "model_rounds": { "type": "integer", "minimum": 0, "maximum": 8 },
+          "budget_seconds": { "type": "integer", "minimum": 0, "maximum": 36000 },
+          "max_rounds": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "route_parallelism": { "type": "integer", "minimum": 2, "maximum": 3 },
+          "route_stall_limit": { "type": "integer", "minimum": 1, "maximum": 3 },
+          "requires_connection_review": { "type": "boolean", "const": true }
+        }
+      },
+      "AutomationPauseError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string", "description": "A local workbench error code or request validation message." }
         }
       }
     }

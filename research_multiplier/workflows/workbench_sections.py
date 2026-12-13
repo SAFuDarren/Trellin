@@ -205,8 +205,14 @@ def team(store):
 
 _PROGRESS = """
 SELECT p.id, p.claim_id, c.title AS claim_title, p.state, p.policy, p.policy_sha256, p.proposed_at, p.approved_by,
+       p.packet_id, p.packet_sha256, p.contract_sha256,
+       CASE WHEN c.contract_sha256 = p.contract_sha256 THEN c.contract_snapshot ->> 'statement' END AS statement,
+       (to_jsonb(p) ->> 'pause_revision')::integer AS pause_revision,
+       coalesce((to_jsonb(p) ->> 'paused')::boolean, false) AS paused,
        p.approved_at,
        p.stopped_at, p.stop_reason, p.latest_round, p.progress, p.current_evidence_id,
+       (SELECT max(o.recorded_at) FROM rm.research_progress_observations o
+          WHERE o.policy_id = p.id) AS observation_at,
        run.recorded_at AS last_run_at, run.result ->> 'status' AS last_status,
        left(run.result ->> 'reason', 600) AS last_reason
 FROM rm.research_progress_status p

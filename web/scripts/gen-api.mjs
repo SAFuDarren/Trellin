@@ -8,6 +8,7 @@ const destination = new URL("../src/api/claims.generated.ts", import.meta.url);
 const schemas = JSON.parse(await readFile(source, "utf8")).components.schemas;
 
 function scalar(type) {
+  if (type === "integer") return "number";
   if (["string", "boolean", "null"].includes(type)) return type;
   throw new Error(`Unsupported API field type: ${type}`);
 }

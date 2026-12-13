@@ -9,9 +9,22 @@ class Exhausted(ValueError):
     """A new proposal would exceed the frozen goal's call allowance."""
 
 
-def claim(store, owner, seconds, job_id, *, retry):
-    rows = store.query("scheduler", "SELECT * FROM rm.claim_budgeted_lean_search(%s,%s,%s,%s)",
-                       owner, seconds, job_id, retry)
+class Inactive(ValueError):
+    """The rule was paused or stopped before a new call slot could be reserved."""
+
+
+def claim(store, owner, seconds, job_id, *, retry, policy_id=None):
+    # Before 0093 a project has neither durable pause nor the atomic policy reservation.
+    if policy_id is not None and store.query("scheduler", """
+        SELECT 1 WHERE to_regprocedure('rm.claim_policy_lean_search(text,integer,uuid,boolean,uuid)') IS NOT NULL
+    """):
+        rows = store.query("scheduler", "SELECT * FROM rm.claim_policy_lean_search(%s,%s,%s,%s,%s)",
+                           owner, seconds, job_id, retry, policy_id)
+        if rows and rows[0]["inactive"]:
+            raise Inactive("The signed search is no longer active.")
+    else:
+        rows = store.query("scheduler", "SELECT * FROM rm.claim_budgeted_lean_search(%s,%s,%s,%s)",
+                           owner, seconds, job_id, retry)
     if rows and rows[0]["budget_exhausted"]:
         raise Exhausted("The frozen goal reached its Lean search call limit. See 'lean budget'.")
     return rows

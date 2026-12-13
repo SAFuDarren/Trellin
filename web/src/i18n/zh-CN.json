@@ -974,6 +974,7 @@
     "proof_task.unsupported": "此入口需要受支持的 Lean 命题。",
     "proof_task.decision_needed": "先处理待定的研究决定，再开始证明。",
     "proof_task.policy_conflict": "请先核对已有的证明授权。",
+    "proof_task.paused": "这条规则已暂停。请前往自动化页面恢复规则后再继续。",
     "proof_task.local_unavailable": "获得授权的本机模型配置当前不可用。",
     "proof_task.worker_unavailable": "本机证明执行器不可用，请检查运行环境。",
     "proof_task.worker_failed": "本机证明执行器未完成本轮工作，请查看任务状态与运行环境。",
@@ -2199,16 +2200,34 @@
       "all": "全部规则",
       "active": "运行中",
       "proposed": "待批准",
-      "stopped": "已停止"
+      "stopped": "已停止",
+      "paused": "已暂停"
     },
     "note": "你不在时系统做什么",
     "state": {
       "active": "运行中",
       "proposed": "待批准",
-      "stopped": "已停止"
+      "stopped": "已停止",
+      "paused": "已暂停"
     },
     "states": {
-      "waiting_review": "等你审阅"
+      "awaiting_approval": "待批准",
+      "scope_unavailable": "已批准的范围不可用",
+      "conflicting_receipts": "核验结果相互矛盾",
+      "needs_reopen": "需重新打开课题并核验",
+      "resolved": "目标已解决",
+      "review_returned": "结果已退回修改",
+      "waiting_review": "等你审阅",
+      "waiting_verifier": "等待核验",
+      "waiting_retry": "等待重试",
+      "route_stopped": "证明路线已停止",
+      "awaiting_evidence": "等待证据",
+      "checker_unavailable": "暂无适用的求解器",
+      "budget_exhausted": "预算已用尽",
+      "needs_plan": "等待制定计划",
+      "waiting_dependency": "等待前置条件",
+      "stopped": "已停止",
+      "paused": "已暂停"
     },
     "now": "当前",
     "lastRun": "最近一次",
@@ -2222,10 +2241,12 @@
       "all": "还没有推进规则。",
       "active": "没有运行中的规则。",
       "proposed": "没有待批准的规则。",
-      "stopped": "没有已停止的规则。"
+      "stopped": "没有已停止的规则。",
+      "paused": "当前没有暂停的规则。"
     },
     "noneReason": "规则提出、批准和停止后，会出现在对应的视图里。",
-    "showAll": "显示全部规则"
+    "showAll": "显示全部规则",
+    "observation": "已记录核验证据"
   },
   "modelConnections": {
     "title": "模型连接",
@@ -2662,6 +2683,8 @@
   "automation": {
     "new": "新建自动化",
     "localRouteName": "本机 Lean 证明搜索",
+    "modelSearch": "借助模型搜索 Lean 证明",
+    "reviewConnection": "在证明任务中检查",
     "sharedCalls": "所有路线合计最多调用模型 {{count}} 次",
     "configureLocalRoutes": "为「{{claim}}」设置本机证明路线",
     "chooseTemplate": "要自动运行什么？",
@@ -2674,13 +2697,18 @@
       "lean-reuse": {
         "name": "复用与归约 Lean 证明",
         "summary": "在已确认的课题上尝试现成的 Lean 归约和可复用的证明，不调用模型。",
-        "when": "批准后立即运行一次，之后每次处理时继续，直到课题完成或你停止它。",
+        "when": "批准时若工作进程空闲，立即运行一次。之后在后续轮次继续，直到课题完成或你暂停、停止规则。",
         "needs": "需要已确认的准确 Lean 命题。"
+      },
+      "proof": {
+        "name": "确定性证明",
+        "summary": "由已登记的求解器尝试证明，待审阅后记录进展。",
+        "when": "批准后由空闲的工作进程运行，直到目标解决、预算用尽或你暂停、停止规则。"
       },
       "observe": {
         "name": "跟踪已验证的证据",
-        "summary": "根据课题已验证的证据记录进展，不运行其他操作，也不改动任何内容。",
-        "when": "批准后立即检查一次，之后每次处理时继续，直到你停止它。",
+        "summary": "根据已验证的证据记录进展，不尝试证明，也不调用模型。",
+        "when": "批准时若工作进程空闲，立即检查一次。之后每轮检查，直到你暂停或停止规则。",
         "needs": "需要已确认的起始依据。"
       }
     },
@@ -2692,16 +2720,20 @@
     "fields": {
       "claim": "课题",
       "what": "运行内容",
+      "rounds": "证明轮数",
       "when": "运行时机",
       "actions": "允许的操作",
       "models": "模型调用",
       "budget": "时间预算"
     },
     "actionsLean": "Lean 归约及复用已核验的证明",
+    "actionsProof": "尝试证明，等待审阅，再记录进展。",
     "actionsObserve": "仅观察",
     "modelsNone": "无",
-    "modelRounds_one": "每次最多 {{count}} 轮模型调用",
-    "modelRounds_other": "每次最多 {{count}} 轮模型调用",
+    "modelRounds_one": "最多 {{count}} 轮模型调用",
+    "modelRounds_other": "最多 {{count}} 轮模型调用",
+    "proofRounds_one": "最多 {{count}} 轮证明",
+    "proofRounds_other": "最多 {{count}} 轮证明",
     "budgetNone": "不尝试证明",
     "budgetSeconds_one": "最多 {{count}} 秒",
     "budgetSeconds_other": "最多 {{count}} 秒",
@@ -2711,10 +2743,11 @@
     "approving": "正在批准…",
     "run": {
       "started": "已批准，第一次运行已经开始。",
-      "waiting": "已批准，当前证明工作结束后开始运行。",
-      "failed": "已批准，但 Trellin 没能启动第一次运行。"
+      "waiting": "已批准。工作进程正忙，这条规则可在后续轮次运行。",
+      "failed": "已批准，但 Trellin 没能启动第一次运行。",
+      "already": "这条规则已批准，未重复启动。"
     },
-    "stop": "停止",
+    "stop": "移除自动化",
     "stopReason": "停止理由",
     "stopDefault": "不再需要。",
     "stopNote": "停止后，已有结果和运行记录都会保留。",
@@ -2725,6 +2758,7 @@
     },
     "errors": {
       "stale": "这条规则已经变化，请重新检查。",
+      "connection_review": "请在证明任务中检查模型连接，并确认允许发送的内容。",
       "stopped": "这条完全相同的规则之前已停止。请换一个课题或模板。",
       "worker_unavailable": "此项目还缺少运行自动化所需的登录信息。请先修复项目设置。",
       "unavailable_basis": "请先确认课题的起始依据。",
@@ -2733,8 +2767,50 @@
       "missing": "该课题或规则已不存在。",
       "reason": "请填写理由。",
       "invalid": "无法保存规则，请重试。",
-      "unavailable": "无法保存规则，请重试。"
-    }
+      "unavailable": "无法保存规则，请重试。",
+      "upgrade": "请先备份并升级此项目，再使用暂停和恢复功能。",
+      "unavailable_solver": "当前课题没有可用的确定性证明求解器。"
+    },
+    "blank": "从空白开始",
+    "configure": "配置自动化",
+    "saveReview": "检查提案",
+    "edit": "编辑提案",
+    "connection": "连接",
+    "noConnection": "不连接模型",
+    "onDevice": "本机模型",
+    "publicModel": "已连接的模型",
+    "leanBudget": "不占用证明求解器预算",
+    "basis": "冻结依据和标识",
+    "identity": {
+      "claim": "课题 ID",
+      "packet": "起始依据 ID",
+      "packetHash": "起始依据 SHA-256",
+      "contractHash": "命题约定 SHA-256",
+      "leanId": "Lean 命题 ID",
+      "leanHash": "Lean 命题 SHA-256",
+      "fingerprint": "规则 SHA-256"
+    },
+    "editor": {
+      "priority": "优先级",
+      "attempts": "每轮尝试次数",
+      "timeout": "每次尝试秒数",
+      "integer": "请输入 {{min}} 到 {{max}} 之间的整数。",
+      "proofUnavailable": "当前课题没有可用的确定性证明求解器。",
+      "statement": "命题陈述",
+      "frozen": "这条规则仅使用该课题已确认的起始依据。",
+      "frozenLean": "这条规则仅使用已确认的起始依据和准确的 Lean 命题，不调用模型。",
+      "budget": "{{rounds}} ×（{{attempts}} × {{timeout}} 秒 + 2 秒）= {{seconds}} 秒"
+    },
+    "pause": "暂停",
+    "pauseDefault": "暂停后续运行，等待检查。",
+    "pauseNote": "暂停后不会开始新任务，已开始的任务可以继续完成。",
+    "pauseConfirm": "暂停规则",
+    "pauseReason": "暂停原因",
+    "resume": "恢复",
+    "resumeDefault": "已准备好在下一轮运行。",
+    "resumeReason": "恢复原因",
+    "resumeNote": "工作进程下一轮可按原审批和剩余预算继续运行。",
+    "resumeConfirm": "恢复规则"
   },
   "researchBoard": {
     "countAll_one": "{{count}} 项课题",
