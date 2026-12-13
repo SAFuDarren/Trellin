@@ -965,7 +965,7 @@
     "request.invalid": "Check the review decision and reason.",
     "request.unauthenticated": "Reopen the workbench from your local project to restore its session.",
     "request.forbidden": "This session cannot record the review.",
-    "review.identity_required": "Reopen this project from the Trellin app to record reviews.",
+    "review.identity_required": "This project needs a local researcher. Reopen it with your identity in the Trellin app, then retry.",
     "review.not_found": "This evidence is unavailable in the selected workspace.",
     "review.not_pending": "This evidence is no longer waiting for review.",
     "idempotency.conflict": "This request key belongs to another decision. Reopen the review and check its current state.",
@@ -2913,6 +2913,15 @@
     }
   },
   "workPanel": {
+    "reads": {
+      "loading": "Checking for work…",
+      "partial": "Loaded · {{count}}",
+      "reviews": "Could not load reviews and questions.",
+      "jobs": "Could not load jobs.",
+      "tasks": "Could not load Agent tasks.",
+      "upgrade": "Open this project in the Trellin app to back it up and upgrade it before loading Agent tasks.",
+      "retry": "Retry loading"
+    },
     "kinds": {
       "review": "Result to approve",
       "question": "Question to answer",

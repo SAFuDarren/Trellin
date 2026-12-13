@@ -17,7 +17,7 @@ import { Mark } from "./Icons";
 const FILTERS = ["all", ...ACTIVITY_STATES] as const;
 const TONE = { running: "ok", queued: "planned", review: "review", attention: "bad", completed: "" } as const;
 
-function relativeTime(language: string, at: string, now: number) {
+export function relativeTime(language: string, at: string, now: number) {
   const seconds = Math.round((Date.parse(at) - now) / 1000);
   const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   if (Math.abs(seconds) < 60) return format.format(seconds, "second");
@@ -73,10 +73,11 @@ export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<strin
       // #340: an item without a claim, such as an intake, is named by its own recorded title.
       const own = typeof row.item.detail?.title === "string" ? row.item.detail.title.trim() : "";
       const name = row.item.claim_title || own;
+      const result = evidence ? reviewResultName(row.item) : undefined;
       return {
-        title: evidence ? reviewResultName(row.item) || kind : name || kind,
+        title: row.item.claim_title || result || own || kind,
         status: evidence ? t("review.title") : t(`workspaceActivity.filter.${row.state}`),
-        details: [evidence ? row.item.claim_title : name && kind],
+        details: [evidence && row.item.claim_title ? result : name && kind],
         url: reviewItemHref(row.item),
       };
     }

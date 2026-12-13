@@ -1,9 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import type { InboxItem } from "../src/api/sections";
 import { FIXTURE_CLAIM_TITLE } from "./project-map";
 import { railSpace } from "./navigation";
 
 // Waiting items open over the board (#345). Claims open in a reading area (#346).
 
+const EVIDENCE = "77777777-7777-4777-8777-777777777777";
+const WORKSPACE = "11111111-2222-4333-8444-555555555555";
 const panel = (page: Page) => page.locator("nav.section-nav");
 const waiting = (page: Page) => panel(page).locator(".waiting-row");
 const peek = (page: Page) => page.locator(".work-peek");
@@ -83,21 +86,82 @@ test("Handle opens a waiting item large, J and K move through the list, and Esca
   await expect(peek(page)).toHaveCount(0);
 });
 
-test("recording a decision in the panel moves on to the next waiting item", async ({ page }) => {
+async function openWaitingReview(page: Page) {
   await openWork(page);
-  await waiting(page)
-    .first()
-    .getByRole("button", { name: /reverseZeroAdd/ })
-    .click();
+  await waiting(page).getByRole("button", { name: FIXTURE_CLAIM_TITLE }).click();
   await expect(peek(page)).toContainText("1 of 2");
-  await peek(page).getByLabel("Your name").fill("Fixture researcher");
-  await peek(page).getByLabel("Reason", { exact: true }).fill("Scope matches.");
-  await peek(page).getByRole("button", { name: "Approve and next" }).click();
-  await expect(peek(page).getByRole("status").filter({ hasText: "Approved and recorded." })).toBeVisible();
+  await expect(panel(page).getByText("Needs you · 2")).toBeVisible();
+}
+
+async function expectNextItem(page: Page, receipt: string) {
+  await expect(peek(page).getByRole("status").filter({ hasText: receipt })).toBeVisible();
   await expect(peek(page)).toContainText("1 of 1");
   await expect(peek(page)).not.toContainText("reverseZeroAdd");
   await expect(panel(page).getByText("Needs you · 1")).toBeVisible();
-});
+}
+
+for (const [decision, label, reason, receipt] of [
+  ["approve", "Approve and next", "Scope matches.", "Approved and recorded."],
+  ["return", "Return", "Recheck the scope.", "Returned with your note."],
+] as const) {
+  test(`the panel records ${decision} with the entered name and moves to the next item`, async ({ page }) => {
+    await openWaitingReview(page);
+    const actor = "Fixture researcher";
+    await peek(page).getByLabel("Your name").fill(actor);
+    await peek(page).getByLabel("Reason", { exact: true }).fill(reason);
+    const sent = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/review"));
+    await peek(page).getByRole("button", { name: label, exact: true }).click();
+    expect((await sent).postDataJSON()).toEqual({ evidence_id: EVIDENCE, action: decision, actor, reason });
+    await expectNextItem(page, receipt);
+  });
+
+  test(`the panel waits for the bound researcher's ${decision} decision before advancing`, async ({ page }) => {
+    const attempts: Route[] = [];
+    let recorded = false;
+    await page.route("**/api/inbox", async (route) => {
+      const response = await route.fetch();
+      const inbox = await response.json();
+      if (recorded) inbox.items = inbox.items.filter((item: InboxItem) => item.item_id !== EVIDENCE);
+      inbox.review_identity = { workspace_id: WORKSPACE, display_name: "Fixture researcher" };
+      await route.fulfill({ response, json: inbox });
+    });
+    await page.route(`**/api/v1/workspaces/${WORKSPACE}/evidence/${EVIDENCE}/reviews`, (route) => {
+      attempts.push(route);
+    });
+    await openWaitingReview(page);
+    await expect(peek(page).getByText("Recorded by Fixture researcher", { exact: true })).toBeVisible();
+    await expect(peek(page).getByLabel("Your name")).toHaveCount(0);
+    const submit = peek(page).getByRole("button", { name: label, exact: true });
+    await submit.click();
+    await expect(peek(page).getByText("Add a reason first.", { exact: true })).toBeVisible();
+    expect(attempts).toHaveLength(0);
+
+    const note = peek(page).getByLabel("Reason", { exact: true });
+    await note.fill(reason);
+    await submit.click();
+    await expect.poll(() => attempts.length).toBe(1);
+    await expect(submit).toBeDisabled();
+    await expect(panel(page).getByText("Needs you · 2")).toBeVisible();
+    await attempts[0]!.fulfill({ status: 503, json: { error: "Review unavailable" } });
+    await expect(peek(page).getByText("Review unavailable", { exact: true })).toBeVisible();
+    await expect(note).toHaveValue(reason);
+    await expect(panel(page).getByText("Needs you · 2")).toBeVisible();
+
+    await submit.click();
+    await expect.poll(() => attempts.length).toBe(2);
+    const key = attempts[0]!.request().headers()["idempotency-key"];
+    expect(key).toMatch(/^[a-f0-9-]{36}$/);
+    for (const attempt of attempts) {
+      expect(attempt.request().method()).toBe("POST");
+      expect(attempt.request().postDataJSON()).toEqual({ decision, reason });
+      expect(attempt.request().headers()["x-rm-session"]).toBe("fixture");
+      expect(attempt.request().headers()["idempotency-key"]).toBe(key);
+    }
+    recorded = true;
+    await attempts[1]!.fulfill({ status: 201, json: { id: "decision-one", user_id: "fixture-user" } });
+    await expectNextItem(page, receipt);
+  });
+}
 
 test("a claim pinned in the reading area reopens there after a reload", async ({ page }) => {
   await openWork(page);

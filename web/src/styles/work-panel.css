@@ -157,7 +157,30 @@
 .waiting-mark[data-kind="delivery"] {
   stroke: var(--good);
 }
+.waiting-status {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.waiting-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-items: baseline;
+}
+.waiting-meta time {
+  margin-left: auto;
+  flex: none;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+  white-space: nowrap;
+}
 .waiting-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;

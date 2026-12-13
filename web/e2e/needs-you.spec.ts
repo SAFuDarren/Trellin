@@ -130,7 +130,7 @@ test("a Squad wakes the researcher only for its run decision", async ({ page }) 
 
 test("the kind filter narrows the list and what Go through steps through", async ({ page }) => {
   await openWork(page);
-  await needsYou(page).getByRole("button", { name: "To confirm 1" }).click();
+  await needsYou(page).getByRole("button", { name: "To confirm 1", exact: true }).click();
   await expect(needsYou(page).locator(".waiting-row")).toHaveCount(1);
   await expect(needsYou(page)).toContainText("Needs you · 3");
   await needsYou(page).getByRole("button", { name: "Go through" }).click();
@@ -229,7 +229,7 @@ test("Needs you reads in Chinese", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
   await openWork(page);
   await expect(needsYou(page).getByRole("button", { name: "全部 3" })).toBeVisible();
-  await expect(needsYou(page).getByRole("button", { name: "待确认 1" })).toBeVisible();
+  await expect(needsYou(page).getByRole("button", { name: "待确认 1", exact: true })).toBeVisible();
   await needsYou(page).getByRole("button", { name: "逐项处理" }).click();
   await expect(page.getByRole("separator", { name: "拖动调整窗口宽度，双击恢复" })).toBeVisible();
 });

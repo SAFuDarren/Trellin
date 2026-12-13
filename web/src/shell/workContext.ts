@@ -1,5 +1,6 @@
 // #326: what the Work panel and the side panel share — items waiting for you, claim views, pins and the open item.
 import { createContext, useContext, useState } from "react";
+import { ApiError } from "../api/client";
 import { canManageAgentWork } from "../api/agentWork";
 import type { TeamAgent } from "../api/teamAgents";
 import type { ActivityRow } from "./workspaceActivity";
@@ -114,7 +115,40 @@ export function usePinnedClaims() {
 export type WorkView = { key: string; href: string; count: number };
 export type WorkClaim = { id: string; title: string | null; code: string };
 
+type WaitingRead = {
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  error: Error | null;
+  refetch: () => Promise<unknown>;
+};
+
+function identityRequired(error: Error | null) {
+  return error instanceof ApiError && (error.code ?? error.message).endsWith(".identity_required");
+}
+
+// A conversation can appear in Activity but never contributes to Needs you.
+export function waitingReadStatus(reviews: WaitingRead, jobs: WaitingRead, tasks: WaitingRead, available?: boolean) {
+  const sources = { reviews, jobs, tasks };
+  const failures = (Object.keys(sources) as (keyof typeof sources)[]).filter(
+    (key) => sources[key].isError || (key === "tasks" && available === false),
+  );
+  if (!failures.length && !Object.values(sources).some((read) => read.isPending)) return null;
+  return {
+    messages: failures.map((key) => {
+      if (identityRequired(sources[key].error)) return "identity";
+      if (key === "tasks" && !tasks.isError && available === false) return "upgrade";
+      return key;
+    }),
+    retrying: failures.some((key) => sources[key].isFetching),
+    retry: () => {
+      for (const key of failures) void sources[key].refetch();
+    },
+  };
+}
+
 export type WorkContextValue = {
+  waitingStatus: ReturnType<typeof waitingReadStatus>;
   agents: ReadonlyMap<string, TeamAgent>;
   /** #345: everything waiting for the researcher. Every count of waiting items reads this list. */
   waiting: WaitingItem[];
