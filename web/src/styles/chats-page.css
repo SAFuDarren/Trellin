@@ -106,7 +106,7 @@
   max-width: none;
   overflow: auto;
 }
-.chat-back {
+a.chat-back {
   display: none;
   align-items: center;
   gap: 4px;
@@ -130,8 +130,9 @@
   .chats-page[data-thread="false"] .chats-main {
     display: none;
   }
-  .chat-back {
+  a.chat-back {
     display: inline-flex;
+    justify-content: center;
   }
 }
 .chats-actions-trigger svg {
@@ -215,7 +216,8 @@
   white-space: nowrap;
 }
 .employee-chat-switcher {
-  flex: 0 1 min(300px, 45vw);
+  flex: 0 1 auto;
+  max-width: min(300px, 45vw);
   min-width: min(80px, 25vw);
 }
 .employee-chat-task-trigger {

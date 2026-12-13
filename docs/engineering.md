@@ -78,6 +78,15 @@ Rules by language:
 
 ### Web interface rules
 
+**Design for researchers by default (E5, E6).** Walk through the task from its usual entry point. Use familiar research terms in both languages. Make the current state, next action and consequences clear. Keep IDs, logs and diagnostics available in details.
+
+In the PR, include the checks below that apply to the change.
+
+- **Visual hierarchy.** Check alignment, spacing and legibility with realistic content. In a conversation, pair the Agent's avatar with its name so the speaker stays clear even when an image is missing. Check long names and distinguish the Agent from the model it uses.
+- **Interaction and recovery.** Exercise loading, empty, successful and failed states as applicable. Explain what was saved and how to recover. For example, after a failed send, keep the draft and show whether the message reached the server or its status is unknown.
+- **Performance.** For changes to loading or rendering, compare request counts and time to usable content on the same fixture before and after. State what you measured and how to repeat it. Check [existing performance targets](#cross-cutting-considerations) when affected, including initial JavaScript size after gzip.
+- **Authorization and retries (B4, B5, D4).** Check write permissions on the server. Before authorizing an external call, show the scope, recipient and material to be sent. Test that missing or revoked permission prevents the write or send. Verify that retrying the same request cannot duplicate a decision or model call.
+
 When reviewing the Workbench, check the rules that lint and tests do not yet cover. Match walkthrough findings to the causes below. Add a reproduction and the missing acceptance case to the issue for that cause ([#230](https://github.com/SAFuDarren/Trellin/issues/230)).
 
 | Recurring problem | Rule | What to verify |

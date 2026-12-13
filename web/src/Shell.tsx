@@ -225,6 +225,8 @@ export function Shell({ session }: { session: string }) {
     claimId,
     query: paletteOpen ? palette.query : "",
     enabled: paletteOpen,
+    conversations: conversations.data?.threads,
+    conversationsPending: conversations.isPending,
     tasks: agentWorkList.data?.tasks,
     tasksPending: agentWorkList.isPending,
     reviewItems: inbox.data?.items,

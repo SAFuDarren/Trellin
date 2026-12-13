@@ -134,6 +134,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
   const running = task("aa000000-0000-4000-8000-000000000001", "Check assumptions", analyst.id, "running");
   const failed = task("aa000000-0000-4000-8000-000000000002", "Test a counterexample", analyst.id, "failed");
   const proof = task("aa000000-0000-4000-8000-000000000003", "Review the proof", reviewer.id, "answered");
+  Object.assign(proof.messages.at(-1)!, { provider: "codex-cli", model: "fixture-prover" });
   const legacy = {
     ...task("aa000000-0000-4000-8000-000000000004", "Earlier conversation", null, "answered"),
     claim_id: "11111111-1111-4111-8111-111111111111",
@@ -160,6 +161,9 @@ test("employee tasks and drafts stay separate when both employees use the same m
   const failedOption = options.filter({ hasText: failed.title });
   const status = page.locator(".employee-chat-head .employee-chat-status");
   await expect(switcher).toHaveText(running.title);
+  const heading = page.getByRole("heading", { name: analyst.name, exact: true });
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await switcher.press("Enter");
   await expect(options).toHaveCount(2);
   await expect(runningOption).toHaveAttribute("aria-selected", "true");
@@ -177,6 +181,9 @@ test("employee tasks and drafts stay separate when both employees use the same m
   const activity = page.locator(".chat-feed").getByRole("status");
   await expect(activity).toHaveCount(1);
   await expect(activity).toContainText("Waiting for Research Analyst to reply");
+  const feed = page.locator(".chats-main .chat-feed");
+  await expect(feed.locator(".chat-send-status .team-agent-avatar")).toHaveAttribute("data-avatar", "compass");
+  await expect(feed.locator('[data-from="you"] .team-agent-avatar')).toHaveCount(0);
   await expect(page.locator(".chat-send-elapsed")).toHaveText(/^\d+ sec$/);
 
   await switcher.press("ArrowUp");
@@ -196,6 +203,12 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await page.getByRole("combobox", { name: "Search tasks" }).press("Enter");
   await expect(switcher).toBeFocused();
   await expect(status).toHaveText("Idle");
+  const reply = feed.locator('[data-from="model"]');
+  const avatar = reply.locator(".team-agent-avatar");
+  await expect(avatar).toHaveAttribute("data-avatar", "book");
+  await expect(avatar).toHaveAttribute("aria-hidden", "true");
+  await expect(reply.locator(".speaker")).toContainText(reviewer.name);
+  await expect(reply.locator(".speaker")).toContainText("fixture-prover");
   const reviewerDraft = page.getByRole("textbox", { name: "Message Proof Reviewer" });
   await expect(reviewerDraft).toHaveValue("");
   await reviewerDraft.fill("Check the use of induction.");
@@ -219,6 +232,8 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await expect(status).toHaveText("Idle · 1 failed");
   await expect(page.getByText("The assumptions are explicit.", { exact: true })).toBeVisible();
   await expect(activity).toHaveCount(0);
+  await expect(avatar).toHaveAttribute("data-avatar", "compass");
+  await expect(reply.locator(".speaker")).toContainText(analyst.name);
   await expect(page.locator(".chat-send-elapsed")).toHaveCount(0);
 
   await switcher.click();
@@ -248,6 +263,8 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await page.getByRole("link", { name: /Earlier conversation/ }).click();
   await expect(page.getByRole("heading", { name: legacy.title })).toBeVisible();
   await expect(page.getByText("The argument checks out.", { exact: true })).toBeVisible();
+  await expect(feed.locator(".team-agent-avatar")).toHaveCount(0);
+  await expect(reply.locator(".speaker")).not.toContainText(reviewer.name);
   await expect(page.getByText("Linked to a proof node", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Conversation model" })).toBeVisible();
   await chatNav.getByRole("link", { name: "Conversation history" }).click();
@@ -261,6 +278,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await page.reload();
   await expect(switcher).toHaveText(running.title);
   await expect(analystDraft).toBeVisible();
+  await expect(avatar).toHaveAttribute("data-avatar", "compass");
   await expect(page.getByText("The assumptions are explicit.", { exact: true })).toBeVisible();
   expect(sends).toHaveLength(1);
 });

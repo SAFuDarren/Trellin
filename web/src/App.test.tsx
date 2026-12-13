@@ -1239,6 +1239,88 @@ describe("App", () => {
     expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([["research-issues", "active"]]);
   });
 
+  it("shares the live conversation list with palette search and only polls for running turns", async () => {
+    vi.useFakeTimers();
+    const advance = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const emit = (text: string) => stream.enqueue(new TextEncoder().encode(text + "\n\n"));
+    let reads = 0;
+    let running = false;
+    let title = "Initial discussion";
+    const at = "2026-11-19T00:00:00Z";
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (input === "/api/inbox") {
+        return Response.json({
+          items: [],
+          workspace_events: { workspace_id: WORKSPACE, cursor: "7", coverage: "workspace-writes-v1" },
+        });
+      }
+      if (input === EVENT_PATH) {
+        return new Response(new ReadableStream<Uint8Array>({ start: (controller) => (stream = controller) }), {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }
+      if (input === "/api/conversations") {
+        reads++;
+        return Response.json({
+          threads: [{ id: CLAIM, title, running, revision: 1, created_at: at, updated_at: at }],
+        });
+      }
+      return Response.json(responses[input.split("?")[0]!] ?? {});
+    });
+    const app = renderApp("active");
+    try {
+      await advance(40);
+      await advance(40);
+      emit(": connected");
+      await advance(80);
+      const initial = reads;
+      expect(initial).toBeGreaterThan(0);
+      await advance(16_200);
+      expect.soft(reads - initial).toBe(0);
+
+      emit(": heartbeat");
+      const closed = reads;
+      fireEvent.keyDown(window, { key: "k", metaKey: true });
+      const search = screen.getByRole("combobox", { name: en.palette.search });
+      fireEvent.change(search, { target: { value: "discussion" } });
+      await advance(8_200);
+      expect(screen.getByRole("option", { name: title })).toBeTruthy();
+      expect.soft(reads - closed).toBe(0);
+
+      const beforeEvent = reads;
+      title = "Updated discussion";
+      running = true;
+      const write = {
+        id: "8",
+        type: "workspace.changed",
+        schema_version: 1,
+        workspace_id: WORKSPACE,
+        occurred_at: at,
+        actor: { kind: "system", id: null },
+        subject: { kind: "workspace", id: WORKSPACE },
+        data: { area: "activity" },
+      };
+      emit(`id: 8\nevent: workspace.changed\ndata: ${JSON.stringify(write)}`);
+      await advance(80);
+      expect(screen.getByRole("option", { name: title })).toBeTruthy();
+      expect(reads - beforeEvent).toBe(1);
+
+      // A dropped worker can expire without a second event. Stop polling once the list catches up.
+      running = false;
+      await advance(8_200);
+      expect(reads - beforeEvent).toBe(2);
+      await advance(8_200);
+      expect(reads - beforeEvent).toBe(2);
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it("stops online polling, handles durable and runtime changes, and resumes fallback for a stalled stream", async () => {
     vi.useFakeTimers();
     const advance = (ms: number) =>
@@ -1274,7 +1356,8 @@ describe("App", () => {
       const encoder = new TextEncoder();
       const emit = (index: number, text: string) => streams[index]!.enqueue(encoder.encode(text));
       const count = (path: string) => fetch.mock.calls.filter(([url]) => url === path).length;
-      const countLiveReads = () => ["/api/inbox", "/api/team", "/api/activity?claim=" + CLAIM, proofPath].map(count);
+      const countLiveReads = () =>
+        ["/api/inbox", "/api/team", "/api/conversations", "/api/activity?claim=" + CLAIM, proofPath].map(count);
       const feeds = () => fetch.mock.calls.filter(([url]) => url === EVENT_PATH);
       const firstHeaders = new Headers(feeds()[0]?.[1]?.headers);
       expect(firstHeaders.get("X-RM-Workbench-Updates")).toBe("workspace-writes-v1");
@@ -1366,12 +1449,15 @@ describe("App", () => {
     try {
       await advance(40);
       await advance(40);
-      const initial = fetch.mock.calls.filter(([path]) => path === "/api/inbox").length;
+      const reads = (url: string) => fetch.mock.calls.filter(([path]) => path === url).length;
+      const initial = reads("/api/inbox");
+      const conversations = reads("/api/conversations");
       const eventRequest = fetch.mock.calls.find(([path]) => path === EVENT_PATH);
       expect(eventRequest).toBeDefined();
       expect(new Headers(eventRequest?.[1]?.headers).has("X-RM-Workbench-Updates")).toBe(false);
       await advance(8_200);
-      expect(fetch.mock.calls.filter(([path]) => path === "/api/inbox").length).toBeGreaterThan(initial);
+      expect(reads("/api/inbox")).toBeGreaterThan(initial);
+      expect(reads("/api/conversations")).toBeGreaterThan(conversations);
     } finally {
       app.unmount();
       vi.useRealTimers();
