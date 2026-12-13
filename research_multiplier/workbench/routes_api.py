@@ -380,6 +380,8 @@ def _post_proof_or_review(handler):
         return handler.server.write(workbench_automation.propose, handler._body())
     if path == AUTOMATION_ROUTE + "/approve":
         return handler.server.approve_automation(handler._body())
+    if path == AUTOMATION_ROUTE + "/pause":
+        return handler.server.write(workbench_automation.set_paused, handler._body())
     if path == AUTOMATION_ROUTE + "/stop":
         return handler.server.write(workbench_automation.stop, handler._body())
     if path == LEMMA_PLAN_ROUTE:

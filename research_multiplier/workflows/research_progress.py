@@ -264,6 +264,8 @@ def _run_lean_policy(item: PendingLeanPass, *, lean, mathlib_project, lean_searc
             strategy = "ranked"
             options.update(parallel_routes=route_width, route_stall_limit=setting.route_stall_limit,
                            policy_id=item.policy_id, route_slots=min(route_width, route_slots))
+        elif rounds and public_model is None:
+            options["budget_policy_id"] = item.policy_id
         try:
             outcome = search(item.statement_id, rounds=rounds, confirm_public=bool(rounds) and private is None,
                              confirm_local=private is not None, lean=lean, mathlib_project=mathlib_project,

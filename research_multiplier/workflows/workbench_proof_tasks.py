@@ -18,6 +18,7 @@ class ProofTaskError(ValueError):
 
 _POLICY = f"""
 SELECT p.id, p.policy_sha256, p.state, p.stopped_at,
+       coalesce((p.policy ->> 'priority')::integer, 0) AS priority,
        (p.policy #>> '{{lean,model_rounds}}')::integer AS model_rounds,
        coalesce((p.policy #>> '{{lean,route_parallelism}}')::integer, 1) AS route_parallelism,
        coalesce((p.policy #>> '{{lean,route_stall_limit}}')::integer, 3) AS route_stall_limit,
@@ -177,6 +178,8 @@ def _state(record, lean, policy, receipt, local_model):
         return "ready", None
     if policy["stopped_at"] is not None:
         return "stopped", "proof_task.stopped"
+    if policy["state"] == "paused":
+        return "waiting", "proof_task.paused"
     if policy["state"] != "awaiting_evidence":
         return "waiting", "proof_task.policy_conflict"
     if policy.get("running"):
@@ -244,6 +247,7 @@ def _read(store, claim_id):
         },
         "decisions": [{key: row[key] for key in ("kind", "question")} for row in record["decisions"]["items"]],
         "policy": {"id": str(policy["id"]), "fingerprint": policy["policy_sha256"],
+                   "priority": policy.get("priority", 0),
                    "model_rounds": policy["model_rounds"], "public_model": public_model,
                    "route_parallelism": policy["route_parallelism"], "route_stall_limit": policy["route_stall_limit"],
                    "model_usage": policy.get("model_usage") or []} if policy else None,
@@ -351,6 +355,8 @@ def start(store, document):
     details = record["details"]
     specification = {"packet_id": str(details["packet"]["id"]), "lean_statement_id": str(details["lean"]["id"]),
                      "metric": "exact-closure", "actions": ["lean"], "lean_model_rounds": rounds}
+    if known and known.get("priority"):
+        specification["priority"] = known["priority"]
     if public_model is not None:
         try:
             policy = research_progress.propose(specification, store=store, public_model=public_model)

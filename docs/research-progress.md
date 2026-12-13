@@ -7,17 +7,63 @@ metric, allowed actions, priority and maximum work budget. The researcher
 reviews and approves its exact hash. A worker never alters the claim or signs
 a review decision.
 
-In the workbench, open **Automation** and choose **New automation**. Pick a
-template: **Reuse and reduce Lean proofs** tries ready Lean reductions and
-reusable proofs with zero model calls, and **Watch verified evidence** records
-progress from evidence that is already verified. Then pick a claim; claims that
-are not ready say what is missing, such as a confirmed exact Lean statement.
-Choosing a claim records the proposal only. The review shows the claim, what
-runs, when, the allowed actions, model calls and budget, and nothing runs until
-you choose **Approve and run**. Approval is bound to the reviewed proposal, and
-the first run starts when the project's worker is free. **Stop** asks for a
-reason and keeps the rule's results and run history. Rules proposed with the
-commands below appear under **Waiting for approval** with **Review and approve**.
+[简体中文 · 检查自动化规则](research-progress.zh-CN.md)
+
+## Create and review an automation
+
+In **Automation**, choose **New automation**. Pick a template and a claim to
+fill in an editable proposal, or choose **Start blank** and select both the
+claim and the action yourself. The editor explains any missing prerequisites.
+
+- **Reuse and reduce Lean proofs** tries reductions and reuses checked proofs
+  for a confirmed Lean statement. It makes no model calls.
+- **Watch verified evidence** records progress from matching, verified evidence
+  after researcher approval. It makes no proof attempts.
+- In the editor, **Deterministic proof** is available for public claims with a
+  registered solver. The solver attempts a proof and waits for review before
+  recording progress.
+
+Set the priority from −100 to 100. For a deterministic proof, choose 1–4
+rounds, 1–4 attempts per round and 1–240 seconds per attempt. The total
+includes two seconds per round to check the review status and record
+progress. For example, two rounds with one 60-second attempt each have a
+budget of 124 seconds.
+
+Choose **Review proposal** to save the proposal without running it. Check the
+claim, when the rule runs, allowed actions, connection and budget. Expand
+**Frozen basis and identifiers** to verify the statement version and rule
+fingerprint. For rules that make no model calls, choose **Edit proposal** to
+revise the settings. Saving changed settings creates a separate proposal with
+its own fingerprint. You can reopen saved proposals, including those from the
+command line, under **Waiting for approval**.
+
+For a model-assisted Lean search, check the round limit or the shared call
+limit for parallel routes. On-device searches are labelled separately.
+For an external model connection, choose **Review in proof task** and confirm
+the destination and what the model may receive. Opening that view grants no
+permission. Approval also checks the required worker logins.
+
+Enter a reason and choose **Approve and run** to authorize the exact proposal.
+The workbench tries to start the first pass immediately. If the project worker
+is busy, the rule stays approved and can run on a later worker pass. Finishing
+the current job alone does not start it. Repeating approval starts no extra run.
+
+## Pause, resume or remove a rule
+
+Enter a reason and confirm the action on the rule. **Pause** and **Resume**
+require database revision `0093`. On an older database you can still inspect
+rules and their history.
+
+- **Pause** prevents the rule from starting new work or recording progress
+  from approved evidence. Work already underway may finish and return results.
+- **Resume** rechecks the approved scope and worker access. The rule becomes
+  eligible on a later worker pass with its remaining budget and original
+  permissions. The `research resume` command only reads project status.
+- **Remove automation** permanently stops future runs and cancels unfinished
+  plan steps. The rule remains under **Stopped** with its results and history.
+  Submitting the same proposal again leaves it stopped.
+
+## Propose a rule from the command line
 
 ```json
 {
@@ -61,7 +107,7 @@ inconsistent receipts, or an unavailable scope has an explicit state. The
 status includes the last route and branch failure details. An unchanged
 returned or exhausted route produces no further attempts on subsequent passes.
 
-A policy with `actions: []` observes evidence already produced by an
+A policy with `actions: []` and no Lean configuration observes evidence already produced by an
 independent checker, including matching Lean receipts. `exact-closure` counts
 only current, exact and researcher-approved evidence for the same frozen
 scope. A refutation is recorded as such. `flow-interval-width` starts with

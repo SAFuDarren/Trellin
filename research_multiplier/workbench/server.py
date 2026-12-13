@@ -458,7 +458,9 @@ class WorkbenchServer(ThreadingHTTPServer):
     def approve_automation(self, document):
         """Approve the reviewed rule, then give it a first run when the project's worker slot is free (#94)."""
         with self._proof_task_lock:
-            result = self.write(workbench_automation.approve, document)
+            result, first = self.write(workbench_automation.approve_once, document)
+            if not first:
+                return {**result, "run": "already"}
             if self._running_policy is not None:
                 return {**result, "run": "waiting"}
             started = self._start_worker(result["policy_id"], route_slots=result.get("route_parallelism", 1))

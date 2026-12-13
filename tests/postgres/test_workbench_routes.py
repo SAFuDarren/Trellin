@@ -150,6 +150,57 @@ def _request(server, method, path, *, body=None, status=200, headers=None, respo
         connection.close()
 
 
+def test_automation_approval_and_pause_are_bound_to_the_reviewed_revision(workbench, monkeypatch):
+    server, claim, statement, _ = workbench
+    launches = []
+
+    def start_worker(identifier, connected_model=False, route_slots=1):
+        launches.append(identifier)
+        return True
+
+    monkeypatch.setattr(server, "_start_worker", start_worker)
+    lean, _ = _request(server, "GET", "/api/automation")["templates"]
+    row = next(candidate for candidate in lean["claims"] if candidate["claim_id"] == claim)
+    draft = {"claim_id": claim, "packet_id": row["packet_id"], "lean_statement_id": statement,
+             "template": "lean-reuse", "priority": 5}
+    rule = _request(server, "POST", "/api/automation/propose", body=draft)
+    assert rule["priority"] == 5 and not rule["approved"] and rule["pause_revision"] == 0
+    approval = {"policy_id": rule["policy_id"], "fingerprint": rule["fingerprint"], "reason": REASON}
+    pause = {**approval, "revision": 0, "paused": True}
+    approve_url, pause_url = "/api/automation/approve", "/api/automation/pause"
+    _request(server, "POST", pause_url, body=pause, status=409)
+    _request(server, "POST", approve_url, body={**approval, "fingerprint": "0" * 64}, status=409)
+    assert launches == []
+    assert _request(server, "POST", approve_url, body=approval)["run"] == "started"
+    _request(server, "POST", pause_url, body=pause, headers={"X-RM-Session": "wrong-project"}, status=403)
+    _request(server, "POST", pause_url, body={**pause, "revision": False}, status=400)
+    paused = _request(server, "POST", pause_url, body=pause)
+    assert paused["state"] == "paused" and paused["pause_revision"] == 1
+    schemas = json.loads(files("research_multiplier").joinpath("schemas/workbench.openapi.json").read_text())
+    fields = schemas["components"]["schemas"]
+    Draft202012Validator(fields["AutomationPauseRequest"], format_checker=FormatChecker()).validate(pause)
+    pause_result = Draft202012Validator(fields["AutomationPauseReview"], format_checker=FormatChecker())
+    pause_result.validate(paused)
+    duplicate = _request(server, "POST", approve_url, body=approval)
+    assert duplicate["run"] == "already" and duplicate["paused"]
+    proof = _request(server, "GET", "/api/proof-task?claim=" + claim)
+    assert proof["blocker"] == "proof_task.paused" and not proof["can_start"]
+    command = {"claim_id": claim, "token": proof["scope"]["token"], "reason": REASON, "model_rounds": 0}
+    _request(server, "POST", "/api/proof-task/start", body=command, status=409)
+    resume = {**pause, "paused": False, "revision": 1}
+    _request(server, "POST", pause_url, body={**resume, "fingerprint": "0" * 64}, status=409)
+    resumed = _request(server, "POST", pause_url, body=resume)
+    pause_result.validate(resumed)
+    assert not resumed["paused"] and resumed["pause_revision"] == 2
+    _request(server, "POST", pause_url, body=pause, status=409)
+    assert launches == [rule["policy_id"]]
+    # A deliberate continuation must preserve the signed custom priority, even through Proof task.
+    assert _request(server, "POST", "/api/proof-task/start", body=command) == {"policy_id": rule["policy_id"]}
+    _request(server, "POST", "/api/automation/stop", body={"policy_id": rule["policy_id"], "reason": REASON})
+    _request(server, "POST", pause_url, body={**pause, "revision": 2}, status=409)
+    assert launches == [rule["policy_id"]] * 2
+
+
 def test_on_device_route_settings_match_the_cli_policy_and_resume(workbench, monkeypatch, capsys):
     server, claim, statement, _ = workbench
     profile = "RESEARCH_MULTIPLIER_PRIVATE_LEAN_AUTHOR_"
@@ -184,7 +235,9 @@ def test_on_device_route_settings_match_the_cli_policy_and_resume(workbench, mon
         "policy_id": cli_policy["id"], "fingerprint": cli_policy["policy_sha256"], "reason": REASON,
     })
     assert approved["model_rounds"] == 2 and approved["route_parallelism"] == 2 and approved["route_stall_limit"] == 1
-    assert launches == [(cli_policy["id"], False, 2)] * 3
+    # Only the explicit Proof task requests start or continue the signed model search.
+    assert approved["run"] == "already"
+    assert launches == [(cli_policy["id"], False, 2)] * 2
 
 
 def test_workbench_canvas_links_leave_recorded_proof_dependencies_intact(workbench, tmp_path, monkeypatch):
