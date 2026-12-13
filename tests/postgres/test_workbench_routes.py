@@ -818,39 +818,68 @@ def test_guidance_and_clarification_emit_once_for_each_committed_change(workbenc
         assert [row["data"] for row in (requested, resolved)] == [expected_data, expected_data]
 
 
-def test_versioned_review_records_the_bound_local_user_and_is_idempotent(workbench):
+@pytest.mark.parametrize("action", ["approve", "return"])
+def test_versioned_review_records_the_bound_local_user_and_is_idempotent(workbench, monkeypatch, action):
     server, _, _, evidence_id = workbench
     workspace_id = paths.workspace_id(server.workspace)
     local_user = paths.local_user_id(server.workspace)
     assert local_user is not None
+    # Two waiting results with the same title must be handled independently.
+    with paths.use_workspace(server.workspace, strict=True):
+        other_id = _pending_evidence(server.workspace)
+
+    def pending(snapshot):
+        return {item["item_id"]: item["claim_id"] for item in snapshot["items"] if item["kind"] == "review_evidence"}
+
     inbox = _request(server, "GET", "/api/inbox")
-    reviewed_claim = next(item["claim_id"] for item in inbox["items"] if item["item_id"] == evidence_id)
+    waiting = pending(inbox)
+    assert set(waiting) == {evidence_id, other_id}
+    reviewed_claim = waiting[evidence_id]
+    assert reviewed_claim != waiting[other_id]
     starting_cursor = inbox["workspace_events"]["cursor"]
     # #328: the workbench signs decisions with the bound researcher instead of asking for a name.
     assert inbox["review_identity"] == {"workspace_id": str(workspace_id), "display_name": "Local researcher"}
     endpoint = f"/api/v1/workspaces/{workspace_id}/evidence/{evidence_id}/reviews"
     headers = {"Idempotency-Key": str(uuid4())}
-    review = {"decision": "approve", "reason": REASON}
+    review = {"decision": action, "reason": REASON}
     bad = _request(server, "POST", endpoint, headers=headers, body={**review, "actor": "Not the user"}, status=400)
     assert bad["error"]["code"] == "request.invalid"
+    with monkeypatch.context() as mismatched:
+        different_user = uuid4()
+        mismatched.setattr(paths, "local_user_id", lambda workspace: different_user)
+        denied = _request(server, "POST", endpoint, headers=headers, body=review, status=403)
+        assert denied["error"]["code"] == "review.identity_required"
+    assert pending(_request(server, "GET", "/api/inbox")) == waiting
     created = _request(server, "POST", endpoint, headers=headers, body=review, status=201)
     assert created["user_id"] == str(local_user)
     assert _request(server, "POST", endpoint, headers=headers, body=review, status=201) == created
-    different = _request(server, "POST", endpoint, headers=headers, body={**review, "decision": "return"}, status=409)
+    opposite = "return" if action == "approve" else "approve"
+    different = _request(server, "POST", endpoint, headers=headers, body={**review, "decision": opposite}, status=409)
     assert different["error"]["code"] == "idempotency.conflict"
+    other_endpoint = f"/api/v1/workspaces/{workspace_id}/evidence/{other_id}/reviews"
+    reused = _request(server, "POST", other_endpoint, headers=headers, body=review, status=409)
+    assert reused["error"]["code"] == "idempotency.conflict"
     with paths.use_workspace(server.workspace, strict=True), Store() as store:
         rows = store.query("human", """
-            SELECT id::text, action, user_id, actor_ref FROM rm.decisions WHERE evidence_id = %s
-        """, evidence_id)
+            SELECT id::text, evidence_id::text, action, reason, user_id, actor_ref
+            FROM rm.decisions WHERE evidence_id IN (%s, %s)
+        """, evidence_id, other_id)
         starting_events = store.query("human", "SELECT * FROM rm.read_workspace_events(%s,0,100)", workspace_id)
-    assert rows == [{"id": created["id"], "action": "approve", "user_id": local_user,
-                     "actor_ref": "Local researcher"}]
+    assert rows == [{"id": created["id"], "evidence_id": evidence_id, "action": action, "reason": REASON,
+                     "user_id": local_user, "actor_ref": "Local researcher"}]
+    records = _request(server, "GET", "/api/decision-records")["records"]
+    recorded, = [row for row in records if row["evidence_id"] in waiting]
+    assert recorded["id"] == created["id"]
+    assert (recorded["claim_id"], recorded["evidence_id"]) == (reviewed_claim, evidence_id)
+    assert (recorded["actor"], recorded["action"], recorded["reason"]) == ("Local researcher", action, REASON)
+    assert recorded["decided_at"]
 
     setup_types = {row["type"] for row in starting_events if row["id"] <= int(starting_cursor)}
     assert {"claim.frozen", "basis.confirmed", "lean_statement.confirmed", "job.status_changed",
             "evidence.recorded"} <= setup_types
     event_id = str(int(starting_cursor) + 1)
     after_review = _request(server, "GET", "/api/inbox")
+    assert pending(after_review) == {other_id: waiting[other_id]}
     assert after_review["workspace_events"] == {
         "workspace_id": str(workspace_id), "cursor": event_id, "coverage": "workspace-writes-v1",
     }
@@ -869,7 +898,7 @@ def test_versioned_review_records_the_bound_local_user_and_is_idempotent(workben
             "id": event_id, "type": "evidence.reviewed", "schema_version": 1, "workspace_id": str(workspace_id),
             "occurred_at": record["occurred_at"], "actor": {"kind": "user", "id": str(local_user)},
             "subject": {"kind": "evidence", "id": evidence_id},
-            "data": {"decision_id": created["id"], "claim_id": reviewed_claim, "action": "approve"},
+            "data": {"decision_id": created["id"], "claim_id": reviewed_claim, "action": action},
         }
         assert record["occurred_at"].endswith("Z")
     finally:

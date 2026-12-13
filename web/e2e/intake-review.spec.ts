@@ -187,7 +187,8 @@ test("Needs you names the intake, the side panel confirms it, and Handle on Revi
   const row = panel(page).locator(".waiting-row", { hasText: "Synthetic scope" });
   // The mark names the kind; the detail already says what to confirm, so it is not repeated.
   await expect(row.getByRole("img", { name: "To confirm" })).toBeVisible();
-  await expect(row.locator("small")).toHaveText(/^Starting scope to confirm · /);
+  await expect(row.locator("small")).toHaveText("Starting scope to confirm");
+  await expect(row.locator("time")).toHaveAttribute("datetime", /.+/);
   await row.hover();
   await row.getByRole("button", { name: "Handle" }).click();
   await expect(peek(page)).toBeVisible();

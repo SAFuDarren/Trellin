@@ -4,19 +4,20 @@ import type { Conversation, ConversationAnchor, ConversationRequest } from "../s
 import type { TeamAgent } from "../src/api/teamAgents";
 import { FIXTURE_CLAIM_TITLE, mapClaim, openProof } from "./project-map";
 
+const connection = {
+  id: "shared-codex",
+  provider: "codex-cli",
+  model: "native-default",
+  label: "Fixture Codex",
+  status: "connected",
+  fingerprint: "a".repeat(64),
+};
+
 test("Agent chat keeps map context explicit and preserves the selected Agent and draft across pages", async ({
   page,
   request,
 }) => {
   await request.post("/__reset", { data: {} });
-  const connection = {
-    id: "shared-codex",
-    provider: "codex-cli",
-    model: "native-default",
-    label: "Fixture Codex",
-    status: "connected",
-    fingerprint: "a".repeat(64),
-  };
   const agents = ["Research Agent", "Lean Reviewer"].map(
     (name, index): TeamAgent => ({
       id: "agent-" + index,
@@ -198,6 +199,120 @@ test("Agent chat keeps map context explicit and preserves the selected Agent and
   const task = page.getByRole("link", { name: /Review model assumptions/ });
   await expect(task).toContainText("Lean Reviewer");
   await expect(task).toHaveAttribute("href", "#agent-work/" + work.id);
+});
+
+test("the compact dock distinguishes same-title chats by bound Agent and respects Chinese composition", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
+  const agents = ["研究员", "审阅员"].map(
+    (name, index): TeamAgent => ({
+      id: "agent-" + index,
+      revision: 1,
+      name,
+      connection_id: connection.id,
+      description: "",
+      avatar: "book",
+      starters: [],
+      instructions: "",
+    }),
+  );
+  agents[0]!.avatar = "compass";
+  const title = "检查引理";
+  const when = "2026-11-21T01:00:00Z";
+  const threads = ["agent-0", "agent-1", "missing-agent", null].map(
+    (agent_id, index): Conversation => ({
+      id: "thread-" + index,
+      title,
+      agent_id,
+      claim_id: index === 1 ? "11111111-1111-4111-8111-111111111111" : null,
+      statement_id: null,
+      node_id: null,
+      created_at: when,
+      updated_at: when,
+      revision: 1,
+      running: false,
+      messages: [
+        {
+          id: "message-" + index,
+          role: "assistant",
+          text: "先核对第一个条件。",
+          at: when,
+          provider: "codex-cli",
+          requested_model: "test-model",
+        },
+      ],
+    }),
+  );
+  const writes: string[] = [];
+  await page.route("**/api/model-connections", (route) => route.fulfill({ json: { connections: [connection] } }));
+  await page.route("**/api/team-agents", (route) => route.fulfill({ json: { agents } }));
+  await page.route(/\/api\/conversations(?:[/?]|$)/, (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "POST") writes.push(url.pathname);
+    const id = url.searchParams.get("thread_id");
+    return route.fulfill({ json: id ? { thread: threads.find((thread) => thread.id === id) } : { threads } });
+  });
+  await page.goto("/#session=fixture");
+  const launcher = page.getByRole("button", { name: "Agent 对话", exact: true });
+  await launcher.click();
+  const dock = page.getByRole("region", { name: "Agent 对话", exact: true });
+  const picker = dock.getByRole("button", { name: "选择对话", exact: true });
+  const search = page.getByRole("combobox", { name: "搜索对话" });
+  await picker.press("Enter");
+  for (const recipient of ["研究员", "审阅员", "Agent 资料暂不可用", "模型直聊"]) {
+    await expect(page.getByRole("option", { name: `${recipient} · ${title}`, exact: true })).toBeVisible();
+  }
+  await search.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(picker).toBeFocused();
+
+  async function select(name: string) {
+    await picker.press("Enter");
+    await search.fill(name);
+    await search.press("Enter");
+    await expect(picker).toHaveAccessibleDescription(`${name} · ${title}`);
+    await expect(picker).toHaveText(`${name} · ${title}`);
+    return dock.getByRole("textbox", { name: `给 ${name} 发消息` });
+  }
+  const draft = await select("审阅员");
+  const reply = dock.locator('.chat-feed [data-from="model"]');
+  const avatar = reply.locator(".team-agent-avatar");
+  await expect(avatar).toHaveAttribute("data-avatar", "book");
+  await expect(reply.locator(".speaker")).toContainText("审阅员");
+  await expect(reply.locator(".speaker")).toContainText("服务未报告实际模型");
+  await expect(dock.locator(".agent-dock-scope")).toHaveText("关联课题");
+  await draft.fill("先检查引理");
+  await draft.dispatchEvent("compositionstart");
+  await draft.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await draft.dispatchEvent("compositionend");
+  await draft.dispatchEvent("keydown", { key: "Escape", keyCode: 229 });
+  await expect(draft).toBeFocused();
+  await draft.press("Escape");
+  await expect(dock).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await launcher.press("Enter");
+  await expect(draft).toHaveValue("先检查引理");
+  const other = await select("研究员");
+  await expect(other).toBeEmpty();
+  await expect(avatar).toHaveAttribute("data-avatar", "compass");
+  await expect(reply.locator(".speaker")).toContainText("研究员");
+  await expect(dock.locator(".agent-dock-scope")).toHaveCount(0);
+  await other.fill("另一份草稿");
+  await select("审阅员");
+  await expect(draft).toHaveValue("先检查引理");
+  await expect(dock.locator(".agent-dock-scope")).toHaveText("关联课题");
+  await select("Agent 资料暂不可用");
+  await expect(reply.locator(".speaker")).toContainText("Agent 资料暂不可用");
+  await expect(avatar).toHaveCount(0);
+  await expect(dock.locator("button.send")).toBeDisabled();
+  await select("模型直聊");
+  await expect(reply.locator(".speaker")).toContainText("test-model");
+  await expect(reply.locator(".speaker")).not.toContainText("资料暂不可用");
+  await expect(avatar).toHaveCount(0);
+  expect(writes).toEqual([]);
 });
 
 for (const hasAgent of [true, false]) {
