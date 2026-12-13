@@ -2845,6 +2845,26 @@
       "delivery": "交付 {{count}}"
     }
   },
+  "claimReader": {
+    "board": "看板",
+    "resize": "调整课题列表宽度",
+    "proof": "证明画布",
+    "newProof": "新建证明任务",
+    "now": "当前",
+    "obligations": "待证义务",
+    "activity": "最近活动",
+    "trust": "证据",
+    "review": "审阅结果",
+    "viewRun": "查看运行",
+    "blocker": "查看阻碍",
+    "start": "开始证明任务",
+    "blocked": "证明工作遇到阻碍。",
+    "inspect": "查看证明",
+    "noActivity": "暂时无法加载最近活动。",
+    "unavailable": "暂时无法加载命题陈述。",
+    "noProof": "尚未记录验证方式。",
+    "reviewDecision": "查看待决事项"
+  },
   "workPeek": {
     "title": "条目",
     "gone": "这个课题已不在看板上。",
