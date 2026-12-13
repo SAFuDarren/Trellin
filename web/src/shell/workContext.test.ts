@@ -54,7 +54,7 @@ describe("waiting reads", () => {
     const reviews = { ...ready, isError: true, refetch: vi.fn() };
     const tasks = { ...ready, refetch: vi.fn() };
     const failed = waitingReadStatus(reviews, ready, tasks, false);
-    expect(failed?.messages).toEqual(["reviews", "upgrade"]);
+    expect(failed?.failures.map(({ reason }) => reason)).toEqual(["reviews", "upgrade"]);
     expect(failed?.retrying).toBe(false);
     failed?.retry();
     expect(reviews.refetch).toHaveBeenCalledOnce();

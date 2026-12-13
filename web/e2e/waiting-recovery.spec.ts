@@ -85,6 +85,16 @@ test("identity and project upgrade failures give specific recovery instructions"
   await expect(panel(page)).not.toContainText(empty);
 });
 
+test("an older project without a bound identity points to the same recovery", async ({ page }) => {
+  await page.route("**/api/inbox", (route) =>
+    route.fulfill({ status: 403, json: { error: "Bind the workspace to its database to resolve a local user." } }),
+  );
+  await open(page);
+  await expect(panel(page)).toContainText("local researcher");
+  await expect(panel(page)).toContainText("Reopen it with your identity in the Trellin app");
+  await expect(panel(page)).not.toContainText(empty);
+});
+
 for (const chinese of [false, true]) {
   for (const width of [640, 1440]) {
     test(

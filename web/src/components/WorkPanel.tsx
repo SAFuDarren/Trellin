@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TeamAgent } from "../api/teamAgents";
 import { currentEntry, currentRoute, entryHref, SPACES } from "../shell/spaces";
 import { useWork, waitingKindCounts, type WaitingItem, type WaitingKind } from "../shell/workContext";
+import { errorText } from "../workbench/errorText";
 import { Chevron, WorkbenchIcon } from "./Icons";
 import { SpaceCounts } from "./SectionLayout";
 import { relativeTime, workspaceActivityDisplay } from "./WorkspaceActivity";
@@ -50,18 +51,17 @@ export function WaitingStatus() {
   const { t } = useTranslation();
   const status = useWork()?.waitingStatus;
   if (!status) return null;
+  const messages = new Set(
+    status.failures.map(({ error, reason }) => errorText(t, error, `workPanel.reads.${reason}`)),
+  );
   return (
     <div className="waiting-status">
       <div role="status">
-        {status.messages.length === 0
+        {messages.size === 0
           ? t("workPanel.reads.loading")
-          : [...new Set(status.messages)].map((reason) => (
-              <p key={reason}>
-                {reason === "identity" ? t("errors.review.identity_required") : t(`workPanel.reads.${reason}`)}
-              </p>
-            ))}
+          : [...messages].map((message) => <p key={message}>{message}</p>)}
       </div>
-      {status.messages.length > 0 && (
+      {messages.size > 0 && (
         /* trellin-native: Retry is a single keyboard action with native disabled behaviour during a read. */
         <button type="button" className="button" disabled={status.retrying} onClick={status.retry}>
           {t("workPanel.reads.retry")}

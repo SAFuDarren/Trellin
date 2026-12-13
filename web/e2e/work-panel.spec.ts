@@ -143,7 +143,8 @@ for (const [decision, label, reason, receipt] of [
     await expect(submit).toBeDisabled();
     await expect(panel(page).getByText("Needs you · 2")).toBeVisible();
     await attempts[0]!.fulfill({ status: 503, json: { error: "Review unavailable" } });
-    await expect(peek(page).getByText("Review unavailable", { exact: true })).toBeVisible();
+    await expect(peek(page)).toContainText("Check the review history before trying again.");
+    await expect(peek(page)).not.toContainText("Review unavailable");
     await expect(note).toHaveValue(reason);
     await expect(panel(page).getByText("Needs you · 2")).toBeVisible();
 
