@@ -2282,6 +2282,20 @@
       "about": "关于",
       "advanced": "高级"
     },
+    "appearance": {
+      "title": "外观",
+      "theme": "颜色主题",
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色",
+      "motion": "减少动态效果",
+      "motionNote": "系统已开启此选项时，Trellin 也会减少动态效果。",
+      "reset": "恢复默认外观",
+      "browser": "保存在此浏览器的当前站点，其他标签页同步更新。",
+      "desktop": "此偏好仅保留到当前 Mac 窗口关闭。",
+      "unsaved": "外观更改未保存，仅在重新加载页面前生效。",
+      "keywords": "动画 动效 配色 模式 夜间 暗色 亮色"
+    },
     "leanSetup": {
       "title": "Lean 验证环境",
       "note": "按需检查或准备固定版本 Lean 4.19.0 工程与可选 Mathlib 缓存。非 Lean 项目不会自动下载任何组件。"

@@ -114,6 +114,10 @@ The restored project has a new workspace and database identity. Its Work list in
 
 Open **Settings** with the gear at the bottom of the rail. Settings changes things in place: language, layout, keyboard shortcuts, updates and, in the Mac app, **Advanced**. It does not link to other pages; model connections and runtimes are in **Team**, and automation rules are in **Automation**. Search Settings for a control, for example **keyboard shortcuts**. Language and layout preferences are saved on this Mac in the app, or in the browser in a browser session. To find anything else, use the command palette (**⌘K**).
 
+Under **Settings → Appearance**, choose **System**, **Light** or **Dark**. **System** follows changes to your device’s color theme. Turn on **Reduce motion** to limit animation even when your device allows it. Trellin always respects the system’s reduced motion setting. **Reset appearance** returns both choices to the system defaults and leaves your layout alone.
+
+You can also search Settings for **dark** or **reduce motion** and change these options directly in the results. The Mac app keeps the choices until you close this window. In a browser they stay on this device for the same site and update across its open tabs. If the browser blocks storage, a message tells you the changes will last only until you reload.
+
 **Settings → Updates** shows the installed version and a manual check for new stable releases. Automatic checks are off by default. If enabled, Trellin checks at most once every 24 hours while the workbench is open. The check requests public release metadata from GitHub without sending project data or credentials. You can open the release notes in your browser and choose when to install the update.
 
 ## Build for local review
