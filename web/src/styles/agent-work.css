@@ -23,15 +23,9 @@
   padding: 16px;
 }
 
-.agent-work-body,
-.agent-work-list {
+.agent-work-body {
   width: 100%;
   max-width: 850px;
-}
-
-.agent-work-list {
-  list-style: none;
-  padding: 0;
 }
 
 .agent-work-list li {
@@ -106,6 +100,13 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+@media (width > 740px) {
+  /* Status and date occupy the second column until the fields stack. */
+  .agent-work-list a > :nth-child(even) {
+    text-align: end;
+  }
 }
 
 @media (max-width: 740px) {
