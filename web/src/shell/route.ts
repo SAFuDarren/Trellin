@@ -53,6 +53,24 @@ export function newResearchIssueHref(claim?: string) {
   return `${RESEARCH_ISSUES_HREF}/new${claim ? "/" + encodeURIComponent(claim) : ""}`;
 }
 
+// A conversion and an ordinary draft can have the same URL. Hand the origin
+// to this navigation entry only, then consume it when the draft mounts.
+export function openIdeaIssue(hash: string, workspace: string, idea: string) {
+  window.location.hash = hash;
+  window.history.replaceState({ ...window.history.state, ideaDraft: { workspace, idea } }, "");
+}
+
+export function useIssueIdea(workspace: string): string | undefined {
+  const [origin] = useState(() => window.history.state?.ideaDraft);
+  useEffect(() => {
+    if (!origin) return;
+    const state = { ...window.history.state };
+    delete state.ideaDraft;
+    window.history.replaceState(state, "");
+  }, [origin]);
+  return origin?.workspace === workspace && typeof origin.idea === "string" ? origin.idea : undefined;
+}
+
 export function squadRunHref(id: string): string {
   return `#agent-work/research-issues/run/${encodeURIComponent(id)}`;
 }

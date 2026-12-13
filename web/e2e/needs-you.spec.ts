@@ -203,6 +203,28 @@ test("the window's left edge resizes it within limits, double-click restores it,
   await expect(edge(page)).toHaveAttribute("aria-valuenow", "560");
 });
 
+for (const [language, label, position] of [
+  ["en", "Continue with 1 remaining item", "5 of 5"],
+  ["zh-CN", "继续处理剩余 1 项", "第 5 项，共 5 项"],
+] as const) {
+  test(`Needs you continues at the first hidden item in ${language} (#558)`, async ({ page }) => {
+    await page.addInitScript((lang) => localStorage.setItem("research-multiplier-language", lang), language);
+    await openWork(
+      page,
+      [1, 2, 3].map((n) => ({
+        ...INTAKE,
+        item_id: INTAKE.item_id.slice(0, -1) + n,
+        detail: { ...INTAKE.detail, title: `Scope ${n}` },
+      })),
+    );
+    await expect(needsYou(page).locator(".waiting-row")).toHaveCount(4);
+    const more = needsYou(page).getByRole("button", { name: label, exact: true });
+    await expect(more).toBeVisible();
+    await more.press("Enter");
+    await expect(floating(page).locator(".work-peek-place")).toContainText(position);
+  });
+}
+
 test("Needs you reads in Chinese", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
   await openWork(page);
