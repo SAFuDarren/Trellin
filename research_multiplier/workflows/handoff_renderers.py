@@ -28,6 +28,12 @@ _LABELS = {
     "Proof and basis nodes": "证明及依据节点",
     "Dependencies": "依赖",
     "Evidence and verification": "证据及核验",
+    "Verification, source fidelity and novelty": "机器核验、来源忠实度与新颖性",
+    "Machine verification": "机器核验",
+    "Source fidelity": "来源忠实度",
+    "Literature comparison and novelty": "文献比对与新颖性",
+    "Proof routes and open obligations": "证明路线与开放义务",
+    "Literature reviews": "文献新颖性评审",
     "Sources": "来源",
     "Notes from the researcher": "研究者笔记",
     "Open decisions and blockers": "待判断事项及卡点",
@@ -83,9 +89,19 @@ def _sections(document, captured_at, digest, label):
             (label("Basis reviewed"), label("Yes" if scope["basis_reviewed"] else "No")),
         ]
         yield 3, label("Frozen assumptions"), list(_hypotheses(scope["hypotheses"]))
+        if assurance := item.get("assurance"):
+            yield 3, label("Verification, source fidelity and novelty"), [
+                (label("Machine verification"), _value(assurance["machine_verification"])),
+                (label("Source fidelity"), _value(assurance["source_fidelity"])),
+                (label("Literature comparison and novelty"), _value(assurance["novelty"])),
+            ]
         action = item["next"]
         yield 3, label("Next step"), [(None, action["message"]),
                                       (label("Reference"), _value(action["reference"]) if action.get("reference") else None)]
+        if routes := item.get("routes"):
+            yield 3, label("Proof routes and open obligations"), [
+                (route.get("status") or route.get("kind"), _value(route)) for route in routes
+            ]
         by_id = {node["id"]: node.get("code", node["id"]) for node in graph["nodes"]}
         nodes = [(label("Reference"), _value(item["reference"]))]
         nodes.extend((None, record) for record in _records(
@@ -96,6 +112,8 @@ def _sections(document, captured_at, digest, label):
               f"{by_id.get(edge['target'], edge['target'])}" + (f" ({edge['relation']})" if edge.get("relation") else ""))
               for edge in graph["edges"]]
         yield 3, label("Evidence and verification"), [(None, record) for record in _records(item["evidence"], "id")]
+        if reviews := item.get("literature_reviews"):
+            yield 3, label("Literature reviews"), [(None, record) for record in _records(reviews, "assessment")]
         sources = []
         for source in item["sources"]:
             sources.extend((None, record) for record in _records((source,), "title", hidden=("url",)))

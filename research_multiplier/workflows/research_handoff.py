@@ -87,6 +87,153 @@ def _decision(row):
     return {key: row[key] for key in ("kind", "question", "reference") if key in row}
 
 
+def _literature_reviews(store, claim_id):
+    available = store.query("human", """
+        SELECT to_regclass('rm.novelty_reviews') IS NOT NULL
+           AND to_regclass('rm.novelty_review_status') IS NOT NULL AS installed
+    """)[0]["installed"]
+    if not available:
+        return []
+    has_searches = store.query("human", """
+        SELECT to_regclass('rm.novelty_review_searches') IS NOT NULL AS installed
+    """)[0]["installed"]
+    search_sql = (
+        "ARRAY(SELECT link.search_id FROM rm.novelty_review_searches link "
+        "WHERE link.review_id = review.id ORDER BY link.search_id)"
+        if has_searches
+        else "ARRAY[]::uuid[]"
+    )
+    return store.query("human", f"""
+        SELECT review.id, review.evidence_id, review.assessment, review.recorded_at, review.actor_ref,
+               CASE WHEN review.evidence_id IS NULL THEN 'claim' ELSE 'evidence' END AS scope,
+               CASE WHEN latest.review_id = review.id THEN latest.status ELSE 'superseded' END AS status,
+               review.report ->> 'search_scope' AS search_scope,
+               review.report ->> 'comparison' AS comparison,
+               review.source_ids,
+               {search_sql} AS search_ids
+        FROM rm.novelty_reviews review
+        JOIN rm.novelty_review_status latest ON latest.claim_id = review.claim_id
+        WHERE review.claim_id = %s
+        ORDER BY review.sequence_no DESC
+    """, claim_id)
+
+
+def _routes(current, graph):
+    routes = []
+    for reduction in (current.get("reductions") or {}).get("items", []):
+        obligations = [
+            {
+                "proposition": item.get("proposition"),
+                "verified": bool(item.get("verified")),
+                "status": "verified" if item.get("verified") else "open",
+            }
+            for item in (reduction.get("obligations") or [])
+        ]
+        routes.append({
+            "kind": "reduction",
+            "id": str(reduction.get("implication_id") or reduction.get("id") or ""),
+            "status": reduction.get("status") or "open",
+            "reason": reduction.get("reason") or reduction.get("stop_reason"),
+            "obligations": obligations,
+        })
+    for node in graph.get("nodes", []):
+        status = node.get("status")
+        if node.get("kind") == "obligation" and status in {"open", "blocked", "refuted", "paused"}:
+            routes.append({
+                "kind": "obligation",
+                "id": str(node.get("id", "")),
+                "title": node.get("title"),
+                "status": status,
+                "reason": node.get("reason"),
+            })
+        elif status in {"refuted", "paused"} and node.get("kind") != "goal":
+            routes.append({
+                "kind": node.get("kind", "route"),
+                "id": str(node.get("id", "")),
+                "title": node.get("title"),
+                "status": status,
+                "reason": node.get("reason"),
+            })
+    return routes
+
+
+def _assurance(scope, evidence, sources, literature_reviews, decisions):
+    """Build strictly separated assurance states: passing Lean never promotes fidelity or novelty."""
+    adopted_row = next((row for row in evidence if row.get("adopted")), None)
+    any_recheck = any(row.get("needs_recheck") for row in evidence)
+    verified_row = adopted_row or next((row for row in evidence if row.get("status") == "verified"), None)
+    if any_recheck or (adopted_row and adopted_row.get("status") == "needs_recheck"):
+        mv_status = "needs_recheck"
+    elif verified_row and verified_row.get("status") == "verified":
+        mv_status = "verified"
+    elif evidence:
+        mv_status = "provisional"
+    else:
+        mv_status = "unverified"
+
+    withdrawn_sources = sum(1 for src in sources if src.get("status") == "withdrawn")
+    confirmed_sources = sum(1 for src in sources if src.get("status") == "confirmed")
+    pending_sources = sum(1 for src in sources if src.get("status") == "pending")
+    fidelity_decisions = [
+        d for d in decisions
+        if d.get("kind") in {"confirm_scope", "confirm_lean_statement", "review_interpretation", "reopen_for_recheck"}
+    ]
+    recheck_decisions = [d for d in fidelity_decisions if d.get("kind") == "reopen_for_recheck"]
+    if withdrawn_sources > 0 or recheck_decisions:
+        sf_status = "needs_recheck"
+    elif fidelity_decisions or pending_sources > 0:
+        sf_status = "pending"
+    elif scope.get("basis_reviewed"):
+        sf_status = "confirmed"
+    else:
+        sf_status = "not_recorded"
+
+    latest_review = next((r for r in literature_reviews if r.get("status") != "superseded"), None)
+    if latest_review is None and literature_reviews:
+        latest_review = literature_reviews[0]
+    if latest_review is not None:
+        review_status = latest_review.get("status")
+        assessment = latest_review.get("assessment")
+        if review_status == "needs_recheck" or withdrawn_sources > 0:
+            nov_status = "needs_recheck"
+        elif assessment in {"distinct", "no_match", "no_match_found", "novel"}:
+            nov_status = "no_match_in_search_scope"
+        elif assessment in {"known", "match", "prior_result", "partial_match", "overlap"}:
+            nov_status = "match_recorded"
+        else:
+            nov_status = review_status or "pending"
+    elif withdrawn_sources > 0:
+        nov_status = "needs_recheck"
+    elif confirmed_sources > 0 or pending_sources > 0:
+        nov_status = "pending"
+    else:
+        nov_status = "not_recorded"
+
+    return {
+        "machine_verification": {
+            "status": mv_status,
+            "adopted_evidence_id": str(adopted_row["id"]) if adopted_row else None,
+            "verifier": verified_row.get("verifier") if verified_row else None,
+            "needs_recheck": bool(any_recheck),
+        },
+        "source_fidelity": {
+            "status": sf_status,
+            "basis_reviewed": bool(scope.get("basis_reviewed")),
+            "pending_decisions": len(fidelity_decisions),
+            "withdrawn_sources": withdrawn_sources,
+        },
+        "novelty": {
+            "status": nov_status,
+            "latest_assessment": latest_review.get("assessment") if latest_review else None,
+            "search_scope": latest_review.get("search_scope") if latest_review else None,
+            "reviewer": latest_review.get("actor_ref") if latest_review else None,
+            "recorded_at": latest_review.get("recorded_at") if latest_review else None,
+            "confirmed_sources": confirmed_sources,
+            "withdrawn_sources": withdrawn_sources,
+        },
+    }
+
+
 def _section(store, row):
     identifier = row["id"]
     current = research_resume.snapshot(store, identifier, limit=research_resume.MAX_LIMIT)
@@ -94,16 +241,24 @@ def _section(store, row):
     graph = (proof_graph.snapshot(store, identifier) if row["contract_sha256"] else
              {"claim": row, "nodes": [], "edges": [], "blockers": []})
     decisions = research_review.inbox(store, identifier, limit=1000)
+    scope = {key: current["scope"][key] for key in ("frozen", "basis_reviewed", "hypotheses", "conclusion",
+                                                    "formal_target", "lean_proposition")}
+    evidence = _evidence(store, identifier, str(adopted) if adopted else None)
+    sources = _sources(store, identifier)
+    literature_reviews = _literature_reviews(store, identifier)
+    decision_rows = [{"kind": decision["kind"], "question": decision["question"],
+                      "reference": {"item_id": decision["item_id"]}} for decision in decisions]
     return {
         "graph": graph,
         "reference": {**current["reference"], "contract_sha256": row["contract_sha256"]},
-        "scope": {key: current["scope"][key] for key in ("frozen", "basis_reviewed", "hypotheses", "conclusion",
-                                                        "formal_target", "lean_proposition")},
-        "evidence": _evidence(store, identifier, str(adopted) if adopted else None),
-        "decisions": [{"kind": decision["kind"], "question": decision["question"],
-                       "reference": {"item_id": decision["item_id"]}} for decision in decisions],
+        "scope": scope,
+        "assurance": _assurance(scope, evidence, sources, literature_reviews, decision_rows),
+        "routes": _routes(current, graph),
+        "evidence": evidence,
+        "literature_reviews": literature_reviews,
+        "decisions": decision_rows,
         "decision_limit_reached": len(decisions) == 1000,
-        "next": current["next"], "sources": _sources(store, identifier), "notes": _notes(store, identifier),
+        "next": current["next"], "sources": sources, "notes": _notes(store, identifier),
     }
 
 
