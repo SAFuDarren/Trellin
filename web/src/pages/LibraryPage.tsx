@@ -7,18 +7,13 @@ import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDial
 import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { destinationHref } from "../shell/spaces";
+import { statusSpec } from "../ui/status";
+import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
 import { itemName } from "../workbench/libraryText";
 import { summarize, timeText } from "../workbench/text";
 
 export { itemName };
-
-const STATE_TONES = {
-  withdrawn: "bad",
-  needsRecheck: "warn",
-  admitted: "ok",
-  notAdmitted: "none",
-} as const;
 
 function LibraryItemState({ t, item }: { t: TFunction; item: LibraryItem }) {
   const state = item.retired
@@ -28,11 +23,12 @@ function LibraryItemState({ t, item }: { t: TFunction; item: LibraryItem }) {
       : item.admitted
         ? "admitted"
         : "notAdmitted";
+  const label = t(statusSpec("library", state).key);
 
   return (
     <span className="library-item-state">
-      <span className="status-dot" data-tone={STATE_TONES[state]} aria-hidden="true" />
-      <span>{t(`library.${state}`)}</span>
+      <StatusMark kind="library" value={state} label={label} />
+      <span>{label}</span>
     </span>
   );
 }

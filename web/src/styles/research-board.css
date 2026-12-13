@@ -174,7 +174,7 @@
   gap: 7px;
   font-weight: var(--type-semibold);
 }
-.lanes-column > .lanes-dot {
+.lanes-column > .status-mark {
   flex: 0 0 auto;
   align-self: center;
 }
@@ -183,23 +183,6 @@
   font-weight: var(--type-regular);
   font-variant-numeric: tabular-nums;
 }
-.lanes-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--accent);
-}
-[data-status="awaiting_interpretation_review"] > .lanes-dot {
-  background: var(--warn);
-}
-[data-status="needs_recheck"] > .lanes-dot,
-[data-status="refuted"] > .lanes-dot {
-  background: var(--crit);
-}
-[data-status="proved"] > .lanes-dot {
-  background: var(--good);
-}
-
 .lane {
   border-top: 1px solid var(--hair);
 }
@@ -273,22 +256,9 @@
   display: flex;
   gap: 2px;
 }
-.lane-folded-bar > span {
+.lane-folded-bar > svg {
   width: 10px;
-  height: 6px;
-  background: var(--accent);
-  opacity: 0.6;
-  clip-path: polygon(2.5px 0, 100% 0, calc(100% - 2.5px) 100%, 0 100%);
-}
-[data-status="awaiting_interpretation_review"] > .lane-folded-bar > span {
-  background: var(--warn);
-}
-[data-status="needs_recheck"] > .lane-folded-bar > span,
-[data-status="refuted"] > .lane-folded-bar > span {
-  background: var(--crit);
-}
-[data-status="proved"] > .lane-folded-bar > span {
-  opacity: 1;
+  height: 10px;
 }
 
 .lane-cell {
@@ -356,12 +326,18 @@
   color: var(--live);
   font-weight: var(--type-semibold);
 }
-.lane-live > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: currentColor;
+.lane-decision {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 6px;
+  border-radius: var(--radius-control);
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: var(--type-meta-size);
 }
+
 .lane-title {
   font-family: var(--math);
   font-size: 15px;
@@ -410,16 +386,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-.lane-row-mark {
-  flex: 0 0 auto;
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: var(--good);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .lane-row-title {
   flex: 1 1 auto;

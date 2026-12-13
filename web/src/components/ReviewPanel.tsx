@@ -5,14 +5,14 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { Claim } from "../api/client";
 import type { InboxItem } from "../api/sections";
+import { StatusMark } from "../ui/StatusMark";
 import type { ClaimProgress } from "../workbench/claimProgress";
 import { domainName } from "../workbench/domains";
 import { impactItems, impactLineKey, workLabel, type Graph, type NodeWork, type View } from "../workbench/graph";
-import { blockerText, kindText, nodeStatus, nodeTitle, nodeTone, statusText } from "../workbench/text";
+import { blockerText, kindText, nodeStatus, nodeStatusValue, nodeTitle, nodeTone, statusText } from "../workbench/text";
 import type { ImpactEntry, ImpactPreview } from "../workbench/types";
 import { ClaimProgressSummary, claimProgressText } from "./ClaimProgress";
 import { ClaimReviewLinks } from "./ClaimReviewLinks";
-import { Mark } from "./Icons";
 import { ProofLedger } from "./ProofLedger";
 import { reviewItemHref, reviewLinkLabel, reviewOptions } from "../shell/reviewItems";
 import { evidenceResultHref } from "../shell/route";
@@ -64,19 +64,19 @@ export function queueEntries(
   assumption: string | null,
   affected: ReadonlyMap<string, ImpactEntry> | undefined,
 ) {
-  const entries: { id: string; kind: string; tone: "review" | "bad" }[] = [];
+  const entries: { id: string; kind: string; nodeValue?: string }[] = [];
   if (!graph) return entries;
   if (view === "impact") {
-    if (assumption) entries.push({ id: assumption, kind: t("impact.previewLabel"), tone: "bad" });
+    if (assumption) entries.push({ id: assumption, kind: t("impact.previewLabel") });
     for (const [id, effect] of affected ?? []) {
-      entries.push({ id, kind: t(impactLineKey(effect)), tone: "bad" });
+      entries.push({ id, kind: t(impactLineKey(effect)) });
     }
     return entries;
   }
   for (const [id, node] of graph.nodes) {
-    const tone = nodeTone(node, false);
-    if (tone === "review") entries.push({ id, kind: nodeStatus(t, node), tone });
-    else if (node.status === "needs_recheck") entries.push({ id, kind: statusText(t, node.status), tone: "bad" });
+    if (nodeTone(node, false) === "review" || node.status === "needs_recheck") {
+      entries.push({ id, kind: nodeStatus(t, node), nodeValue: nodeStatusValue(node, false) });
+    }
   }
   return entries;
 }
@@ -112,7 +112,7 @@ export function ReviewPanel(props: Props) {
           {entries.length === 0 && graph && (
             <li className="queue-empty">{t(isImpact ? "impact.noPremise" : "review.empty")}</li>
           )}
-          {entries.map(({ id, kind, tone }) => {
+          {entries.map(({ id, kind, nodeValue }) => {
             const node = graph?.nodes.get(id);
             const evidenceId = node?.reference?.evidence_id;
             const item = !isImpact && typeof evidenceId === "string" ? reviewByEvidence.get(evidenceId) : undefined;
@@ -125,7 +125,11 @@ export function ReviewPanel(props: Props) {
             const content = (
               <>
                 <span>
-                  <Mark tone={tone} />
+                  {nodeValue === undefined ? (
+                    <StatusMark kind="tone" value="bad" label={kind} />
+                  ) : (
+                    <StatusMark kind="node" value={nodeValue} label={kind} />
+                  )}
                   <span className="label" title={label}>
                     {label}
                   </span>
@@ -225,7 +229,8 @@ function NodeDetail({
   const blockers = graph.blockers.get(node.id) ?? [];
   const isImpact = view === "impact";
   const effect = isImpact ? impactItems(graph, impact, assumption).get(node.id) : undefined;
-  const tone = isImpact && (effect || node.id === assumption) ? "bad" : nodeTone(node, blockers.length > 0);
+  const affected = isImpact && (Boolean(effect) || node.id === assumption);
+  const tone = affected ? "bad" : nodeTone(node, blockers.length > 0);
   const stateLabel =
     isImpact && node.id === assumption
       ? t("impact.previewLabel")
@@ -278,6 +283,7 @@ function NodeDetail({
             {...progress}
             label={showNodeState ? stateLabel : progress.label}
             tone={showNodeState ? tone : progress.tone}
+            nodeValue={showNodeState ? (affected ? "blocked" : nodeStatusValue(node, blockers.length > 0)) : undefined}
             count={goal ? progress.count : undefined}
             emptyCountLabel={goal ? progress.emptyCountLabel : undefined}
             showState={showNodeState || progress.state !== "review" || !goalReviews?.length}

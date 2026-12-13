@@ -395,7 +395,10 @@
     "blocked": "卡点",
     "blockedReason": "卡点：{{reason}}"
   },
+  "checkStatus": { "ok": "已通过", "fail": "失败", "warn": "需要关注", "skip": "已跳过" },
   "status": {
+    "archived": "已归档",
+    "superseded": "已替换",
     "open": "进行中",
     "active": "有效",
     "confirmed": "已确认",
@@ -1075,7 +1078,7 @@
       "decision": "需要决定",
       "verifying": "正在验证",
       "running": "证明任务运行中",
-      "recheck": "需要复核",
+      "recheck": "待重验",
       "ready": "可以开始证明",
       "queued": "证明任务排队中"
     }

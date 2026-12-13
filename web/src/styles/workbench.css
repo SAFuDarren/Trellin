@@ -493,9 +493,6 @@ select:disabled {
   color: var(--sub);
   overflow-wrap: anywhere;
 }
-.claim-status .status-dot {
-  flex: 0 0 7px;
-}
 .claim-status[data-attention="true"] {
   color: var(--ink);
 }
@@ -717,8 +714,8 @@ select:disabled {
   max-width: 100%;
   min-width: 0;
 }
-.node-head .mark {
-  margin-top: 5px;
+.node-head .status-mark {
+  margin-top: 3px;
 }
 .node-code {
   font-size: var(--type-meta-size);
@@ -771,35 +768,6 @@ select:disabled {
   font-weight: 400;
 }
 
-/* Status marks: one shape vocabulary for nodes, legend and lists. */
-.mark {
-  flex: none;
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--edge-soft);
-}
-.mark[data-tone="ok"] {
-  background: var(--good);
-}
-.mark[data-tone="review"] {
-  background: var(--warn);
-}
-.mark[data-tone="bad"] {
-  background: var(--crit);
-}
-.mark[data-tone="open"] {
-  background: transparent;
-  border: 1.5px solid var(--ink);
-}
-.mark[data-tone="planned"] {
-  background: transparent;
-  border: 1.5px dashed var(--sub);
-}
-.mark[data-shape="square"] {
-  border-radius: 2px;
-}
 .spin {
   flex: none;
   width: 11px;
@@ -2125,9 +2093,6 @@ button.resource-path-hop {
 .nav-line .count[data-tone="live"] {
   color: var(--live);
 }
-.nav-line:has(.status-dot) + .nav-sub {
-  padding-left: 15px;
-}
 .nav-sub {
   font-size: 12px;
   font-weight: 400;
@@ -2482,9 +2447,6 @@ button.resource-path-hop {
   align-items: center;
   gap: 6px;
 }
-.library-item-state .status-dot {
-  flex: 0 0 7px;
-}
 .library-name-cell {
   display: flex;
   min-width: 160px;
@@ -2690,9 +2652,6 @@ button.resource-path-hop {
   font-size: 12.5px;
   white-space: nowrap;
 }
-.pill[data-tone="warn"] {
-  background: var(--warn-soft);
-}
 .callout {
   display: flex;
   flex-wrap: wrap;
@@ -2855,25 +2814,6 @@ button.resource-path-hop {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 16px;
-}
-.status-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--edge-soft);
-}
-.status-dot[data-tone="ok"] {
-  background: var(--good);
-}
-.status-dot[data-tone="warn"] {
-  background: var(--warn);
-}
-.status-dot[data-tone="bad"] {
-  background: var(--crit);
-}
-.status-dot[data-tone="live"] {
-  background: var(--live);
 }
 .feed-page .chat-feed {
   overflow: visible;

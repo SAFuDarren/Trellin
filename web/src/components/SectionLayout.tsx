@@ -14,7 +14,6 @@ export type NavEntry = {
   count?: string | number;
   countTone?: "good" | "live";
   sub?: string;
-  dot?: "ok" | "warn" | "bad" | "live" | "none";
 };
 
 /** Counts shown beside space entries, keyed by entry (inbox, review). The shell provides them. */
@@ -177,11 +176,6 @@ export function SectionLayout({
             aria-current={entry.current ? "page" : undefined}
           >
             <span className="nav-line">
-              {entry.dot === "live" ? (
-                <span className="status-dot" data-tone="live" aria-hidden="true" />
-              ) : entry.dot && entry.dot !== "none" ? (
-                <span className="status-dot" data-tone={entry.dot} aria-hidden="true" />
-              ) : null}
               <span className="label">{entry.label}</span>
               {entry.count !== undefined && entry.count !== "" && (
                 <span className="count" data-tone={entry.countTone}>

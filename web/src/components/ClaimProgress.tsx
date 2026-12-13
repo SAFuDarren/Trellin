@@ -1,18 +1,9 @@
 import type { TFunction } from "i18next";
 import type { ClaimProgress } from "../workbench/claimProgress";
-import { nodeStatus, nodeTone, type Tone } from "../workbench/text";
+import { statusText } from "../workbench/text";
+import { StatusMark } from "../ui/StatusMark";
+import { statusSpec } from "../ui/status";
 import "../styles/claim-progress.css";
-
-type ProgressTone = Tone | "live";
-const TONES: Record<NonNullable<ClaimProgress["state"]>, ProgressTone> = {
-  review: "review",
-  decision: "bad",
-  verifying: "live",
-  running: "live",
-  recheck: "bad",
-  ready: "open",
-  queued: "planned",
-};
 
 export function claimProgressText(t: TFunction, progress: ClaimProgress | undefined, status: string | undefined) {
   const recorded = progress?.state;
@@ -22,13 +13,14 @@ export function claimProgressText(t: TFunction, progress: ClaimProgress | undefi
       : status === "needs_recheck" && recorded !== "decision" && recorded !== "review"
         ? "recheck"
         : recorded;
-  const fallback = { id: "", kind: "goal", status };
+  const spec = state ? statusSpec("progress", state) : statusSpec("claim", status ?? "");
   const count = progress?.obligations;
   const empty = count?.total === 0 && status !== "proved";
   return {
     state,
-    label: state ? t(`claimProgress.states.${state}`) : nodeStatus(t, fallback),
-    tone: state ? TONES[state] : nodeTone(fallback, false),
+    status,
+    label: state ? t(spec.key) : statusText(t, status),
+    tone: spec.tone,
     count: count?.total ? t("claimProgress.obligations", count) : undefined,
     emptyCountLabel: empty ? t("claimProgress.noObligations") : undefined,
     emptyCountHint: empty ? t("claimProgress.noObligationsHint") : undefined,
@@ -38,18 +30,33 @@ export function claimProgressText(t: TFunction, progress: ClaimProgress | undefi
 export function ClaimProgressSummary({
   label,
   tone,
+  status,
+  state,
+  nodeValue,
+  primaryShown = false,
   count,
   emptyCountLabel,
   emptyCountHint,
   detail,
   showState = true,
-}: ReturnType<typeof claimProgressText> & { detail?: string | null; showState?: boolean }) {
+}: ReturnType<typeof claimProgressText> & {
+  detail?: string | null;
+  showState?: boolean;
+  nodeValue?: string;
+  primaryShown?: boolean;
+}) {
   if (!showState && !count && !emptyCountLabel && !detail) return null;
   return (
     <span className="claim-progress">
       {showState && (
         <span className="claim-progress-state" data-tone={tone}>
-          <span className="mark" data-tone={tone} aria-hidden="true" />
+          {nodeValue !== undefined ? (
+            <StatusMark kind="node" value={nodeValue} label={label} />
+          ) : state && !(state === "recheck" && status === "needs_recheck") ? (
+            <StatusMark kind="progress" value={state} />
+          ) : (
+            !primaryShown && <StatusMark kind="claim" value={status ?? ""} />
+          )}
           <span>{label}</span>
         </span>
       )}

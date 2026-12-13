@@ -85,9 +85,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.claim-reader .lanes-dot {
-  flex: none;
-}
 .claim-reader small,
 .claim-reader-meta,
 .claim-reader-side p,
@@ -213,12 +210,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-.claim-reader-obligations [data-status="verified"] > .lanes-dot {
-  background: var(--good);
-}
-.claim-reader-obligations :is([data-status="blocked"], [data-status="failed"]) > .lanes-dot {
-  background: var(--crit);
 }
 .claim-reader-side .work-peek-relations {
   gap: 20px;

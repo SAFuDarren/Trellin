@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from "react-i18next";
 import { CanvasZoom } from "./CanvasZoom";
 import { formatShortcut } from "../shortcuts";
+import { PROOF_LEGEND_ORDER } from "../ui/status";
+import { StatusMark } from "../ui/StatusMark";
 import {
   CARD,
   clampCardSize,
@@ -18,11 +20,11 @@ import {
   type NodeWork,
   type View,
 } from "../workbench/graph";
-import { kindText, nodeStatus, nodeTitle, nodeTone, type Tone } from "../workbench/text";
+import { kindText, nodeStatus, nodeStatusValue, nodeTitle, nodeTone, type Tone } from "../workbench/text";
 import type { ImpactPreview } from "../workbench/types";
 import type { CardSizes } from "../workbench/useLayout";
 import { ContextMenu, contextMenuProps, Popover, type ContextMenuAnchor, type FloatingGroup } from "./FloatingControls";
-import { Chevron, Clock, Mark, Spin } from "./Icons";
+import { Chevron } from "./Icons";
 
 type Camera = { x: number; y: number; k: number };
 type CameraMode = "readable" | "fit" | "manual";
@@ -470,14 +472,18 @@ export function GraphView(props: Props) {
                     {...(!readOnly && contextMenuProps((anchor) => openNodeMenu(id, anchor)))}
                   >
                     <span className="node-head">
-                      <Mark tone={nodeTone(node, blocked)} shape={node.kind === "hypothesis" ? "square" : undefined} />
+                      <StatusMark kind="node" value={nodeStatusValue(node, blocked)} label={caption} />
                       <span className="node-title">{title}</span>
                     </span>
                     <span className="node-caption">
                       <span className="node-code">{graph.codes.get(id)}</span>
                       {activeCount > 0 && (
                         <span className="work" data-state={running ? "running" : "queued"} title={running || queued}>
-                          {running ? <Spin /> : <Clock />}
+                          <StatusMark
+                            kind="job"
+                            value={running ? "running" : "queued"}
+                            className={running ? "spin" : "clock"}
+                          />
                           <span className="work-count">{activeCount}</span>
                         </span>
                       )}
@@ -572,17 +578,25 @@ function Legend({
     }
   }
   const lines = (["actual", "context", "planned"] as const).filter((kind) => kinds.has(kind));
-  const tones = (["ok", "review", "bad", "open", "planned"] as const).filter((tone) => counts.get(tone));
-  const entries: LegendStatus[] = tones.map((tone) => {
+  const visible = PROOF_LEGEND_ORDER.filter((tone) => counts.get(tone));
+  const entries: LegendStatus[] = visible.map((tone) => {
     const fullLabel = t(`tone.${tone}`);
     const label = tone === "review" ? t("legend.review") : tone === "bad" ? t("legend.blocked") : fullLabel;
-    return { key: tone, label, fullLabel, count: counts.get(tone), icon: <Mark tone={tone} /> };
+    return { key: tone, label, fullLabel, count: counts.get(tone), icon: <StatusMark kind="tone" value={tone} /> };
   });
   if (affectedCount !== undefined) {
-    entries.push({ key: "affected", label: t("impact.summary", { count: affectedCount }), icon: <Mark tone="bad" /> });
+    entries.push({
+      key: "affected",
+      label: t("impact.summary", { count: affectedCount }),
+      icon: <StatusMark kind="tone" value="bad" />,
+    });
   }
-  if (running > 0) entries.push({ key: "running", label: t("legend.running"), count: running, icon: <Spin /> });
-  if (queued > 0) entries.push({ key: "queued", label: t("legend.queued"), count: queued, icon: <Clock /> });
+  for (const [key, count] of [
+    ["running", running],
+    ["queued", queued],
+  ] as const) {
+    if (count > 0) entries.push({ key, label: t(`legend.${key}`), count, icon: <StatusMark kind="job" value={key} /> });
+  }
   const statusItems = entries.map(({ key, label, fullLabel = label, count, icon }) => (
     <li
       key={key}

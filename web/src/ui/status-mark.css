@@ -1,0 +1,25 @@
+svg.status-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--sub);
+}
+.status-mark[data-tone="ok"] {
+  color: var(--good);
+}
+.status-mark[data-tone="review"] {
+  color: color-mix(in srgb, var(--warn) 72%, var(--ink));
+}
+.status-mark[data-tone="bad"] {
+  color: var(--crit);
+}
+.status-mark:is([data-tone="open"], [data-tone="live"]) {
+  color: var(--live);
+}

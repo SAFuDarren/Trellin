@@ -46,6 +46,12 @@
   background: var(--track);
 }
 
+.agent-work-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .agent-work-secondary {
   color: var(--sub);
   font-size: var(--type-meta-size);
@@ -99,6 +105,10 @@
   /* Status and date occupy the second column until the fields stack. */
   .agent-work-list a > :nth-child(even) {
     text-align: end;
+  }
+
+  .agent-work-list .agent-work-state {
+    justify-self: end;
   }
 }
 

@@ -10,15 +10,6 @@ import { WorkStatusColumn } from "./WorkDisplay";
 
 const statuses = ["backlog", "todo", "active", "review", "blocked", "done", "unavailable"] as const;
 type Status = (typeof statuses)[number];
-const tones: Record<Status, "ok" | "bad" | "warn" | "live" | "none"> = {
-  backlog: "none",
-  todo: "none",
-  active: "live",
-  review: "warn",
-  blocked: "bad",
-  done: "ok",
-  unavailable: "none",
-};
 type Filters = { view: "all" | "decision" | "active" | "review"; owner: string; claim: string };
 const defaults: Filters = { view: "all", owner: "", claim: "" };
 const needsHumanDecision = (status: Status) => status === "backlog" || status === "blocked" || status === "done";
@@ -253,7 +244,8 @@ export function ResearchIssueBoard({
                   key={status}
                   label={t("researchIssueBoard.status." + status)}
                   count={rows.length}
-                  tone={tones[status]}
+                  kind="issue"
+                  value={status}
                 >
                   {rows.map(({ offer, claimTitle, run, pending, status: cardStatus }) => (
                     <a

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { StatusMark } from "../ui/StatusMark";
 import { defaultAgentId, type ConversationSummary } from "../api/conversations";
 import { useStickyValue } from "../hooks/useStickyValue";
 import { useTeamAgents } from "../api/teamAgents";
@@ -17,7 +18,7 @@ import type { ActivityState, WorkspaceActivity } from "../shell/workspaceActivit
 import { timeText } from "../workbench/text";
 import { AgentChatResizeHandles } from "./AgentChatResizeHandles";
 import { ConversationPanel } from "./ConversationPanel";
-import { Chevron, Mark } from "./Icons";
+import { Chevron } from "./Icons";
 import { Picker } from "./FloatingControls";
 import { DIRECT_MODEL, type ConversationStarterScope } from "./ConversationRecipients";
 import { NewConversation, type DraftAnchor } from "./NewConversation";
@@ -392,13 +393,13 @@ export function AgentChatDock({
         <span>{t("agentDock.activity")}</span>
         {running > 0 && (
           <span data-tone="live">
-            <Mark tone="ok" />
+            <StatusMark kind="activity" value="running" />
             {t("agentDock.running", { count: running })}
           </span>
         )}
         {queued > 0 && (
           <span>
-            <Mark tone="planned" />
+            <StatusMark kind="activity" value="queued" />
             {t("agentDock.queued", { count: queued })}
           </span>
         )}

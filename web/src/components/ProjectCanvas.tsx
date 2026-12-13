@@ -14,6 +14,8 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { statusText } from "../workbench/text";
+import { StatusMark } from "../ui/StatusMark";
 import {
   isDirectedResearchLink,
   LINK_RELATIONS,
@@ -1582,7 +1584,7 @@ export function ProjectCanvas({
             const pinned = pinCounts?.get(card.id);
             const pinLabel = pinned ? t("proofNotePins.count", { count: pinned }) : undefined;
             const domain = domainOption(t, card.domain).detail;
-            const progressSummary = <ClaimProgressSummary {...progress} detail={domain} />;
+            const progressSummary = <ClaimProgressSummary primaryShown {...progress} detail={domain} />;
             return (
               <div className="project-canvas-card" key={card.id}>
                 <button
@@ -1603,6 +1605,7 @@ export function ProjectCanvas({
                   aria-pressed={selected === card.id}
                   aria-label={card.title}
                   aria-description={[
+                    progress.state ? statusText(t, card.status) : undefined,
                     progress.label,
                     activeAgentLabel,
                     progress.count ?? progress.emptyCountLabel,
@@ -1683,7 +1686,12 @@ export function ProjectCanvas({
                     }
                   }}
                 >
-                  <span className="project-canvas-title">{card.title}</span>
+                  <span className="project-canvas-title">
+                    <span className="claim-primary" title={statusText(t, card.status)}>
+                      <StatusMark kind="claim" value={card.status ?? ""} />
+                    </span>
+                    {card.title}
+                  </span>
                   {pinned ? (
                     <span className="claim-progress">
                       {progressSummary}
@@ -1708,7 +1716,7 @@ export function ProjectCanvas({
                     })}
                     onPointerDown={(event) => event.stopPropagation()}
                   >
-                    <span className="project-canvas-agent-dot" aria-hidden="true" />
+                    <StatusMark kind="job" value={activeAgent.state === "running" ? "running" : "queued"} />
                     <span>
                       {activeAgent.agentName} · {t(`squadRun.stages.${activeAgent.stage}`)}
                       {(activeAgents?.length ?? 0) > 1 ? ` +${activeAgents!.length - 1}` : ""}

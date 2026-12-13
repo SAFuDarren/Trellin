@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
   AGENT_WORK_MODES,
-  agentWorkDisplayStatus,
   canManageAgentWork,
   useAgentWork,
   useAgentWorkActions,
@@ -13,7 +12,6 @@ import {
   type AgentWorkPreview,
   type AgentWorkRequest,
   type AgentWorkRetryPreview,
-  type AgentWorkStatus,
   type AgentWorkSummary,
   type AgentWorkTask,
 } from "../api/agentWork";
@@ -38,7 +36,8 @@ import {
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
 import { squadRunHref } from "../shell/route";
 import { destinationHref } from "../shell/spaces";
-import { describeAgentTask } from "../shell/workDescriptions";
+import { describeAgentTask, type AgentTaskDescription } from "../shell/workDescriptions";
+import { StatusMark } from "../ui/StatusMark";
 import { desktopProjectName, desktopProjectUpgrade } from "../workbench/desktop";
 import { harnessName, timeText } from "../workbench/text";
 import { ResearchIssuesPage } from "./ResearchIssuesPage";
@@ -47,17 +46,17 @@ import "../styles/agent-work.css";
 
 const TASK_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-const BOARD_STATES: Record<AgentWorkStatus | "deliveryRecorded", Parameters<typeof WorkStatusColumn>[0]["tone"]> = {
-  queued: "none",
-  running: "live",
-  blocked: "bad",
-  delivered: "warn",
-  deliveryRecorded: "ok",
-  accepted: "ok",
-  returned: "bad",
-  failed: "bad",
-  interrupted: "bad",
-};
+const BOARD_STATES: AgentTaskDescription["displayStatus"][] = [
+  "queued",
+  "running",
+  "blocked",
+  "delivered",
+  "deliveryRecorded",
+  "accepted",
+  "returned",
+  "failed",
+  "interrupted",
+];
 const agentWorkHref = (path = "") => destinationHref("agent-work", path);
 const agentTaskHref = (id: string, fromWaiting: boolean) => agentWorkHref(fromWaiting ? `${id}/waiting` : id);
 const LIST_HORIZONTAL_SCROLL = ".work-display-board, .table-wrap";
@@ -307,6 +306,15 @@ function AgentTasksPage({
   );
 }
 
+function AgentTaskStatus({ info }: { info: AgentTaskDescription }) {
+  return (
+    <span className="agent-work-state">
+      <StatusMark kind="task" value={info.displayStatus} />
+      {info.stateLabel}
+    </span>
+  );
+}
+
 function AgentWorkRows({
   tasks,
   layout,
@@ -334,26 +342,24 @@ function AgentWorkRows({
     </time>
   );
   const described = tasks.map((task) => ({ task, info: describeAgentTask(t, task) }));
-  const taskState = (status: AgentWorkStatus | "deliveryRecorded") =>
-    t(`agentWork.status.${status}`, { defaultValue: status });
 
   if (layout === "board") {
-    const statuses = new Set([...Object.keys(BOARD_STATES), ...described.map(({ info }) => info.displayStatus)]);
+    const statuses = new Set([...BOARD_STATES, ...described.map(({ info }) => info.displayStatus)]);
     return (
       <div className="board work-display-board" aria-label={label}>
         {[...statuses].map((status) => {
           const rows = described.filter(({ info }) => info.displayStatus === status);
           if (!rows.length) return null;
-          const state = rows[0]!.info.displayStatus;
           return (
             <WorkStatusColumn
-              key={state}
-              label={taskState(state)}
+              key={status}
+              label={rows[0]!.info.stateLabel}
               count={rows.length}
-              tone={BOARD_STATES[state] ?? "none"}
+              kind="task"
+              value={status}
             >
               {rows.map(({ task, info }) => (
-                <article className="board-card" key={task.id} data-live={state === "running"}>
+                <article className="board-card" key={task.id} data-live={status === "running"}>
                   <a className="board-card-toggle work-display-task" {...taskLink(task.id)}>
                     <strong className="title">{info.what}</strong>
                     <span className="meta">
@@ -392,7 +398,9 @@ function AgentWorkRows({
                   {info.what}
                 </a>
               </th>
-              <td>{info.stateLabel}</td>
+              <td>
+                <AgentTaskStatus info={info} />
+              </td>
               <td>{info.actor}</td>
               <td>{info.kindLabel}</td>
               <td>{taskDate(task)}</td>
@@ -412,7 +420,7 @@ function AgentWorkRows({
               {checkbox(task)}
               <a className="work-selection-row-content" {...taskLink(task.id)}>
                 <strong>{info.what}</strong>
-                <span>{info.stateLabel}</span>
+                <AgentTaskStatus info={info} />
                 <span className="agent-work-secondary">
                   {info.actor} · {info.kindLabel}
                 </span>
@@ -1092,7 +1100,9 @@ export function AgentWorkDetail({
             {task.title}
           </h3>
         </nav>
-        <p role="status">{t(`agentWork.status.${agentWorkDisplayStatus(task)}`)}</p>
+        <p role="status">
+          <AgentTaskStatus info={describeAgentTask(t, task)} />
+        </p>
         {task.squad_run && (
           <a className="button" href={squadRunHref(task.squad_run.run_id)}>
             {t("squadRun.openRun")}

@@ -244,7 +244,7 @@ test("exact obligation totals and waiting states agree on the map, inspector and
   await atlasToggle.click();
   const states = [
     [review, "Waiting for your review", "review", PARTIAL],
-    [decision, "Needs a decision", "bad", PARTIAL],
+    [decision, "Needs a decision", "review", PARTIAL],
     [verification, "Verification running", "live", PARTIAL],
     [recheck, "Needs recheck", "bad", OLDER],
     [missing, "In progress", "open", null],
