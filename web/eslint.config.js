@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import interfaceRule from "./scripts/interface-eslint.mjs";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -30,6 +31,12 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    plugins: { workbench: { rules: { interface: interfaceRule } } },
+    rules: { "workbench/interface": "error" },
   },
   {
     files: ["src/shell/spaces.ts", "src/shell/route.ts"],

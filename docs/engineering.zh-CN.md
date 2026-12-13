@@ -44,7 +44,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Python | 内核、流程、CLI、服务端、worker、插件 SDK | 支持 CI 矩阵里的 Python 版本（目前是 3.10 和 3.14）；提高最低版本要写进发布说明 | ruff | pyright：整个包用基础模式，新写的内核模块用严格模式 | pytest |
 | SQL（PostgreSQL） | 表结构、不变量、安全屏障视图、函数 | CI 矩阵里的 PostgreSQL 主版本，带 pgvector | 在 PR 里评审；命名规则见下文 | 约束和函数 | `postgres` 测试线 |
-| TypeScript | React 界面 | Node 用 LTS 版本，固定在 `.nvmrc` 和 `packageManager` 字段里；用 pnpm，锁文件提交进仓库 | ESLint 和 Prettier | 严格模式的 tsconfig；API 类型从 OpenAPI 生成 | Vitest 和 Playwright |
+| TypeScript | React 界面 | Node 用 LTS 版本，固定在 `.nvmrc` 和 `packageManager` 字段里；用 pnpm，锁文件提交进仓库 | ESLint、Stylelint 和 Prettier | 严格模式的 tsconfig；API 类型从 OpenAPI 生成 | Vitest 和 Playwright |
 | Lean | 通用验证器支持 | Lean 4.19.0 和固定版本的 Mathlib；升级必须单独做（见下文） | 遵循 Lean 惯例 | Lean 自身 | `lean` 测试线 |
 | 插件使用的语言 | 核心之外的验证器和工具 | 在各插件的清单里声明 | 插件自定 | 插件自定 | 插件一致性测试 |
 | Shell、YAML | CI 和部署脚本 | — | 脚本用 shellcheck 检查 | — | 由 CI 实际运行来检验 |
@@ -78,6 +78,24 @@
     - 旧版本产生的证据原样保留，不重写。
 - **插件**
   - 可以用任何语言写，但必须带清单，并通过一致性测试（C1–C3）。
+
+### Web 界面规则
+
+改动工作台时遵循下表。静态检查和测试尚未覆盖的部分由评审人核对。巡检遇到已知问题时，把复现步骤和缺少的验收用例补到表中对应的 issue（[#230](https://github.com/SAFuDarren/Trellin/issues/230)）。
+
+| 反复出现的问题 | 改动规则 | 验证方法 |
+| --- | --- | --- |
+| 控件和层级不一致（[#225](https://github.com/SAFuDarren/Trellin/issues/225)、[#226](https://github.com/SAFuDarren/Trellin/issues/226)） | 颜色、字号、圆角和层级只用设计变量。复用已有的共享控件。基础组件迁入 `ui/` 后统一从该目录引用。避免在单个页面另写一套变体。 | 在两种主题下检查改动涉及的状态。选中、聚焦、运行中和禁用状态除了颜色，还要有其他可见区别。 |
+| 手势冲突（[#223](https://github.com/SAFuDarren/Trellin/issues/223)） | 平移、缩放、适配视口和拖动只由画布模块处理。整合项目地图和证明图的处理逻辑期间，两处行为保持一致。每种交互都要有键盘操作方式，并明确 Escape 的作用。 | 分别用指针和键盘触发操作，检查取消操作后焦点回到哪里。 |
+| 切换语言后卡片移位（[#224](https://github.com/SAFuDarren/Trellin/issues/224)） | 以记录顺序、代码和稳定 ID 确定排序和布局。排序和定位的依据中排除翻译后的标签。 | 用同一组样例对比中英文界面。 |
+| 计数不一致、入口重复（[#282](https://github.com/SAFuDarren/Trellin/issues/282)、[#271](https://github.com/SAFuDarren/Trellin/issues/271)） | 在 [`shell/`](../web/src/shell/) 中，入口统一取自 `spaces.ts`，工作计数取自 `workspaceActivity.ts`，任务说明取自 `workDescriptions.ts`。每种状态共用一套图形、颜色和翻译标签。替换入口或区块时一并移除旧版。 | 用同一批记录对照导航、搜索和目标页。在 PR 中写明移除了哪个入口。 |
+| 提前显示成功（[#229](https://github.com/SAFuDarren/Trellin/issues/229)） | 只有本地可撤销的编辑可做乐观更新。提供撤销，失败时回滚并报错，请求结束后刷新。审批、退回和确认会留下正式记录，须等服务器响应后再显示回执（B4、B7）。 | 分别验证成功、失败和撤销。已记录的决定只提供查看操作。 |
+| API 类型失配（[#228](https://github.com/SAFuDarren/Trellin/issues/228)） | 从 [OpenAPI 契约](../research_multiplier/schemas/workbench.openapi.json) 生成响应类型。缺少的路由按契约评审流程补齐（D1）。 | 用 `pnpm --dir web typecheck` 核对已声明路由的生成类型。 |
+| 截断和遮挡（[#227](https://github.com/SAFuDarren/Trellin/issues/227)、[#283](https://github.com/SAFuDarren/Trellin/issues/283)） | 把改动的界面纳入[版面巡检](../web/e2e/layout-sweep.spec.ts)，包含子路由和需要额外准备的状态。 | 在 PR 的 Interface 栏附上 1440 和 640 像素宽度下浅色、深色两种主题的合成样例截图或已复核的[快照](../web/e2e/visual-baselines.spec.ts)更新。 |
+
+**新代码的检查。** 运行 `pnpm --dir web lint`。Stylelint 检查 CSS 颜色、字号、圆角和层级。主题变量在 `foundation.css` 或 `workbench.css` 的根元素上定义。ESLint 检查 `src/ui/` 外的原生按钮、选择框和弹出层，以及 `src/canvas/` 外的滚轮监听和相机坐标运算。菜单、选择器和弹出层复用 [FloatingControls](../web/src/components/FloatingControls.tsx)。确实需要共享组件无法提供的原生行为时，紧贴元素前写 `/* trellin-native: 原因 */` 说明理由。
+
+在有 Python 3.10 或更高版本的环境里运行 `pnpm --dir web typecheck`。它按方法和路径对照实际路由与 OpenAPI，检查成功响应的模式和生成的类型。引入新的路由分派方式时，同步扩展路由检查和离线测试。Web 维护者在 #223、#225、#226 跟踪[现有违规项](../web/scripts/interface-legacy.json)，在 #228 跟踪[尚未记录的操作](../web/scripts/legacy-api-routes.txt)。迁移时相应削减例外。CI 会拒绝新增违规项和未用的例外，评审时确认两份清单都没有扩大。
 
 ### 新代码应该写在哪
 
@@ -193,7 +211,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 | `offline` | 只需要 Python | 每个 PR | CLI 参数解析、离线研究简报、重放、纯逻辑、服务端的输入校验 |
 | `postgres` | 一个用完即弃、装有 pgvector 的 PostgreSQL | `full=true` 的 PR、推送到 main、定时和手动触发的 Checks | 从空库执行迁移、从上一个发布版本升级、不变量、各类流程、API 接口、行级安全（P3.1 之后） |
 | `lean` | 固定版本的 Lean 和 Mathlib | `lean=true` 的 PR、推送到 main、定时和手动触发的 Checks | Lean 核验、重放、升级流程 |
-| `web` | Node | 每个 PR | Vitest 单元测试；用 `pnpm --dir web e2e` 运行 Playwright，测试功能对齐和各分区的操作流程。每次运行在系统分配的端口启动独立的测试服务器；版面巡检（`web/e2e/layout-sweep.spec.ts`）在三种窗口尺寸和浅色、深色下检查每个导航入口：页面横向滚动、文字被截断、卡片跑出画布或被画布控件遮挡、画布过窄、按钮样式的链接带下划线、点击区域过小。新增入口只要加进 `SECTIONS` 就会被覆盖。 |
+| `web` | Node | 每个 PR | Vitest 单元测试，以及通过 `pnpm --dir web e2e` 和独立样例服务器运行的 Playwright 操作流程。[版面巡检](../web/e2e/layout-sweep.spec.ts)在三种窗口尺寸和两种主题下检查滚动、截断、画布边界、链接按钮和点击区域。巡检会访问 `SECTIONS` 各项的根页面。子路由和其他状态要单独加入 `SCREENS`。 |
 | `plugins` | 每个插件自己的环境 | 改动涉及运行器或插件的 PR | 参考插件的一致性测试 |
 | 安装包冒烟测试 | 构建好的安装包，在 Linux、macOS、Windows 上运行 | 每个 PR | 先构建 Vite 产物，再构建 wheel。用已安装的包运行首次使用命令，并通过 HTTP 加载工作台页面、JavaScript 和 CSS |
 
@@ -355,7 +373,7 @@ python scripts/check_privacy.py --pr NUMBER       # PR 的正文、评论、提�
 
 ## 关闭 issue
 
-原 issue 保存验收标准。所有者核对各条标准的证据后确认完成。
+在 [PR 模板](../.github/pull_request_template.md) 的 **Acceptance evidence** 表中按原 issue 的验收标准逐条填写，每条一行。写出测试名称或附上已复核的快照、合成样例截图链接，并记录结果。此前 PR 已交付的部分也要引用对应证据。只要有一条缺证据，issue 就保持开放。提交工具检查任务链接和部分交付理由，所有者负责核对证据。
 
 - **完整交付。** 认领的功能跑通后提评审 PR，正文第一行写 `Closes #N`。所有者在合并前核对该 PR 和关联的早期 PR 是否满足全部验收标准。GitHub 在合并时关闭 issue。没有最后一个 PR 的情况，附上逐条验收证据后结案。
 - **部分交付。** 已完成且可独立产生价值的结果确实需要提前合入时，在 PR 正文第一行写 `Refs #N`，用 `submit_pr.py` 的 `--partial-reason` 说明已完成什么、为什么需要单独合入。把证据和剩余验收写回原 issue。仅作背景引用的 issue 使用 `Related to #N`。
