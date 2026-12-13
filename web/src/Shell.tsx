@@ -27,6 +27,7 @@ import {
   usePinnedClaims,
   shownWaiting,
   waitingItems,
+  waitingReadStatus,
   type WaitingKind,
   WorkContext,
   type PeekTarget,
@@ -301,6 +302,7 @@ export function Shell({ session }: { session: string }) {
   const work: WorkContextValue = {
     agents: workAgents,
     waiting,
+    waitingStatus: waitingReadStatus(inbox, team, agentWorkList, agentWorkList.data?.available),
     waitingFilter: shownKind,
     setWaitingFilter: (kind) => setWaitingFilter(kind ? { session, kind } : null),
     shown: shownWaiting(waiting, shownKind),

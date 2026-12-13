@@ -1,12 +1,12 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TeamAgent } from "../api/teamAgents";
 import { currentEntry, currentRoute, entryHref, SPACES } from "../shell/spaces";
 import { useWork, waitingKindCounts, type WaitingItem, type WaitingKind } from "../shell/workContext";
-import { timeText } from "../workbench/text";
+import { errorText } from "../workbench/errorText";
 import { Chevron, WorkbenchIcon } from "./Icons";
 import { SpaceCounts } from "./SectionLayout";
-import { workspaceActivityDisplay } from "./WorkspaceActivity";
+import { relativeTime, workspaceActivityDisplay } from "./WorkspaceActivity";
 import "../styles/work-panel.css";
 
 // #326: the Work panel — what waits for you, claim views, pinned claims and the record pages.
@@ -47,25 +47,52 @@ function KindMark({ kind }: { kind: WaitingKind }) {
   );
 }
 
+export function WaitingStatus() {
+  const { t } = useTranslation();
+  const status = useWork()?.waitingStatus;
+  if (!status) return null;
+  const messages = new Set(
+    status.failures.map(({ error, reason }) => errorText(t, error, `workPanel.reads.${reason}`)),
+  );
+  return (
+    <div className="waiting-status">
+      <div role="status">
+        {messages.size === 0
+          ? t("workPanel.reads.loading")
+          : [...messages].map((message) => <p key={message}>{message}</p>)}
+      </div>
+      {messages.size > 0 && (
+        /* trellin-native: Retry is a single keyboard action with native disabled behaviour during a read. */
+        <button type="button" className="button" disabled={status.retrying} onClick={status.retry}>
+          {t("workPanel.reads.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function WaitingRow({
   item,
   agents,
   index,
+  now,
 }: {
   item: WaitingItem;
   agents: ReadonlyMap<string, TeamAgent>;
   index: number;
+  now: number;
 }) {
   const { t, i18n } = useTranslation();
   const work = useWork()!;
-  const { title, details, url } = workspaceActivityDisplay(t, agents, item.row);
-  const when = item.row.time ? timeText(i18n.language, item.row.time.at, true) : "";
+  const { title: activityTitle, details, url } = workspaceActivityDisplay(t, agents, item.row);
+  const at = item.row.time?.at;
   const kindLabel = t(`workPanel.kinds.${item.kind}`);
-  // The first detail names the claim or Agent; a detail that repeats the kind adds nothing.
-  const detail = details.find((entry) => entry && entry !== kindLabel && entry !== title);
-  // #340: a detail that already says the kind, such as "Starting scope to confirm", replaces it.
-  const repeats = Boolean(detail?.toLocaleLowerCase().includes(kindLabel.toLocaleLowerCase()));
-  const meta = [repeats ? null : kindLabel, detail, when].filter(Boolean).join(" · ");
+  // Activity distinguishes results on the same claim. Needs you puts the claim first.
+  const claim = item.row.source === "review" && item.row.item.kind === "review_evidence" && item.row.item.claim_title;
+  const title = claim || activityTitle;
+  const detail = (claim ? [activityTitle] : details).find((entry) => entry && entry !== kindLabel && entry !== title);
+  // A review detail already identifies the action or the exact result. Its mark names the kind.
+  const meta = item.row.source === "review" ? detail || kindLabel : [kindLabel, detail].filter(Boolean).join(" · ");
   const open = work.peek?.kind === "waiting" && work.peek.id === item.id;
   const opensPage =
     item.row.source === "review" && (item.row.item.kind === "review_squad_run" || currentRoute().section === "review");
@@ -81,7 +108,14 @@ function WaitingRow({
         <KindMark kind={item.kind} />
         <span className="waiting-text">
           <strong title={title}>{title}</strong>
-          <small title={meta}>{meta}</small>
+          <span className="waiting-meta">
+            <small title={meta}>{meta}</small>
+            {at && (
+              <time dateTime={at} title={new Date(at).toLocaleString(i18n.language)}>
+                {relativeTime(i18n.language, at, now)}
+              </time>
+            )}
+          </span>
         </span>
       </button>
       <span className="waiting-actions">
@@ -173,6 +207,11 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
   const work = useWork();
   const spaceCounts = useContext(SpaceCounts);
   const [folded, toggle] = useFoldedSections();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(tick);
+  }, []);
   if (!work) return null;
   const kinds = waitingKindCounts(work.waiting);
   const route = currentRoute();
@@ -219,7 +258,13 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
       <section className="nav-group work-waiting" aria-labelledby="work-section-waiting-title">
         <SectionHead
           id="waiting"
-          label={t("workPanel.waiting", { count: work.waiting.length })}
+          label={
+            work.waitingStatus
+              ? work.waiting.length
+                ? t("workPanel.reads.partial", { count: work.waiting.length })
+                : t("workPanel.waitingLabel")
+              : t("workPanel.waiting", { count: work.waiting.length })
+          }
           open={open("waiting")}
           onToggle={() => toggle("waiting")}
           action={
@@ -236,6 +281,7 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
         />
         {open("waiting") && (
           <div id="work-section-waiting">
+            <WaitingStatus />
             {kinds.length > 1 && (
               <div className="work-waiting-filter" role="group" aria-label={t("workPanel.filterLabel")}>
                 <button
@@ -260,11 +306,11 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
             {work.shown.length ? (
               <ul role="list">
                 {work.shown.slice(0, WAITING_ROWS).map((item, index) => (
-                  <WaitingRow key={item.id} item={item} agents={work.agents} index={index} />
+                  <WaitingRow key={item.id} item={item} agents={work.agents} index={index} now={now} />
                 ))}
               </ul>
             ) : (
-              <p className="nav-empty">{t("workPanel.nothingWaiting")}</p>
+              !work.waitingStatus && <p className="nav-empty">{t("workPanel.nothingWaiting")}</p>
             )}
             {work.shown.length > WAITING_ROWS && (
               // #345: the rest open in the floating window, from the first one not listed.

@@ -1,8 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AgentWorkSummary } from "../api/agentWork";
 import { reviewItemHref } from "./reviewItems";
 import type { ActivityRow } from "./workspaceActivity";
-import { resolveWaiting, shownWaiting, stepTarget, waitingItems, waitingKind, waitingKindCounts } from "./workContext";
+import {
+  resolveWaiting,
+  shownWaiting,
+  stepTarget,
+  waitingItems,
+  waitingKind,
+  waitingKindCounts,
+  waitingReadStatus,
+} from "./workContext";
 
 const at = (minute: number) => ({
   at: `2026-11-25T10:${String(minute).padStart(2, "0")}:00Z`,
@@ -39,6 +47,23 @@ function work(id: string, status: string, minute: number, extra: Partial<AgentWo
     task: { id, status, ...extra },
   } as unknown as ActivityRow;
 }
+
+describe("waiting reads", () => {
+  it("retries only missing sources, including tasks that need an upgrade", () => {
+    const ready = { isPending: false, isError: false, isFetching: false, error: null, refetch: vi.fn() };
+    const reviews = { ...ready, isError: true, refetch: vi.fn() };
+    const tasks = { ...ready, refetch: vi.fn() };
+    const failed = waitingReadStatus(reviews, ready, tasks, false);
+    expect(failed?.failures.map(({ reason }) => reason)).toEqual(["reviews", "upgrade"]);
+    expect(failed?.retrying).toBe(false);
+    failed?.retry();
+    expect(reviews.refetch).toHaveBeenCalledOnce();
+    expect(tasks.refetch).toHaveBeenCalledOnce();
+    expect(ready.refetch).not.toHaveBeenCalled();
+    expect(waitingReadStatus({ ...reviews, isFetching: true }, ready, tasks, true)?.retrying).toBe(true);
+    expect(waitingReadStatus(ready, ready, tasks, true)).toBeNull();
+  });
+});
 
 describe("waiting items", () => {
   it("keeps reviews, questions, failed runs and Agent deliveries that need a decision", () => {

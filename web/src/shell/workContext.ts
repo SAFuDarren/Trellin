@@ -114,7 +114,35 @@ export function usePinnedClaims() {
 export type WorkView = { key: string; href: string; count: number };
 export type WorkClaim = { id: string; title: string | null; code: string };
 
+type WaitingRead = {
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  error: Error | null;
+  refetch: () => Promise<unknown>;
+};
+
+// A conversation can appear in Activity but never contributes to Needs you.
+export function waitingReadStatus(reviews: WaitingRead, jobs: WaitingRead, tasks: WaitingRead, available?: boolean) {
+  const sources = { reviews, jobs, tasks };
+  const failures = (Object.keys(sources) as (keyof typeof sources)[]).filter(
+    (key) => sources[key].isError || (key === "tasks" && available === false),
+  );
+  if (!failures.length && !Object.values(sources).some((read) => read.isPending)) return null;
+  return {
+    failures: failures.map((key) => ({
+      reason: key === "tasks" && !tasks.isError && available === false ? "upgrade" : key,
+      error: sources[key].error,
+    })),
+    retrying: failures.some((key) => sources[key].isFetching),
+    retry: () => {
+      for (const key of failures) void sources[key].refetch();
+    },
+  };
+}
+
 export type WorkContextValue = {
+  waitingStatus: ReturnType<typeof waitingReadStatus>;
   agents: ReadonlyMap<string, TeamAgent>;
   /** #345: everything waiting for the researcher. Every count of waiting items reads this list. */
   waiting: WaitingItem[];
