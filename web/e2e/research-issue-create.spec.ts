@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type {
   ResearchDirection,
   ResearchOffer,
@@ -13,6 +13,7 @@ import {
   executed,
   executionDigest,
   executionTask,
+  mockResearchOffers,
   previewFixture,
   returned,
   runFixture,
@@ -25,11 +26,60 @@ const PATH = `/api/v1/workspaces/${workspace}/research-issues`;
 const FIRST_CLAIM = { id: "11111111-1111-4111-8111-111111111111", title: FIXTURE_CLAIM_TITLE };
 const SECOND_CLAIM = { id: "aaaaaaaa-0000-4000-8000-000000000001", title: FIXTURE_CLAIM_TITLE };
 
-test("Work creates and reopens independent research issues for exact claims and the project", async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 460 });
+async function mockIssueCreation(page: Page, lostReplies: number[] = []) {
   const issues = new Map<string, ResearchOffer>();
   const submissions: { id: string; direction: ResearchDirection }[] = [];
   const previews: ResearchDirection[] = [];
+  function inline(direction: ResearchDirection): ResearchDirection {
+    expect(direction).not.toHaveProperty("proof_note");
+    expect(direction.required_capabilities).toEqual(["work.read"]);
+    expect(direction.deliverable).not.toHaveLength(0);
+    expect(direction.acceptance_criteria).not.toHaveLength(0);
+    return { ...direction, claim_id: direction.claim_id ?? null, proof_note: null };
+  }
+  await page.route("**" + PATH + "/preview", (route) => {
+    const draft = inline(route.request().postDataJSON());
+    previews.push(draft);
+    return route.fulfill({ json: { draft } });
+  });
+  await page.route("**" + PATH + "/*", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+
+    const issue = issues.get(id);
+    if (!issue) return route.fulfill({ status: 404, json: { error: { code: "research_issue.not_found" } } });
+    return route.fulfill({ json: { issue } });
+  });
+  await page.route("**" + PATH, (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      return route.fulfill({ json: { items: [...issues.values()].reverse(), next_cursor: null } });
+    }
+    const id = request.headers()["idempotency-key"]!;
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    const body = request.postDataJSON();
+    const direction = inline(body.direction);
+    expect(body).not.toHaveProperty("inputs");
+    submissions.push({ id, direction });
+    if (issues.has(id)) expect(issues.get(id)!.direction).toEqual(direction);
+    const issue: ResearchOffer = {
+      id,
+      direction,
+      inputs: [],
+      input_status: "ready",
+      created_at: "2026-08-04T12:00:00Z",
+    };
+    issues.set(id, issue);
+    // Simulate a lost reply after committing the issue.
+    if (lostReplies.includes(submissions.length)) return route.abort("connectionreset");
+    return route.fulfill({ status: 201, json: { issue } });
+  });
+  return { issues, submissions, previews };
+}
+
+test("Work creates and reopens independent research issues for exact claims and the project", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  const { issues, submissions, previews } = await mockIssueCreation(page, [1, 3]);
   const execution: string[] = [];
   let current: SquadRun | undefined;
   let prepared: SquadRunPreview | undefined;
@@ -98,51 +148,6 @@ test("Work creates and reopens independent research issues for exact claims and 
     const path = new URL(request.url()).pathname;
     if (request.method() === "POST" && ![PATH, PATH + "/preview"].includes(path)) execution.push(path);
   });
-  function inline(direction: ResearchDirection): ResearchDirection {
-    expect(direction).not.toHaveProperty("proof_note");
-    expect(direction.required_capabilities).toEqual(["work.read"]);
-    expect(direction.deliverable).not.toHaveLength(0);
-    expect(direction.acceptance_criteria).not.toHaveLength(0);
-    return { ...direction, claim_id: direction.claim_id ?? null, proof_note: null };
-  }
-  await page.route("**" + PATH + "/preview", (route) => {
-    const draft = inline(route.request().postDataJSON());
-    previews.push(draft);
-    return route.fulfill({ json: { draft } });
-  });
-  await page.route("**" + PATH + "/*", (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
-
-    const issue = issues.get(id);
-    if (!issue) return route.fulfill({ status: 404, json: { error: { code: "research_issue.not_found" } } });
-    return route.fulfill({ json: { issue } });
-  });
-  await page.route("**" + PATH, (route) => {
-    const request = route.request();
-    if (request.method() === "GET") {
-      return route.fulfill({ json: { items: [...issues.values()].reverse(), next_cursor: null } });
-    }
-    const id = request.headers()["idempotency-key"]!;
-    expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    const body = request.postDataJSON();
-    const direction = inline(body.direction);
-    expect(body).not.toHaveProperty("inputs");
-    submissions.push({ id, direction });
-    if (issues.has(id)) expect(issues.get(id)!.direction).toEqual(direction);
-    const issue: ResearchOffer = {
-      id,
-      direction,
-      inputs: [],
-      input_status: "ready",
-      created_at: "2026-08-04T12:00:00Z",
-    };
-    issues.set(id, issue);
-    // Both scenarios commit the issue before the response is lost.
-    if ([1, 3].includes(submissions.length)) return route.abort("connectionreset");
-    return route.fulfill({ status: 201, json: { issue } });
-  });
-
   await page.goto("/#session=fixture");
   await openDestination(page, "Research issues");
   const create = page.getByRole("link", { name: "New research issue", exact: true });
@@ -284,4 +289,97 @@ test("Work creates and reopens independent research issues for exact claims and 
   await expect(page.getByRole("heading", { name: "Final report" })).toBeVisible();
   expect(current?.offer_id).toBe(first.id);
   expect(execution).toEqual(["/api/squad-runs/preview", "/api/squad-runs/approve"]);
+});
+
+test.describe("Converting a map idea to a research issue", () => {
+  const ideas = "/api/project-canvas/ideas";
+
+  test.beforeEach(async ({ request }) => {
+    await request.post("/__reset", { data: {} });
+  });
+  test.afterEach(async ({ request }) => {
+    await request.post("/__reset", { data: {} });
+  });
+
+  test("conversion waits for the current workspace identity", async ({ page, request }) => {
+    await request.post(ideas, { data: { action: "create", title: "First question" } });
+    await mockResearchOffers(page);
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/inbox", async (route) => {
+      await pending;
+      await route.fallback();
+    });
+    await page.goto("/#session=fixture");
+    await page.getByRole("button", { name: /First question/ }).click();
+    const convert = page.getByRole("link", { name: "Turn into research issue" });
+    try {
+      await expect(convert).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(convert).toBeEnabled();
+    await convert.press("Enter");
+    await expect(page.getByRole("form", { name: "New research issue" })).toBeVisible();
+  });
+
+  for (const scenario of ["cancel", "navigate away", "save", "retry linking"] as const) {
+    test(`${scenario} keeps the association scoped to one draft`, async ({ page, request }) => {
+      const abandoned = scenario === "cancel" || scenario === "navigate away";
+      const retry = scenario === "retry linking";
+      // An unanchored idea shares its destination with the ordinary New research issue link.
+      const anchor = scenario === "navigate away" ? null : FIRST_CLAIM.id;
+      const response = await request.post(ideas, {
+        data: { action: "create", title: "Compare two methods", relation: "note", anchor_claim_id: anchor },
+      });
+      const { idea } = await response.json();
+      await mockResearchOffers(page);
+      const { submissions } = await mockIssueCreation(page);
+      const links: unknown[] = [];
+      await page.route("**" + ideas, (route) => {
+        const req = route.request();
+        if (req.method() === "POST" && req.postDataJSON().action === "link-offer") {
+          links.push(req.postDataJSON());
+          if (retry && links.length === 1) return route.fulfill({ status: 503, json: {} });
+        }
+        return route.continue();
+      });
+
+      await page.goto("/#session=fixture");
+      await page.getByRole("button", { name: /Compare two methods/ }).click();
+      await page.getByRole("link", { name: "Turn into research issue" }).click();
+      const form = page.getByRole("form", { name: "New research issue" });
+      await expect(form).toBeVisible();
+      if (scenario === "cancel") {
+        await form.getByRole("button", { name: "Cancel", exact: true }).click();
+      } else if (scenario === "navigate away") {
+        await openDestination(page, "Project map");
+        await openDestination(page, "Research issues");
+      }
+      if (abandoned) await page.getByRole("link", { name: "New research issue", exact: true }).click();
+
+      const title = abandoned ? "An independent question" : "Compare the proposed methods";
+      await form.getByLabel("Issue title").fill(title);
+      await form.getByLabel("Research question").fill("What does the example establish?");
+      await form.getByRole("button", { name: "Preview direction", exact: true }).click();
+      await form.getByRole("button", { name: "Save research issue" }).click();
+      if (retry) {
+        const retryLink = page.getByRole("button", { name: "Retry linking idea" });
+        await expect(retryLink).toBeVisible();
+        expect(submissions).toHaveLength(1);
+        await retryLink.click();
+      }
+
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      expect(submissions).toHaveLength(1);
+      const { id, direction } = submissions[0]!;
+      expect(direction.claim_id).toBe(abandoned ? null : anchor);
+      const link = { action: "link-offer", id: idea.id, offer_id: id };
+      expect(links).toEqual(abandoned ? [] : retry ? [link, link] : [link]);
+      const saved = await (await request.get(ideas)).json();
+      expect(saved.ideas).toEqual([expect.objectContaining({ id: idea.id, linked_offer_ids: abandoned ? [] : [id] })]);
+    });
+  }
 });

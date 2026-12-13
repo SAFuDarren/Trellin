@@ -48,6 +48,19 @@ export function shownWaiting(items: WaitingItem[], kind: WaitingKind | null): Wa
   return kind ? items.filter((item) => item.kind === kind) : items;
 }
 
+/** Leave the keyboard to an active editor, menu or dialog. */
+export function canNavigateWork(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (
+    event.target instanceof HTMLElement &&
+    event.target.closest(
+      "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], .agent-dock-panel",
+    )
+  )
+    return false;
+  return !document.querySelector(".floating-popover, dialog[open]");
+}
+
 export type PeekTarget =
   | { kind: "waiting"; id: string; index: number }
   | { kind: "claim"; id: string; order: string[] };

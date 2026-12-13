@@ -81,7 +81,7 @@ const card = (page: Page, code: string) =>
   page
     .locator(".lane-card, .lane-row")
     .filter({ has: page.locator(".lane-code", { hasText: new RegExp(`^${code}$`) }) });
-const peek = (page: Page) => page.locator(".work-peek");
+const reader = (page: Page) => page.locator(".claim-reader");
 const views = (page: Page) => page.locator("nav.section-nav .work-views");
 
 test.beforeEach(async ({ page }) => {
@@ -129,25 +129,28 @@ test("cards mark how claims were established and what they rely on, and tracing 
   await expect(lanes).toHaveAttribute("data-tracing", "false");
 });
 
-test("the side panel lists dependencies and dependents and opens them, keeping the trace", async ({ page }) => {
+test("the reading area lists dependencies and dependents and opens them, keeping the trace", async ({ page }) => {
   const lanes = await board(page);
   await card(page, "AL02").getByRole("button").first().click();
-  await expect(peek(page)).toBeVisible();
+  await expect(reader(page)).toBeVisible();
   await page.mouse.move(0, 0);
   // The selected claim keeps the board traced after the pointer leaves.
   await expect(card(page, "AL01")).toHaveAttribute("data-relation", "uses");
-  await expect(peek(page).locator(".trust-badge")).toHaveText("Numeric support");
-  const relies = peek(page).getByRole("region", { name: "Relies on" });
-  const usedBy = peek(page).getByRole("region", { name: "Used by" });
+  await expect(reader(page).locator(".trust-badge")).toHaveText("Numeric support");
+  const relies = reader(page).getByRole("region", { name: "Relies on" });
+  const usedBy = reader(page).getByRole("region", { name: "Used by" });
   await expect(relies.getByRole("button")).toHaveText([/AL01.*Base lemma.*Proved/]);
   await expect(usedBy.getByRole("button")).toHaveText([/AL03.*Main theorem/]);
 
   await relies.getByRole("button", { name: /Base lemma/ }).click();
-  await expect(peek(page).getByRole("heading", { name: "Base lemma" })).toBeVisible();
-  await expect(peek(page).locator(".trust-badge")).toHaveText("Lean-checked, reviewed");
-  await expect(peek(page).getByRole("region", { name: "Used by" }).getByRole("button")).toHaveText([/AL02/, /AL03/]);
+  await expect(reader(page).getByRole("heading", { name: "Base lemma" })).toBeVisible();
+  await expect(reader(page).locator(".trust-badge")).toHaveText("Lean-checked, reviewed");
+  await expect(reader(page).getByRole("region", { name: "Used by" }).getByRole("button")).toHaveText([/AL02/, /AL03/]);
   await expect(lanes).toHaveAttribute("data-tracing", "true");
   await expect(card(page, "AL01")).toHaveAttribute("data-relation", "self");
+  await usedBy.getByRole("button", { name: /Main theorem/ }).click();
+  await expect(reader(page).locator(".claim-reader-title")).toHaveText("Main theorem");
+  await expect(reader(page).locator(".claim-reader-list [aria-current=true]")).toContainText("AL03");
 });
 
 test("Ready to advance lists open claims whose dependencies are all proved", async ({ page }) => {
@@ -163,7 +166,7 @@ test("Ready to advance lists open claims whose dependencies are all proved", asy
   await expect(card(page, "AL03")).toHaveCount(0);
 });
 
-test("marks, dependencies, side panel and Ready to advance read in Chinese", async ({ page }) => {
+test("marks, dependencies, reading area and Ready to advance read in Chinese", async ({ page }) => {
   await board(page, "zh-CN");
   await expect(card(page, "AL01").locator(".trust-badge")).toHaveText("Lean 核验，已审阅");
   await expect(card(page, "AL04").locator(".trust-badge")).toHaveText("证书核验");
@@ -172,10 +175,41 @@ test("marks, dependencies, side panel and Ready to advance read in Chinese", asy
   await expect(card(page, "AL03").locator(".lane-deps")).toHaveText("依赖 AL01, AL02");
 
   await card(page, "AL02").getByRole("button").first().click();
-  await expect(peek(page).getByRole("region", { name: "依赖" }).getByRole("button")).toHaveText([/AL01/]);
-  await expect(peek(page).getByRole("region", { name: "被引用" }).getByRole("button")).toHaveText([/AL03/]);
+  await expect(reader(page).getByRole("region", { name: "依赖" }).getByRole("button")).toHaveText([/AL01/]);
+  await expect(reader(page).getByRole("region", { name: "被引用" }).getByRole("button")).toHaveText([/AL03/]);
   await page.keyboard.press("Escape");
 
   const ready = views(page).getByRole("link", { name: /^现在可推进/ });
   await expect(ready).toContainText("2");
+});
+
+test("a related claim outside the filtered board and recent index can be selected, stepped through and pinned", async ({
+  page,
+}) => {
+  await board(page);
+  // The board reads the recent index. The project claim index still has the older dependency.
+  await page.route("**/api/claims", (route) => route.fulfill({ json: { claims: CLAIMS.slice(1), claim_id: null } }));
+  await page.reload();
+  await views(page)
+    .getByRole("link", { name: /^Ready to advance/ })
+    .click();
+  await expect(card(page, "AL01")).toHaveCount(0);
+  await card(page, "AL02").getByRole("button").first().click();
+  const area = reader(page);
+  await area
+    .getByRole("region", { name: "Relies on" })
+    .getByRole("button", { name: /Base lemma/ })
+    .click();
+  await expect(area.locator(".claim-reader-list [aria-current=true]")).toContainText("AL01");
+  await expect(area.locator(".claim-reader-list header")).toContainText("3 of 3");
+  await area.getByRole("button", { name: "Pin", exact: true }).click();
+  await page.keyboard.press("k");
+  await expect(area.locator(".claim-reader-title")).toHaveText("Unrelated claim");
+  await page.keyboard.press("j");
+  await expect(area.locator(".claim-reader-title")).toHaveText("Base lemma");
+  await page.keyboard.press("Escape");
+  await expect(card(page, "AL01")).toHaveCount(0);
+  await page.locator(".work-pins .work-pin").click();
+  await expect(area.locator(".claim-reader-title")).toHaveText("Base lemma");
+  await expect(area.locator(".claim-reader-list header")).toContainText("1 of 1");
 });

@@ -9,6 +9,8 @@ export function Splitter({
   onResize,
   onCommit,
   hidden,
+  limits = LIMITS[name],
+  resetValue = DEFAULT_SIZES[name],
 }: {
   name: SizeKey;
   value: number;
@@ -16,6 +18,8 @@ export function Splitter({
   onResize: (value: number) => void;
   onCommit: (value: number) => void;
   hidden?: boolean;
+  limits?: readonly [number, number];
+  resetValue?: number;
 }) {
   const dragging = useRef(false);
   const horizontal = name === "chat";
@@ -71,14 +75,14 @@ export function Splitter({
       aria-orientation={horizontal ? "horizontal" : "vertical"}
       aria-label={label}
       aria-valuenow={value}
-      aria-valuemin={LIMITS[name][0]}
-      aria-valuemax={LIMITS[name][1]}
+      aria-valuemin={limits[0]}
+      aria-valuemax={limits[1]}
       tabIndex={0}
       hidden={hidden}
       onPointerDown={startDrag}
       onKeyDown={onKeyDown}
       // #345: a double-click puts the default width back.
-      onDoubleClick={() => onCommit(DEFAULT_SIZES[name])}
+      onDoubleClick={() => onCommit(resetValue)}
     />
   );
 }

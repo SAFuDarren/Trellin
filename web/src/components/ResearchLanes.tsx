@@ -178,8 +178,7 @@ export function ResearchLanes({
           <button
             type="button"
             className="lane-row-toggle"
-            aria-expanded={expanded}
-            aria-haspopup={opensPanel ? "dialog" : undefined}
+            aria-expanded={opensPanel ? undefined : expanded}
             aria-controls={expanded && !opensPanel ? previewId : undefined}
             onClick={() => onToggleClaim(claim.id)}
           >
@@ -209,8 +208,7 @@ export function ResearchLanes({
         <button
           type="button"
           className="lane-card-toggle"
-          aria-expanded={expanded}
-          aria-haspopup={opensPanel ? "dialog" : undefined}
+          aria-expanded={opensPanel ? undefined : expanded}
           aria-controls={expanded && !opensPanel ? previewId : undefined}
           onClick={() => onToggleClaim(claim.id)}
         >

@@ -77,8 +77,11 @@ export function ResearchIssueBoard({
   );
   const runs = useResearchBoardRuns(session, offers.length > 0);
   const auto = useAutoAssignment(session, undefined, offers.length > 0);
+  // A failed refresh can retain old authorizations in the query cache.
   const waiting = new Set(
-    auto.data?.authorizations.filter(({ state }) => state === "pending").map(({ offer_id }) => offer_id),
+    auto.isSuccess
+      ? auto.data.authorizations.filter(({ state }) => state === "pending").map(({ offer_id }) => offer_id)
+      : [],
   );
   const claims = useProjectCanvasClaims(
     session,
@@ -90,7 +93,7 @@ export function ResearchIssueBoard({
     if ((run.workspace_id === workspace || run.progress.archived) && !recent.has(run.offer_id))
       recent.set(run.offer_id, run);
   }
-  const historyIncomplete = !runs.data?.available || runs.isError || runs.data.runs.length >= 100;
+  const historyIncomplete = !auto.isSuccess || !runs.data?.available || runs.isError || runs.data.runs.length >= 100;
   const claimTitles = new Map((claims.data?.claims ?? []).map(({ id, title }) => [id, title]));
   const cards = offers.map((offer) => {
     const previous = recent.get(offer.id);
@@ -134,7 +137,14 @@ export function ResearchIssueBoard({
 
   useEffect(() => {
     const saved = memory.current;
-    if (saved?.workspace !== workspace || !saved.position || !strip.current || !scroll.current || runs.isPending)
+    if (
+      saved?.workspace !== workspace ||
+      !saved.position ||
+      !strip.current ||
+      !scroll.current ||
+      runs.isPending ||
+      auto.isPending
+    )
       return;
     const { id, top, left } = saved.position;
     scroll.current.scrollTop = top;
@@ -142,7 +152,7 @@ export function ResearchIssueBoard({
     const link = strip.current.querySelector<HTMLAnchorElement>('[data-research-issue="' + CSS.escape(id) + '"]');
     (link ?? strip.current).focus({ preventScroll: true });
     memory.current = { workspace, filters: saved.filters };
-  }, [workspace, memory, scroll, runs.isPending]);
+  }, [workspace, memory, scroll, runs.isPending, auto.isPending]);
 
   const choices = (labels: Map<string, string>) =>
     [...labels].map(([id, name]) => ({
@@ -214,6 +224,15 @@ export function ResearchIssueBoard({
         <div className="research-issue-filters" role="status">
           {t("researchIssueBoard.statusUnavailable")}
           <button type="button" className="button" onClick={() => void runs.refetch()}>
+            {t("teamAgents.retry")}
+          </button>
+        </div>
+      )}
+      {offers.length > 0 && auto.isPending && <p role="status">{t("common.loading")}</p>}
+      {offers.length > 0 && auto.isError && (
+        <div className="research-issue-filters">
+          <span role="alert">{t("autoAssignment.loadFailed")}</span>
+          <button type="button" className="button" disabled={auto.isFetching} onClick={() => void auto.refetch()}>
             {t("teamAgents.retry")}
           </button>
         </div>

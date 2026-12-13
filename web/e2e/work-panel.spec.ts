@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boardLayout } from "./claims-display";
+import { FIXTURE_CLAIM_TITLE } from "./project-map";
 import { railSpace } from "./navigation";
 
-// #326: the Work panel lists what waits for you in one row style, and a side panel opens items large
-// beside the board so you can move through them without leaving it.
+// Waiting items open over the board (#345). Claims open in a reading area (#346).
 
 const panel = (page: Page) => page.locator("nav.section-nav");
 const waiting = (page: Page) => panel(page).locator(".waiting-row");
 const peek = (page: Page) => page.locator(".work-peek");
+const reader = (page: Page) => page.locator(".claim-reader");
+const fixtureCard = (page: Page) => page.locator(".lane-card-toggle").filter({ hasText: FIXTURE_CLAIM_TITLE });
 
 async function openWork(page: Page) {
   await page.goto("/#session=fixture");
@@ -98,26 +99,22 @@ test("recording a decision in the panel moves on to the next waiting item", asyn
   await expect(panel(page).getByText("Needs you · 1")).toBeVisible();
 });
 
-test("a board card opens its claim in the panel, which can pin it", async ({ page }) => {
+test("a claim pinned in the reading area reopens there after a reload", async ({ page }) => {
   await openWork(page);
-  const card = page.locator(".lane-card-toggle").first();
-  await card.click();
-  await expect(card).toHaveAttribute("aria-expanded", "true");
-  await expect(peek(page)).toContainText(/1 of \d/);
-  await expect(peek(page).getByRole("button", { name: "Open in Project map" })).toBeVisible();
-  const title = (await peek(page).locator(".work-peek-title").textContent())!;
-
-  await peek(page).getByRole("button", { name: "Pin" }).click();
-  await expect(peek(page).getByRole("button", { name: "Unpin" })).toHaveAttribute("aria-pressed", "true");
-  const pins = panel(page).locator(".work-pins");
-  await expect(pins.locator(".work-pin")).toHaveCount(1);
-  await expect(pins).toContainText(title);
+  await fixtureCard(page).click();
+  await expect(reader(page).locator(".claim-reader-title")).toHaveText(FIXTURE_CLAIM_TITLE);
+  await expect(peek(page)).toHaveCount(0);
+  await reader(page).getByRole("button", { name: "Pin", exact: true }).click();
+  await expect(reader(page).getByRole("button", { name: "Unpin" })).toHaveAttribute("aria-pressed", "true");
+  const pin = panel(page).locator(".work-pins .work-pin");
+  await expect(pin).toHaveCount(1);
+  await expect(pin).toContainText(FIXTURE_CLAIM_TITLE);
 
   await page.keyboard.press("Escape");
+  await expect(reader(page)).toHaveCount(0);
   await page.reload();
-  await expect(panel(page).locator(".work-pins .work-pin")).toHaveCount(1);
-  await panel(page).locator(".work-pins .work-pin").click();
-  await expect(peek(page).locator(".work-peek-title")).toHaveText(title);
+  await pin.click();
+  await expect(reader(page).locator(".claim-reader-title")).toHaveText(FIXTURE_CLAIM_TITLE);
 });
 
 test("the panel reads in Chinese", async ({ page }) => {
@@ -147,34 +144,21 @@ async function withLongLean(page: Page) {
   });
 }
 
-test("a claim opens in a window floating over the board, which stays where it was", async ({ page }) => {
-  await openWork(page);
-  const board = page.locator(".research-lanes");
-  const resting = await boardLayout(page);
-  const card = page.locator(".lane-card").first();
-  await card.locator(".lane-card-toggle").click();
-  await expect(peek(page)).toBeVisible();
-  // #351: the board does not move under the window; the opened claim is marked, and scrolls clear by hand.
-  expect(await boardLayout(page)).toEqual(resting);
-  const window = (await page.locator(".work-peek-float").boundingBox())!;
-  expect(window.width).toBeCloseTo(560, -1);
-  await expect(page.locator('.lane-card[data-open="true"]')).toHaveCount(1);
-  await board.evaluate((element) => (element.scrollLeft = element.scrollWidth));
-  const opened = (await page.locator('.lane-card[data-open="true"]').boundingBox())!;
-  expect(opened.x + opened.width).toBeLessThanOrEqual(window.x);
-  await page.keyboard.press("Escape");
-  await expect(peek(page)).toHaveCount(0);
-});
-
-test("a long Lean statement stays inside its box in the panel and in a preview", async ({ page }) => {
+test("a long Lean statement starts folded and stays contained when expanded or previewed", async ({ page }) => {
   await withLongLean(page);
   await openWork(page);
-  await page.locator(".lane-card-toggle").first().click();
-  const code = peek(page).locator(".code-block");
+  await fixtureCard(page).click();
+  const lean = reader(page)
+    .locator("details")
+    .filter({ has: page.locator(".code-block") });
+  const code = lean.locator(".code-block");
   await expect(code).toContainText("h13");
+  await expect(code).toBeHidden();
+  await lean.locator("summary").click();
+  await expect(code).toBeVisible();
   const codeBox = (await code.boundingBox())!;
-  const button = (await peek(page).getByRole("button", { name: "Open in Project map" }).boundingBox())!;
-  expect(codeBox.y + codeBox.height).toBeLessThanOrEqual(button.y);
+  const now = (await reader(page).locator(".claim-reader-now").boundingBox())!;
+  expect(codeBox.y + codeBox.height).toBeLessThanOrEqual(now.y);
   await page.keyboard.press("Escape");
 
   // A preview in the list keeps its height and scrolls the statement inside it.
