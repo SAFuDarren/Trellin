@@ -69,6 +69,7 @@ const DOUBLE_CLICK_MS = 400;
 const LINK_DETAIL_HEIGHT = 38;
 const IDEA_WIDTH = 224;
 const IDEA_HEIGHT = 86;
+const NO_IDEA_POSITIONS: ReadonlyMap<string, Point> = new Map();
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -286,6 +287,7 @@ export function ProjectCanvas({
   const arrowId = `project-canvas-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const stage = useRef<HTMLDivElement>(null);
   const nodes = useRef(new Map<string, HTMLButtonElement>());
+  const ideaNodes = useRef(new Map<string, HTMLButtonElement>());
   const removingLastLink = useRef(false);
   const movedCamera = useRef(false);
   const gesture = useRef<Gesture | null>(null);
@@ -338,6 +340,59 @@ export function ProjectCanvas({
   const intakeCards = useMemo(() => placeProjectCanvasIntake(intake, cards), [intake, cards]);
   const intakeById = useMemo(() => new Map(intakeCards.map((card) => [card.id, card])), [intakeCards]);
   const placedCards = useMemo(() => [...cards, ...foundations, ...intakeCards], [cards, foundations, intakeCards]);
+  const autoIdeaPositions = useMemo(() => {
+    if (!ideas.length) return NO_IDEA_POSITIONS;
+    const map = new Map<string, Point>();
+    const placed: { x: number; y: number; w: number; h: number }[] = cards.map((card) => ({
+      x: card.point.x,
+      y: card.point.y,
+      w: WIDTH,
+      h: HEIGHT,
+    }));
+    const collides = (x: number, y: number) =>
+      placed.some(
+        (box) =>
+          x < box.x + box.w + 16 &&
+          x + IDEA_WIDTH + 16 > box.x &&
+          y < box.y + box.h + 16 &&
+          y + IDEA_HEIGHT + 16 > box.y,
+      );
+    const maxY = cards.reduce((acc, card) => Math.max(acc, card.point.y + HEIGHT), 0);
+    let unanchoredIndex = 0;
+    for (const idea of ideas) {
+      if (idea.x !== null && idea.y !== null) {
+        map.set(idea.id, { x: idea.x, y: idea.y });
+        placed.push({ x: idea.x, y: idea.y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
+        continue;
+      }
+      const anchor = idea.anchor_claim_id ? byId.get(idea.anchor_claim_id) : undefined;
+      const x = anchor ? anchor.point.x : 24 + unanchoredIndex * (IDEA_WIDTH + 24);
+      let y = maxY + 48;
+      if (!anchor) unanchoredIndex += 1;
+      while (collides(x, y)) {
+        y += IDEA_HEIGHT + 18;
+      }
+      map.set(idea.id, { x, y });
+      placed.push({ x, y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
+    }
+    return map;
+  }, [ideas, cards, byId]);
+
+  const cardBounds = useCallback(() => {
+    const bounds = placedCards.map((card) => ({
+      ...card.point,
+      w: WIDTH,
+      h: HEIGHT,
+      id: "id" in card ? card.id : undefined,
+    }));
+    // Wrapped titles can make an idea taller than its minimum height. Measure in unscaled map coordinates.
+    for (const [id, point] of autoIdeaPositions) {
+      const h = ideaNodes.current.get(id)?.offsetHeight || IDEA_HEIGHT;
+      bounds.push({ ...point, w: IDEA_WIDTH, h, id: undefined });
+    }
+    return bounds;
+  }, [placedCards, autoIdeaPositions]);
+
   const visibleLinks = layout.links.filter((link) => byId.has(link.source) && byId.has(link.target));
   const activeSource = linkSource ? byId.get(linkSource) : undefined;
   const activeLink = visibleLinks.find((link) => sameResearchLink(selectedLink, link));
@@ -406,17 +461,18 @@ export function ProjectCanvas({
 
   const fit = useCallback(
     (all: boolean): Camera | undefined => {
-      const first = placedCards[0]?.point;
+      const bounds = cardBounds();
+      const first = bounds[0];
       if (!first || !viewportWidth || !viewportHeight) return;
-      const left = Math.min(...placedCards.map(({ point }) => point.x));
-      const top = Math.min(...placedCards.map(({ point }) => point.y));
-      const width = Math.max(...placedCards.map(({ point }) => point.x)) - left + WIDTH;
-      const height = Math.max(...placedCards.map(({ point }) => point.y)) - top + HEIGHT;
+      const left = Math.min(...bounds.map(({ x }) => x));
+      const top = Math.min(...bounds.map(({ y }) => y));
+      const width = Math.max(...bounds.map(({ x, w }) => x + w)) - left;
+      const height = Math.max(...bounds.map(({ y, h }) => y + h)) - top;
       const k = Math.min(1.15, Math.max(8, viewportWidth - 40) / width, Math.max(8, viewportHeight - 72) / height);
       if (!all && k < 0.6) {
         // Open at a readable scale on extensive maps; Fit to window can zoom out to the whole layout.
         const scale = 0.6;
-        const next = { x: viewportWidth / 2 - (first.x + WIDTH / 2) * scale, y: 28 - first.y * scale, k: scale };
+        const next = { x: viewportWidth / 2 - (first.x + first.w / 2) * scale, y: 28 - first.y * scale, k: scale };
         setCamera(next);
         return next;
       }
@@ -428,7 +484,7 @@ export function ProjectCanvas({
       setCamera(next);
       return next;
     },
-    [placedCards, viewportWidth, viewportHeight],
+    [cardBounds, viewportWidth, viewportHeight],
   );
 
   const lastAutomaticFit = useRef<typeof fit | null>(null);
@@ -465,16 +521,16 @@ export function ProjectCanvas({
       atlasOpening(
         size.width,
         size.height,
-        placedCards.map(({ point, ...card }) => ({
-          x: camera.x + point.x * camera.k,
-          y: camera.y + point.y * camera.k,
-          w: WIDTH * camera.k,
-          h: HEIGHT * camera.k,
-          selected: "id" in card && card.id === selected,
+        cardBounds().map(({ x, y, w, h, id }) => ({
+          x: camera.x + x * camera.k,
+          y: camera.y + y * camera.k,
+          w: w * camera.k,
+          h: h * camera.k,
+          selected: id === selected,
         })),
       ),
     );
-  }, [atlasBox, atlasOpen, atlasOpeningBox, camera, cards.length, placedCards, selected, size.height, size.width]);
+  }, [atlasBox, atlasOpen, atlasOpeningBox, camera, cards.length, cardBounds, selected, size.height, size.width]);
 
   useEffect(() => {
     if (!active) return;
@@ -979,43 +1035,6 @@ export function ProjectCanvas({
         ? preview.point
         : byId.get(id)!.point;
   }
-
-  const autoIdeaPositions = useMemo(() => {
-    const map = new Map<string, Point>();
-    const placed: { x: number; y: number; w: number; h: number }[] = cards.map((card) => ({
-      x: card.point.x,
-      y: card.point.y,
-      w: WIDTH,
-      h: HEIGHT,
-    }));
-    const collides = (x: number, y: number) =>
-      placed.some(
-        (box) =>
-          x < box.x + box.w + 16 &&
-          x + IDEA_WIDTH + 16 > box.x &&
-          y < box.y + box.h + 16 &&
-          y + IDEA_HEIGHT + 16 > box.y,
-      );
-    const maxY = cards.reduce((acc, card) => Math.max(acc, card.point.y + HEIGHT), 0);
-    let unanchoredIndex = 0;
-    for (const idea of ideas) {
-      if (idea.x !== null && idea.y !== null) {
-        map.set(idea.id, { x: idea.x, y: idea.y });
-        placed.push({ x: idea.x, y: idea.y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
-        continue;
-      }
-      const anchor = idea.anchor_claim_id ? byId.get(idea.anchor_claim_id) : undefined;
-      const x = anchor ? anchor.point.x : 24 + unanchoredIndex * (IDEA_WIDTH + 24);
-      let y = maxY + 48;
-      if (!anchor) unanchoredIndex += 1;
-      while (collides(x, y)) {
-        y += IDEA_HEIGHT + 18;
-      }
-      map.set(idea.id, { x, y });
-      placed.push({ x, y, w: IDEA_WIDTH, h: IDEA_HEIGHT });
-    }
-    return map;
-  }, [ideas, cards, byId]);
 
   function ideaPosition(id: string): Point | undefined {
     if (preview?.kind === "idea" && preview.id === id) return preview.point;
@@ -1713,6 +1732,10 @@ export function ProjectCanvas({
             return (
               <button
                 key={idea.id}
+                ref={(node) => {
+                  if (node) ideaNodes.current.set(idea.id, node);
+                  else ideaNodes.current.delete(idea.id);
+                }}
                 type="button"
                 className="project-canvas-idea-node"
                 data-idea-id={idea.id}
@@ -1758,6 +1781,7 @@ export function ProjectCanvas({
         </div>
         {detailPosition && linkDetails}
         {!placedCards.length &&
+          !ideas.length &&
           !intakeQuery.isLoading &&
           (empty ?? <p className="project-canvas-empty">{t("notice.noClaims")}</p>)}
         {atlasOpen &&

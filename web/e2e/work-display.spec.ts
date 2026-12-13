@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AgentWorkTask } from "../src/api/agentWork";
+import { layoutViolations } from "./layout-invariants";
 import { openDestination } from "./navigation";
 import { startOnStatusBoard } from "./claims-display";
 
@@ -41,6 +42,90 @@ async function layout(page: Page, name: string) {
 
 async function section(page: Page, name: "Claims" | "Agent work") {
   await openDestination(page, name === "Agent work" ? "Agent tasks" : name);
+}
+
+// #277: compare the painted row and its trailing text with the available content, not just the page wrapper.
+async function rowEdge(row: Locator, trailing: string) {
+  return row.evaluate((element, selector) => {
+    const body = element.closest<HTMLElement>(".page-body")!;
+    const box = body.getBoundingClientRect();
+    const contentRight = box.right - parseFloat(getComputedStyle(body).paddingRight);
+    // A wide table may scroll inside its own keyboard-focusable region on compact screens.
+    const wrap = element.closest(".table-wrap");
+    if (wrap) wrap.scrollLeft = wrap.scrollWidth;
+    const right = element.getBoundingClientRect().right;
+    const text = document.createRange();
+    text.selectNodeContents(element.querySelector(selector)!);
+    return { right, contentRight, inset: right - text.getBoundingClientRect().right };
+  }, trailing);
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [640, 460],
+  ] as const) {
+    test(`work lists and tables fill the same content width at ${width}×${height} in ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme });
+      await page.route(/\/api\/agent-work(?:\?task=[^/]+)?$/, (route) => {
+        const task = new URL(route.request().url()).searchParams.get("task");
+        return route.fulfill({ json: task ? { task: delivered } : { tasks: [queued, delivered], available: true } });
+      });
+      await page.goto("/#session=fixture");
+      const edges: number[] = [];
+      for (const destination of ["Claims", "Agent work"] as const) {
+        await section(page, destination);
+        const claims = destination === "Claims";
+        for (const mode of ["List", "Table"] as const) {
+          await layout(page, mode);
+          const list = mode === "List";
+          const row = page
+            .locator(list ? ".work-selection-row" : ".work-display-grid tbody tr")
+            .filter({ hasText: claims ? CLAIM : delivered.title });
+          await expect(row).toBeVisible();
+          const edge = await rowEdge(row, claims ? (list ? ".meta" : ".claim-progress-count") : "time");
+          edges.push(edge.right);
+          expect
+            .soft(Math.abs(edge.contentRight - edge.right), destination + " " + mode + " unused width")
+            .toBeLessThanOrEqual(1);
+          // Compact Agent task lists stack all four fields at the start of each row.
+          if (!(width === 640 && !claims && list)) {
+            expect
+              .soft(Math.abs(edge.inset - 10), destination + " " + mode + " trailing text inset")
+              .toBeLessThanOrEqual(1);
+          }
+          const overflow = (await layoutViolations(page)).filter(
+            ({ rule }) => rule === "page-scroll" || rule === "clipped-text",
+          );
+          expect(overflow).toEqual([]);
+          expect(
+            await page
+              .locator(".section-main, .agent-work-scroll, .work-selection-area")
+              .evaluateAll((areas) => areas.every((area) => area.scrollWidth <= area.clientWidth + 1)),
+          ).toBe(true);
+          const checkbox = row.getByRole("checkbox");
+          await checkbox.press("Space");
+          await expect(checkbox).toBeChecked();
+          await checkbox.press("Escape");
+          await expect(checkbox).not.toBeChecked();
+        }
+      }
+      expect.soft(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(1);
+      const task = page.getByRole("table", { name: "All tasks" }).getByRole("link", { name: delivered.title });
+      await task.press("Enter");
+      await expect(page.getByRole("heading", { name: delivered.title })).toBeVisible();
+      const detail = page.locator(".agent-work-body");
+      expect((await detail.boundingBox())!.width).toBe(
+        Math.min(850, await detail.evaluate((node) => node.parentElement!.clientWidth)),
+      );
+      await page.goBack();
+      await expect(task).toBeFocused();
+    });
+  }
 }
 
 test("Claims preserves progress, review links and previews in Board, List and Table", async ({ page }) => {

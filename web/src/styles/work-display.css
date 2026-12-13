@@ -10,11 +10,23 @@
   stroke-width: 1.6;
 }
 
-.work-display-list {
+/* #277: both Work lists and the table viewport fill the page between its gutters. */
+.work-display-list,
+.agent-work-list,
+.work-display-grid > .table-wrap {
   width: 100%;
-  max-width: 850px;
+}
+
+.work-display-list,
+.agent-work-list {
   padding: 0;
   list-style: none;
+}
+
+/* Match the trailing inset of the table cells. */
+.work-display-list .board-card-toggle,
+.agent-work-list .work-selection-row-content {
+  padding-inline-end: 10px;
 }
 
 .work-display-list .board-card {
@@ -61,6 +73,15 @@
 
 .work-display-grid .table-wrap:focus-visible {
   outline-offset: -2px;
+}
+
+/* Keep the full-width preview in its normal reading direction. */
+.work-display-grid .table tr:not(.work-display-detail) > :last-child {
+  text-align: end;
+}
+
+.work-display-progress :is(.claim-progress-state, .tags) {
+  justify-content: flex-end;
 }
 
 .work-display-grid .table :is(th[scope="row"], td) {

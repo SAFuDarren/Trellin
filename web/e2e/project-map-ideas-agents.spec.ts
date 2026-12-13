@@ -6,6 +6,75 @@ import { mockWorkspaceEvents } from "./workspace-events";
 const FIXTURE_CLAIM_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_CLAIM_TITLE = "单射映射的复合";
 
+test.beforeEach(async ({ request }) => {
+  await request.post("/__reset", { data: {} });
+});
+
+test.afterEach(async ({ request }) => {
+  await request.post("/__reset", { data: {} });
+});
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 640, height: 460 },
+]) {
+  test(`Fit to window includes saved and automatic idea positions at ${viewport.width}×${viewport.height} (#558)`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize(viewport);
+    const path = "/api/project-canvas/ideas";
+    const saved = await request.post(path, {
+      data: { action: "create", title: "Distant direction", x: -4800, y: 3200 },
+    });
+    expect(saved.ok()).toBeTruthy();
+    const automatic = await request.post(path, {
+      data: { action: "create", title: "Follow up", anchor_claim_id: FIXTURE_CLAIM_ID },
+    });
+    expect(automatic.ok()).toBeTruthy();
+    await page.goto("/#session=fixture");
+    const distant = page.getByRole("button", { name: "Idea: Distant direction" });
+    const nearby = page.getByRole("button", { name: "Idea: Follow up" });
+    const claim = mapClaim(page, FIXTURE_CLAIM_TITLE);
+    await expect(distant).toBeAttached();
+    await expect(nearby).toBeAttached();
+    await expect(claim).toBeAttached();
+    const map = page.locator(".project-canvas");
+    await map.getByRole("button", { name: "Zoom to 100%" }).click();
+    await expect(distant).not.toBeInViewport();
+    await map.getByRole("button", { name: "Fit to window" }).click();
+    for (const card of [distant, nearby, claim]) await expect(card).toBeInViewport({ ratio: 0.99 });
+    await map.getByRole("button", { name: "Zoom to 100%" }).click();
+    await map.locator(".project-canvas-stage").press("0");
+    await expect(distant).toBeInViewport({ ratio: 0.99 });
+    await expect(claim).toBeInViewport({ ratio: 0.99 });
+    expect((await (await request.get(path)).json()).ideas).toEqual((await automatic.json()).ideas);
+  });
+}
+
+test("an idea-only map opens on the idea and restores the empty prompt after archive (#558)", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 640, height: 460 });
+  await page.route("**/api/claims", (route) => route.fulfill({ json: { claims: [], claim_id: null } }));
+  await page.route("**/api/project-canvas/claims", (route) => route.fulfill({ json: { claims: [] } }));
+  await page.route("**/api/atlas", (route) => route.fulfill({ json: { claims: [] } }));
+  const saved = await request.post("/api/project-canvas/ideas", {
+    data: { action: "create", title: "First direction", x: 3800, y: -2200 },
+  });
+  expect(saved.ok()).toBeTruthy();
+  await page.goto("/#session=fixture");
+  const idea = page.getByRole("button", { name: "Idea: First direction" });
+  await expect(idea).toBeAttached();
+  await expect(page.locator(".map-drop")).toHaveCount(0);
+  await expect(idea).toBeInViewport({ ratio: 0.99 });
+  await idea.click();
+  await page.getByRole("button", { name: "Archive idea" }).click();
+  await expect(idea).toHaveCount(0);
+  await expect(page.locator(".map-drop")).toBeVisible();
+});
+
 test("adds typed research ideas anchored to existing results, labels links, and shows live named-Agent badges", async ({
   page,
 }) => {

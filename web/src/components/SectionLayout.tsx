@@ -64,12 +64,14 @@ export function SectionFrame({
   children,
   chatThread,
   overlay,
+  reader,
 }: {
   panel: ReactNode;
   children: ReactNode;
   chatThread?: boolean;
   /** #345: a window floating over the page, resized from its left edge. */
   overlay?: ReactNode;
+  reader?: ReactNode;
 }) {
   const { t } = useTranslation();
   const layout = useLayout();
@@ -97,9 +99,10 @@ export function SectionFrame({
       />
       {/* #345: the stage always wraps the page, so opening the floating window never remounts it. */}
       <div className="section-stage" data-peek={Boolean(overlay)}>
-        <main className={chat ? "section-main chats-main" : "section-main"} tabIndex={-1}>
+        <main inert={Boolean(reader)} className={chat ? "section-main chats-main" : "section-main"} tabIndex={-1}>
           {children}
         </main>
+        {reader}
         {overlay && (
           <div className="work-peek-float">
             {/* The window floats over the page, which keeps its layout; its left edge resizes it. */}
@@ -197,7 +200,11 @@ export function SectionLayout({
     </SectionPanel>
   );
   return (
-    <SectionFrame panel={panel} overlay={workPanel && work.peek ? work.renderPeek() : undefined}>
+    <SectionFrame
+      panel={panel}
+      reader={workPanel && work.peek?.kind === "claim" ? work.renderPeek() : undefined}
+      overlay={workPanel && work.peek?.kind === "waiting" ? work.renderPeek() : undefined}
+    >
       {children}
     </SectionFrame>
   );

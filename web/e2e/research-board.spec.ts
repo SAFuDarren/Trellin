@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AtlasClaim } from "../src/workbench/types";
+import { boardLayout } from "./claims-display";
 import { railSpace } from "./navigation";
 
 // #326: Work opens on the research board — claims in rows by domain and columns by status.
@@ -90,12 +91,57 @@ test("Work opens on the board with rows by domain, obligation progress and a lim
   await busy.getByRole("button", { name: "Show 2 more" }).click();
   await expect(busy.getByRole("listitem")).toHaveCount(5);
 
-  // Proved claims show as one line and still open their preview.
+  // Proved claims show as one line and still open the reading area.
   const proved = cell(page, "Groups", "Proved").getByRole("button", { name: /Identity is unique/ });
   await expect(proved).toContainText("GR04");
   await proved.click();
-  await expect(proved).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { name: "Open in Project map" })).toBeVisible();
+  await expect(page.locator(".claim-reader-title")).toHaveText("Identity is unique");
+  await expect(page.locator(".claim-reader-list [aria-current=true]")).toContainText("GR04");
+  await expect(page.getByRole("button", { name: "Proof canvas", exact: true })).toBeVisible();
+});
+
+test("the reading list follows board order and both exits preserve the scrolled board", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 620 });
+  const extra = Array.from({ length: 12 }, (_, n) => ({
+    id: id(100 + n),
+    code: `RT${n}`,
+    title: `Result ${n}`,
+    status: "open",
+    domain: `Topic ${String(n).padStart(2, "0")}`,
+  }));
+  const lanes = await board(page, [...CLAIMS, ...extra]);
+  const card = lanes.getByRole("button", { name: /Result 6/ });
+  await card.focus();
+  await card.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await lanes.evaluate((node) => (node.scrollLeft = 70));
+  const resting = await boardLayout(page);
+  expect(resting.scroll.every((v) => v > 0)).toBe(true);
+
+  const reader = page.locator(".claim-reader");
+  const list = reader.locator(".claim-reader-list");
+  const current = list.locator("[aria-current=true]");
+  await page.keyboard.press("Enter");
+  await expect(reader.locator(".claim-reader-title")).toHaveText("Result 6");
+  await expect(lanes).toBeHidden();
+  await expect(current).toContainText("RT6");
+  await expect(list).toContainText("Topic 06");
+  await expect(list.getByRole("button", { name: /Lagrange theorem/ })).toContainText("1/2");
+  await page.keyboard.press("j");
+  await expect(current).toContainText("RT7");
+  await expect(reader.locator(".claim-reader-title")).toHaveText("Result 7");
+  await page.keyboard.press("k");
+  await expect(current).toContainText("RT6");
+  await page.keyboard.press("Escape");
+  await expect(lanes).toBeVisible();
+  await expect.poll(() => boardLayout(page)).toEqual(resting);
+
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await list.getByRole("button", { name: /Result 7/ }).click();
+  await expect(reader.locator(".claim-reader-title")).toHaveText("Result 7");
+  await reader.getByRole("button", { name: "Board", exact: true }).click();
+  await expect(lanes).toBeVisible();
+  await expect.poll(() => boardLayout(page)).toEqual(resting);
 });
 
 test("a folded row shows counts and stays folded after reload", async ({ page }) => {
