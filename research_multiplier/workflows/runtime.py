@@ -86,7 +86,8 @@ def schedule(store, subject, kind, payload, seconds, operation_key, *, model_cal
 
 def execute(store, artifacts, subject: Subject, contract: ArtifactRef, kind, action, *,
             payload=None, seconds=120, operation_key=None, retry=False, formalization_ref=None, before_retry=None,
-            definitions=(), dependencies=(), model_calls=None, budgeted=False, resume_undispatched=False):
+            definitions=(), dependencies=(), model_calls=None, budgeted=False, resume_undispatched=False,
+            budget_policy_id=None):
     if resume_undispatched and not budgeted:
         raise ValueError("Automatic retry before dispatch requires a budgeted proposal.")
     payload = {} if payload is None else payload
@@ -109,7 +110,7 @@ def execute(store, artifacts, subject: Subject, contract: ArtifactRef, kind, act
     if budgeted:
         from research_multiplier.policy.lean_budget import claim
 
-        leased = claim(store, owner, seconds, job_id, retry=failed_retry)
+        leased = claim(store, owner, seconds, job_id, retry=failed_retry, policy_id=budget_policy_id)
     else:
         leased = store.claim_job(kind, owner, seconds, job_id)
     if not leased:

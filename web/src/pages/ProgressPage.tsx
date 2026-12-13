@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useStopAutomation,
+  usePauseAutomation,
   type AutomationApproval,
   type AutomationReview,
   type AutomationTemplateId,
@@ -10,6 +11,7 @@ import { useProgress, type Policy } from "../api/sections";
 import {
   AutomationDialog,
   AutomationTemplateCards,
+  FrozenScope,
   automationDescription,
   automationError,
 } from "../components/AutomationDialog";
@@ -20,12 +22,12 @@ import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { statusText, timeText } from "../workbench/text";
 import "../styles/automation.css";
 
-const FILTERS = ["all", "active", "proposed", "stopped"] as const;
+const FILTERS = ["all", "active", "paused", "proposed", "stopped"] as const;
 
 function bucket(policy: Policy): (typeof FILTERS)[number] {
   if (policy.stopped_at) return "stopped";
   if (!policy.approved_at) return "proposed";
-  return "active";
+  return policy.paused || policy.state === "paused" ? "paused" : "active";
 }
 
 // Saved Lean rules have an empty generic action list. Older proposals used a single Lean action.
@@ -36,6 +38,17 @@ function reviewOf(row: Policy): AutomationReview {
   const template = lean || actions?.includes("lean") ? "lean-reuse" : actions?.length ? "proof" : "observe";
   return {
     policy_id: row.id,
+    statement: row.statement,
+    packet_id: row.packet_id,
+    packet_sha256: row.packet_sha256,
+    contract_sha256: row.contract_sha256,
+    lean_statement_id: lean?.statement_id,
+    lean_statement_sha256: lean?.statement_sha256,
+    priority: policy?.priority,
+    proof_max_attempts: policy?.proof_max_attempts,
+    proof_timeout_seconds: policy?.proof_timeout_seconds,
+    paused: row.paused,
+    pause_revision: row.pause_revision,
     claim_id: row.claim_id,
     claim_title: row.claim_title,
     fingerprint: row.policy_sha256 ?? "",
@@ -55,7 +68,7 @@ function reviewOf(row: Policy): AutomationReview {
   };
 }
 
-type Opened = { template?: AutomationTemplateId; proposal?: AutomationReview } | null;
+type Opened = { template?: AutomationTemplateId | "blank"; proposal?: AutomationReview } | null;
 
 export function ProgressPage({
   session,
@@ -131,8 +144,7 @@ export function ProgressPage({
           <section className="automation-empty" aria-labelledby="automation-empty-title">
             <h2 id="automation-empty-title">{t("automation.empty.title")}</h2>
             <p>{t("automation.empty.body")}</p>
-            <AutomationTemplateCards onChoose={(template) => setOpened({ template })} />
-            <div className="automation-empty-actions">{newButton}</div>
+            <AutomationTemplateCards primaryAction={newButton} onChoose={(template) => setOpened({ template })} />
           </section>
         ) : shown.length === 0 ? (
           <EmptyState
@@ -188,17 +200,55 @@ function PolicyCard({
   const { t } = useTranslation();
   const state = bucket(policy);
   const stop = useStopAutomation(session);
-  const [stopping, setStopping] = useState(false);
+  const pause = usePauseAutomation(session);
+  type Action = "stop" | "pause" | "resume";
+  const [pending, setPending] = useState<{ action: Action; revision?: number | null; fingerprint: string } | null>(
+    null,
+  );
+  const busy = stop.isPending || pause.isPending;
+  const supportsPause = (state === "active" || state === "paused") && Boolean(policy.policy_sha256);
+  const actions: Action[] = [];
+  if (supportsPause && policy.pause_revision != null) actions.push(state === "paused" ? "resume" : "pause");
+  if (state !== "stopped") actions.push("stop");
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const reasonInput = useRef<HTMLInputElement>(null);
+  const returnTo = useRef<Action | null>(null);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState("");
   const review = reviewOf(policy);
 
-  async function confirmStop() {
-    if (!reason.trim() || stop.isPending) return;
+  useLayoutEffect(() => {
+    if (pending) {
+      reasonInput.current?.focus();
+    } else if (returnTo.current) {
+      const button = returnTo.current === "stop" ? removeButton : toggleButton;
+      button.current?.focus();
+      returnTo.current = null;
+    }
+  }, [pending]);
+
+  function promptAction(action: Action) {
+    returnTo.current = action;
     setFailure("");
+    setReason(t(`automation.${action}Default`));
+    setPending({ action, revision: policy.pause_revision, fingerprint: review.fingerprint });
+  }
+
+  async function confirm() {
+    if (!pending || !reason.trim() || busy) return;
+    setFailure("");
+    const input = { policy_id: policy.id, reason: reason.trim() };
     try {
-      await stop.mutateAsync({ policy_id: policy.id, reason: reason.trim() });
-      setStopping(false);
+      if (pending.action === "stop") await stop.mutateAsync(input);
+      else if (pending.revision != null)
+        await pause.mutateAsync({
+          ...input,
+          revision: pending.revision,
+          fingerprint: pending.fingerprint,
+          paused: pending.action === "pause",
+        });
+      setPending(null);
     } catch (error) {
       setFailure(automationError(t, error));
     }
@@ -216,45 +266,63 @@ function PolicyCard({
           {t(`progressPage.state.${state}`)}
         </span>
         <div className="automation-card-actions">
-          {state === "proposed" && policy.policy_sha256 && (
+          {state === "proposed" && !pending && policy.policy_sha256 && (
             <button type="button" className="button primary" onClick={() => onReview(review)}>
               {t(review.requires_connection_review ? "automation.reviewConnection" : "automation.reviewAndApprove")}
             </button>
           )}
-          {state !== "stopped" && !stopping && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                setReason(t("automation.stopDefault"));
-                setStopping(true);
-              }}
-            >
-              {t("automation.stop")}
-            </button>
+          {!pending && supportsPause && policy.pause_revision == null && (
+            <small>{t("automation.errors.upgrade")}</small>
           )}
+          {!pending &&
+            actions.map((action) => (
+              <button
+                key={action}
+                ref={action === "stop" ? removeButton : toggleButton}
+                type="button"
+                className="button"
+                onClick={() => promptAction(action)}
+              >
+                {t(`automation.${action}`)}
+              </button>
+            ))}
           <button type="button" className="button" onClick={() => onOpen(policy.claim_id)}>
             {openInDestinationLabel(t, "map")}
           </button>
         </div>
       </header>
-      {stopping && (
-        <div className="automation-stop" role="group" aria-label={t("automation.stop")}>
+      {pending && state !== "stopped" && (
+        <div
+          className="automation-stop"
+          role="group"
+          aria-label={t(`automation.${pending.action}`)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!busy) setPending(null);
+          }}
+        >
           <label>
-            {t("automation.stopReason")}
-            <input value={reason} maxLength={2000} onChange={(event) => setReason(event.target.value)} />
+            {t(`automation.${pending.action}Reason`)}
+            <input
+              ref={reasonInput}
+              value={reason}
+              maxLength={2000}
+              onChange={(event) => setReason(event.target.value)}
+            />
           </label>
-          <p>{t("automation.stopNote")}</p>
+          <p>{t(`automation.${pending.action}Note`)}</p>
           <div className="choices">
             <button
               type="button"
-              className="button danger"
-              disabled={!reason.trim() || stop.isPending}
-              onClick={() => void confirmStop()}
+              className={pending.action === "stop" ? "button danger" : "button primary"}
+              disabled={!reason.trim() || busy}
+              onClick={() => void confirm()}
             >
-              {t("automation.stopConfirm")}
+              {t(`automation.${pending.action}Confirm`)}
             </button>
-            <button type="button" className="button" onClick={() => setStopping(false)}>
+            <button type="button" className="button" disabled={busy} onClick={() => setPending(null)}>
               {t("common.cancel")}
             </button>
           </div>
@@ -270,7 +338,9 @@ function PolicyCard({
         <dd>
           {policy.last_run_at
             ? `${timeText(language, policy.last_run_at, true)} · ${t(`activityState.${policy.last_status}`, { defaultValue: policy.last_status ?? "" })}`
-            : t("progressPage.never")}
+            : policy.observation_at
+              ? `${timeText(language, policy.observation_at, true)} · ${t("progressPage.observation")}`
+              : t("progressPage.never")}
           {policy.last_reason ? ` — ${policy.last_reason}` : ""}
         </dd>
         <dt>{t("progressPage.approved")}</dt>
@@ -286,6 +356,7 @@ function PolicyCard({
           </>
         )}
       </dl>
+      <FrozenScope review={review} />
     </article>
   );
 }

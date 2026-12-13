@@ -3,10 +3,13 @@
 
 import json
 import os
+import sys
+from types import ModuleType
 
 import pytest
 
 from research_multiplier import general_lean
+from research_multiplier.model_adapters import AdapterReply, ModelCapabilities
 from research_multiplier.policy import lean_budget
 from research_multiplier.storage import paths
 from research_multiplier.storage.postgres import Store, bind_workspace
@@ -20,7 +23,7 @@ REASON = "Reviewed this synthetic proposal."
 
 
 @pytest.fixture
-def confirmed_statement(tmp_path, monkeypatch):
+def confirmed_statement(tmp_path, monkeypatch, request):
     with disposable_project_logins() as logins:
         for name in tuple(os.environ):
             if name.startswith(("RM_", "RESEARCH_MULTIPLIER_LEAN_AUTHOR_")):
@@ -31,9 +34,10 @@ def confirmed_statement(tmp_path, monkeypatch):
         workspace = paths.initialize_workspace(tmp_path / "project")
         with paths.use_workspace(workspace, strict=True):
             bind_workspace(workspace)
+            proposition = getattr(request, "param", "True")
             target = json.dumps({
                 "title": "Automation fixture", "domain": "lean-core", "sensitivity": "public",
-                "statement": "True", "formal": {"lean": {"proposition": "True"}},
+                "statement": proposition, "formal": {"lean": {"proposition": proposition}},
             }).encode()
             with Store() as store:
                 preview = intake.preview_target(store, target)
@@ -129,3 +133,48 @@ def test_review_single_route_model_allowance_without_running(confirmed_statement
     assert proposal["model_rounds"] == 2
     assert proposal["template"] == "lean-reuse"
     assert lean_budget.inspect(statement_id)["reserved_calls"] == 0
+
+
+@pytest.mark.parametrize("confirmed_statement", ["∀ n : Nat, ((n + 0 + 0 = n) ∨ (n * 1 = n))"], indirect=True)
+def test_pause_after_job_creation_fences_single_route_budget(confirmed_statement, monkeypatch):
+    packet, statement_id = confirmed_statement
+    calls = []
+
+    class Fixture:
+        capabilities = ModelCapabilities(output_token_limit_enforced=True)
+
+        def complete(self, request):
+            calls.append(request["model_id"])
+            return AdapterReply(text=json.dumps({"action": "blocked", "reason": "Fixture only."}),
+                                model_id=request["model_id"])
+
+    module = ModuleType("pause_fixture_adapter")
+    module.factory = lambda _: Fixture()
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    for key, value in {"PROVIDER": "pause-fixture", "MODEL": "fixture", "FAMILY": "fixture",
+                       "ADAPTER": "pause_fixture_adapter:factory"}.items():
+        monkeypatch.setenv("RESEARCH_MULTIPLIER_LEAN_AUTHOR_" + key, value)
+    rule = research_progress.propose({
+        "packet_id": packet["packet_id"], "lean_statement_id": statement_id,
+        "metric": "exact-closure", "actions": ["lean"], "lean_model_rounds": 1,
+    })
+    decision = {"policy_id": str(rule["id"]), "fingerprint": rule["policy_sha256"], "reason": REASON}
+    _write(automation.approve, decision)
+    reserve = lean_budget.claim
+    with Store() as human, monkeypatch.context() as worker:
+        human.query("human", "SELECT 1")
+
+        def pause_before_reservation(*args, **kwargs):
+            human.query("human", "SELECT rm.set_research_progress_paused(%s,%s,0,true,%s)",
+                        rule["id"], rule["policy_sha256"], REASON)
+            return reserve(*args, **kwargs)
+
+        worker.setattr(lean_budget, "claim", pause_before_reservation)
+        worker.delenv("RM_HUMAN_DSN")
+        cycle = research_progress.advance_cycle("combined", 1, [rule["id"]], lean_search_strategy="ranked")
+    assert not cycle["errors"] and not calls
+    assert lean_budget.inspect(statement_id)["reserved_calls"] == 0
+    _write(automation.set_paused, {**decision, "revision": 1, "paused": False})
+    resumed = research_progress.advance_cycle("combined", 1, [rule["id"]], lean_search_strategy="ranked")
+    assert not resumed["errors"] and len(calls) == 1
+    assert lean_budget.inspect(statement_id)["reserved_calls"] == 1

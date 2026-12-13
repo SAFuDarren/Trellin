@@ -47,3 +47,45 @@ export type ResearchOffer = {
 export type ResearchOfferDetail = {
   issue: ResearchOffer;
 };
+
+export type AutomationPauseRequest = {
+  policy_id: string;
+  fingerprint: string;
+  revision: number;
+  paused: boolean;
+  reason: string;
+};
+
+export type AutomationPauseReview = {
+  policy_id: string;
+  claim_id: string;
+  claim_title: string | null;
+  statement: string | null;
+  packet_id: string;
+  packet_sha256: string;
+  contract_sha256: string;
+  lean_statement_id: string | null;
+  lean_statement_sha256: string | null;
+  priority: number;
+  proof_timeout_seconds: number;
+  proof_max_attempts: number;
+  fingerprint: string;
+  state: string;
+  paused: boolean;
+  pause_revision: number;
+  approved: boolean;
+  stopped: boolean;
+  template: "lean-reuse" | "observe" | "proof";
+  metric: "exact-closure" | "flow-interval-width";
+  actions: Array<string>;
+  model_rounds: number;
+  budget_seconds: number;
+  max_rounds: number;
+  route_parallelism?: number;
+  route_stall_limit?: number;
+  requires_connection_review?: boolean;
+};
+
+export type AutomationPauseError = {
+  error: string;
+};

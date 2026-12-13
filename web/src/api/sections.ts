@@ -4,6 +4,7 @@ import { api } from "./client";
 import { useFallbackInterval } from "./liveUpdates";
 import type { ActivityRecord, Atlas, GraphNode, GraphSnapshot } from "../workbench/types";
 import type { Claim, ClaimsResponse } from "./client";
+import type { AutomationBasis } from "./automation";
 
 export type InboxItem = {
   kind: string;
@@ -90,7 +91,7 @@ export type Team = {
     routes: Record<string, unknown>[];
   };
 };
-export type Policy = {
+export type Policy = AutomationBasis & {
   id: string;
   claim_id: string;
   claim_title: string | null;
@@ -99,9 +100,14 @@ export type Policy = {
     metric?: string;
     actions?: string[];
     max_rounds?: number;
+    priority?: number;
+    proof_timeout_seconds?: number;
+    proof_max_attempts?: number;
     budget_seconds?: number;
     lean_model_rounds?: number;
     lean?: {
+      statement_id?: string;
+      statement_sha256?: string;
       model_rounds?: number;
       route_parallelism?: number;
       route_stall_limit?: number;
@@ -119,6 +125,7 @@ export type Policy = {
   last_run_at: string | null;
   last_status: string | null;
   last_reason: string | null;
+  observation_at?: string | null;
 };
 export type Thread = {
   claim_id: string;
@@ -262,7 +269,8 @@ export function useTeam(session: string, streamHealthy = false) {
 }
 export function useProgress(session: string) {
   return useQuery({
-    queryKey: ["progress"],
+    queryKey: ["progress", session],
+    refetchInterval: useFallbackInterval(LIVE_MS),
     queryFn: ({ signal }) => api<{ policies: Policy[] }>(session, "/api/progress", { signal }),
   });
 }

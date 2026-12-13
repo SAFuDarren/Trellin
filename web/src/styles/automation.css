@@ -14,9 +14,13 @@
   margin: 0;
   color: var(--sub);
 }
-.automation-empty-actions {
-  display: flex;
-  justify-content: flex-start;
+.automation-footer {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+.automation-footer > .button:first-child:nth-last-child(3) {
+  margin-inline-end: auto;
 }
 .automation-templates,
 .automation-claims {
@@ -27,7 +31,7 @@
   list-style: none;
 }
 .automation-templates {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 }
 .automation-template,
 .automation-claim {
@@ -41,6 +45,7 @@
   background: var(--main);
   color: var(--ink);
   text-align: start;
+  overflow-wrap: anywhere;
 }
 .automation-template:hover,
 .automation-claim:hover:not(:disabled) {
@@ -82,7 +87,14 @@
   padding: 10px 0;
   border-bottom: 1px solid var(--hair);
 }
+.automation-stop label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
 .automation-stop input {
+  width: 100%;
+  min-width: 0;
   height: var(--field-h);
   padding: 0 10px;
   border: 1px solid var(--node-line);
@@ -108,4 +120,81 @@
 .role-models-card h2 {
   margin: 0 0 4px;
   font-size: var(--type-title-size);
+}
+
+/* #94: the proposal editor shares the dialog's form controls and scroll area. */
+.automation-dialog .project-entry-form {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.automation-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.automation-editor p {
+  margin: 0;
+}
+.automation-editor-statement {
+  white-space: pre-wrap;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.automation-editor-statement p {
+  max-height: 9em;
+  overflow: auto;
+}
+.automation-editor-scope {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  line-height: 1.45;
+}
+.automation-editor-scope p + p {
+  color: var(--sub);
+}
+.automation-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.automation-editor-fields:has(> :only-child) {
+  max-width: 180px;
+}
+.automation-editor-error {
+  font-size: var(--type-meta-size);
+  color: var(--crit);
+}
+.automation-editor-budget {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.automation-scope {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+.automation-editor-statement summary,
+.automation-scope summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+.automation-scope .facts > div {
+  display: contents;
+}
+.automation-scope dd {
+  min-width: 0;
+  user-select: text;
 }

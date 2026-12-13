@@ -972,6 +972,7 @@
     "proof_task.unsupported": "This proof task requires a supported Lean claim.",
     "proof_task.decision_needed": "Resolve the pending research decision before starting.",
     "proof_task.policy_conflict": "Review the existing proof authorization before continuing.",
+    "proof_task.paused": "This rule is paused. Resume it in Automation to continue.",
     "proof_task.local_unavailable": "The authorized on-device model configuration is unavailable.",
     "proof_task.worker_unavailable": "The local proof worker is unavailable. Check the configured runtimes.",
     "proof_task.worker_failed": "The local proof worker could not finish this pass. Check the task state and configured runtimes.",
@@ -2197,13 +2198,15 @@
       "all": "All rules",
       "active": "Running",
       "proposed": "Waiting for approval",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "paused": "Paused"
     },
     "note": "What runs while you are away",
     "state": {
       "active": "Running",
       "proposed": "Waiting for approval",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "paused": "Paused"
     },
     "states": {
       "awaiting_approval": "Waiting for approval",
@@ -2221,7 +2224,8 @@
       "budget_exhausted": "Budget used up",
       "needs_plan": "Waiting for a plan",
       "waiting_dependency": "Waiting for a prerequisite",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "paused": "Paused"
     },
     "now": "Now",
     "lastRun": "Last run",
@@ -2235,10 +2239,12 @@
       "all": "No automation rules yet.",
       "active": "No rules are running.",
       "proposed": "No rules are waiting for approval.",
-      "stopped": "No rules have been stopped."
+      "stopped": "No rules have been stopped.",
+      "paused": "No rules are paused."
     },
     "noneReason": "Rules appear in each view as they are proposed, approved and stopped.",
-    "showAll": "Show all rules"
+    "showAll": "Show all rules",
+    "observation": "Verified evidence recorded"
   },
   "modelConnections": {
     "title": "Model connections",
@@ -2689,18 +2695,18 @@
       "lean-reuse": {
         "name": "Reuse and reduce Lean proofs",
         "summary": "Tries ready Lean reductions and proofs you can reuse on a confirmed claim. Makes no model calls.",
-        "when": "Runs once when you approve it, then on each later pass until the claim is closed or you stop it.",
+        "when": "Runs once when you approve it if the worker is free, then on later passes until the claim closes or you pause or stop the rule.",
         "needs": "Needs a confirmed exact Lean statement."
       },
       "proof": {
         "name": "Deterministic proof",
         "summary": "Attempts a proof with the registered solver and records progress after review.",
-        "when": "Starts after approval and stops when the goal is closed, the budget runs out or you stop the rule."
+        "when": "Runs on available worker passes after approval until the goal closes, the budget runs out or you pause or stop the rule."
       },
       "observe": {
         "name": "Watch verified evidence",
-        "summary": "Records progress from evidence already verified for a claim. Runs nothing else and changes nothing.",
-        "when": "Checks once when you approve it, then on each later pass until you stop it.",
+        "summary": "Records progress from verified evidence. Makes no proof attempts or model calls.",
+        "when": "Checks once when you approve it if the worker is free, then on later passes until you pause or stop the rule.",
         "needs": "Needs a confirmed starting basis."
       }
     },
@@ -2735,10 +2741,11 @@
     "approving": "Approving…",
     "run": {
       "started": "Approved. The first run has started.",
-      "waiting": "Approved. It runs when the current proof work finishes.",
-      "failed": "Approved, but Trellin could not start the first run."
+      "waiting": "Approved. The worker is busy. This rule can run on a later worker pass.",
+      "failed": "Approved, but Trellin could not start the first run.",
+      "already": "This rule is already approved. No second run was started."
     },
-    "stop": "Stop",
+    "stop": "Remove automation",
     "stopReason": "Why stop this rule",
     "stopDefault": "No longer needed.",
     "stopNote": "Stopping keeps its results and run history.",
@@ -2758,8 +2765,50 @@
       "missing": "That claim or rule no longer exists.",
       "reason": "Give a reason.",
       "invalid": "Could not save the rule. Try again.",
-      "unavailable": "Could not save the rule. Try again."
-    }
+      "unavailable": "Could not save the rule. Try again.",
+      "upgrade": "Back up and upgrade this project to enable pause and resume.",
+      "unavailable_solver": "No deterministic proof solver is available for this claim."
+    },
+    "blank": "Start blank",
+    "configure": "Configure automation",
+    "saveReview": "Review proposal",
+    "edit": "Edit proposal",
+    "connection": "Connection",
+    "noConnection": "No model connection",
+    "onDevice": "On-device model",
+    "publicModel": "Connected model",
+    "leanBudget": "No proof solver time reserved",
+    "basis": "Frozen basis and identifiers",
+    "identity": {
+      "claim": "Claim ID",
+      "packet": "Starting basis ID",
+      "packetHash": "Starting basis SHA-256",
+      "contractHash": "Statement contract SHA-256",
+      "leanId": "Lean statement ID",
+      "leanHash": "Lean statement SHA-256",
+      "fingerprint": "Rule SHA-256"
+    },
+    "editor": {
+      "priority": "Priority",
+      "attempts": "Attempts per round",
+      "timeout": "Seconds per attempt",
+      "integer": "Enter a whole number from {{min}} to {{max}}.",
+      "proofUnavailable": "No deterministic proof solver is available for this claim.",
+      "statement": "Claim statement",
+      "frozen": "The rule is limited to the confirmed starting basis for this claim.",
+      "frozenLean": "The rule is limited to the confirmed starting basis and exact Lean statement. It makes no model calls.",
+      "budget": "{{rounds}} × ({{attempts}} × {{timeout}} s + 2 s) = {{seconds}} s"
+    },
+    "pause": "Pause",
+    "pauseDefault": "Hold future runs for review.",
+    "pauseNote": "No new work will start. Tasks already in progress can finish.",
+    "pauseConfirm": "Pause rule",
+    "pauseReason": "Why pause this rule",
+    "resume": "Resume",
+    "resumeDefault": "Ready for the next worker pass.",
+    "resumeReason": "Why resume this rule",
+    "resumeNote": "The same approval and remaining budget apply on the next worker pass.",
+    "resumeConfirm": "Resume rule"
   },
   "researchBoard": {
     "countAll_one": "{{count}} claim",
