@@ -218,6 +218,11 @@ it.each([
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
+type CanvasFixture = {
+  another?: typeof REVIEWED_DELIVERY;
+  refresh?: (part: "list" | "detail") => Promise<void> | void;
+};
+
 function openDeliveryLedger({
   preview,
   post,
@@ -226,6 +231,7 @@ function openDeliveryLedger({
   scopeDecision,
   selected = REVIEWED_DELIVERY,
   detail,
+  canvas,
 }: {
   preview: (session: string | null) => DeliveryPreview;
   post: (body: Parameters<typeof recordedPlacement>[0]) => Response | Promise<Response>;
@@ -233,6 +239,7 @@ function openDeliveryLedger({
   scopePreview?: () => PremisePreview;
   selected?: typeof REVIEWED_DELIVERY;
   detail?: typeof REVIEWED_DELIVERY;
+  canvas?: CanvasFixture;
   scopeDecision?: (body: {
     run_id: string;
     proposal_sha256: string;
@@ -261,13 +268,21 @@ function openDeliveryLedger({
       expect(url.searchParams.get("run")).toBe(RUN);
       return Response.json(preview(session));
     }
-    if (url.pathname.endsWith("/detail"))
-      return Response.json({ available: true, original_available: true, item: detail ?? item });
-    expect(url.pathname).toBe("/api/work-results");
+    if (url.pathname.endsWith("/detail")) {
+      if (decision) await canvas?.refresh?.("detail");
+      const other = canvas?.another;
+      const record = other && url.searchParams.get("task") === other.task_id ? other : (detail ?? item);
+      return Response.json({ available: true, original_available: true, item: record });
+    }
+    expect(url.pathname).toBe(canvas ? "/api/project-canvas/work-results" : "/api/work-results");
+    if (decision) await canvas?.refresh?.("list");
+    const items = canvas?.another ? [item, canvas.another] : [item];
+    const counts: Record<string, number> = {};
+    for (const { placement } of items) counts[placement.status] = (counts[placement.status] ?? 0) + 1;
     return Response.json({
       available: true,
-      items: [item],
-      counts: { [item.placement.status]: 1 },
+      items,
+      counts,
       page: { limit: 25, has_more: false, next_cursor: null },
     });
   });
@@ -275,7 +290,16 @@ function openDeliveryLedger({
   const client = new QueryClient();
   const view = (session: string, workspace: string) => (
     <QueryClientProvider client={client}>
-      <WorkResultsPage session={session} workspace={workspace} sub="results" />
+      {canvas ? (
+        <CanvasWorkResults
+          session={session}
+          workspace={workspace}
+          onLocate={vi.fn()}
+          claimTitle={() => "Synthetic claim"}
+        />
+      ) : (
+        <WorkResultsPage session={session} workspace={workspace} sub="results" />
+      )}
     </QueryClientProvider>
   );
   const { rerender } = render(view("first-session", WORKSPACE));
@@ -421,26 +445,173 @@ it("rejects a changed proof node even when the run and delivery match", async ()
   expect(post).not.toHaveBeenCalled();
 });
 
-it("does not carry decision controls or late receipts into a different Workspace session", async () => {
-  let finish: (value: Response) => void = () => {};
-  const pending = new Promise<Response>((resolve) => {
-    finish = resolve;
+it.each(["results", "canvas"])(
+  "does not carry %s decision controls or late receipts into a different Workspace session",
+  async (view) => {
+    let finish: (value: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const post = vi.fn<(body: Parameters<typeof recordedPlacement>[0]) => Promise<Response>>(() => pending);
+    const { switchProject } = openDeliveryLedger({
+      canvas: view === "canvas" ? {} : undefined,
+      preview: (session) =>
+        session === "first-session" ? DELIVERY_PREVIEW : { ...DELIVERY_PREVIEW, proposal_sha256: null },
+      post,
+    });
+    if (view === "canvas") await filterUnplaced();
+    else await previewDelivery();
+    fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.attach }));
+    expect(await screen.findByText(labels.placementDecision.recording)).toBeTruthy();
+    switchProject();
+    await previewDelivery();
+    if (view === "canvas")
+      expect(screen.getByRole("combobox", { name: labels.disposition })).toHaveProperty("value", "");
+    expect(await screen.findByText(labels.placementDecision.unavailable)).toBeTruthy();
+    await act(async () => finish(Response.json({ decision: recordedPlacement(post.mock.calls[0]![0]) })));
+    expect(screen.queryByRole("region", { name: labels.placementDecision.receipt })).toBeNull();
+    expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
+    expect(post).toHaveBeenCalledTimes(1);
+  },
+);
+
+const anotherDraft = { ...REVIEWED_DELIVERY, task_id: EVIDENCE, title: "Another draft", squad: undefined };
+
+async function filterUnplaced() {
+  const filter = await screen.findByRole("combobox", { name: labels.disposition });
+  fireEvent.change(filter, { target: { value: "unplaced" } });
+  await previewDelivery();
+  return filter;
+}
+
+function holdResponse() {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  const post = vi.fn<(body: Parameters<typeof recordedPlacement>[0]) => Promise<Response>>(() => pending);
-  const { switchProject } = openDeliveryLedger({
-    preview: (session) =>
-      session === "first-session" ? DELIVERY_PREVIEW : { ...DELIVERY_PREVIEW, proposal_sha256: null },
+  return { pending, release };
+}
+
+function openPlacementCanvas(canvas: CanvasFixture, submit?: Promise<void>) {
+  let saved: DeliveryPlacementReceipt | undefined;
+  const post = vi.fn(async (request: Parameters<typeof recordedPlacement>[0]) => {
+    await submit;
+    saved = recordedPlacement(request);
+    return Response.json({ decision: saved });
+  });
+  openDeliveryLedger({
+    preview: () => (saved ? decidedPreview(saved) : DELIVERY_PREVIEW),
     post,
+    saved: () => saved,
+    canvas,
   });
-  await previewDelivery();
-  fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.attach }));
-  expect(await screen.findByText(labels.placementDecision.recording)).toBeTruthy();
-  switchProject();
-  await previewDelivery();
-  expect(await screen.findByText(labels.placementDecision.unavailable)).toBeTruthy();
-  await act(async () => finish(Response.json({ decision: recordedPlacement(post.mock.calls[0]![0]) })));
+  return post;
+}
+
+it.each([
+  ["attach", "list", "attached"],
+  ["dismiss", "detail", "dismissed"],
+] as const)(
+  "keeps the exact canvas receipt after %s when the %s refresh arrives last (#572)",
+  async (action, late, status) => {
+    const { pending, release } = holdResponse();
+    const post = openPlacementCanvas({ refresh: (part) => (part === late ? pending : undefined) });
+    const filter = await filterUnplaced();
+    const submit = await screen.findByRole("button", { name: labels.placementDecision[action] });
+    submit.focus();
+    fireEvent.click(submit);
+    const receipt = await screen.findByRole("region", { name: labels.placementDecision.receipt });
+    expect(within(receipt).getByText(post.mock.calls[0]![0].action_id)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(receipt));
+    if (late === "list") expect(filter).toHaveProperty("value", "unplaced");
+    else await waitFor(() => expect(filter).toHaveProperty("value", ""));
+    await act(async () => release());
+    const row = await screen.findByRole("button", { name: new RegExp("Reviewed draft.*" + labels.placement[status]) });
+    expect(row.getAttribute("aria-pressed")).toBe("true");
+    expect(filter).toHaveProperty("value", "");
+    expect(screen.queryByText(labels.noPageMatches)).toBeNull();
+    expect(screen.getByRole("region", { name: labels.placementDecision.receipt })).toBe(receipt);
+    fireEvent.click(screen.getByRole("button", { name: labels.closeDetail }));
+    expect(document.activeElement).toBe(row);
+    fireEvent.click(row);
+    const historical = await screen.findByRole("region", { name: labels.placementDecision.receipt });
+    expect(document.activeElement).not.toBe(historical);
+    expect(post).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("keeps a valid canvas filter and the open receipt until the researcher changes the selection (#572)", async () => {
+  const post = openPlacementCanvas({ another: anotherDraft });
+  const filter = await filterUnplaced();
+  fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.dismiss }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Reviewed draft/ })).toBeNull());
+  expect(filter).toHaveProperty("value", "unplaced");
+  const receipt = screen.getByRole("region", { name: labels.placementDecision.receipt });
+  expect(within(receipt).getByText(post.mock.calls[0]![0].action_id)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: labels.closeDetail }));
+  expect(document.activeElement).toBe(filter);
+  fireEvent.click(screen.getByRole("button", { name: /Another draft/ }));
+  expect(screen.getByRole("heading", { name: "Another draft" })).toBeTruthy();
+  fireEvent.change(filter, { target: { value: "" } });
+  expect(screen.queryByRole("region", { name: labels.recordDetail })).toBeNull();
+  expect(screen.getByRole("button", { name: /Reviewed draft/ })).toBeTruthy();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+it.each(["list", "detail"])(
+  "keeps the recorded receipt if the %s refresh fails and retries only the read (#572)",
+  async (failure) => {
+    let offline = true;
+    const post = openPlacementCanvas({
+      refresh: (part) => {
+        if (offline && part === failure) throw new TypeError("Read interrupted");
+      },
+    });
+    await filterUnplaced();
+    fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.dismiss }));
+    await screen.findByRole("alert");
+    const receipt = screen.getByRole("region", { name: labels.placementDecision.receipt });
+    expect(within(receipt).getByText(post.mock.calls[0]![0].action_id)).toBeTruthy();
+    offline = false;
+    fireEvent.click(screen.getByRole("button", { name: labels.retry }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await screen.findByRole("button", { name: /Reviewed draft.*Placement dismissed/ });
+    expect(screen.getByRole("region", { name: labels.placementDecision.receipt })).toBe(receipt);
+    expect(post).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("leaves keyboard focus where the researcher moved it during a pending placement (#572)", async () => {
+  const { pending, release } = holdResponse();
+  const post = openPlacementCanvas({}, pending);
+  const filter = await filterUnplaced();
+  const submit = await screen.findByRole("button", { name: labels.placementDecision.attach });
+  submit.focus();
+  fireEvent.click(submit);
+  await screen.findByText(labels.placementDecision.recording);
+  filter.focus();
+  await act(async () => release());
+  await screen.findByRole("region", { name: labels.placementDecision.receipt });
+  await screen.findByRole("button", { name: /Reviewed draft.*Attached/ });
+  expect(document.activeElement).toBe(filter);
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+it("never reopens a previous receipt over a later selection when the canvas list refreshes (#572)", async () => {
+  const { pending, release } = holdResponse();
+  const post = openPlacementCanvas({
+    another: anotherDraft,
+    refresh: (part) => (part === "list" ? pending : undefined),
+  });
+  const filter = await filterUnplaced();
+  fireEvent.click(await screen.findByRole("button", { name: labels.placementDecision.dismiss }));
+  await screen.findByRole("region", { name: labels.placementDecision.receipt });
+  fireEvent.change(filter, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: /Another draft/ }));
+  await act(async () => release());
+  await screen.findByRole("button", { name: /Reviewed draft.*Placement dismissed/ });
+  expect(screen.getByRole("heading", { name: "Another draft" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: labels.placementDecision.receipt })).toBeNull();
-  expect(screen.queryByRole("button", { name: labels.placementDecision.attach })).toBeNull();
   expect(post).toHaveBeenCalledTimes(1);
 });
 

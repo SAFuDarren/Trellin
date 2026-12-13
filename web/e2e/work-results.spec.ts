@@ -279,12 +279,13 @@ test("Work Results previews an exact recorded run and requires deliberate eviden
   expect(requests.every(({ method }) => method === "GET")).toBe(true);
 });
 
-test("Work Results dismisses an exact preview and reopens the immutable decision", async ({ page }) => {
+async function mockPlacement(page: Page) {
   let saved: DeliveryPlacementReceipt | undefined;
-  const writes: unknown[] = [];
+  const writes: Parameters<typeof recordedPlacement>[0][] = [];
+  const current = () => (saved ? placedDelivery(saved) : delivery);
   await mockReads(page, (url) => {
     if (url.pathname.endsWith("/delivery-placement-preview")) return saved ? decidedPreview(saved) : DELIVERY_PREVIEW;
-    const item = saved ? placedDelivery(saved) : delivery;
+    const item = current();
     if (url.pathname.endsWith("/detail")) return { available: true, item };
     return resultPage([item], { [item.placement.status]: 1 });
   });
@@ -296,6 +297,11 @@ test("Work Results dismisses an exact preview and reopens the immutable decision
     await route.fulfill({ json: { decision: saved } });
   });
 
+  return { current, writes };
+}
+
+test("Work Results dismisses an exact preview and reopens the immutable decision", async ({ page }) => {
+  const { writes } = await mockPlacement(page);
   await openResults(page);
   await page.getByRole("button", { name: /Reviewed draft.*Unplaced/ }).click();
   const detail = page.getByRole("region", { name: "Recorded version" });
@@ -326,13 +332,96 @@ test("Work Results dismisses an exact preview and reopens the immutable decision
   await detail.getByRole("button", { name: "Close detail" }).click();
   await page.getByRole("button", { name: /Reviewed draft.*Placement dismissed/ }).click();
   await expect(receipt.getByText("Placement dismissed", { exact: true })).toBeVisible();
-  const actionId = receipt.getByText(saved!.action_id);
+  const actionId = receipt.getByText(writes[0]!.action_id);
   await expect(actionId).toBeHidden();
   await receipt.getByText("Technical details", { exact: true }).click();
   await expect(actionId).toBeVisible();
   await expect(receipt.getByRole("link", { name: "Open map node" })).toHaveAttribute("href", TARGET_LINK);
   expect(writes).toHaveLength(1);
 });
+
+for (const [decision, button, label, viewport] of [
+  ["attach", "Attach delivery", "Attached", { width: 1440, height: 900 }],
+  ["dismiss", "Dismiss placement", "Placement dismissed", { width: 640, height: 460 }],
+] as const) {
+  test(`map Results keeps the exact receipt after ${decision} removes the last Unplaced row`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const { current, writes } = await mockPlacement(page);
+    // The first row has the same task ID and title but a different generation and digest.
+    const canvasFields = { formal_verification: "not_recorded", adoption: "not_recorded", source_fidelity: "ready" };
+    const historical = {
+      ...delivery,
+      ...canvasFields,
+      generation: delivery.generation - 1,
+      delivery_sha256: "9".repeat(64),
+      placement: { status: "historical", reason: "superseded_by_rework" },
+    };
+    await page.route("**/api/project-canvas/work-results?*", (route) => {
+      const item = current();
+      const row = {
+        ...item,
+        ...canvasFields,
+        placement_decision: item.placement_decision && { ...item.placement_decision, target_claim_status: "open" },
+      };
+      return route.fulfill({ json: resultPage([historical, row], { historical: 1, [row.placement.status]: 1 }) });
+    });
+
+    await page.goto("/#session=fixture");
+    const canvas = page.locator(".project-canvas");
+    await canvas.getByRole("button", { name: "Results", exact: true }).press("Enter");
+    const results = canvas.getByRole("region", { name: "Results", exact: true });
+    const filter = results.getByRole("combobox", { name: "Placement", exact: true });
+    const earlier = results.getByRole("button", { name: /Reviewed draft.*Historical/ });
+    await expect(earlier).toBeVisible();
+    await filter.selectOption({ label: "Unplaced (1)" });
+    await expect(earlier).toHaveCount(0);
+    await results.getByRole("button", { name: /Reviewed draft.*Unplaced/ }).press("Enter");
+    const detail = results.getByRole("region", { name: "Recorded version" });
+    await expect(detail).toBeFocused();
+    await detail.getByRole("button", { name: "Preview placement" }).press("Enter");
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "GET" && path.includes("/work-results")) reads.push(path);
+    });
+    await detail.getByRole("button", { name: button, exact: true }).press("Enter");
+
+    // Only the refreshed inventory supplies this option. A transient receipt before refetch is insufficient.
+    await expect(filter.getByRole("option", { name: `${label} (1)`, exact: true })).toHaveCount(1);
+    await expect(filter.getByRole("option", { name: /Unplaced/ })).toHaveCount(0);
+    await expect(filter.getByRole("option", { selected: true })).toHaveText("All placements");
+    await expect(earlier).toHaveAttribute("aria-pressed", "false");
+    const selected = results.getByRole("button", { name: new RegExp(`Reviewed draft.*${label}`) });
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
+    await expect(detail.getByRole("heading", { name: delivery.title })).toBeVisible();
+    const receipt = detail.getByRole("region", { name: "Recorded placement decision" });
+    await expect(receipt.getByText(label, { exact: true })).toBeVisible();
+    await expect(receipt).toBeFocused();
+    await expect(detail.getByRole("button", { name: /Attach delivery|Dismiss placement/ })).toHaveCount(0);
+    await receipt.getByText("Technical details", { exact: true }).press("Enter");
+    await expect(receipt.getByText(writes[0]!.action_id, { exact: true })).toBeVisible();
+    const version = detail.locator("details").filter({ hasText: delivery.delivery_sha256 });
+    await version.locator("summary").press("Enter");
+    await expect(version.getByText(delivery.delivery_sha256, { exact: true })).toBeVisible();
+    await expect(version.getByText(String(delivery.generation), { exact: true })).toBeVisible();
+    await detail.getByRole("button", { name: "Close detail" }).press("Enter");
+    await expect(selected).toBeFocused();
+    // One inventory refresh, one version read and one check of the recorded decision.
+    expect(reads.sort()).toEqual([
+      "/api/project-canvas/work-results",
+      "/api/work-results/delivery-placement-preview",
+      "/api/work-results/detail",
+    ]);
+    expect(writes).toEqual([
+      {
+        run_id: RUN,
+        action_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        decision,
+        proposal_sha256: PROPOSAL_DIGEST,
+      },
+    ]);
+  });
+}
 
 test("a checked canvas node opens a historical receipt directly in a compact window", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 460 });
