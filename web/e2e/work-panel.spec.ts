@@ -263,3 +263,103 @@ test("panel sections fold and stay folded, and a record page's groups hang under
   await panel(page).getByRole("button", { name: "Show Library groups" }).click();
   await expect(panel(page).locator(".work-branch")).toBeVisible();
 });
+
+for (const locale of [
+  { code: "en", handle: "Handle", openPage: "Open page", needsYou: /Needs you · 2/ },
+  { code: "zh-CN", handle: "处理", openPage: "打开页面", needsYou: /等你判断 · 2/ },
+] as const) {
+  for (const viewport of [
+    { width: 640, height: 460 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`waiting rows stay stationary when quick actions appear on hover or keyboard focus (${locale.code}, ${viewport.width}×${viewport.height}) (#586)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.route("**/api/inbox", async (route) => {
+        const response = await route.fetch();
+        const inbox = await response.json();
+        if (inbox.items?.[0]) {
+          inbox.items[0] = {
+            ...inbox.items[0],
+            claim_title:
+              "Long waiting claim title that must remain legible in narrow work panels without shifting rows",
+          };
+        }
+        await route.fulfill({ response, json: inbox });
+      });
+
+      await page.goto("/#session=fixture");
+      if (locale.code === "zh-CN") {
+        await page.evaluate(() => {
+          location.hash = "#settings";
+        });
+        await page.getByRole("button", { name: "简体中文", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+      }
+      await page.evaluate(() => {
+        location.hash = "#claims";
+      });
+
+      await expect(panel(page).getByText(locale.needsYou)).toBeVisible();
+      const first = waiting(page).nth(0);
+      const second = waiting(page).nth(1);
+      await expect(first).toBeVisible();
+      await expect(second).toBeVisible();
+
+      // Move pointer outside the list and measure the resting geometry of the second row.
+      await page.mouse.move(viewport.width - 10, viewport.height - 10);
+      const firstHandle = first.getByRole("button", { name: locale.handle, exact: true });
+      const firstOpen = first.getByRole("link", { name: locale.openPage, exact: true });
+      await expect(firstHandle).toBeHidden();
+      const restingSecond = (await second.boundingBox())!;
+      const navBox = (await panel(page).boundingBox())!;
+      expect(restingSecond).not.toBeNull();
+
+      // Hovering the first row shows both actions within the panel without moving the second row.
+      await first.hover();
+      await expect(firstHandle).toBeVisible();
+      await expect(firstOpen).toBeVisible();
+      const afterHover = (await second.boundingBox())!;
+      expect(Math.abs(afterHover.y - restingSecond.y)).toBeLessThanOrEqual(0.5);
+      for (const action of [firstHandle, firstOpen]) {
+        const box = (await action.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(navBox.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+        expect(box.y + box.height).toBeLessThanOrEqual(afterHover.y + 1);
+      }
+
+      // Move pointer away and test keyboard focus & tabbing through the first row's actions into the second row.
+      await page.mouse.move(viewport.width - 10, viewport.height - 10);
+      await expect(firstHandle).toBeHidden();
+      const firstMain = first.locator(".waiting-main");
+      const secondMain = second.locator(".waiting-main");
+      await firstMain.focus();
+      await expect(firstHandle).toBeVisible();
+      expect(Math.abs((await second.boundingBox())!.y - restingSecond.y)).toBeLessThanOrEqual(0.5);
+
+      await page.keyboard.press("Tab");
+      await expect(firstHandle).toBeFocused();
+      expect(Math.abs((await second.boundingBox())!.y - restingSecond.y)).toBeLessThanOrEqual(0.5);
+
+      await page.keyboard.press("Tab");
+      await expect(firstOpen).toBeFocused();
+      expect(Math.abs((await second.boundingBox())!.y - restingSecond.y)).toBeLessThanOrEqual(0.5);
+
+      await page.keyboard.press("Tab");
+      await expect(secondMain).toBeFocused();
+      await expect(firstHandle).toBeHidden();
+      const secondHandle = second.getByRole("button", { name: locale.handle, exact: true });
+      await expect(secondHandle).toBeVisible();
+      expect(Math.abs((await second.boundingBox())!.y - restingSecond.y)).toBeLessThanOrEqual(0.5);
+
+      // Clicking Handle on the second row opens the second item (not the first).
+      const secondTitle = (await second.locator("strong").textContent())?.trim() ?? "";
+      expect(secondTitle.length).toBeGreaterThan(0);
+      await secondHandle.click();
+      await expect(peek(page)).toBeVisible();
+      await expect(peek(page)).toContainText("2");
+      await expect(peek(page)).toContainText(secondTitle);
+    });
+  }
+}
