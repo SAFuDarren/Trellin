@@ -441,7 +441,7 @@ def test_decode_cursor_rejects_malformed_wrong_kind_and_cross_scope(bad_cursor):
         workbench_results._decode_cursor(bad_cursor, "evidence", "")
 
 
-def test_result_detail_route_and_bounds(agent_work_polling):
+def test_result_detail_route_and_bounds(agent_work_polling, monkeypatch):
     server, store = agent_work_polling
     workspace = uuid4()
     store.workspace_id = workspace
@@ -504,11 +504,17 @@ def test_result_detail_route_and_bounds(agent_work_polling):
     assert request(server, "GET", f"{path}?task={draft['id']}")[0].status == 200
     assert queries == [UUID(draft["id"])]
 
-    origin_run = uuid4()
-    response, body = request(server, "GET", f"{path}?task={draft['id']}")
-    assert response.status == 200
-    assert json.loads(body) == {"available": True, "item": workbench_results._result(draft, {}), "original_available": False}
-    origin_run = None
+    with monkeypatch.context() as artifacts:
+        artifacts.setattr(workbench_results.workbench_agent_work, "_delivery", lambda task: {})
+        draft_url = f"{path}?task={draft['id']}"
+        _, body = request(server, "GET", draft_url)
+        detail = {"available": True, "item": workbench_results._result(draft, {}), "original_available": True}
+        assert json.loads(body) == detail
+        origin_run = uuid4()
+        response, body = request(server, "GET", draft_url)
+        assert response.status == 200
+        assert json.loads(body) == detail
+        origin_run = None
 
     for task in (stale, hidden):
         queries.clear()

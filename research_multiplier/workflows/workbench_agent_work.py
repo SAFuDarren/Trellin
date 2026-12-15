@@ -239,10 +239,11 @@ def task_detail(store, task_id):
 
 
 def _add_squad_origins(store, tasks):
+    """Add visible Squad origins and report whether the lookup is installed."""
     if not tasks or not _query(store, "human", """
         SELECT to_regprocedure('rm.read_agent_work_squad_origins(uuid[])') IS NOT NULL AS result
     """):
-        return
+        return False
     for start in range(0, len(tasks), _SQUAD_ORIGIN_BATCH):
         batch = tasks[start:start + _SQUAD_ORIGIN_BATCH]
         origins = _query(store, "human", "SELECT rm.read_agent_work_squad_origins(%s::uuid[]) AS result",
@@ -250,6 +251,7 @@ def _add_squad_origins(store, tasks):
         for task in batch:
             if task["id"] in origins:
                 task["squad_run"] = origins[task["id"]]
+    return True
 
 
 def private_list_tasks(store):

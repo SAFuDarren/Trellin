@@ -420,7 +420,6 @@ function DeliveryDetail({
   const query = useDeliveryResult(scope, selected);
   const { t, i18n } = useTranslation();
   const record = query.isError ? selected : (query.data?.item ?? selected);
-  const taskStatus = record.status === "delivered" ? "deliveryRecorded" : record.status;
   const recordedDecision = record.placement_decision ?? selected.placement_decision;
   const issue = record.squad;
   const currentIssue =
@@ -441,6 +440,14 @@ function DeliveryDetail({
     recordedDecision || (selected.squad && ["execute", "rework"].includes(selected.squad.stage)),
   );
   const status = deliveryPlacement({ ...selected, placement });
+  const awaitingHumanReview =
+    query.isFetchedAfterMount &&
+    query.fetchStatus === "idle" &&
+    query.data?.awaitingHumanReview &&
+    selected.placement.status !== "historical" &&
+    status !== "historical" &&
+    !selected.squad;
+  const taskStatus = record.status === "delivered" && !awaitingHumanReview ? "deliveryRecorded" : record.status;
   const predecessor = listedSquad && selected.squad?.stage === "rework" ? selected.predecessor : record.predecessor;
   return (
     <>
@@ -472,6 +479,10 @@ function DeliveryDetail({
               ["reviewedAt", timeText(i18n.language, record.review?.reviewed_at, true)],
             ]}
           />
+          <section className="work-results-subsection" aria-label={t("workResults.machineVerification")}>
+            <h5>{t("workResults.machineVerification")}</h5>
+            <p>{t("workResults.verificationUnrecorded")}</p>
+          </section>
           {query.data.originalAvailable === true ? (
             <div className="work-results-links">
               <a href={destinationHref("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>
@@ -807,7 +818,6 @@ function DeliveryPlacementContext({
   const { t } = useTranslation();
   return (
     <>
-      <p>{t("workResults.verificationUnrecorded")}</p>
       {inputs && (
         <p className="work-results-muted">
           {inputs.length
