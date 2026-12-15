@@ -155,3 +155,140 @@ test("adds typed research ideas anchored to existing results, labels links, and 
   await expect(archiveDialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Corollary: Relax stationarity assumption" })).toHaveCount(0);
 });
+
+for (const locale of [
+  {
+    code: "en",
+    fit: "Fit to window",
+    find: "Find claim",
+    search: "Search claims on map",
+    zoomReset: "Zoom to 100%",
+    link: "Link selected claim",
+    cancelLink: "Cancel link",
+  },
+  {
+    code: "zh-CN",
+    fit: "适合窗口",
+    find: "查找课题",
+    search: "搜索图谱中的课题",
+    zoomReset: "缩放到 100%",
+    link: "连接所选课题",
+    cancelLink: "取消连线",
+  },
+] as const) {
+  for (const viewport of [
+    { width: 640, height: 460 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`Find claim reveals a readable card in view after fitting a dispersed map (${locale.code}, ${viewport.width}×${viewport.height}) (#585)`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize(viewport);
+      const path = "/api/project-canvas/ideas";
+      expect(
+        (await request.post(path, { data: { action: "create", title: "Distant direction", x: -4800, y: 3200 } })).ok(),
+      ).toBeTruthy();
+      expect(
+        (
+          await request.post(path, {
+            data: { action: "create", title: "Follow up", anchor_claim_id: FIXTURE_CLAIM_ID },
+          })
+        ).ok(),
+      ).toBeTruthy();
+
+      await page.goto("/#session=fixture");
+      if (locale.code === "zh-CN") {
+        await page.evaluate(() => {
+          location.hash = "#settings";
+        });
+        await page.getByRole("button", { name: "简体中文", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+        await page.evaluate(() => {
+          location.hash = "#workbench";
+        });
+      }
+
+      const map = page.locator(".project-canvas");
+      const stage = map.locator(".project-canvas-stage");
+      const distant = map.locator(".project-canvas-idea-node").filter({ hasText: "Distant direction" });
+      const target = mapClaim(page, OTHER_CLAIM_TITLE);
+      await expect(distant).toBeAttached();
+      await expect(target).toBeAttached();
+
+      // Fit the dispersed map to window so cards shrink well below readable scale.
+      await map.getByRole("button", { name: locale.fit, exact: true }).click();
+      await expect(distant).toBeInViewport({ ratio: 0.99 });
+
+      // Find claim with the keyboard so the inspector opens and narrows the canvas.
+      const findButton = map.getByRole("button", { name: locale.find, exact: true });
+      await findButton.focus();
+      await findButton.press("Enter");
+      const search = page.getByRole("combobox", { name: locale.search, exact: true });
+      await expect(search).toBeFocused();
+      await search.fill(OTHER_CLAIM_TITLE);
+      await expect(page.getByRole("option", { name: OTHER_CLAIM_TITLE, exact: true })).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+
+      await expect(target).toBeFocused();
+      await expect(target).toHaveAttribute("aria-pressed", "true");
+
+      async function expectReadableWithinStage() {
+        await expect
+          .poll(async () => {
+            const cardBox = await target.boundingBox();
+            const stageBox = await stage.boundingBox();
+            if (!cardBox || !stageBox) return null;
+            return {
+              readable: cardBox.width >= 120 && cardBox.height >= 50,
+              inside:
+                cardBox.x >= stageBox.x - 1 &&
+                cardBox.x + cardBox.width <= stageBox.x + stageBox.width + 1 &&
+                cardBox.y >= stageBox.y - 1 &&
+                cardBox.y + cardBox.height <= stageBox.y + stageBox.height + 1,
+            };
+          })
+          .toEqual({ readable: true, inside: true });
+      }
+
+      await expectReadableWithinStage();
+
+      // Zooming to 100% from the revealed card keeps it readable and inside the actual canvas.
+      await map.getByRole("button", { name: locale.zoomReset, exact: true }).click();
+      await expectReadableWithinStage();
+
+      // Manual pan moves the card and stays put without snapping back.
+      const beforePan = await target.boundingBox();
+      expect(beforePan).not.toBeNull();
+      const stageBox = await stage.boundingBox();
+      expect(stageBox).not.toBeNull();
+      await page.mouse.move(stageBox!.x + 12, stageBox!.y + 12);
+      await page.mouse.wheel(40, 25);
+      await expect
+        .poll(async () => {
+          const afterPan = await target.boundingBox();
+          return afterPan ? Math.hypot(afterPan.x - beforePan!.x, afterPan.y - beforePan!.y) : 0;
+        })
+        .toBeGreaterThan(20);
+
+      // Deliberate overview zoom (Fit to window) still works after finding a claim.
+      await map.getByRole("button", { name: locale.fit, exact: true }).click();
+      await expect(distant).toBeInViewport({ ratio: 0.99 });
+      await expect(target).toBeInViewport({ ratio: 0.99 });
+
+      // Finding a claim while a link is pending must never complete the pending link.
+      await map.getByRole("button", { name: locale.link, exact: true }).click();
+      const cancelLink = map.getByRole("button", { name: locale.cancelLink, exact: true });
+      await expect(cancelLink).toBeVisible();
+      await findButton.press("Enter");
+      await search.fill(FIXTURE_CLAIM_TITLE);
+      await expect(page.getByRole("option", { name: FIXTURE_CLAIM_TITLE, exact: true })).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toBeFocused();
+      await expect(cancelLink).toBeVisible();
+      await expect(map.locator("[data-research-link]")).toHaveCount(0);
+    });
+  }
+}

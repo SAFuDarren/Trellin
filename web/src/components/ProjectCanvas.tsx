@@ -73,6 +73,7 @@ const DOUBLE_CLICK_MS = 400;
 const LINK_DETAIL_HEIGHT = 38;
 const IDEA_WIDTH = 224;
 const IDEA_HEIGHT = 112;
+const MIN_REVEAL_SCALE = 0.6;
 const NO_IDEA_POSITIONS: ReadonlyMap<string, Point> = new Map();
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -180,6 +181,16 @@ function zoomCamera(camera: Camera, factor: number, center: Point) {
 function visibleOffset(offset: number, start: number, extent: number, available: number) {
   if (extent > available) return (available - extent) / 2 - start;
   return Math.max(-start, Math.min(offset, available - start - extent));
+}
+
+function revealCamera(point: Point, baseScale: number, width: number, height: number): Camera {
+  const readable = Math.min(1, Math.max(8, width - 40) / WIDTH, Math.max(8, height - 72) / HEIGHT);
+  const k = baseScale < MIN_REVEAL_SCALE ? readable : baseScale;
+  return {
+    x: width / 2 - (point.x + WIDTH / 2) * k,
+    y: height / 2 - (point.y + HEIGHT / 2) * k,
+    k,
+  };
 }
 
 function MapViewToggle({
@@ -477,6 +488,7 @@ export function ProjectCanvas({
 
   const fit = useCallback(
     (all: boolean): Camera | undefined => {
+      pendingReveal.current = null;
       const bounds = cardBounds();
       const first = bounds[0];
       if (!first || !viewportWidth || !viewportHeight) return;
@@ -518,6 +530,13 @@ export function ProjectCanvas({
   // the researcher pans or zooms, fit again when the canvas changes size, so opening the inspector
   // never pushes cards out of view (#283).
   const cameraAtSelection = useRef<Camera | null>(null);
+  const pendingReveal = useRef<{
+    id: string;
+    baseScale: number;
+    camera: Camera;
+    width: number;
+    height: number;
+  } | null>(null);
   const fittedSize = useRef(size);
   useEffect(() => {
     const previous = fittedSize.current;
@@ -526,6 +545,24 @@ export function ProjectCanvas({
     if (!movedCamera.current || camera !== cameraAtSelection.current) return;
     cameraAtSelection.current = fit(false) ?? null;
   }, [active, camera, fit, size]);
+
+  useEffect(() => {
+    const pending = pendingReveal.current;
+    if (!active || !pending || !size.width || !size.height) return;
+    if (camera !== pending.camera) {
+      pendingReveal.current = null;
+      return;
+    }
+    if (pending.width === size.width && pending.height === size.height) return;
+    const card = byId.get(pending.id);
+    if (!card) {
+      pendingReveal.current = null;
+      return;
+    }
+    const next = revealCamera(card.point, pending.baseScale, size.width, size.height);
+    pendingReveal.current = { ...pending, camera: next, width: size.width, height: size.height };
+    setCamera(next);
+  }, [active, byId, camera, size]);
 
   useLayoutEffect(() => {
     // Choose the overview's opening corner once per opening, after the map has
@@ -565,6 +602,7 @@ export function ProjectCanvas({
     const previous = inspected.current;
     if (previous?.id === id && previous.width === width && previous.height === height) return;
     inspected.current = { id, width, height };
+    if (pendingReveal.current?.id === id) return;
     if (previous?.id !== id && contextTarget?.id === id) return;
     const neighbours = cards
       .filter((card) => card.id !== id)
@@ -607,6 +645,7 @@ export function ProjectCanvas({
       if ((event.target as Element).closest(".atlas")) return;
       event.preventDefault();
       if (gesture.current) return;
+      pendingReveal.current = null;
       movedCamera.current = true;
       const rect = target.getBoundingClientRect();
       if (event.ctrlKey || event.metaKey) {
@@ -621,6 +660,7 @@ export function ProjectCanvas({
   }, []);
 
   function zoom(factor: number) {
+    pendingReveal.current = null;
     movedCamera.current = true;
     setCamera((current) => zoomCamera(current, factor, center));
   }
@@ -786,6 +826,7 @@ export function ProjectCanvas({
   }
 
   function choose(id: string, openDetails = true) {
+    pendingReveal.current = null;
     if (activeSource) {
       if (!createLink(activeSource.id, id)) return;
     } else {
@@ -839,12 +880,10 @@ export function ProjectCanvas({
     // Finding a card is navigation. Only a deliberate card activation completes a link.
     movedCamera.current = true;
     setLinkNotice("");
+    const next = revealCamera(card.point, camera.k, size.width, size.height);
+    pendingReveal.current = { id, baseScale: camera.k, camera: next, width: size.width, height: size.height };
     onSelect(id);
-    setCamera((current) => ({
-      ...current,
-      x: center.x - (card.point.x + WIDTH / 2) * current.k,
-      y: center.y - (card.point.y + HEIGHT / 2) * current.k,
-    }));
+    setCamera(next);
     nodes.current.get(id)?.focus({ preventScroll: true });
   }
 
@@ -895,6 +934,7 @@ export function ProjectCanvas({
         point: draggedPoint(current, event.clientX, event.clientY),
       });
     } else {
+      pendingReveal.current = null;
       setPanning(true);
       setCamera((value) => ({ ...value, x: current.origin.x + dx, y: current.origin.y + dy }));
     }
