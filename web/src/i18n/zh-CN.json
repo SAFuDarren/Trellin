@@ -1150,6 +1150,8 @@
     "closeDetail": "关闭详情",
     "originalUnavailable": "交付原件不可用。你仍可查看这次交付的收据。",
     "originalUnverified": "无法核实这张收据对应的交付原件。",
+    "selectionUnavailable": "先前选中的交付版本在此列表中已不可用。",
+    "selectionProjectChanged": "当前项目已切换，已清除先前选中的交付版本。",
     "openTask": "打开 Agent 任务",
     "openClaim": "打开记录中的课题",
     "openEvidence": "打开核验证据",

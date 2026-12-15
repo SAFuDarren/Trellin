@@ -36,6 +36,7 @@ import {
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
 import { squadRunHref } from "../shell/route";
 import { destinationHref } from "../shell/spaces";
+import { readResultsTaskOrigin, returnToResults } from "../shell/resultsReturn";
 import { describeAgentTask, type AgentTaskDescription } from "../shell/workDescriptions";
 import { StatusMark } from "../ui/StatusMark";
 import { desktopProjectName, desktopProjectUpgrade } from "../workbench/desktop";
@@ -1076,13 +1077,36 @@ export function AgentWorkDetail({
   const inputTitle = tasks.find((entry) => entry.id === task.predecessor_id)?.title;
   const canManage = canManageAgentWork(task);
   const canHandoff = task.delivery && task.mode !== "review" && eligibleInput(task);
+  const resultsOrigin = readResultsTaskOrigin(id, session);
   return (
     <div className="page-body agent-work-body">
       <header className="agent-work-heading">
         <nav className="resource-path" aria-label={t("navigation.resourcePath")}>
-          <a className="resource-path-hop" href={agentWorkHref(returnToWaiting ? "waiting" : "")}>
-            {t(returnToWaiting ? "agentWork.waiting" : "agentWork.all")}
-          </a>
+          {resultsOrigin ? (
+            <a
+              className="resource-path-hop"
+              href={resultsOrigin.returnHref}
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                returnToResults(resultsOrigin);
+              }}
+            >
+              {t("spaces.entries.results")}
+            </a>
+          ) : (
+            <a className="resource-path-hop" href={agentWorkHref(returnToWaiting ? "waiting" : "")}>
+              {t(returnToWaiting ? "agentWork.waiting" : "agentWork.all")}
+            </a>
+          )}
           <Chevron />
           {task.predecessor_id && (
             <>
