@@ -138,23 +138,23 @@ export function ConversationsPage({
 
   async function create(agent?: TeamAgent, title = t("conversations.defaultTitle")) {
     const from = window.location.hash;
-    const key = agent && `${session}/${agent.id}`;
-    const pending = key ? createRequests.current.get(key) : undefined;
-    const requestId = key ? (pending?.title === title ? pending.requestId : crypto.randomUUID()) : undefined;
-    if (key && requestId) createRequests.current.set(key, { title, requestId });
+    const key = `${session}/${agent ? agent.id : "direct"}`;
+    const pending = createRequests.current.get(key);
+    const requestId = pending?.title === title ? pending.requestId : crypto.randomUUID();
+    createRequests.current.set(key, { title, requestId });
     setCreating(true);
     setCreateError(undefined);
     try {
       const thread = await actions.create(title, {}, agent?.id, requestId);
-      if (key) createRequests.current.delete(key);
+      createRequests.current.delete(key);
       if (window.location.hash === from) window.location.hash = destinationHref("chat", thread.id);
       return true;
     } catch (error) {
-      const retry = key && error instanceof ApiError && (error.code ?? error.message) === "conversation.stale";
-      if (retry) createRequests.current.delete(key);
+      const stale = error instanceof ApiError && (error.code ?? error.message) === "conversation.stale";
+      if (stale) createRequests.current.delete(key);
       setCreateError({
         route: sub,
-        message: retry ? t("employeeChats.retryCreate") : conversationErrorText(t, error),
+        message: stale && agent ? t("employeeChats.retryCreate") : conversationErrorText(t, error),
         named: Boolean(agent),
       });
       return false;

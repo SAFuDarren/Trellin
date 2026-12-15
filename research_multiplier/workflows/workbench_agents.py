@@ -172,7 +172,7 @@ class AgentProfiles:
             target = str(thread_id) if thread_id is not None else None
             return dict(database.execute("""
                 SELECT thread_id, agent_id FROM team_conversation_bindings
-                WHERE workspace_id = ? AND user_id = ? AND (? IS NULL OR thread_id = ?)
+                WHERE workspace_id = ? AND user_id = ? AND agent_id != '' AND (? IS NULL OR thread_id = ?)
             """, (self._workspace_id, user_id, target, target)))
 
     def conversation_recipient(self, user_id, thread_id):
@@ -184,7 +184,8 @@ class AgentProfiles:
                 FROM team_conversation_bindings AS binding
                 LEFT JOIN team_agents AS agent
                     ON agent.workspace_id = binding.workspace_id AND agent.id = binding.agent_id
-                WHERE binding.workspace_id = ? AND binding.user_id = ? AND binding.thread_id = ?
+                WHERE binding.workspace_id = ? AND binding.user_id = ?
+                    AND binding.thread_id = ? AND binding.agent_id != ''
             """, (self._workspace_id, user_id, str(thread_id))).fetchone()
             if row is None:
                 return None
@@ -207,15 +208,17 @@ class AgentProfiles:
                 if original_fingerprint != request_fingerprint:
                     raise AgentProfileError("team_agents.conflict")
                 return thread_id
-            if database.execute("SELECT 1 FROM team_agents WHERE workspace_id = ? AND id = ?",
-                                (self._workspace_id, agent_id)).fetchone() is None:
+            if agent_id is not None and database.execute(
+                "SELECT 1 FROM team_agents WHERE workspace_id = ? AND id = ?",
+                (self._workspace_id, agent_id),
+            ).fetchone() is None:
                 raise AgentProfileError("team_agents.unavailable")
             thread_id = str(create_thread())
             database.execute("""
                 INSERT INTO team_conversation_bindings
                     (workspace_id, user_id, request_id, thread_id, agent_id, request_fingerprint)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (*key, thread_id, agent_id, request_fingerprint))
+            """, (*key, thread_id, agent_id or "", request_fingerprint))
             return thread_id
 
     def save(self, document, registry):

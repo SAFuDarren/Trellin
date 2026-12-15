@@ -207,7 +207,7 @@ def _node(store, claim_id, statement_id, node_id):
 
 def create(store, agents, document):
     _document(document, {"title"}, {"claim_id", "statement_id", "node_id", "agent_id", "request_id"})
-    if ("agent_id" in document) != ("request_id" in document):
+    if "agent_id" in document and "request_id" not in document:
         raise ConversationError("invalid")
     user_id = _identity(store)
     title = _text(document["title"], 200)
@@ -222,10 +222,11 @@ def create(store, agents, document):
                            title, claim_id, statement_id, node_id)
         return row["id"]
 
-    if "agent_id" not in document:
+    if "request_id" not in document:
         return _project_thread(store, agents, user_id, create_thread())
 
-    agent_id, request_id = str(_uuid(document["agent_id"])), str(_uuid(document["request_id"]))
+    agent_id = str(_uuid(document["agent_id"])) if "agent_id" in document else None
+    request_id = str(_uuid(document["request_id"]))
     request_fingerprint = fingerprint({
         "agent_id": agent_id, "title": title, "node_id": node_id,
         "claim_id": str(claim_id) if claim_id else None,
