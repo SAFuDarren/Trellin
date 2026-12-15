@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +36,7 @@ import { workspaceId as isUuid } from "../api/workspaceEvents";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { TechnicalDetails } from "../components/TechnicalDetails";
 import { EVIDENCE_RESULTS_PATH, parseEvidenceResultId, researchIssueHref, workbenchHref } from "../shell/route";
+import { clearResultsReturn, openTaskFromResults, peekResultsReturn, type ResultsView } from "../shell/resultsReturn";
 import { destinationHref } from "../shell/spaces";
 import { StatusMark } from "../ui/StatusMark";
 import { timeText } from "../workbench/text";
@@ -150,9 +151,10 @@ function DeliveryResults(scope: ResultsScope) {
     <Ledger
       query={query}
       identifier={deliveryKey}
+      returnScope={{ ...scope, view: "deliveries" }}
       empty={t("workResults.deliveriesEmpty")}
       renderRow={(item) => <DeliveryRow item={item} />}
-      renderDetail={(item) => <DeliveryDetail {...scope} selected={item} />}
+      renderDetail={(item, openTask) => <DeliveryDetail {...scope} selected={item} onOpenTask={openTask} />}
     />
   );
 }
@@ -168,11 +170,12 @@ export function CanvasWorkResults({
     <Ledger<CanvasDelivery>
       key={JSON.stringify([scope.session, scope.workspace])}
       placement={(item) => item.placement.status}
+      returnScope={{ ...scope, view: "canvas" }}
       query={query}
       identifier={deliveryKey}
       empty={t("workResults.deliveriesEmpty")}
       renderRow={(item) => <DeliveryRow item={item} />}
-      renderDetail={(item) => {
+      renderDetail={(item, openTask) => {
         const locatePlacement: LocatePlacement = (id, verify, pending) => {
           const title = claimTitle(id);
           return title ? (
@@ -199,6 +202,7 @@ export function CanvasWorkResults({
             <DeliveryDetail
               {...scope}
               selected={item}
+              onOpenTask={openTask}
               locateAttachment={locateAttachment}
               locateRevision={locatePlacement}
             />
@@ -247,10 +251,23 @@ type LedgerQuery<T> = {
   fetchNextPage: () => Promise<unknown>;
 };
 
+type OpenTaskHandler = (href: string, taskId: string) => void;
+
+function findScrollContainer(element: HTMLElement | null): HTMLElement | null {
+  let node = element?.parentElement ?? null;
+  while (node) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+    node = node.parentElement;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? null;
+}
+
 function Ledger<T>({
   query,
   identifier,
   placement,
+  returnScope,
   empty,
   renderRow,
   renderDetail,
@@ -258,39 +275,153 @@ function Ledger<T>({
   query: LedgerQuery<T>;
   identifier: (item: T) => string;
   placement?: (item: T) => string;
+  returnScope?: ResultsScope & { view: ResultsView };
   empty: string;
   renderRow: (item: T) => ReactNode;
-  renderDetail: (item: T) => ReactNode;
+  renderDetail: (item: T, openTask?: OpenTaskHandler) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [selectedKey, setSelectedKey] = useState<string>();
   const [status, setStatus] = useState("");
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
+  const ledgerRef = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLSelectElement>(null);
   const detail = useRef<HTMLElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const focusTarget = useRef<"detail" | "row">("detail");
+  const pendingScroll = useRef<number | null>(null);
+  const restoredSelection = useRef(false);
   const first = query.data?.pages[0];
   // A placement can move out of the filtered rows while its exact version is still open.
   const records = new Map(
     query.data?.pages.flatMap((page) => page.items.map((item) => [identifier(item), item] as const)),
   );
   const currentSelection = selectedKey && records.get(selectedKey);
+  const hasSelected = Boolean(currentSelection);
+  const returnSession = returnScope?.session;
+  const returnWorkspace = returnScope?.workspace;
+  const returnView = returnScope?.view;
+  const hasPlacementFilter = Boolean(placement);
 
   useEffect(() => {
-    if (selectedKey) detail.current?.focus();
+    if (!returnView || !returnSession) return;
+    const saved = peekResultsReturn(returnView);
+    if (!saved) return;
+    if (saved.workspace !== undefined && returnWorkspace === undefined) return;
+    const projectChanged =
+      saved.session !== returnSession ||
+      (saved.workspace !== undefined && returnWorkspace !== undefined && saved.workspace !== returnWorkspace);
+    if (projectChanged) {
+      clearResultsReturn(returnView);
+      restoredSelection.current = false;
+      setStatus("");
+      setSelectedKey(undefined);
+      setSelectionNotice(t("workResults.selectionProjectChanged"));
+      return;
+    }
+    if (query.isPending) return;
+    clearResultsReturn(returnView);
+    if (!first || !first.available) return;
+    const nextFilter = hasPlacementFilter && saved.filter && first.counts[saved.filter] ? saved.filter : "";
+    setStatus(nextFilter);
+    if (records.has(saved.selectedKey)) {
+      focusTarget.current = "row";
+      pendingScroll.current = saved.scrollTop;
+      restoredSelection.current = true;
+      setSelectionNotice(null);
+      setSelectedKey(saved.selectedKey);
+    } else {
+      restoredSelection.current = false;
+      setSelectedKey(undefined);
+      setSelectionNotice(t("workResults.selectionUnavailable"));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnView, returnSession, returnWorkspace, query.isPending, first, hasPlacementFilter, t]);
+
+  useEffect(() => {
+    if (!restoredSelection.current || !selectedKey || query.isPending) return;
+    if (!hasSelected) {
+      restoredSelection.current = false;
+      setSelectedKey(undefined);
+      setSelectionNotice(t("workResults.selectionUnavailable"));
+    }
+  }, [hasSelected, query.isPending, selectedKey, t]);
+
+  useLayoutEffect(() => {
+    if (!selectedKey) return;
+    if (focusTarget.current === "row") {
+      focusTarget.current = "detail";
+      const scroller = findScrollContainer(ledgerRef.current);
+      if (scroller && pendingScroll.current !== null) scroller.scrollTop = pendingScroll.current;
+      pendingScroll.current = null;
+      const row = rows.current.get(selectedKey);
+      if (row?.isConnected) {
+        trigger.current = row;
+        row.scrollIntoView?.({ block: "nearest" });
+        row.focus({ preventScroll: true });
+        return;
+      }
+    }
+    detail.current?.focus();
   }, [selectedKey]);
 
+  useEffect(() => {
+    if (selectionNotice && !query.isPending) noticeRef.current?.focus({ preventScroll: true });
+  }, [selectionNotice, query.isPending]);
+
+  const notice = selectionNotice ? (
+    <p className="work-results-notice" ref={noticeRef} tabIndex={-1} role="status">
+      {selectionNotice}
+    </p>
+  ) : null;
+
   if (query.isPending) return <Empty>{t("common.loading")}</Empty>;
-  if (!first) return <Fault error={query.error} fallback="load" retry={() => void query.refetch()} />;
-  if (!first.available) return <Unavailable />;
+  if (!first)
+    return (
+      <>
+        {notice}
+        <Fault error={query.error} fallback="load" retry={() => void query.refetch()} />
+      </>
+    );
+  if (!first.available)
+    return (
+      <>
+        {notice}
+        <Unavailable />
+      </>
+    );
   // Counts span every page. Clear a vanished option without treating a refresh as a manual selection.
   if (status && !first.counts[status]) setStatus("");
-  if (!records.size) return <Empty>{empty}</Empty>;
+  if (!records.size)
+    return (
+      <>
+        {notice}
+        <Empty>{empty}</Empty>
+      </>
+    );
+
+  const openTask: OpenTaskHandler | undefined =
+    returnScope && selectedKey
+      ? (href, taskId) => {
+          const scroller = findScrollContainer(ledgerRef.current);
+          openTaskFromResults(href, taskId, {
+            session: returnScope.session,
+            workspace: returnScope.workspace,
+            view: returnScope.view,
+            selectedKey,
+            filter: status,
+            scrollTop: scroller?.scrollTop ?? window.scrollY ?? 0,
+          });
+        }
+      : undefined;
 
   const items = [...records.values()];
   const visibleItems = status && placement ? items.filter((item) => placement(item) === status) : items;
   const total = Object.values(first.counts).reduce((sum, count) => sum + count, 0);
   const ledger = (
-    <div className="work-results-ledger">
+    <div className="work-results-ledger" ref={ledgerRef}>
       <div className="work-results-list">
         <p className="work-results-count">{t("workResults.loaded", { total, count: items.length })}</p>
         {visibleItems.length === 0 && <p>{t("workResults.noPageMatches")}</p>}
@@ -300,10 +431,17 @@ function Ledger<T>({
             return (
               <li key={key}>
                 <button
+                  ref={(node) => {
+                    if (node) rows.current.set(key, node);
+                    else rows.current.delete(key);
+                  }}
                   type="button"
                   aria-pressed={key === selectedKey}
                   onClick={(event) => {
+                    focusTarget.current = "detail";
+                    restoredSelection.current = false;
                     trigger.current = event.currentTarget;
+                    setSelectionNotice(null);
                     setSelectedKey(key);
                   }}
                 >
@@ -334,27 +472,39 @@ function Ledger<T>({
               type="button"
               className="button"
               onClick={() => {
-                (trigger.current?.isConnected ? trigger.current : filter.current)?.focus();
+                const row = selectedKey ? rows.current.get(selectedKey) : undefined;
+                const target = trigger.current?.isConnected ? trigger.current : row?.isConnected ? row : filter.current;
+                target?.focus();
+                restoredSelection.current = false;
                 setSelectedKey(undefined);
               }}
             >
               {t("workResults.closeDetail")}
             </button>
           </header>
-          <div key={selectedKey}>{renderDetail(currentSelection)}</div>
+          <div key={selectedKey}>{renderDetail(currentSelection, openTask)}</div>
         </section>
       )}
     </div>
   );
-  if (!placement || !total) return ledger;
+  if (!placement || !total)
+    return (
+      <>
+        {notice}
+        {ledger}
+      </>
+    );
   return (
     <>
+      {notice}
       <label className="canvas-result-filter">
         {t("workResults.disposition")}
         <select
           ref={filter}
           value={status}
           onChange={(event) => {
+            restoredSelection.current = false;
+            setSelectionNotice(null);
             setStatus(event.target.value);
             setSelectedKey(undefined);
           }}
@@ -409,11 +559,13 @@ const actorId = (value?: string | null) => (isUuid(value) ? code(value) : null);
 
 function DeliveryDetail({
   selected,
+  onOpenTask,
   locateAttachment,
   locateRevision,
   ...scope
 }: ResultsScope & {
   selected: DeliveryResult;
+  onOpenTask?: OpenTaskHandler;
   locateAttachment?: LocatePlacement;
   locateRevision?: LocatePlacement;
 }) {
@@ -485,7 +637,25 @@ function DeliveryDetail({
           </section>
           {query.data.originalAvailable === true ? (
             <div className="work-results-links">
-              <a href={destinationHref("agent-work", selected.task_id)}>{t("workResults.openTask")}</a>
+              <a
+                href={destinationHref("agent-work", selected.task_id)}
+                onClick={(event) => {
+                  if (
+                    !onOpenTask ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  onOpenTask(destinationHref("agent-work", selected.task_id), selected.task_id);
+                }}
+              >
+                {t("workResults.openTask")}
+              </a>
               {currentIssue && <a href={researchIssueHref(issue.offer_id)}>{t("projectCanvas.ideas.viewIssue")}</a>}
             </div>
           ) : (

@@ -1150,6 +1150,8 @@
     "closeDetail": "Close detail",
     "originalUnavailable": "The original delivery is unavailable. You can still inspect its receipt.",
     "originalUnverified": "The original delivery could not be verified for this receipt.",
+    "selectionUnavailable": "The previously selected delivery version is no longer available in this list.",
+    "selectionProjectChanged": "The project changed, so the previously selected delivery was cleared.",
     "openTask": "Open Agent task",
     "openClaim": "Open recorded claim",
     "openEvidence": "Open verification evidence",

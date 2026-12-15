@@ -662,3 +662,132 @@ test("a researcher can review and dismiss a scope premise with the keyboard", as
     { run_id: RUN, proposal_sha256: PROPOSAL_DIGEST, decision: "reject", reason: "Keep the original scope." },
   ]);
 });
+
+test("opening the original task from Work Results restores the exact second-page version, filter, and focus on return", async ({
+  page,
+}) => {
+  const olderDigest = "8".repeat(64);
+  const newer = {
+    ...delivery,
+    generation: 2,
+    delivery_sha256: DIGEST,
+    placement: { status: "unplaced", reason: "claim_binding_unavailable" },
+  };
+  const earlier = {
+    ...delivery,
+    generation: 1,
+    delivery_sha256: olderDigest,
+    placement: { status: "historical", reason: "superseded_by_rework" },
+  };
+  const canvasFields = { formal_verification: "not_recorded", adoption: "not_recorded", source_fidelity: "ready" };
+  let includeNewer = true;
+
+  await mockReads(page, (url) => {
+    if (url.pathname.endsWith("/detail")) {
+      return { available: true, original_available: true, item: newer };
+    }
+    if (url.pathname.endsWith("/delivery-placement-preview")) return { available: false };
+    const counts: Record<string, number> = includeNewer ? { historical: 1, unplaced: 1 } : { historical: 1 };
+    if (url.searchParams.has("cursor")) return resultPage(includeNewer ? [newer] : [], counts);
+    return resultPage([earlier], counts, includeNewer ? "page-2" : null);
+  });
+  await page.route("**/api/project-canvas/work-results?*", (route) => {
+    const url = new URL(route.request().url());
+    const counts: Record<string, number> = includeNewer ? { historical: 1, unplaced: 1 } : { historical: 1 };
+    if (url.searchParams.has("cursor")) {
+      return route.fulfill({
+        json: resultPage(includeNewer ? [{ ...newer, ...canvasFields }] : [], counts),
+      });
+    }
+    return route.fulfill({
+      json: resultPage([{ ...earlier, ...canvasFields }], counts, includeNewer ? "page-2" : null),
+    });
+  });
+  await page.route(/\/api\/agent-work(?:\?task=[^/]+)?$/, (route) => {
+    const task = {
+      id: TASK,
+      title: delivery.title,
+      agent_id: "11000000-0000-4000-8000-000000000020",
+      agent_name: delivery.agent_name,
+      mode: "draft",
+      status: "accepted",
+      instructions: "Check the draft.",
+      created_at: DATE,
+      updated_at: DATE,
+      generation: 2,
+      predecessor_id: null,
+      claim_id: null,
+      delivery: { kind: "note", summary: "Draft summary", body: "Draft body", checks: [] },
+      review: null,
+    };
+    const id = new URL(route.request().url()).searchParams.get("task");
+    return route.fulfill({ json: id ? { task } : { tasks: [task], available: true } });
+  });
+
+  // 1. Work Results (#agent-work/results): load page 2, pick generation 2, open task, return via Back & breadcrumb.
+  await openResults(page);
+  await page.getByRole("button", { name: "Load more" }).click();
+  const earlierRow = page.getByRole("button", { name: /Reviewed draft.*Historical/ });
+  const newerRow = page.getByRole("button", { name: /Reviewed draft.*Unplaced/ });
+  await newerRow.click();
+  const detail = page.getByRole("region", { name: "Recorded version" });
+  await detail.getByRole("link", { name: "Open Agent task" }).click();
+  await expect(page).toHaveURL(new RegExp(`#agent-work/${TASK}$`));
+  const breadcrumb = page.getByRole("navigation", { name: "Current location" }).getByRole("link", { name: "Results" });
+  await expect(breadcrumb).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#agent-work\/results$/);
+  await expect(newerRow).toBeVisible();
+  await expect(newerRow).toHaveAttribute("aria-pressed", "true");
+  await expect(earlierRow).toHaveAttribute("aria-pressed", "false");
+  await expect(newerRow).toBeFocused();
+  await expect(detail).toBeVisible();
+  // Direct close still returns focus to the restored row.
+  await detail.getByRole("button", { name: "Close detail" }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(newerRow).toBeFocused();
+
+  // Reopen generation 2 and return through the Results breadcrumb.
+  await newerRow.click();
+  await detail.getByRole("link", { name: "Open Agent task" }).click();
+  await breadcrumb.click();
+  await expect(newerRow).toHaveAttribute("aria-pressed", "true");
+  await expect(newerRow).toBeFocused();
+
+  // 2. Map Results drawer: filter by Unplaced, load page 2, open task, return via Back.
+  await page.goto("/#session=fixture");
+  const canvas = page.locator(".project-canvas");
+  await canvas.getByRole("button", { name: "Results", exact: true }).click();
+  const results = canvas.getByRole("region", { name: "Results", exact: true });
+  const filter = results.getByRole("combobox", { name: "Placement", exact: true });
+  await filter.selectOption({ label: "Unplaced (1)" });
+  await results.getByRole("button", { name: "Load more" }).click();
+  const canvasNewer = results.getByRole("button", { name: /Reviewed draft.*Unplaced/ });
+  await canvasNewer.click();
+  const canvasDetail = results.getByRole("region", { name: "Recorded version" });
+  await canvasDetail.getByRole("link", { name: "Open Agent task" }).click();
+  await expect(page).toHaveURL(new RegExp(`#agent-work/${TASK}$`));
+
+  await page.goBack();
+  await expect(results).toBeVisible();
+  await expect(filter).toHaveValue("unplaced");
+  await expect(canvasNewer).toBeVisible();
+  await expect(canvasNewer).toHaveAttribute("aria-pressed", "true");
+  await expect(canvasNewer).toBeFocused();
+  await expect(canvasDetail).toBeVisible();
+
+  // 3. When generation 2 disappears before returning, explain the loss of selection without selecting generation 1.
+  await canvasDetail.getByRole("link", { name: "Open Agent task" }).click();
+  await expect(breadcrumb).toBeVisible();
+  includeNewer = false;
+  await page.goBack();
+  const notice = results.getByText("The previously selected delivery version is no longer available in this list.");
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeFocused();
+  await expect(results.getByRole("region", { name: "Recorded version" })).toHaveCount(0);
+  await expect(results.getByRole("button", { name: /Reviewed draft.*Historical/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});

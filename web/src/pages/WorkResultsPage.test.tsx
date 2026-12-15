@@ -31,6 +31,7 @@ import i18n from "../i18n";
 import en from "../i18n/en.json";
 import zhCN from "../i18n/zh-CN.json";
 import { researchIssueHref } from "../shell/route";
+import { clearResultsReturn, openTaskFromResults } from "../shell/resultsReturn";
 import { CanvasWorkResults, WorkResultsPage } from "./WorkResultsPage";
 
 const CLAIM = "20000000-0000-4000-8000-000000000001";
@@ -1003,3 +1004,158 @@ it.each([
     expect(fetch).toHaveBeenCalledTimes(2);
   },
 );
+
+it("restores the exact version on a second page and explains unavailable or cross-project returns without substituting another version", async () => {
+  const olderDigest = "8".repeat(64);
+  const newer: DeliveryResult = {
+    ...REVIEWED_DELIVERY,
+    generation: 2,
+    delivery_sha256: DIGEST,
+    placement: { status: "unplaced", reason: "claim_binding_unavailable" },
+  };
+  const earlier: DeliveryResult = {
+    ...REVIEWED_DELIVERY,
+    generation: 1,
+    delivery_sha256: olderDigest,
+    placement: { status: "historical", reason: "superseded_by_rework" },
+  };
+  let includeNewer = true;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      const url = new URL(path, "https://fixture.example");
+      if (url.pathname.endsWith("/detail")) {
+        return Response.json({ available: true, original_available: true, item: newer });
+      }
+      if (url.pathname.endsWith("/scope-premise-preview") || url.pathname.endsWith("/delivery-placement-preview")) {
+        return Response.json({ available: false });
+      }
+      if (url.searchParams.has("cursor")) {
+        return Response.json({
+          available: true,
+          items: includeNewer ? [newer] : [],
+          counts: includeNewer ? { historical: 1, unplaced: 1 } : { historical: 1 },
+          page: { limit: 25, has_more: false, next_cursor: null },
+        });
+      }
+      return Response.json({
+        available: true,
+        items: [earlier],
+        counts: includeNewer ? { historical: 1, unplaced: 1 } : { historical: 1 },
+        page: { limit: 25, has_more: includeNewer, next_cursor: includeNewer ? "page-2" : null },
+      });
+    }),
+  );
+
+  // 1. Open page 2, select generation 2 (exact version of same task), leave via Open Agent task, and remount on return.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const firstRender = render(
+    <QueryClientProvider client={client}>
+      <WorkResultsPage session="fixture" workspace={WORKSPACE} sub="results" />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("button", { name: /Reviewed draft.*Historical/ });
+  fireEvent.click(screen.getByRole("button", { name: labels.more }));
+  const newerRow = await screen.findByRole("button", { name: /Reviewed draft.*Unplaced/ });
+  fireEvent.click(newerRow);
+  const detail = await screen.findByRole("region", { name: labels.recordDetail });
+  const openLink = await within(detail).findByRole("link", { name: labels.openTask });
+  window.history.replaceState(null, "", "#agent-work/results");
+  fireEvent.click(openLink);
+  expect(window.location.hash).toBe(`#agent-work/${REVIEWED_DELIVERY.task_id}`);
+  firstRender.unmount();
+
+  // Simulate returning to the saved history entry for Results.
+  window.history.replaceState(
+    {
+      workResultsReturn: {
+        session: "fixture",
+        workspace: WORKSPACE,
+        view: "deliveries",
+        selectedKey: `${newer.task_id}/2/${DIGEST}`,
+        filter: "",
+        scrollTop: 0,
+      },
+    },
+    "",
+    "#agent-work/results",
+  );
+  const returned = render(
+    <QueryClientProvider client={client}>
+      <WorkResultsPage session="fixture" workspace={WORKSPACE} sub="results" />
+    </QueryClientProvider>,
+  );
+  const restoredNewer = await screen.findByRole("button", { name: /Reviewed draft.*Unplaced/ });
+  await waitFor(() => expect(restoredNewer.getAttribute("aria-pressed")).toBe("true"));
+  expect(screen.getByRole("button", { name: /Reviewed draft.*Historical/ }).getAttribute("aria-pressed")).toBe("false");
+  expect(document.activeElement).toBe(restoredNewer);
+  const restoredDetail = screen.getByRole("region", { name: labels.recordDetail });
+  expect(within(restoredDetail).getByText(DIGEST)).toBeTruthy();
+  // Direct close still returns focus to the restored row.
+  fireEvent.click(within(restoredDetail).getByRole("button", { name: labels.closeDetail }));
+  expect(document.activeElement).toBe(restoredNewer);
+  returned.unmount();
+
+  // 2. When the exact version is unavailable on return, never silently select generation 1.
+  includeNewer = false;
+  const freshClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  openTaskFromResults(`#agent-work/${newer.task_id}`, newer.task_id, {
+    session: "fixture",
+    workspace: WORKSPACE,
+    view: "deliveries",
+    selectedKey: `${newer.task_id}/2/${DIGEST}`,
+    filter: "",
+    scrollTop: 0,
+  });
+  window.history.replaceState(
+    {
+      workResultsReturn: {
+        session: "fixture",
+        workspace: WORKSPACE,
+        view: "deliveries",
+        selectedKey: `${newer.task_id}/2/${DIGEST}`,
+        filter: "",
+        scrollTop: 0,
+      },
+    },
+    "",
+    "#agent-work/results",
+  );
+  const missingRender = render(
+    <QueryClientProvider client={freshClient}>
+      <WorkResultsPage session="fixture" workspace={WORKSPACE} sub="results" />
+    </QueryClientProvider>,
+  );
+  const unavailableNotice = await screen.findByText(labels.selectionUnavailable);
+  expect(document.activeElement).toBe(unavailableNotice);
+  expect(screen.queryByRole("region", { name: labels.recordDetail })).toBeNull();
+  expect(screen.getByRole("button", { name: /Reviewed draft.*Historical/ }).getAttribute("aria-pressed")).toBe("false");
+  missingRender.unmount();
+
+  // 3. When the project changes before returning, clear selection and focus the notice.
+  const otherWorkspace = "99999999-9999-4999-8999-999999999999";
+  window.history.replaceState(
+    {
+      workResultsReturn: {
+        session: "fixture",
+        workspace: WORKSPACE,
+        view: "deliveries",
+        selectedKey: `${newer.task_id}/2/${DIGEST}`,
+        filter: "",
+        scrollTop: 0,
+      },
+    },
+    "",
+    "#agent-work/results",
+  );
+  const switchedRender = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <WorkResultsPage session="fixture" workspace={otherWorkspace} sub="results" />
+    </QueryClientProvider>,
+  );
+  const changedNotice = await screen.findByText(labels.selectionProjectChanged);
+  expect(document.activeElement).toBe(changedNotice);
+  expect(screen.queryByRole("region", { name: labels.recordDetail })).toBeNull();
+  switchedRender.unmount();
+  clearResultsReturn();
+});

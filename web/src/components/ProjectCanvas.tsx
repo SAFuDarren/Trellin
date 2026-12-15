@@ -1,4 +1,5 @@
 import { CanvasWorkResults } from "../pages/WorkResultsPage";
+import { peekResultsReturn } from "../shell/resultsReturn";
 import { CanvasZoom } from "./CanvasZoom";
 import {
   useCallback,
@@ -301,7 +302,7 @@ export function ProjectCanvas({
   const inspected = useRef<{ id: string; width: number; height: number } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { width: viewportWidth, height: viewportHeight } = size;
-  const [resultsOpen, setResultsOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(() => Boolean(peekResultsReturn("canvas")));
   const resultsId = useId();
   const resultsToggle = useRef<HTMLButtonElement>(null);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, k: 1 });

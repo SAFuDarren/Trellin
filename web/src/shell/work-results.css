@@ -40,6 +40,15 @@
   color: var(--sub);
 }
 
+.work-results-notice {
+  margin: 0 22px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-control);
+  background: var(--node);
+  color: var(--ink);
+}
+
 .work-results-list ul,
 .work-results-pins {
   margin: 0;
