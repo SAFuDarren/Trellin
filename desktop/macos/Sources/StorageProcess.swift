@@ -116,14 +116,24 @@ struct StorageProject: Decodable {
 
     var workspace: URL? { localDirectoryURL(path) }
 
-    var sidebarEntry: [String: Any] {
+    var availableWorkspace: URL? {
+        guard let workspace else { return nil }
         var directory: ObjCBool = false
-        let available = workspace.map {
-            FileManager.default.fileExists(atPath: $0.path, isDirectory: &directory) && directory.boolValue
-        } ?? false
-        var entry: [String: Any] = ["id": id.uuidString.lowercased(), "name": name, "available": available]
+        return FileManager.default.fileExists(atPath: workspace.path, isDirectory: &directory) && directory.boolValue
+            ? workspace : nil
+    }
+
+    var sidebarEntry: [String: Any] {
+        var entry: [String: Any] = ["id": id.uuidString.lowercased(), "name": name, "available": availableWorkspace != nil]
         if isDefault == true { entry["default"] = true }
         return entry
+    }
+
+    static func recoveryChoices(_ projects: [StorageProject], excluding failed: URL?) -> [StorageProject] {
+        projects.filter { project in
+            guard let available = project.availableWorkspace else { return false }
+            return available != failed
+        }
     }
 
     /// The switcher lists every project except an empty default, which stays only while it is open.

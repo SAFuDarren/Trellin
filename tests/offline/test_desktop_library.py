@@ -553,6 +553,45 @@ def test_retry_recovers_provisioned_unpublished_blank_project(monkeypatch, libra
     assert registered["id"] == str(identity)
 
 
+def test_schema_recovery_can_open_an_exact_alternative_without_reopening_default(monkeypatch, library, tmp_path, capsys):
+    default = library.open_default()
+    alternative = library.create("Synthetic alternative")
+    opened = _stub_desktop_open(monkeypatch, tmp_path)
+    open_project = desktop._open
+
+    def open_without_default(path, resources, *, expected_project):
+        if Path(path) == default:
+            opened.append(default)
+            raise desktop._StartError("schema")
+        return open_project(path, resources, expected_project=expected_project)
+
+    def launch(*args):
+        monkeypatch.setattr(sys, "argv", ["desktop", *args])
+        monkeypatch.setattr(sys, "stdin", TextIOWrapper(BytesIO()))
+        code = desktop.main()
+        return code, json.loads(capsys.readouterr().out)
+
+    monkeypatch.setattr(desktop, "_open", open_without_default)
+    before = _folder_snapshot(default)
+    assert launch("--reopen") == (2, {
+        "version": 1, "status": "error", "code": "schema", "workspace": str(default),
+    })
+    assert opened == [default]
+
+    alternative_id = str(paths.workspace_id(alternative))
+    code, reply = launch("--open-registered-project", alternative_id)
+    assert code == 0 and (reply["project_id"], reply["workspace"]) == (alternative_id, str(alternative))
+    assert opened == [default, alternative]
+
+    library.unregister(alternative_id)
+    assert launch("--open-registered-project", alternative_id) == (2, {
+        "version": 1, "status": "error", "code": "storage-project",
+    })
+    assert opened == [default, alternative]
+    assert _folder_snapshot(default) == before
+    assert len(library.status()["projects"]) == 1
+
+
 def test_deleted_registry_and_lock_file_rebuild_all_managed_projects(library, tmp_path):
     default = library.open_default()
     second = library.create("Second theorem")

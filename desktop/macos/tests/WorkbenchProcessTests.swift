@@ -20,10 +20,11 @@ struct WorkbenchProcessTests {
         releaseNotesLinks()
         try statusScreens()
         try projectSwitchEdits()
+        try recoveryProjectPicker()
         try reviewedPatchExport()
         try nativeIntake()
         try nativeWorktrees()
-        print("18 Trellin native boundary checks passed.")
+        print("19 Trellin native boundary checks passed.")
     }
 
     @MainActor private static func nativeWorktrees() throws {
@@ -110,6 +111,38 @@ struct WorkbenchProcessTests {
         precondition(!recovery.restores(wrongProject))
         precondition(!recovery.restores(wrongPath))
         precondition(recovery.failed() == nil)
+    }
+
+    private static func recoveryProjectPicker() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        func project(_ folder: String, missing: Bool = false) throws -> StorageProject {
+            let url = root.appendingPathComponent(folder, isDirectory: true)
+            if !missing { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false) }
+            let payload = try JSONSerialization.data(withJSONObject: [
+                "id": UUID().uuidString, "name": "Synthetic project", "path": url.path,
+            ])
+            return try JSONDecoder().decode(StorageProject.self, from: payload)
+        }
+
+        let failed = try project("unavailable-version")
+        let alternative = try project("usable")
+        let missing = try project("missing", missing: true)
+        precondition(StatusPresentation.of("schema", canRetry: false).actions == [.chooseProject])
+        let choices = StorageProject.recoveryChoices([failed, alternative, missing], excluding: failed.workspace)
+        precondition(choices.map(\.id) == [alternative.id])
+        precondition(StorageProject.recoveryChoices([failed, missing], excluding: failed.workspace).isEmpty)
+        let exact = WorkbenchLaunch.registered(alternative.id, alternative.workspace!, allowFallback: false)
+        precondition(exact.arguments.suffix(2) == ["--open-registered-project", alternative.id.uuidString.lowercased()])
+        let fallbackData = try JSONSerialization.data(withJSONObject: [
+            "version": 1, "status": "ready", "project_id": failed.id.uuidString,
+            "workspace": failed.path, "reopen_failed": "storage-project",
+        ])
+        let wrong = try JSONDecoder().decode(WorkbenchReadiness.self, from: fallbackData)
+        precondition(!wrong.matches(exact))
+        precondition(wrong.matches(.registered(alternative.id, alternative.workspace!)))
     }
 
     private final class IntakeFixture {

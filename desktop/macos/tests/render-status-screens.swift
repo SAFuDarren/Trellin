@@ -20,7 +20,8 @@ struct RenderStatusScreens {
         for (key, retry) in keys {
             let presentation = StatusPresentation.of(key, canRetry: retry)
             let titles: [StatusAction: String] = [
-                .retry: text("retry"), .chooseFolder: text("choose"), .openLibrary: text("library.open"), .quit: text("quit"),
+                .retry: text("retry"), .chooseFolder: text("choose"), .openLibrary: text("library.open"),
+                .chooseProject: text("projects.recovery.choose"), .quit: text("quit"),
             ]
             let content = StatusScreen.Content(
                 title: text("\(key).title"), detail: text("\(key).detail"), presentation: presentation,

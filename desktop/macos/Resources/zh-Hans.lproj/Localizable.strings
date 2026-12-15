@@ -42,6 +42,8 @@
 "projects.open" = "打开项目…";
 "projects.new.title" = "新建项目";
 "projects.open.title" = "打开项目";
+"projects.recovery.choose" = "选择其他项目";
+"projects.recovery.empty" = "没有其他可打开的项目。";
 "projects.switch.check" = "无法核对未保存的证明编辑。";
 "projects.switch.unsaved" = "要切换项目吗？还有未保存的证明编辑";
 "projects.switch.detail" = "可以取消并返回保存，也可以在另一个项目打开后放弃这些编辑。";

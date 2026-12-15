@@ -2,7 +2,7 @@ import Foundation
 
 /// What a status screen offers. The first action is the primary one and is the one that fixes the problem.
 enum StatusAction: Hashable {
-    case retry, chooseFolder, openLibrary, quit
+    case retry, chooseFolder, openLibrary, chooseProject, quit
 }
 
 enum StatusKind: Equatable {
@@ -28,6 +28,8 @@ struct StatusPresentation: Equatable {
         switch key {
         case "workspace":
             return StatusPresentation(kind: .choose, symbol: "folder", actions: [.chooseFolder, .openLibrary])
+        case "schema":
+            return StatusPresentation(kind: .problem, symbol: symbol(for: key), actions: [.chooseProject])
         case "install":
             // The app bundle is incomplete. Nothing inside it can fix that.
             return StatusPresentation(kind: .problem, symbol: "exclamationmark.triangle", actions: [.quit])
