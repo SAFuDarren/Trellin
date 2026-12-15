@@ -1,8 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
+import {
+  refreshRecordedQueries,
+  type RecordedWorkbenchAction,
+  type RefreshResult,
+} from "../../shell/workspaceEventQueries";
 import { normalizeReferenceCode } from "../../workbench/text";
+import { RefreshRetryAlert } from "./RefreshRetryAlert";
 import { ReviewFields } from "./ReviewFields";
 import { reviewIdentity, useReviewSigner } from "./review";
 
@@ -11,20 +17,49 @@ type AddedTheorem =
   | { kind: "library"; status: "draft" | "confirmed"; id: string; sha256: string }
   | { kind: "goal"; status: "open"; claim_id: string };
 
-export function TheoremPane({ session, onRecorded }: { session: string; onRecorded: (claimId?: string) => void }) {
+export function TheoremPane({
+  session,
+  onRecorded,
+}: {
+  session: string;
+  onRecorded: (action: RecordedWorkbenchAction) => Promise<RefreshResult>;
+}) {
   const { t } = useTranslation();
   const signer = useReviewSigner(session);
   const queries = useQueryClient();
   const [kind, setKind] = useState<"goal" | "library">("goal");
   const [active, setActive] = useState<DraftTheorem | null>(null);
   const [message, setMessage] = useState("");
+  const [failedRefresh, setFailedRefresh] = useState<readonly (readonly string[])[]>([]);
+  const [retryingRefresh, setRetryingRefresh] = useState(false);
+  const refreshRun = useRef(0);
   const pending = useQuery({
     queryKey: ["manual-theorems", session],
     queryFn: ({ signal }) =>
       api<{ drafts: DraftTheorem[]; claim_codes?: boolean }>(session, "/api/theorems", { signal }),
     retry: false,
   });
-  const sync = () => void queries.invalidateQueries({ queryKey: ["manual-theorems", session] });
+
+  async function trackRefresh(run: () => Promise<RefreshResult>) {
+    const runId = ++refreshRun.current;
+    setFailedRefresh([]);
+    const { failed } = await run();
+    if (refreshRun.current === runId) setFailedRefresh(failed);
+  }
+
+  async function retryRefresh() {
+    if (!failedRefresh.length || retryingRefresh) return;
+    const keys = failedRefresh;
+    const runId = ++refreshRun.current;
+    setRetryingRefresh(true);
+    try {
+      const { failed } = await refreshRecordedQueries(queries, keys);
+      if (refreshRun.current === runId) setFailedRefresh(failed);
+    } finally {
+      if (refreshRun.current === runId) setRetryingRefresh(false);
+    }
+  }
+
   const add = useMutation({
     mutationFn: async (event: FormData) => {
       const fields = {
@@ -45,13 +80,14 @@ export function TheoremPane({ session, onRecorded }: { session: string; onRecord
       return { result, fields };
     },
     onSuccess: ({ result, fields }) => {
-      sync();
       if (result.kind === "goal") {
-        onRecorded(result.claim_id);
+        void onRecorded({ kind: "theorem-goal", claimId: result.claim_id });
       } else {
         setMessage(t(result.status === "confirmed" ? "projectEntry.theorem.confirmed" : "projectEntry.theorem.saved"));
         if (result.status === "draft") setActive({ ...fields, id: result.id, sha256: result.sha256 });
-        onRecorded();
+        void trackRefresh(() =>
+          onRecorded({ kind: result.status === "confirmed" ? "theorem-confirm" : "theorem-draft" }),
+        );
       }
     },
   });
@@ -63,17 +99,18 @@ export function TheoremPane({ session, onRecorded }: { session: string; onRecord
     onSuccess: () => {
       setActive(null);
       setMessage(t("projectEntry.theorem.confirmed"));
-      sync();
-      onRecorded();
+      void trackRefresh(() => onRecorded({ kind: "theorem-confirm" }));
     },
   });
   function addTheorem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setFailedRefresh([]);
     add.mutate(new FormData(event.currentTarget));
   }
   function confirmTheorem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFailedRefresh([]);
     confirm.mutate(new FormData(event.currentTarget));
   }
   const failure = active ? confirm.error : add.error;
@@ -89,6 +126,7 @@ export function TheoremPane({ session, onRecorded }: { session: string; onRecord
           {t(`errors.${failure.message}`, { defaultValue: t("projectEntry.failed") })}
         </p>
       )}
+      {failedRefresh.length > 0 && <RefreshRetryAlert retrying={retryingRefresh} onRetry={() => void retryRefresh()} />}
       {active ? (
         <form className="project-entry-form" onSubmit={confirmTheorem}>
           <h3>{active.title}</h3>

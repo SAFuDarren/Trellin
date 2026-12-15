@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../../api/client";
+import {
+  refreshRecordedQueries,
+  type RecordedWorkbenchAction,
+  type RefreshResult,
+} from "../../shell/workspaceEventQueries";
 import { kindText } from "../../workbench/text";
 import type { PremiseReview, ProposedPremise } from "../../workbench/types";
+import { RefreshRetryAlert } from "./RefreshRetryAlert";
 
 type Page = { kind: "list" | "compose" } | { kind: "review"; id: string };
 type Decision = "reject" | "revise";
@@ -23,15 +29,39 @@ export function PremisePane({
   claimTitle: string;
   review?: PremiseReview;
   initialProposal?: string;
-  onRecorded: () => Promise<void>;
+  onRecorded: (action: RecordedWorkbenchAction) => Promise<RefreshResult>;
   onOpenClaim: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const queries = useQueryClient();
   const active = review?.available === true;
   const [page, setPage] = useState<Page>(initialProposal ? { kind: "review", id: initialProposal } : { kind: "list" });
   const [notice, setNotice] = useState("");
+  const [failedRefresh, setFailedRefresh] = useState<readonly (readonly string[])[]>([]);
+  const [retryingRefresh, setRetryingRefresh] = useState(false);
+  const refreshRun = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [page.kind]);
+
+  async function trackRefresh(run: () => Promise<RefreshResult>) {
+    const runId = ++refreshRun.current;
+    setFailedRefresh([]);
+    const { failed } = await run();
+    if (refreshRun.current === runId) setFailedRefresh(failed);
+  }
+
+  async function retryRefresh() {
+    if (!failedRefresh.length || retryingRefresh) return;
+    const keys = failedRefresh;
+    const runId = ++refreshRun.current;
+    setRetryingRefresh(true);
+    try {
+      const { failed } = await refreshRecordedQueries(queries, keys);
+      if (refreshRun.current === runId) setFailedRefresh(failed);
+    } finally {
+      if (refreshRun.current === runId) setRetryingRefresh(false);
+    }
+  }
 
   const propose = useMutation({
     mutationFn: (fields: FormData) =>
@@ -45,10 +75,10 @@ export function PremisePane({
           impact: String(fields.get("impact") ?? "").trim(),
         },
       }),
-    onSuccess: async () => {
-      await onRecorded();
+    onSuccess: () => {
       setNotice(t("premise.saved"));
       setPage({ kind: "list" });
+      void trackRefresh(() => onRecorded({ kind: "premise-propose", claimId }));
     },
   });
   const decide = useMutation({
@@ -63,9 +93,16 @@ export function PremisePane({
           reason,
         },
       }),
-    onSuccess: async (_receipt, { decision }) => {
-      await onRecorded();
+    onSuccess: (receipt, { decision }) => {
       setNotice(t(decision === "revise" ? "premise.revised" : "premise.rejected"));
+      void trackRefresh(() =>
+        onRecorded({
+          kind: "premise-decide",
+          claimId,
+          decision,
+          revisedClaimId: receipt.revised_claim_id,
+        }),
+      );
     },
   });
   const pending = propose.isPending || decide.isPending;
@@ -76,6 +113,7 @@ export function PremisePane({
 
   function show(next: Page) {
     setNotice("");
+    setFailedRefresh([]);
     propose.reset();
     decide.reset();
     setPage(next);
@@ -114,6 +152,7 @@ export function PremisePane({
           {t(errorKey, { defaultValue: t("premise.unavailable") })}
         </p>
       )}
+      {failedRefresh.length > 0 && <RefreshRetryAlert retrying={retryingRefresh} onRetry={() => void retryRefresh()} />}
       {!review ? (
         <p className="project-entry-note">{t("premise.unavailable")}</p>
       ) : page.kind === "list" ? (

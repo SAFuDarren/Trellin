@@ -27,6 +27,7 @@ import { ProjectCanvas } from "./components/ProjectCanvas";
 import { ProofNotePins } from "./components/ProofNotePins";
 import { IdeaBrowser } from "./components/project/IdeaBrowser";
 import { ProjectActions } from "./components/project/ProjectActions";
+import { RefreshRetryAlert } from "./components/project/RefreshRetryAlert";
 import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
@@ -39,6 +40,11 @@ import {
   type WorkbenchAddress,
 } from "./shell/route";
 import { destinationHref } from "./shell/spaces";
+import {
+  recordedWorkbenchQueries,
+  refreshRecordedQueries,
+  type RecordedWorkbenchAction,
+} from "./shell/workspaceEventQueries";
 import {
   graphAction,
   graphCopyActions,
@@ -677,14 +683,26 @@ export function Workbench({
     if (next === "impact" && assumption) selectNode(assumption.id);
     setView(next);
   };
-  const openRecorded = async (id?: string) => {
-    await queries.invalidateQueries();
-    if (id) inspectClaim(id);
-  };
-  const showRecordedGoal = async (id: string) => {
-    await queries.invalidateQueries();
+  const [goalRefreshFailed, setGoalRefreshFailed] = useState<readonly (readonly string[])[]>([]);
+  const goalRefreshRun = useRef(0);
+  const refreshRecorded = (action: RecordedWorkbenchAction) =>
+    refreshRecordedQueries(queries, recordedWorkbenchQueries(action, session));
+  const showRecordedGoal = (id: string) => {
     if (!proofOpen && !showReview) inspectClaim(id);
     setRecordedGoal(id);
+    setGoalRefreshFailed([]);
+    const runId = ++goalRefreshRun.current;
+    void refreshRecorded({ kind: "theorem-goal", claimId: id }).then(({ failed }) => {
+      if (goalRefreshRun.current === runId) setGoalRefreshFailed(failed);
+    });
+  };
+  const retryGoalRefresh = () => {
+    if (!goalRefreshFailed.length) return;
+    const keys = goalRefreshFailed;
+    const runId = ++goalRefreshRun.current;
+    void refreshRecordedQueries(queries, keys).then(({ failed }) => {
+      if (goalRefreshRun.current === runId) setGoalRefreshFailed(failed);
+    });
   };
   const notice = !session
     ? t("session.missing")
@@ -800,8 +818,7 @@ export function Workbench({
                 setEditingIdea(null);
                 setImportFile(null);
               }}
-              onPremiseRecorded={openRecorded}
-              onRecorded={openRecorded}
+              onRecorded={refreshRecorded}
               onGoalRecorded={showRecordedGoal}
               onOpenReference={openReference}
             />
@@ -824,6 +841,13 @@ export function Workbench({
               </button>
             )}
           </div>
+        )}
+        {goalRefreshFailed.length > 0 && (
+          <RefreshRetryAlert
+            className="workbench-map-status"
+            buttonClassName="conversation-text-action"
+            onRetry={retryGoalRefresh}
+          />
         )}
         {claims.data && !canvas.loadingClaims && (
           <>

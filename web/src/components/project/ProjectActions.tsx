@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CanvasIdea, CanvasIdeaOperation, IdeaLayer, ProjectClaim } from "../../api/projectCanvas";
+import type { RecordedWorkbenchAction, RefreshResult } from "../../shell/workspaceEventQueries";
 import { graphAction, graphDialogTitle, type ProjectAction, type ProjectDialog } from "../../workbench/actions";
 import type { PremiseReview } from "../../workbench/types";
 import { Menu } from "../FloatingControls";
@@ -40,7 +41,6 @@ export function ProjectActions({
   onApplyIdea,
   onProjectAction,
   onClose,
-  onPremiseRecorded,
   onRecorded,
   onGoalRecorded,
   onOpenReference,
@@ -64,9 +64,8 @@ export function ProjectActions({
   onApplyIdea?: (operation: CanvasIdeaOperation) => Promise<unknown>;
   onProjectAction: (id: ProjectAction) => void;
   onClose: () => void;
-  onPremiseRecorded: () => Promise<void>;
-  onRecorded: (claimId?: string) => void | Promise<void>;
-  onGoalRecorded: (claimId: string) => void | Promise<void>;
+  onRecorded: (action: RecordedWorkbenchAction) => Promise<RefreshResult>;
+  onGoalRecorded: (claimId: string) => void;
   onOpenReference: (claimId: string, nodeId: string | null, exact?: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -114,19 +113,19 @@ export function ProjectActions({
                   key={importFileKey(importFile)}
                   session={session}
                   file={importFile}
-                  onRecorded={onRecorded}
+                  onRecorded={() => void onRecorded({ kind: "intake" })}
                 />
               )}
               {mode === "add-theorem" && (
                 <TheoremPane
                   session={session}
-                  onRecorded={(claimId) => {
-                    if (claimId) {
+                  onRecorded={(action) => {
+                    if (action.kind === "theorem-goal") {
                       dialog.current?.close();
-                      onGoalRecorded(claimId);
-                    } else {
-                      onRecorded();
+                      onGoalRecorded(action.claimId);
+                      return Promise.resolve({ failed: [] });
                     }
+                    return onRecorded(action);
                   }}
                 />
               )}
@@ -162,7 +161,7 @@ export function ProjectActions({
                   claimTitle={claimTitle}
                   review={premiseReview}
                   initialProposal={premiseDialog?.id}
-                  onRecorded={onPremiseRecorded}
+                  onRecorded={onRecorded}
                   onOpenClaim={(id) => {
                     dialog.current?.close();
                     onOpenReference(id, null);
@@ -174,7 +173,7 @@ export function ProjectActions({
                   key={claimId ?? "workspace"}
                   session={session}
                   claim={claimId && claimCode ? { id: claimId, code: claimCode } : null}
-                  onSaved={onRecorded}
+                  onSaved={() => void onRecorded({ kind: "claim-codes", claimId })}
                   onOpened={(id, nodeId) => {
                     dialog.current?.close();
                     onOpenReference(id, nodeId);
