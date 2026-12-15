@@ -219,3 +219,108 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
     (key) => !key.some((_part, index) => index > 0 && keys.has(JSON.stringify(key.slice(0, index)))),
   );
 }
+
+export type RecordedWorkbenchAction =
+  | { kind: "premise-propose"; claimId: string }
+  | { kind: "premise-decide"; claimId: string; decision: "reject" | "revise"; revisedClaimId?: string }
+  | { kind: "theorem-draft" }
+  | { kind: "theorem-confirm" }
+  | { kind: "theorem-goal"; claimId: string }
+  | { kind: "intake" }
+  | { kind: "claim-codes"; claimId?: string | null };
+
+export type RefreshResult = {
+  failed: readonly (readonly string[])[];
+};
+
+/** #582: return only the query keys affected by a recorded workbench write (never release updates, chats, or project list). */
+export function recordedWorkbenchQueries(action: RecordedWorkbenchAction, session: string): string[][] {
+  const keys = new Map<string, string[]>();
+  const add = (...key: string[]) => keys.set(JSON.stringify(key), key);
+  const inbox = () => add("inbox", session);
+  const claimIndexes = () => {
+    add("claims");
+    add("project-canvas-claims", session);
+    add("project-canvas-foundations", session);
+    add("atlas");
+  };
+
+  switch (action.kind) {
+    case "premise-propose":
+      add("graph", action.claimId);
+      inbox();
+      break;
+    case "premise-decide":
+      add("graph", action.claimId);
+      if (action.revisedClaimId) add("graph", action.revisedClaimId);
+      inbox();
+      add("decision-records", session);
+      if (action.decision === "revise") {
+        claimIndexes();
+        add("library");
+        add("proof-task", session, action.claimId);
+        add("impact", action.claimId);
+      }
+      break;
+    case "theorem-draft":
+      add("manual-theorems", session);
+      inbox();
+      break;
+    case "theorem-confirm":
+      add("manual-theorems", session);
+      add("library");
+      add("project-canvas-foundations", session);
+      inbox();
+      add("decision-records", session);
+      add("goal-review", session);
+      add("intake-review", session);
+      break;
+    case "theorem-goal":
+      claimIndexes();
+      add("graph", action.claimId);
+      inbox();
+      add("decision-records", session);
+      break;
+    case "intake":
+      add("project-intake-drafts", session);
+      add("intake-review", session);
+      inbox();
+      claimIndexes();
+      add("library");
+      add("decision-records", session);
+      break;
+    case "claim-codes":
+      add("claims");
+      add("project-canvas-claims", session);
+      add("atlas");
+      if (action.claimId) add("graph", action.claimId);
+      else add("graph");
+      break;
+  }
+
+  return [...keys.values()];
+}
+
+/**
+ * #582: mark affected queries stale without redundant fetches, refetch active ones once,
+ * and report any query keys whose refresh read failed so callers can offer read-only retry.
+ */
+export async function refreshRecordedQueries(
+  queries: QueryClient,
+  queryKeys: readonly (readonly string[])[],
+): Promise<RefreshResult> {
+  const unique = [...new Map(queryKeys.map((key) => [JSON.stringify(key), key])).values()];
+  const failed: (readonly string[])[] = [];
+  await Promise.all(
+    unique.map(async (queryKey) => {
+      await queries.invalidateQueries({ queryKey, refetchType: "none" });
+      if (queries.getQueryCache().findAll({ queryKey, type: "active" }).length === 0) return;
+      try {
+        await queries.refetchQueries({ queryKey, type: "active" }, { throwOnError: true });
+      } catch {
+        failed.push(queryKey);
+      }
+    }),
+  );
+  return { failed };
+}

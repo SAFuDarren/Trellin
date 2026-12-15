@@ -395,7 +395,12 @@
     "blocked": "卡点",
     "blockedReason": "卡点：{{reason}}"
   },
-  "checkStatus": { "ok": "已通过", "fail": "失败", "warn": "需要关注", "skip": "已跳过" },
+  "checkStatus": {
+    "ok": "已通过",
+    "fail": "失败",
+    "warn": "需要关注",
+    "skip": "已跳过"
+  },
   "status": {
     "archived": "已归档",
     "superseded": "已替换",
@@ -1040,7 +1045,9 @@
     "loading": "正在加载…",
     "shortcutHint": "{{label}}（{{shortcut}}）",
     "technicalDetails": "技术详情",
-    "openIn": "在{{destination}}中打开"
+    "openIn": "在{{destination}}中打开",
+    "refreshFailed": "已保存，但界面刷新失败。",
+    "retryRefresh": "重试刷新"
   },
   "navigation": {
     "resourcePath": "当前位置",

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
 import type { WorkspaceRefresh } from "../api/workspaceEvents";
-import { workspaceEventQueries } from "./workspaceEventQueries";
+import { recordedWorkbenchQueries, refreshRecordedQueries, workspaceEventQueries } from "./workspaceEventQueries";
 
 describe("Workspace event read models", () => {
   it("refreshes private pins once per session for claim changes and full workspace refreshes", () => {
@@ -179,6 +180,81 @@ describe("Workspace event read models", () => {
     ];
     for (const event of unrelatedEvents) {
       expect(workspaceEventQueries([event], "session")).not.toContainEqual(["decision-records", "session"]);
+    }
+  });
+
+  it("scopes recorded premise and theorem refreshes away from unrelated views (#582)", () => {
+    const unrelated = [
+      "release-updates",
+      "conversations",
+      "agent-work",
+      "desktop-projects",
+      "team",
+      "team-agents",
+      "model-connections",
+    ];
+    const actions = [
+      { kind: "premise-propose" as const, claimId: "claim-1" },
+      { kind: "premise-decide" as const, claimId: "claim-1", decision: "reject" as const },
+      { kind: "premise-decide" as const, claimId: "claim-1", decision: "revise" as const, revisedClaimId: "claim-2" },
+      { kind: "theorem-draft" as const },
+      { kind: "theorem-confirm" as const },
+      { kind: "theorem-goal" as const, claimId: "claim-1" },
+    ];
+    for (const action of actions) {
+      const keys = recordedWorkbenchQueries(action, "s1");
+      for (const prefix of unrelated) {
+        expect(
+          keys.some(([head]) => head === prefix),
+          `${action.kind}:${prefix}`,
+        ).toBe(false);
+      }
+    }
+    expect(recordedWorkbenchQueries({ kind: "premise-propose", claimId: "claim-1" }, "s1")).toEqual([
+      ["graph", "claim-1"],
+      ["inbox", "s1"],
+    ]);
+    expect(recordedWorkbenchQueries({ kind: "theorem-draft" }, "s1")).toEqual([
+      ["manual-theorems", "s1"],
+      ["inbox", "s1"],
+    ]);
+    expect(recordedWorkbenchQueries({ kind: "theorem-confirm" }, "s1")).toContainEqual(["manual-theorems", "s1"]);
+    expect(recordedWorkbenchQueries({ kind: "theorem-confirm" }, "s1")).toContainEqual(["library"]);
+  });
+
+  it("reports failed active refreshes for read-only retry without refetching inactive keys (#582)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let fail = false;
+    const activeFn = vi.fn(async () => {
+      if (fail) throw new Error("temporary read error");
+      return { ok: true };
+    });
+    const inactiveFn = vi.fn(async () => ({ items: [] }));
+
+    await client.prefetchQuery({ queryKey: ["library"], queryFn: inactiveFn });
+    await client.prefetchQuery({ queryKey: ["graph", "c1"], queryFn: activeFn });
+    const observer = new QueryObserver(client, {
+      queryKey: ["graph", "c1"],
+      queryFn: activeFn,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      fail = true;
+      const first = await refreshRecordedQueries(client, [["graph", "c1"], ["library"]]);
+      expect(first.failed).toEqual([["graph", "c1"]]);
+      expect(activeFn).toHaveBeenCalledTimes(2);
+      expect(inactiveFn).toHaveBeenCalledTimes(1);
+      expect(client.getQueryState(["library"])?.isInvalidated).toBe(true);
+
+      fail = false;
+      const retry = await refreshRecordedQueries(client, first.failed);
+      expect(retry.failed).toEqual([]);
+      expect(activeFn).toHaveBeenCalledTimes(3);
+      expect(client.getQueryData(["graph", "c1"])).toEqual({ ok: true });
+    } finally {
+      unsubscribe();
+      client.clear();
     }
   });
 });

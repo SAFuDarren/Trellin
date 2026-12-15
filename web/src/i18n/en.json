@@ -395,7 +395,12 @@
     "blocked": "Blocked",
     "blockedReason": "Blocked: {{reason}}"
   },
-  "checkStatus": { "ok": "Passed", "fail": "Failed", "warn": "Needs attention", "skip": "Skipped" },
+  "checkStatus": {
+    "ok": "Passed",
+    "fail": "Failed",
+    "warn": "Needs attention",
+    "skip": "Skipped"
+  },
   "status": {
     "archived": "Archived",
     "superseded": "Superseded",
@@ -1040,7 +1045,9 @@
     "loading": "Loading…",
     "shortcutHint": "{{label}} ({{shortcut}})",
     "technicalDetails": "Technical details",
-    "openIn": "Open in {{destination}}"
+    "openIn": "Open in {{destination}}",
+    "refreshFailed": "Saved, but the view could not refresh.",
+    "retryRefresh": "Retry refresh"
   },
   "navigation": {
     "resourcePath": "Current location",

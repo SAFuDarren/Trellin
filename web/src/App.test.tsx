@@ -2062,6 +2062,262 @@ describe("App", () => {
       expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ code: "TEST1", kind: "goal", confirmed: true });
     });
   });
+
+  it("acknowledges premise save immediately with delayed or failed reads and avoids unrelated refreshes (#582)", async () => {
+    const original = responses["/api/graph"] as GraphSnapshot;
+    const frame = "a".repeat(64);
+    const premise = {
+      id: "55555555-5555-4555-8555-555555555555",
+      sha256: "b".repeat(64),
+      wording: "Addition commutes.",
+      lean: "∀ a b : Nat, a + b = b + a",
+      question: "Should the starting basis assume commutativity?",
+      impact: "The revised proof could use commutativity.",
+    };
+    const desktopPost = vi.fn(async () => ({
+      activeId: WORKSPACE,
+      projects: [{ id: WORKSPACE, name: "Fixture project", available: true, default: true }],
+    }));
+    const prevWebkit = (window as { webkit?: unknown }).webkit;
+    (window as { webkit?: unknown }).webkit = { messageHandlers: { trellinProjects: { postMessage: desktopPost } } };
+
+    let saved = false;
+    let rejectNextPropose = true;
+    let failNextGraphRead = false;
+    let releaseDelayedGraph: (() => void) | null = null;
+    let delayNextGraphRead = false;
+
+    const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === "/api/premises/propose" && init?.method === "POST") {
+        if (rejectNextPropose) {
+          rejectNextPropose = false;
+          return Response.json({ error: "premise.conflicts" }, { status: 409 });
+        }
+        saved = true;
+        return Response.json({ id: premise.id });
+      }
+      if (path.startsWith("/api/graph?")) {
+        if (delayNextGraphRead) {
+          delayNextGraphRead = false;
+          await new Promise<void>((resolve) => {
+            releaseDelayedGraph = resolve;
+          });
+        }
+        if (failNextGraphRead) {
+          failNextGraphRead = false;
+          return Response.json({ error: "graph.unavailable" }, { status: 500 });
+        }
+        return Response.json({
+          claim: {
+            ...original.claim,
+            premise_review: {
+              available: true,
+              frame_sha256: frame,
+              target: { wording: "Zero is a left identity.", lean: original.nodes[0]!.formalization },
+              basis: [],
+              proposals: saved ? [{ ...premise, state: "pending" }] : [],
+            },
+          },
+          nodes: original.nodes,
+          edges: original.edges,
+        });
+      }
+      if (path.startsWith("/api/activity?")) return Response.json({ claim_id: CLAIM, activity: [] });
+      return Response.json(responses[path.split("?")[0]!] ?? {});
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    try {
+      renderApp("token");
+      await screen.findByRole("region", { name: en.graph.label });
+      await openClaimAction(en.premise.title);
+      const dialog = within(screen.getByRole("dialog", { name: en.premise.title }));
+      fireEvent.click(dialog.getByRole("button", { name: en.premise.propose }));
+      fireEvent.change(dialog.getByLabelText(en.premise.wording), { target: { value: premise.wording } });
+      fireEvent.change(dialog.getByLabelText(en.projectEntry.lean), { target: { value: premise.lean } });
+      fireEvent.change(dialog.getByLabelText(en.premise.question), { target: { value: premise.question } });
+      fireEvent.change(dialog.getByLabelText(en.premise.impact), { target: { value: premise.impact } });
+
+      // 1. A rejected write must never appear saved.
+      fireEvent.click(dialog.getByRole("button", { name: en.premise.save }));
+      expect((await dialog.findByRole("alert")).textContent).toBe(en.premise.conflicts);
+      expect(dialog.queryByText(en.premise.saved)).toBeNull();
+
+      // 2. Confirmed write shows saved immediately even while the affected graph read is delayed.
+      const callsBefore = fetch.mock.calls.length;
+      const desktopBefore = desktopPost.mock.calls.length;
+      delayNextGraphRead = true;
+      fireEvent.click(dialog.getByRole("button", { name: en.premise.save }));
+      expect(await dialog.findByText(en.premise.saved)).toBeTruthy();
+      expect(releaseDelayedGraph).not.toBeNull();
+      releaseDelayedGraph!();
+      expect(await dialog.findByText(premise.wording)).toBeTruthy();
+
+      const afterPropose = fetch.mock.calls.slice(callsBefore);
+      const postCalls = afterPropose.filter(([, init]) => init?.method === "POST");
+      const getPaths = afterPropose.filter(([, init]) => !init?.method || init.method === "GET").map(([p]) => p);
+      expect(postCalls).toHaveLength(1);
+      expect(desktopPost.mock.calls.length - desktopBefore).toBe(0);
+      expect(getPaths).toHaveLength(2);
+      expect(getPaths.some((p) => p.startsWith("/api/graph?"))).toBe(true);
+      expect(
+        getPaths.some(
+          (p) =>
+            p.startsWith("/api/release-updates") ||
+            p.startsWith("/api/conversations") ||
+            p.startsWith("/api/agent-work") ||
+            p.startsWith("/api/team"),
+        ),
+      ).toBe(false);
+
+      // 3. When a subsequent refresh read fails, keep saved confirmation and allow retrying the read alone.
+      fireEvent.click(dialog.getByRole("button", { name: en.premise.propose }));
+      fireEvent.change(dialog.getByLabelText(en.premise.wording), { target: { value: "Second premise." } });
+      fireEvent.change(dialog.getByLabelText(en.projectEntry.lean), { target: { value: "True" } });
+      fireEvent.change(dialog.getByLabelText(en.premise.question), { target: { value: "Question?" } });
+      fireEvent.change(dialog.getByLabelText(en.premise.impact), { target: { value: "Impact." } });
+      failNextGraphRead = true;
+      const postsBeforeFail = fetch.mock.calls.filter(([, init]) => init?.method === "POST").length;
+      fireEvent.click(dialog.getByRole("button", { name: en.premise.save }));
+      expect(await dialog.findByText(en.premise.saved)).toBeTruthy();
+      expect(await dialog.findByText(en.common.refreshFailed)).toBeTruthy();
+      expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(postsBeforeFail + 1);
+
+      fireEvent.click(dialog.getByRole("button", { name: en.common.retryRefresh }));
+      await waitFor(() => expect(dialog.queryByText(en.common.refreshFailed)).toBeNull());
+      expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(postsBeforeFail + 1);
+    } finally {
+      (window as { webkit?: unknown }).webkit = prevWebkit;
+    }
+  });
+
+  it("scopes theorem draft and confirm refreshes without redundant theorem list reads and retries failed reads (#582)", async () => {
+    const desktopPost = vi.fn(async () => ({
+      activeId: WORKSPACE,
+      projects: [{ id: WORKSPACE, name: "Fixture project", available: true, default: true }],
+    }));
+    const prevWebkit = (window as { webkit?: unknown }).webkit;
+    (window as { webkit?: unknown }).webkit = { messageHandlers: { trellinProjects: { postMessage: desktopPost } } };
+
+    let rejectNextAdd = true;
+    let failNextTheoremsGet = false;
+    let drafts: { id: string; sha256: string; title: string; wording: string; lean: string; source: string }[] = [];
+
+    const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === "/api/claims") return Response.json({ claim_id: null, claims: [] });
+      if (input === "/api/theorems" && init?.method === "POST") {
+        if (rejectNextAdd) {
+          rejectNextAdd = false;
+          return Response.json({ error: "projectEntry.failed" }, { status: 500 });
+        }
+        drafts = [
+          {
+            id: "draft",
+            sha256: "exact-theorem-hash",
+            title: "Reflexivity over Nat",
+            wording: "Each natural number equals itself.",
+            lean: "∀ n : Nat, n = n",
+            source: "",
+          },
+        ];
+        return Response.json({ kind: "library", status: "draft", id: "draft", sha256: "exact-theorem-hash" });
+      }
+      if (input === "/api/theorems/confirm" && init?.method === "POST") {
+        drafts = [];
+        return Response.json({ kind: "library", status: "confirmed", id: "draft", sha256: "exact-theorem-hash" });
+      }
+      if (input === "/api/theorems") {
+        if (failNextTheoremsGet) {
+          failNextTheoremsGet = false;
+          return Response.json({ error: "theorems.unavailable" }, { status: 500 });
+        }
+        return Response.json({ drafts });
+      }
+      return Response.json(responses[input.split("?")[0]!] ?? {});
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    try {
+      renderApp("token");
+      await openAddEntry(en.projectEntry.addTheorem);
+      const dialog = within(await screen.findByRole("dialog"));
+      fireEvent.change(dialog.getByLabelText(en.projectEntry.theorem.kind), { target: { value: "library" } });
+      fireEvent.change(dialog.getByLabelText(en.projectEntry.title), { target: { value: "Reflexivity over Nat" } });
+      fireEvent.change(dialog.getByLabelText(en.projectEntry.theorem.wording), {
+        target: { value: "Each natural number equals itself." },
+      });
+      fireEvent.change(dialog.getByLabelText(en.projectEntry.lean), { target: { value: "∀ n : Nat, n = n" } });
+
+      // 1. Rejected draft write never appears saved.
+      fireEvent.click(dialog.getByRole("button", { name: en.projectEntry.theorem.saveDraft }));
+      expect(await dialog.findByRole("alert")).toBeTruthy();
+      expect(dialog.queryByText(en.projectEntry.theorem.saved)).toBeNull();
+
+      // 2. Save draft: scoped refresh (single GET /api/theorems, zero unrelated/desktop calls) + failed-read retry.
+      const callsBeforeDraft = fetch.mock.calls.length;
+      const desktopBeforeDraft = desktopPost.mock.calls.length;
+      failNextTheoremsGet = true;
+      fireEvent.click(dialog.getByRole("button", { name: en.projectEntry.theorem.saveDraft }));
+      expect(await dialog.findByText(en.projectEntry.theorem.saved)).toBeTruthy();
+      expect(await dialog.findByText(en.common.refreshFailed)).toBeTruthy();
+
+      const afterDraft = fetch.mock.calls.slice(callsBeforeDraft);
+      const draftPosts = afterDraft.filter(([, init]) => init?.method === "POST");
+      const draftGets = afterDraft.filter(([, init]) => !init?.method || init.method === "GET").map(([p]) => p);
+      expect(draftPosts).toHaveLength(1);
+      expect(draftGets.filter((p) => p === "/api/theorems")).toHaveLength(1);
+      expect(draftGets).toHaveLength(2);
+      expect(desktopPost.mock.calls.length - desktopBeforeDraft).toBe(0);
+      expect(
+        draftGets.some(
+          (p) =>
+            p.startsWith("/api/release-updates") ||
+            p.startsWith("/api/conversations") ||
+            p.startsWith("/api/agent-work") ||
+            p.startsWith("/api/team"),
+        ),
+      ).toBe(false);
+
+      // Retry refresh alone without re-posting.
+      const postsBeforeRetry = fetch.mock.calls.filter(([, init]) => init?.method === "POST").length;
+      fireEvent.click(dialog.getByRole("button", { name: en.common.retryRefresh }));
+      await waitFor(() => expect(dialog.queryByText(en.common.refreshFailed)).toBeNull());
+      expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(postsBeforeRetry);
+
+      // 3. Confirm theorem: single GET /api/theorems, zero unrelated/desktop calls.
+      fireEvent.change(dialog.getByLabelText(en.review.reviewer), { target: { value: "Reviewer" } });
+      fireEvent.change(dialog.getByLabelText(en.review.reason), { target: { value: "Checked the exact statement" } });
+      const callsBeforeConfirm = fetch.mock.calls.length;
+      const desktopBeforeConfirm = desktopPost.mock.calls.length;
+      fireEvent.click(dialog.getByRole("button", { name: en.projectEntry.theorem.confirm }));
+      expect(await dialog.findByText(en.projectEntry.theorem.confirmed)).toBeTruthy();
+      await waitFor(() => {
+        const afterConfirm = fetch.mock.calls.slice(callsBeforeConfirm);
+        expect(
+          afterConfirm.some(([p, init]) => p === "/api/theorems" && (!init?.method || init.method === "GET")),
+        ).toBe(true);
+      });
+
+      const afterConfirm = fetch.mock.calls.slice(callsBeforeConfirm);
+      const confirmPosts = afterConfirm.filter(([, init]) => init?.method === "POST");
+      const confirmGets = afterConfirm.filter(([, init]) => !init?.method || init.method === "GET").map(([p]) => p);
+      expect(confirmPosts).toHaveLength(1);
+      expect(confirmGets.filter((p) => p === "/api/theorems")).toHaveLength(1);
+      expect(confirmGets).toHaveLength(2);
+      expect(desktopPost.mock.calls.length - desktopBeforeConfirm).toBe(0);
+      expect(
+        confirmGets.some(
+          (p) =>
+            p.startsWith("/api/release-updates") ||
+            p.startsWith("/api/conversations") ||
+            p.startsWith("/api/agent-work") ||
+            p.startsWith("/api/team"),
+        ),
+      ).toBe(false);
+    } finally {
+      (window as { webkit?: unknown }).webkit = prevWebkit;
+    }
+  });
 });
 
 describe("catalogs", () => {
