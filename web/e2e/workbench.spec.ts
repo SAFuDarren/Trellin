@@ -734,7 +734,7 @@ for (const inspect of [false, true]) {
       await send.click();
     }
     await expect(page.getByText("Check closure.")).toBeVisible();
-    expect(created).toEqual([{ title: story.title }]);
+    expect(created).toEqual([{ title: story.title, request_id: expect.any(String) }]);
     expect(previews).toHaveLength(inspect ? 1 : 2);
     expect(sent).toEqual([{ ...previews.at(-1), token: "approved-context", confirm_external: true }]);
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -836,6 +836,7 @@ test("Workbench retries one anchored local conversation message by Enter without
       claim_id: expect.any(String),
       statement_id: expect.any(String),
       node_id: await node.getAttribute("data-node"),
+      request_id: expect.any(String),
     },
   ]);
   expect(sent[0]).toEqual({
