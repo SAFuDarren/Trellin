@@ -121,8 +121,9 @@
   list-style: none;
 }
 
-/* One row style for every kind; the actions show on the hovered, focused or open row. */
+/* One row style for every kind; the actions show on the hovered, focused or open row without shifting later rows. */
 .waiting-row {
+  position: relative;
   border: 1px solid transparent;
   border-radius: 9px;
 }
@@ -194,9 +195,15 @@
   white-space: nowrap;
 }
 .waiting-actions {
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
   display: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
-  padding: 0 9px 8px 33px;
+  max-width: calc(100% - 12px);
+  pointer-events: none;
 }
 .waiting-row:hover .waiting-actions,
 .waiting-row:focus-within .waiting-actions,
@@ -206,16 +213,18 @@
 .waiting-action {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 10px;
+  height: 22px;
+  padding: 0 8px;
   border: 1px solid var(--composer-line);
   border-radius: 6px;
-  background: transparent;
+  background: var(--node);
   color: var(--ink);
   font: inherit;
   font-size: 12px;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
+  pointer-events: auto;
 }
 .waiting-action.primary {
   border-color: var(--action-fill);
