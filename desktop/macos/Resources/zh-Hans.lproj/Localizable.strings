@@ -42,6 +42,14 @@
 "projects.open" = "打开项目…";
 "projects.new.title" = "新建项目";
 "projects.open.title" = "打开项目";
+"projects.switch.check" = "无法核对未保存的证明编辑。";
+"projects.switch.unsaved" = "要切换项目吗？还有未保存的证明编辑";
+"projects.switch.detail" = "可以取消并返回保存，也可以在另一个项目打开后放弃这些编辑。";
+"projects.switch.discard" = "放弃编辑并切换";
+"projects.switch.failed" = "无法打开另一个项目";
+"projects.switch.restored" = "已重开原项目，未保存的证明编辑也已恢复。";
+"projects.switch.recovery.title" = "无法重开原项目";
+"projects.switch.recovery.detail" = "未保存的证明编辑仍在内存中。请重试打开原项目。";
 "projects.name" = "项目名称";
 "projects.create" = "创建";
 "projects.empty" = "项目库中还没有项目。";

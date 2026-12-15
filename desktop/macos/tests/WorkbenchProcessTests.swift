@@ -19,10 +19,11 @@ struct WorkbenchProcessTests {
         environment()
         releaseNotesLinks()
         try statusScreens()
+        try projectSwitchEdits()
         try reviewedPatchExport()
         try nativeIntake()
         try nativeWorktrees()
-        print("17 Trellin native boundary checks passed.")
+        print("18 Trellin native boundary checks passed.")
     }
 
     @MainActor private static func nativeWorktrees() throws {
@@ -71,6 +72,42 @@ struct WorkbenchProcessTests {
         precondition(revealed.isEmpty)
         try reply(["worktree": ["id": id.uuidString, "state": "changed", "directory": "/fixture/checkout"]])
         precondition(revealed.map(\.path) == ["/fixture/checkout"])
+    }
+
+    private static func projectSwitchEdits() throws {
+        let original = UUID(), unrelated = UUID(), claim = UUID()
+        let origin = URL(fileURLWithPath: "/fixture/original", isDirectory: true)
+        let source = "Fixture draft <with HTML>\nSecond line."
+        let payload = try JSONSerialization.data(withJSONObject: [[
+            "claimId": claim.uuidString, "nodeId": "goal:" + claim.uuidString.lowercased(),
+            "text": source, "baseRevision": "d6c6b894-7aa5-4f13-a5b6-93db544dbac0",
+        ]])
+        let edits = ProjectSwitchEdits(String(decoding: payload, as: UTF8.self))!
+        precondition(!edits.isEmpty)
+        let scriptPayload = String(edits.script.dropFirst("window.trellinProofEdits = ".count).dropLast())
+        let roundTrip = try JSONSerialization.jsonObject(with: Data(scriptPayload.utf8)) as! [[String: String]]
+        precondition(roundTrip[0]["text"] == source)
+        precondition(roundTrip[0]["baseRevision"] == "d6c6b894-7aa5-4f13-a5b6-93db544dbac0")
+        precondition(ProjectSwitchEdits("[]")!.isEmpty)
+        precondition(ProjectSwitchEdits("[{}]") == nil)
+
+        var recovery = ProjectSwitchRecovery(original: .registered(original, origin), edits: edits)
+        func readiness(_ project: UUID, _ path: String) throws -> WorkbenchReadiness {
+            let body = try JSONSerialization.data(withJSONObject: [
+                "version": 1, "status": "ready", "project_id": project.uuidString, "workspace": path,
+            ])
+            return try JSONDecoder().decode(WorkbenchReadiness.self, from: body)
+        }
+
+        let exact = try readiness(original, origin.path)
+        let wrongProject = try readiness(unrelated, origin.path)
+        let wrongPath = try readiness(original, "/fixture/other")
+        precondition(!recovery.restores(exact))
+        precondition(recovery.failed()?.projectId == original)
+        precondition(recovery.restores(exact))
+        precondition(!recovery.restores(wrongProject))
+        precondition(!recovery.restores(wrongPath))
+        precondition(recovery.failed() == nil)
     }
 
     private final class IntakeFixture {

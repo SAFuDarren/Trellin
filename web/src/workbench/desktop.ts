@@ -12,7 +12,17 @@ export type DesktopProjectLibrary = {
   act: (request: DesktopProjectAction) => Promise<void>;
 };
 
+export type DesktopProofEdit = {
+  claimId: string;
+  nodeId: string;
+  text: string;
+  baseRevision: string | null;
+};
+
 type DesktopWindow = Window & {
+  // Populated only in the native workbench. The launcher holds these edits in
+  // memory during a project switch and can return them to the original project.
+  trellinProofEdits?: DesktopProofEdit[];
   trellinPosition?: DesktopPosition;
   trellinProjectName?: string;
   webkit?: {
@@ -81,4 +91,19 @@ export function desktopProjectLibrary(): DesktopProjectLibrary | undefined {
       if ((await bridge.postMessage(request)) !== true) throw new Error("Desktop project action unavailable");
     },
   };
+}
+
+export function desktopProofEdit(claimId: string, nodeId: string): DesktopProofEdit | undefined {
+  return (window as DesktopWindow).trellinProofEdits?.find(
+    (edit) => edit.claimId === claimId && edit.nodeId === nodeId,
+  );
+}
+
+export function setDesktopProofEdit(edit: DesktopProofEdit, changed: boolean) {
+  const desktop = window as DesktopWindow;
+  if (!desktop.trellinProofEdits) return;
+  const others = desktop.trellinProofEdits.filter(
+    ({ claimId, nodeId }) => claimId !== edit.claimId || nodeId !== edit.nodeId,
+  );
+  desktop.trellinProofEdits = changed ? [...others, edit] : others;
 }

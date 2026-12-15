@@ -220,6 +220,37 @@ it("restores a saved opinion for the exact proof node and consumes it only with 
   expect(fetch.mock.calls.filter(([url]) => url === "/api/guidance")).toHaveLength(1);
 });
 
+it("recovers the exact native proof edit without overwriting a newer saved version", async () => {
+  vi.stubGlobal("trellinProofEdits", []);
+  let revision = oldRevision;
+  let savedText = "Earlier saved draft.";
+  const fetch = vi.fn<typeof window.fetch>(async (request, options) => {
+    expect(String(request)).toMatch(/^\/api\/proof-drafts\?/);
+    expect(options?.method).toBe("GET");
+    return Response.json({ draft: { text: savedText, revision, updated_at: updatedAt } });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const initial = render(panel(node, false, "public_basis", [], true));
+  await screen.findByText(en.composer.draft.saved);
+  const text = "Unsaved reasoning.\nKeep the line break.";
+  fireEvent.change(opinion(), { target: { value: text } });
+  const desktop = window as Window & { trellinProofEdits?: unknown[] };
+  expect(desktop.trellinProofEdits).toEqual([{ claimId: claim, nodeId: node, text, baseRevision: oldRevision }]);
+  initial.unmount();
+
+  revision = newRevision;
+  savedText = "A newer saved revision.";
+  render(panel(node, false, "public_basis", [], true));
+  await screen.findByText(en.composer.draft.conflict);
+  expect(opinion().value).toBe(text);
+  expect(button(en.composer.draft.save).disabled).toBe(true);
+  fireEvent.click(button(en.composer.draft.reload));
+  await screen.findByText(en.composer.draft.saved);
+  expect(opinion().value).toBe(savedText);
+  expect(desktop.trellinProofEdits).toEqual([]);
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
 it("preserves edits after a draft save error and requires an explicit reload after a revision conflict", async () => {
   const first = { revision: oldRevision, text: "Original draft", updated_at: updatedAt };
   const newer = { revision: newRevision, text: "Draft from another window", updated_at: updatedAt };

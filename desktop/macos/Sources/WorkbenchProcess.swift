@@ -185,6 +185,52 @@ enum WorkbenchLaunch {
     }
 }
 
+/// Proof edits travel only between WebKit views for the same registered project.
+struct ProjectSwitchEdits {
+    private struct Edit: Codable {
+        let claimId: String
+        let nodeId: String
+        let text: String
+        let baseRevision: String?
+    }
+
+    private let json: String
+    let isEmpty: Bool
+
+    init?(_ raw: Any?) {
+        guard let json = raw as? String,
+              let edits = try? JSONDecoder().decode([Edit].self, from: Data(json.utf8)),
+              edits.allSatisfy({
+                  WorkbenchPosition(message: ["claimId": $0.claimId, "nodeId": $0.nodeId]) != nil &&
+                  $0.text.utf16.count <= 1500 &&
+                  ($0.baseRevision.map { UUID(uuidString: $0) != nil } ?? true)
+              }),
+              let canonical = try? JSONEncoder().encode(edits)
+        else { return nil }
+        self.json = String(decoding: canonical, as: UTF8.self)
+        isEmpty = edits.isEmpty
+    }
+
+    var script: String { "window.trellinProofEdits = \(json);" }
+}
+
+struct ProjectSwitchRecovery {
+    let original: WorkbenchLaunch
+    let edits: ProjectSwitchEdits
+    private(set) var returning = false
+
+    mutating func failed() -> WorkbenchLaunch? {
+        guard !returning else { return nil }
+        returning = true
+        return original
+    }
+
+    func restores(_ result: WorkbenchReadiness) -> Bool {
+        returning && result.workspaceURL == original.location &&
+            (original.projectId == nil || result.project_id == original.projectId)
+    }
+}
+
 /// One child owns one project's loopback service and its in-memory session.
 final class WorkbenchProcess {
     private let process = Process()
