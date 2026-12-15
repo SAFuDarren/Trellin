@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
+import type { AgentWorkSummary } from "../api/agentWork";
 import { ApiError } from "../api/client";
 import {
   conversationErrorText,
@@ -14,7 +15,7 @@ import { useThreads, type Thread } from "../api/sections";
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
 import { ConversationPanel } from "../components/ConversationPanel";
 import { DIRECT_MODEL } from "../components/ConversationRecipients";
-import { EmployeeChatHeader, EmployeeStatus } from "../components/EmployeeChatHeader";
+import { EmployeeChatHeader, EmployeeStatus, type EmployeeAssignmentState } from "../components/EmployeeChatHeader";
 import { FeedEntry } from "../components/FeedEntry";
 import { Menu } from "../components/FloatingControls";
 import { Chevron, Clock } from "../components/Icons";
@@ -43,11 +44,13 @@ export function ConversationsPage({
   sub,
   onOpen,
   runningByProofNode,
+  agentWork,
 }: {
   session: string;
   sub: string;
   onOpen: (claimId: string, nodeId?: string) => void;
   runningByProofNode: ReadonlyMap<string, number>;
+  agentWork?: { tasks: AgentWorkSummary[]; pending: boolean; unavailable: boolean };
 }) {
   const { t, i18n } = useTranslation();
   const proof = useThreads(session);
@@ -311,15 +314,36 @@ export function ConversationsPage({
     );
   }
 
+  const activeAssignmentsByEmployee = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const item of agentWork?.tasks ?? []) {
+      if (!item.agent_id) continue;
+      if (item.status !== "running" && item.status !== "queued") continue;
+      grouped.set(item.agent_id, (grouped.get(item.agent_id) ?? 0) + 1);
+    }
+    return grouped;
+  }, [agentWork?.tasks]);
+
+  function assignmentState(agentId: string): EmployeeAssignmentState | undefined {
+    if (!agentWork) return undefined;
+    return {
+      active: activeAssignmentsByEmployee.get(agentId) ?? 0,
+      pending: agentWork.pending,
+      unavailable: agentWork.unavailable,
+    };
+  }
+
   function employeeHeader(profile: TeamAgent, extra: ReactNode) {
     return (
       <EmployeeChatHeader
         employee={profile}
         tasks={tasks}
+        assignments={assignmentState(profile.id)}
         current={current}
         actions={extra}
         creating={creating}
-        listUnavailable={direct.isPending || direct.isError}
+        listPending={direct.isPending}
+        listError={direct.isError}
         error={error?.named ? error.message : undefined}
         onShowCreate={() => setCreateError(undefined)}
         onCreate={(title) => create(profile, title)}
@@ -385,7 +409,13 @@ export function ConversationsPage({
                             {profile.description}
                           </span>
                         )}
-                        {direct.isSuccess && <EmployeeStatus tasks={tasksByEmployee.get(profile.id) ?? []} />}
+                        {!direct.isPending && (
+                          <EmployeeStatus
+                            tasks={tasksByEmployee.get(profile.id) ?? []}
+                            assignments={assignmentState(profile.id)}
+                            chatsUnavailable={direct.isError}
+                          />
+                        )}
                       </span>
                     </a>
                   </li>

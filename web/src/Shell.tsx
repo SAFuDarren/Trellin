@@ -433,6 +433,11 @@ export function Shell({ session }: { session: string }) {
                       sub={sub}
                       onOpen={open}
                       runningByProofNode={activity.runningByProofNode}
+                      agentWork={{
+                        tasks: agentWorkList.data?.tasks ?? [],
+                        pending: agentWorkList.isPending,
+                        unavailable: agentWorkList.isError || agentWorkList.data?.available === false,
+                      }}
                     />
                   ) : section === "team" ? (
                     <TeamPage
