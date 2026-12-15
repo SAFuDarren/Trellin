@@ -135,7 +135,8 @@ export function useConversationActions(session: string) {
         data: {
           title,
           ...anchor,
-          ...(agentId ? { agent_id: agentId, request_id: requestId ?? crypto.randomUUID() } : {}),
+          ...(agentId ? { agent_id: agentId } : {}),
+          request_id: requestId ?? crypto.randomUUID(),
         },
       });
       await queries.invalidateQueries({ queryKey: conversationKey(session) });

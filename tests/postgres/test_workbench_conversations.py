@@ -377,3 +377,150 @@ def test_workbench_conversation_omits_history_from_the_signed_dispatch(workbench
     assert _request(server, "POST", base + "/send", body={**accepted, "include_history": True}, status=409) == {
         "error": "conversation.stale"
     }
+
+
+def test_direct_conversation_create_retry_recovers_thread_and_rejects_conflicts(workbench, tmp_path, monkeypatch):
+    server, claim, statement_id, _ = workbench
+    base = "/api/conversations"
+    identity = {"id": str(uuid4()), "provider": "codex-cli", "model": "gpt-fixture", "fingerprint": "a" * 64}
+    config = ModelConfig("codex-cli", identity["model"], "openai", "", binary="/usr/bin/true")
+    monkeypatch.setattr(server.connections, "list", lambda: [{**identity, "status": "connected"}])
+    monkeypatch.setattr(server.discussions.registry, "resolve", lambda _: (config, identity))
+    monkeypatch.setattr(server.discussions.registry, "use", lambda _: nullcontext((config, identity)))
+    sent = []
+
+    def reply(selected, service, system, user, cap, timeout):
+        sent.append({"system": system, "user": user})
+        metadata = {"provider": selected.provider, "id": identity["model"],
+                    "parameters": {"requested_model": selected.model, "model_id_reported": True}}
+        return SimpleNamespace(output={"reply": "Direct reply."}, metadata=metadata)
+
+    monkeypatch.setattr(workbench_conversations, "complete_structured", reply)
+
+    agent = _request(server, "POST", "/api/team-agents/save", body={
+        "id": str(uuid4()), "revision": 0, "connection_id": identity["id"], "name": "Reviewer",
+        "description": "", "avatar": "book", "instructions": "", "starters": [],
+    })["agent"]
+    graph = _request(server, "GET", "/api/graph?claim=" + claim)
+    node = next(item for item in graph["nodes"] if item["kind"] == "goal")
+    scope = {"claim_id": claim, "statement_id": statement_id, "node_id": node["id"]}
+
+    # Sequential retry after losing the creation response recovers the original direct thread.
+    first_request_id = str(uuid4())
+    draft = {"title": "Direct check", **scope, "request_id": first_request_id}
+    created_in_db = []
+    original_write = server.write
+
+    def lose_receipt(fn, *args, **kwargs):
+        result = original_write(fn, *args, **kwargs)
+        created_in_db.append(result["thread"])
+        raise ConnectionResetError
+
+    with monkeypatch.context() as lost:
+        lost.setattr(server, "write", lose_receipt)
+        with pytest.raises(ConnectionResetError):
+            _request(server, "POST", base + "/create", body=draft)
+    assert len(created_in_db) == 1
+    recovered = _request(server, "POST", base + "/create", body=draft)["thread"]
+    assert recovered["id"] == str(created_in_db[0]["id"])
+    assert recovered == _request(server, "GET", base + "/thread?thread_id=" + recovered["id"])["thread"]
+    assert recovered["agent_id"] is None and recovered["messages"] == []
+    assert [item["id"] for item in _request(server, "GET", base)["threads"]] == [recovered["id"]]
+
+    # Overlapping concurrent retries for one direct creation produce a single thread.
+    concurrent_draft = {"title": "Concurrent direct", **scope, "request_id": str(uuid4())}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        left, right = pool.map(
+            lambda _: _request(server, "POST", base + "/create", body=concurrent_draft)["thread"],
+            range(2),
+        )
+    assert left == right
+    assert left["agent_id"] is None and left["messages"] == []
+    assert left["id"] != recovered["id"]
+
+    # An explicit new conversation with the same title and scope creates a separate thread.
+    separate = _request(server, "POST", base + "/create", body={**draft, "request_id": str(uuid4())})["thread"]
+    assert separate["id"] not in {recovered["id"], left["id"]}
+    assert separate["agent_id"] is None and separate["messages"] == []
+
+    # Legacy clients omitting request_id continue to create distinct direct threads; agent_id still requires request_id.
+    legacy = _request(server, "POST", base + "/create", body={"title": "Direct check", **scope})["thread"]
+    assert legacy["id"] not in {recovered["id"], left["id"], separate["id"]}
+    assert legacy["agent_id"] is None
+    assert _request(server, "POST", base + "/create",
+                    body={"title": "Missing ID", "agent_id": agent["id"]}, status=400) == {
+        "error": "conversation.invalid"
+    }
+
+    # Conflicting reuse of an operation ID is rejected without returning unrelated content.
+    for conflict in (
+        {**draft, "title": "Different title"},
+        {"title": draft["title"], "request_id": first_request_id},
+        {**draft, "agent_id": agent["id"]},
+    ):
+        assert _request(server, "POST", base + "/create", body=conflict, status=409) == {
+            "error": "conversation.stale"
+        }
+
+    # Named Agent request ID cannot be reused as a direct creation either.
+    named_draft = {"title": "Named thread", "agent_id": agent["id"], "request_id": str(uuid4())}
+    named = _request(server, "POST", base + "/create", body=named_draft)["thread"]
+    assert named["agent_id"] == agent["id"]
+    assert _request(server, "POST", base + "/create",
+                    body={"title": "Named thread", "request_id": named_draft["request_id"]}, status=409) == {
+        "error": "conversation.stale"
+    }
+
+    # Project and user isolation: reusing the same request_id for another user or workspace does not collide.
+    user_id = server.read(workbench_conversations._identity)
+    other_user_thread = server.team_agents.bind_conversation(
+        str(uuid4()), first_request_id, None, "other-user-fp", lambda: str(uuid4())
+    )
+    other_workspace = paths.initialize_workspace(tmp_path / "other-project")
+    other_project_thread = workbench_agents.AgentProfiles(other_workspace).bind_conversation(
+        user_id, first_request_id, None, "other-project-fp", lambda: str(uuid4())
+    )
+    assert len({recovered["id"], other_user_thread, other_project_thread}) == 3
+    assert _request(server, "POST", base + "/create", body=draft)["thread"]["id"] == recovered["id"]
+    assert server.team_agents.conversation_bindings(user_id) == {named["id"]: agent["id"]}
+
+    # Creating or retrying never sends a message; sending still requires explicit preview and confirmation.
+    assert sent == []
+    turn = {"thread_id": recovered["id"], "connection_id": identity["id"],
+            "request_id": str(uuid4()), "text": "Check the recovered direct thread."}
+    preview = _request(server, "POST", base + "/preview", body=turn)
+    assert _request(server, "POST", base + "/send",
+                    body={**turn, "token": preview["token"], "confirm_external": False}, status=409) == {
+        "error": "conversation.confirmation"
+    }
+    assert sent == []
+    _request(server, "POST", base + "/send", body={**turn, "token": preview["token"], "confirm_external": True})
+    deadline = monotonic() + 5
+    while monotonic() < deadline:
+        finished = _request(server, "GET", base + "/thread?thread_id=" + recovered["id"])["thread"]
+        if not finished["running"]:
+            break
+        sleep(.02)
+    assert not finished["running"] and finished["messages"][-1]["text"] == "Direct reply."
+    assert len(sent) == 1
+
+    # Archiving keeps the original operation ID reserved rather than creating a replacement thread.
+    _request(server, "POST", base + "/archive", body={"thread_id": recovered["id"]})
+    assert _request(server, "POST", base + "/create", body=draft, status=409) == {"error": "conversation.stale"}
+
+
+def test_direct_conversation_create_rollback_keeps_request_reserved(workbench):
+    server, _, _, _ = workbench
+    draft = {"title": "Rolled back direct", "request_id": str(uuid4())}
+
+    def rollback(store):
+        workbench_conversations.create(store, server.team_agents, draft)
+        raise RuntimeError("Simulate rollback after staging direct binding")
+
+    with pytest.raises(RuntimeError, match="Simulate rollback"):
+        server.write(rollback)
+    base = "/api/conversations"
+    assert _request(server, "GET", base) == {"threads": []}
+    assert _request(server, "POST", base + "/create", body=draft, status=409) == {"error": "conversation.stale"}
+    fresh = _request(server, "POST", base + "/create", body={**draft, "request_id": str(uuid4())})["thread"]
+    assert fresh["agent_id"] is None and fresh["messages"] == []
