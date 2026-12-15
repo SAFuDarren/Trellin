@@ -80,13 +80,14 @@ struct WorkbenchProcessTests {
         let source = "Fixture draft <with HTML>\nSecond line."
         let payload = try JSONSerialization.data(withJSONObject: [[
             "claimId": claim.uuidString, "nodeId": "goal:" + claim.uuidString.lowercased(),
-            "text": source, "baseRevision": NSNull(),
+            "text": source, "baseRevision": "d6c6b894-7aa5-4f13-a5b6-93db544dbac0",
         ]])
         let edits = ProjectSwitchEdits(String(decoding: payload, as: UTF8.self))!
         precondition(!edits.isEmpty)
         let scriptPayload = String(edits.script.dropFirst("window.trellinProofEdits = ".count).dropLast())
         let roundTrip = try JSONSerialization.jsonObject(with: Data(scriptPayload.utf8)) as! [[String: String]]
         precondition(roundTrip[0]["text"] == source)
+        precondition(roundTrip[0]["baseRevision"] == "d6c6b894-7aa5-4f13-a5b6-93db544dbac0")
         precondition(ProjectSwitchEdits("[]")!.isEmpty)
         precondition(ProjectSwitchEdits("[{}]") == nil)
 

@@ -191,7 +191,7 @@ struct ProjectSwitchEdits {
         let claimId: String
         let nodeId: String
         let text: String
-        let baseRevision: UUID?
+        let baseRevision: String?
     }
 
     private let json: String
@@ -202,7 +202,8 @@ struct ProjectSwitchEdits {
               let edits = try? JSONDecoder().decode([Edit].self, from: Data(json.utf8)),
               edits.allSatisfy({
                   WorkbenchPosition(message: ["claimId": $0.claimId, "nodeId": $0.nodeId]) != nil &&
-                  $0.text.utf16.count <= 1500
+                  $0.text.utf16.count <= 1500 &&
+                  ($0.baseRevision.map { UUID(uuidString: $0) != nil } ?? true)
               }),
               let canonical = try? JSONEncoder().encode(edits)
         else { return nil }
