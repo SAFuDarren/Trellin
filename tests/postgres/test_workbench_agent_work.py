@@ -177,6 +177,10 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
         first["id"]: employees[0]["id"], second["id"]: employees[1]["id"],
     }
     assert _get(server, first["id"])["status"] == "delivered"
+    result_detail = "/api/work-results/detail?task="
+    waiting = _request(server, "GET", result_detail + second["id"])
+    assert waiting["awaiting_human_review"] is True and waiting["original_available"] is True
+    assert waiting["item"]["review"] is None and waiting["item"]["delivery_sha256"] == second["delivery_sha256"]
     decision = {
         "task_id": second["id"], "action_id": str(uuid4()), "delivery_sha256": second["delivery_sha256"],
         "decision": "accept", "reason": "Checked the review.",
@@ -224,9 +228,11 @@ def test_workbench_pins_code_handoff_and_requires_a_human_decision(workbench, mo
     items = {item["task_id"]: item for item in results["items"]}
     assert set(items) == {task["id"] for task in (first, accepted, written, returned)}
     assert results["counts"] == {"unplaced": 2, "supporting": 2}
-    result_detail = "/api/work-results/detail?task="
     for task_id, item in items.items():
-        assert _request(server, "GET", result_detail + task_id) == {"available": True, "item": item, "original_available": True}
+        detail = _request(server, "GET", result_detail + task_id)
+        if item["status"] == "delivered":
+            assert detail.pop("awaiting_human_review") is True
+        assert detail == {"available": True, "item": item, "original_available": True}
     for work, parent in ((accepted, first), (returned, written)):
         item = items[work["id"]]
         assert item["status"] == work["status"]

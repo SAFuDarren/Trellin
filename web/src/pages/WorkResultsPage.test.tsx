@@ -22,12 +22,14 @@ import {
 import type {
   DeliveryPlacementReceipt,
   DeliveryPreview,
+  DeliveryResult,
   EvidenceDetail,
   EvidenceReceipt,
   PremisePreview,
 } from "../api/workResults";
-import "../i18n";
+import i18n from "../i18n";
 import en from "../i18n/en.json";
+import zhCN from "../i18n/zh-CN.json";
 import { researchIssueHref } from "../shell/route";
 import { CanvasWorkResults, WorkResultsPage } from "./WorkResultsPage";
 
@@ -305,6 +307,104 @@ function openDeliveryLedger({
   const { rerender } = render(view("first-session", WORKSPACE));
   return { fetch, switchProject: () => rerender(view("second-session", "other-workspace")) };
 }
+
+it.each([
+  ["en", en],
+  ["zh-CN", zhCN],
+] as const)(
+  "keeps review status and missing formal evidence scoped to each delivery in %s",
+  async (language, catalog) => {
+    const originalLanguage = i18n.language;
+    await i18n.changeLanguage(language);
+
+    const pending: DeliveryResult = {
+      ...REVIEWED_DELIVERY,
+      title: "Current fixture draft",
+      status: "delivered",
+      review: null,
+      squad: undefined,
+    };
+    const accepted: DeliveryResult = {
+      ...pending,
+      task_id: "20000000-0000-4000-8000-000000000010",
+      title: "Accepted fixture draft",
+      status: "accepted",
+      delivery_sha256: "b".repeat(64),
+      review: { id: CHECK, delivery_sha256: "b".repeat(64), decision: "accept", reviewed_at: DATE },
+    };
+    const historical: DeliveryResult = {
+      ...pending,
+      task_id: "20000000-0000-4000-8000-000000000011",
+      title: "Archived fixture draft",
+      archived_workspace_id: CLAIM,
+      placement: { status: "historical", reason: "archived_delivery" },
+    };
+    const limited: DeliveryResult = {
+      ...pending,
+      task_id: "20000000-0000-4000-8000-000000000012",
+      title: "Fixture delivery with limited context",
+    };
+    const items = [pending, accepted, historical, limited];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string, init: RequestInit) => {
+        expect(init.method).toBe("GET");
+        const url = new URL(path, "https://fixture.example");
+        if (url.pathname === "/api/work-results/detail") {
+          const item = items.find(({ task_id }) => task_id === url.searchParams.get("task"));
+          expect(item).toBeDefined();
+          return Response.json({
+            available: true,
+            original_available: item !== historical,
+            item,
+            ...(item === pending && { awaiting_human_review: true }),
+          });
+        }
+        expect(url.pathname).toBe("/api/work-results");
+        return Response.json({
+          available: true,
+          items,
+          counts: { unplaced: 3, historical: 1 },
+          page: { limit: 25, has_more: false, next_cursor: null },
+        });
+      }),
+    );
+
+    try {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <WorkResultsPage session="fixture" workspace={WORKSPACE} sub="results" />
+        </QueryClientProvider>,
+      );
+      const status = catalog.agentWork.status;
+      for (const [item, expected] of [
+        [pending, status.delivered],
+        [accepted, status.accepted],
+        [historical, status.deliveryRecorded],
+        [limited, status.deliveryRecorded],
+      ] as const) {
+        fireEvent.click(await screen.findByRole("button", { name: new RegExp(item.title) }));
+        const detail = within(screen.getByRole("region", { name: catalog.workResults.recordDetail }));
+        const machine = within(await detail.findByRole("region", { name: catalog.workResults.machineVerification }));
+        expect(machine.getByText(catalog.workResults.verificationUnrecorded)).toBeTruthy();
+        expect(detail.getByText(catalog.workResults.fields.taskStatus).nextElementSibling?.textContent).toBe(expected);
+        expect(detail.queryByText(catalog.workResults.fields.reviewDecision)?.nextElementSibling?.textContent).toBe(
+          item === accepted ? catalog.agentWork.decision.accept : undefined,
+        );
+        const original = detail.queryByRole("link", { name: catalog.workResults.openTask });
+        if (item === historical) {
+          expect(original).toBeNull();
+          expect(detail.getByText(catalog.workResults.originalUnavailable)).toBeTruthy();
+        } else {
+          expect(original?.getAttribute("href")).toBe(`#agent-work/${item.task_id}`);
+        }
+      }
+    } finally {
+      cleanup();
+      await i18n.changeLanguage(originalLanguage);
+    }
+  },
+);
 
 async function previewDelivery() {
   fireEvent.click(await screen.findByRole("button", { name: /Reviewed draft/ }));
@@ -856,6 +956,7 @@ it.each([
           available: true,
           item: { ...item, archived_workspace_id: origin, generation },
           original_available: available,
+          ...(message === "mismatch" && { awaiting_human_review: true }),
         });
       expect(path).toMatch(/^\/api\/work-results\?limit=/);
       return Response.json({
@@ -878,6 +979,8 @@ it.each([
     if (message === "mismatch") {
       expect(await region.findByRole("alert")).toBeTruthy();
       expect(region.queryByRole("link", { name: labels.openTask })).toBeNull();
+      expect(region.queryByText(en.agentWork.status.delivered)).toBeNull();
+      expect(region.queryByText(labels.verificationUnrecorded)).toBeNull();
       return;
     }
     await region.findByText(labels.fields.reviewDecision);

@@ -323,7 +323,7 @@ def result_detail(store, task_id):
     if selected is None or not workbench_agent_work._has_delivery(selected):
         return None
 
-    workbench_agent_work._add_squad_origins(store, [selected])
+    origins_checked = workbench_agent_work._add_squad_origins(store, [selected])
     origin = selected.get("squad_run")
     # The bounded origin lookup is installed after read_squad_run. A hidden run returns NULL.
     run = workbench_agent_work._query(store, "human", "SELECT rm.read_squad_run(%s) AS result",
@@ -352,7 +352,12 @@ def result_detail(store, task_id):
         original_available = False
     else:
         original_available = True
-    return {"available": True, "item": item, "original_available": original_available}
+    detail = {"available": True, "item": item, "original_available": original_available}
+    # A missing run projection is normal for old databases and unavailable run context.
+    if (origins_checked and not origin and original_available and item["status"] == "delivered"
+            and not item["review"] and not item.get("archived_workspace_id")):
+        detail["awaiting_human_review"] = True
+    return detail
 
 
 def _squad_history_placement(item, run, step):

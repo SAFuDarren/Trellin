@@ -307,18 +307,23 @@ export function useDeliveryResult(scope: ResultsScope, selected: DeliveryResult)
   return useQuery({
     queryKey: [...queryScope(scope), "delivery-detail", deliveryKey(selected), selected.archived_workspace_id, run],
     queryFn: async ({ signal }) => {
-      const current = await api<{ available: boolean; item: DeliveryResult | null; original_available?: boolean }>(
-        scope.session,
-        ROOT + "/detail" + params({ task: selected.task_id }),
-        { signal },
-      ).catch((error: unknown) => {
+      const current = await api<{
+        available: boolean;
+        item: DeliveryResult | null;
+        original_available?: boolean;
+        awaiting_human_review?: boolean;
+      }>(scope.session, ROOT + "/detail" + params({ task: selected.task_id }), { signal }).catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
       });
       if (current && !current.available) return null;
       if (current?.item && sameDelivery(selected, current.item)) {
         if (selected.archived_workspace_id === current.item.archived_workspace_id) {
-          return { item: current.item, originalAvailable: current.original_available };
+          return {
+            item: current.item,
+            originalAvailable: current.original_available,
+            awaitingHumanReview: current.original_available === true && current.awaiting_human_review === true,
+          };
         }
         // Earlier detail responses omitted the archive binding. Keep only the listed historical receipt.
         if (
