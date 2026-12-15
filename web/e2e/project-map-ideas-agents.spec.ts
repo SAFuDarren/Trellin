@@ -234,14 +234,14 @@ for (const locale of [
       await expect(target).toBeFocused();
       await expect(target).toHaveAttribute("aria-pressed", "true");
 
-      async function expectReadableWithinStage() {
+      async function expectReadableWithinStage(minWidth: number, minHeight: number) {
         await expect
           .poll(async () => {
             const cardBox = await target.boundingBox();
             const stageBox = await stage.boundingBox();
             if (!cardBox || !stageBox) return null;
             return {
-              readable: cardBox.width >= 120 && cardBox.height >= 50,
+              readable: cardBox.width >= minWidth && cardBox.height >= minHeight,
               inside:
                 cardBox.x >= stageBox.x - 1 &&
                 cardBox.x + cardBox.width <= stageBox.x + stageBox.width + 1 &&
@@ -252,11 +252,11 @@ for (const locale of [
           .toEqual({ readable: true, inside: true });
       }
 
-      await expectReadableWithinStage();
+      await expectReadableWithinStage(90, 36);
 
       // Zooming to 100% from the revealed card keeps it readable and inside the actual canvas.
       await map.getByRole("button", { name: locale.zoomReset, exact: true }).click();
-      await expectReadableWithinStage();
+      await expectReadableWithinStage(180, 72);
 
       // Manual pan moves the card and stays put without snapping back.
       const beforePan = await target.boundingBox();

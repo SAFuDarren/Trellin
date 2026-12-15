@@ -74,6 +74,7 @@ const LINK_DETAIL_HEIGHT = 38;
 const IDEA_WIDTH = 224;
 const IDEA_HEIGHT = 112;
 const MIN_REVEAL_SCALE = 0.6;
+const MIN_NEIGHBOUR_SCALE = 0.45;
 const NO_IDEA_POSITIONS: ReadonlyMap<string, Point> = new Map();
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -530,13 +531,7 @@ export function ProjectCanvas({
   // the researcher pans or zooms, fit again when the canvas changes size, so opening the inspector
   // never pushes cards out of view (#283).
   const cameraAtSelection = useRef<Camera | null>(null);
-  const pendingReveal = useRef<{
-    id: string;
-    baseScale: number;
-    camera: Camera;
-    width: number;
-    height: number;
-  } | null>(null);
+  const pendingReveal = useRef<{ id: string; camera: Camera } | null>(null);
   const fittedSize = useRef(size);
   useEffect(() => {
     const previous = fittedSize.current;
@@ -545,24 +540,6 @@ export function ProjectCanvas({
     if (!movedCamera.current || camera !== cameraAtSelection.current) return;
     cameraAtSelection.current = fit(false) ?? null;
   }, [active, camera, fit, size]);
-
-  useEffect(() => {
-    const pending = pendingReveal.current;
-    if (!active || !pending || !size.width || !size.height) return;
-    if (camera !== pending.camera) {
-      pendingReveal.current = null;
-      return;
-    }
-    if (pending.width === size.width && pending.height === size.height) return;
-    const card = byId.get(pending.id);
-    if (!card) {
-      pendingReveal.current = null;
-      return;
-    }
-    const next = revealCamera(card.point, pending.baseScale, size.width, size.height);
-    pendingReveal.current = { ...pending, camera: next, width: size.width, height: size.height };
-    setCamera(next);
-  }, [active, byId, camera, size]);
 
   useLayoutEffect(() => {
     // Choose the overview's opening corner once per opening, after the map has
@@ -602,8 +579,8 @@ export function ProjectCanvas({
     const previous = inspected.current;
     if (previous?.id === id && previous.width === width && previous.height === height) return;
     inspected.current = { id, width, height };
-    if (pendingReveal.current?.id === id) return;
     if (previous?.id !== id && contextTarget?.id === id) return;
+    const isReveal = pendingReveal.current?.id === id;
     const neighbours = cards
       .filter((card) => card.id !== id)
       .map(({ point: neighbour }) => ({
@@ -614,9 +591,14 @@ export function ProjectCanvas({
     // Preserve both sides when the second nearest card has an equally close neighbour.
     const neighbourhood = neighbours.filter(({ distance }, index) => index < 2 || distance === neighbours[1]?.distance);
     setCamera((current) => {
+      const revealActive = isReveal && pendingReveal.current?.camera === current;
       const fitWidth = Math.max(1, width - 16);
       const fitHeight = Math.max(1, height - 16);
-      let k = Math.min(current.k, fitWidth / WIDTH, fitHeight / HEIGHT);
+      const maxCardFit = Math.min(1, fitWidth / WIDTH, fitHeight / HEIGHT);
+      const readableFloor = Math.min(MIN_REVEAL_SCALE, maxCardFit);
+      const neighbourFloor = Math.min(MIN_NEIGHBOUR_SCALE, maxCardFit);
+      const baseK = revealActive ? Math.max(current.k, readableFloor) : current.k;
+      let k = Math.min(baseK, fitWidth / WIDTH, fitHeight / HEIGHT);
       let left = point.x;
       let right = point.x + WIDTH;
       let top = point.y;
@@ -627,14 +609,19 @@ export function ProjectCanvas({
         const nextTop = Math.min(top, other.y);
         const nextBottom = Math.max(bottom, other.y + HEIGHT);
         const fit = Math.min(k, fitWidth / (nextRight - nextLeft), fitHeight / (nextBottom - nextTop));
+        if (revealActive && fit < neighbourFloor) break;
         k = fit;
         [left, right, top, bottom] = [nextLeft, nextRight, nextTop, nextBottom];
       }
       const anchorX = point.x + WIDTH / 2;
       const anchorY = point.y + HEIGHT / 2;
-      const x = visibleOffset(current.x + anchorX * (current.k - k), left * k, (right - left) * k, width);
-      const y = visibleOffset(current.y + anchorY * (current.k - k), top * k, (bottom - top) * k, height);
-      return x === current.x && y === current.y && k === current.k ? current : { x, y, k };
+      const startX = revealActive ? width / 2 - anchorX * k : current.x + anchorX * (current.k - k);
+      const startY = revealActive ? height / 2 - anchorY * k : current.y + anchorY * (current.k - k);
+      const x = visibleOffset(startX, left * k, (right - left) * k, width);
+      const y = visibleOffset(startY, top * k, (bottom - top) * k, height);
+      const next = x === current.x && y === current.y && k === current.k ? current : { x, y, k };
+      if (revealActive) pendingReveal.current = { id, camera: next };
+      return next;
     });
   }, [active, byId, cards, detailsOpen, selected, size, contextTarget?.id]);
 
@@ -662,7 +649,25 @@ export function ProjectCanvas({
   function zoom(factor: number) {
     pendingReveal.current = null;
     movedCamera.current = true;
-    setCamera((current) => zoomCamera(current, factor, center));
+    setCamera((current) => {
+      const selectedCard = selected ? byId.get(selected) : undefined;
+      if (selectedCard && size.width > 0 && size.height > 0) {
+        const sx = current.x + (selectedCard.point.x + WIDTH / 2) * current.k;
+        const sy = current.y + (selectedCard.point.y + HEIGHT / 2) * current.k;
+        const visible =
+          sx + (WIDTH * current.k) / 2 >= 0 &&
+          sx - (WIDTH * current.k) / 2 <= size.width &&
+          sy + (HEIGHT * current.k) / 2 >= 0 &&
+          sy - (HEIGHT * current.k) / 2 <= size.height;
+        if (visible) {
+          const zoomed = zoomCamera(current, factor, { x: sx, y: sy });
+          const x = visibleOffset(zoomed.x, selectedCard.point.x * zoomed.k, WIDTH * zoomed.k, size.width);
+          const y = visibleOffset(zoomed.y, selectedCard.point.y * zoomed.k, HEIGHT * zoomed.k, size.height);
+          return { ...zoomed, x, y };
+        }
+      }
+      return zoomCamera(current, factor, center);
+    });
   }
 
   function openContextMenu(id: string, anchor: ContextMenuAnchor) {
@@ -881,7 +886,7 @@ export function ProjectCanvas({
     movedCamera.current = true;
     setLinkNotice("");
     const next = revealCamera(card.point, camera.k, size.width, size.height);
-    pendingReveal.current = { id, baseScale: camera.k, camera: next, width: size.width, height: size.height };
+    pendingReveal.current = { id, camera: next };
     onSelect(id);
     setCamera(next);
     nodes.current.get(id)?.focus({ preventScroll: true });
