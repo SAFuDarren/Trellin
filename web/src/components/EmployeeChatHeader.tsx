@@ -8,22 +8,46 @@ import { PageHead } from "./SectionLayout";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
 import "../styles/project-entry.css";
 
+export type EmployeeAssignmentState = {
+  active: number;
+  pending?: boolean;
+  unavailable?: boolean;
+};
+
 function taskState(thread: ConversationSummary) {
   if (thread.running) return "running";
   if (thread.latest_turn?.status === "failed") return "failed";
   return undefined;
 }
 
-export function EmployeeStatus({ tasks, announce }: { tasks: ConversationSummary[]; announce?: boolean }) {
+export function EmployeeStatus({
+  tasks,
+  assignments,
+  chatsUnavailable = false,
+  announce,
+}: {
+  tasks: ConversationSummary[];
+  assignments?: EmployeeAssignmentState;
+  chatsUnavailable?: boolean;
+  announce?: boolean;
+}) {
   const { t } = useTranslation();
   const running = tasks.filter((task) => taskState(task) === "running").length;
   const failed = tasks.filter((task) => taskState(task) === "failed").length;
-  const status = running ? t("employeeChats.running", { count: running }) : t("employeeChats.idle");
+  const parts: string[] = [];
+  if (chatsUnavailable) {
+    parts.push(t("employeeChats.chatsUnavailable"));
+  } else {
+    parts.push(running ? t("employeeChats.running", { count: running }) : t("employeeChats.idle"));
+    if (failed) parts.push(t("employeeChats.failed", { count: failed }));
+  }
+  if (assignments && !assignments.pending) {
+    if (assignments.unavailable) parts.push(t("employeeChats.assignmentsUnavailable"));
+    else if (assignments.active > 0) parts.push(t("employeeChats.assignmentsActive", { count: assignments.active }));
+  }
   return (
     <span className="employee-chat-status" role={announce ? "status" : undefined}>
-      {failed
-        ? t("employeeChats.statusWithFailures", { status, failed: t("employeeChats.failed", { count: failed }) })
-        : status}
+      {parts.reduce((acc, part) => t("employeeChats.statusWithFailures", { status: acc, failed: part }))}
     </span>
   );
 }
@@ -82,10 +106,12 @@ function TaskSwitcher({
 export function EmployeeChatHeader({
   employee,
   tasks,
+  assignments,
   current,
   actions,
   creating,
-  listUnavailable,
+  listPending,
+  listError,
   error,
   onShowCreate,
   onCreate,
@@ -94,10 +120,12 @@ export function EmployeeChatHeader({
 }: {
   employee: TeamAgent;
   tasks: ConversationSummary[];
+  assignments?: EmployeeAssignmentState;
   current?: ConversationSummary;
   actions: ReactNode;
   creating: boolean;
-  listUnavailable: boolean;
+  listPending: boolean;
+  listError: boolean;
   error?: string;
   onShowCreate: () => void;
   onCreate: (title: string) => Promise<boolean>;
@@ -109,6 +137,7 @@ export function EmployeeChatHeader({
   const dialog = useRef<HTMLDialogElement>(null);
   const submitting = useRef(false);
   const dialogId = useId();
+  const listUnavailable = listPending || listError;
   return (
     <>
       <PageHead
@@ -125,7 +154,9 @@ export function EmployeeChatHeader({
                 </>
               )}
             </div>
-            {!listUnavailable && <EmployeeStatus tasks={tasks} announce />}
+            {!listPending && (
+              <EmployeeStatus tasks={tasks} assignments={assignments} chatsUnavailable={listError} announce />
+            )}
           </div>
         }
         actions={
@@ -171,6 +202,7 @@ export function EmployeeChatHeader({
             });
           }}
         >
+          <p className="project-entry-note">{t("employeeChats.newConversationHint")}</p>
           <label>
             {t("employeeChats.taskName")}
             <input

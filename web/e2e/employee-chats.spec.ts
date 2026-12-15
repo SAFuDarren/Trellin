@@ -151,11 +151,11 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await expect(reviewerRow).toBeVisible();
   await expect(analystRow).toHaveCount(0);
   await search.clear();
-  await expect(analystRow).toContainText("1 running");
-  await expect(reviewerRow).toContainText("Idle");
+  await expect(analystRow).toContainText("1 chat reply running");
+  await expect(reviewerRow).toContainText("No active chat replies");
 
   await analystRow.click();
-  const switcher = page.getByRole("button", { name: /^Switch task:/ });
+  const switcher = page.getByRole("button", { name: /^Switch conversation:/ });
   const options = page.getByRole("listbox").getByRole("option");
   const runningOption = options.filter({ hasText: running.title });
   const failedOption = options.filter({ hasText: failed.title });
@@ -168,7 +168,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await expect(options).toHaveCount(2);
   await expect(runningOption).toHaveAttribute("aria-selected", "true");
   await expect(runningOption).toContainText("Working");
-  const taskSearch = page.getByRole("combobox", { name: "Search tasks" });
+  const taskSearch = page.getByRole("combobox", { name: "Search conversations" });
   await expect(taskSearch).toBeFocused();
   await expect(taskSearch).toHaveAttribute("aria-activedescendant", (await runningOption.getAttribute("id")) ?? "");
   await expect(failedOption).toContainText("Send failed");
@@ -177,7 +177,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await taskSearch.press("Escape");
   await expect(options).toHaveCount(0);
   await expect(switcher).toBeFocused();
-  await expect(status).toHaveText("1 running · 1 failed");
+  await expect(status).toHaveText("1 chat reply running · 1 reply failed");
   const activity = page.locator(".chat-feed").getByRole("status");
   await expect(activity).toHaveCount(1);
   await expect(activity).toContainText("Waiting for Research Analyst to reply");
@@ -200,9 +200,9 @@ test("employee tasks and drafts stay separate when both employees use the same m
   await expect(options).toHaveCount(1);
   await expect(options.first()).toHaveText(proof.title);
   await expect(options.first()).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("combobox", { name: "Search tasks" }).press("Enter");
+  await page.getByRole("combobox", { name: "Search conversations" }).press("Enter");
   await expect(switcher).toBeFocused();
-  await expect(status).toHaveText("Idle");
+  await expect(status).toHaveText("No active chat replies");
   const reply = feed.locator('[data-from="model"]');
   const avatar = reply.locator(".team-agent-avatar");
   await expect(avatar).toHaveAttribute("data-avatar", "book");
@@ -229,7 +229,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
     at: acceptedAt,
   });
   await page.clock.fastForward(8100);
-  await expect(status).toHaveText("Idle · 1 failed");
+  await expect(status).toHaveText("No active chat replies · 1 reply failed");
   await expect(page.getByText("The assumptions are explicit.", { exact: true })).toBeVisible();
   await expect(activity).toHaveCount(0);
   await expect(avatar).toHaveAttribute("data-avatar", "compass");
@@ -254,7 +254,7 @@ test("employee tasks and drafts stay separate when both employees use the same m
 
   await reviewerRow.click();
   await expect(reviewerDraft).toHaveValue("Check the use of induction.");
-  await expect(status).toHaveText("Idle");
+  await expect(status).toHaveText("No active chat replies");
   const chatNav = page.getByRole("navigation", { name: "Chats", exact: true });
   await expect(chatNav.getByRole("link", { name: /Earlier conversation|Proof obligation 2/ })).toHaveCount(0);
   await expect(chatNav.getByRole("button", { name: "New conversation", exact: true })).toHaveCount(0);
@@ -290,10 +290,10 @@ test("creating a task binds it to the selected employee and retries the same req
   await expect(page.getByRole("heading", { name: "Proof Reviewer", exact: true })).toBeVisible();
   expect(creates).toHaveLength(0);
 
-  await page.getByRole("button", { name: "New task", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
-  const name = dialog.getByRole("textbox", { name: "Task name" });
-  const submit = dialog.getByRole("button", { name: "Create task" });
+  await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New conversation" });
+  const name = dialog.getByRole("textbox", { name: "Conversation title" });
+  const submit = dialog.getByRole("button", { name: "Create conversation" });
   await name.fill("Prove the base case");
   await submit.click();
   await expect(dialog.getByRole("alert")).toBeVisible();
@@ -301,7 +301,7 @@ test("creating a task binds it to the selected employee and retries the same req
   expect(creates).toEqual([{ title: "Prove the base case", agent_id: reviewer.id, request_id: expect.any(String) }]);
   await submit.click();
   await expect(dialog).toBeHidden();
-  const selected = page.getByRole("button", { name: /^Switch task:/ });
+  const selected = page.getByRole("button", { name: /^Switch conversation:/ });
   await expect(selected).toHaveText("Prove the base case");
   expect(creates).toEqual([creates[0], creates[0]]);
   await expect(page).toHaveURL(new RegExp(createdThreads.get(creates[0]!.request_id)!.id + "$"));
@@ -309,7 +309,7 @@ test("creating a task binds it to the selected employee and retries the same req
   const options = page.getByRole("listbox").getByRole("option");
   await expect(options).toHaveCount(1);
   await expect(options.first()).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("combobox", { name: "Search tasks" }).press("Escape");
+  await page.getByRole("combobox", { name: "Search conversations" }).press("Escape");
   await expect(page.getByRole("textbox", { name: "Message Proof Reviewer" })).toBeVisible();
   expect(previews).toHaveLength(0);
   expect(sends).toHaveLength(0);
@@ -325,7 +325,7 @@ test("the task picker and legacy history are reachable in a narrow window", asyn
   const legacy = task("aa000000-0000-4000-8000-000000000006", "Unbound research chat", null, "answered");
   const { creates, previews, sends } = await openChats(page, [assigned, legacy]);
   // #328: Chats opens on the latest Agent conversation, even where the list and the chat cannot sit side by side.
-  const picker = page.getByRole("button", { name: "Switch task: " + longTitle });
+  const picker = page.getByRole("button", { name: "Switch conversation: " + longTitle });
   await expect(picker).toBeVisible();
   const heading = page.getByRole("heading", { name: analyst.name, exact: true });
   expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -333,13 +333,13 @@ test("the task picker and legacy history are reachable in a narrow window", asyn
   const entry = page.getByRole("option", { name: new RegExp(longTitle) });
   await expect(entry).toBeInViewport({ ratio: 1 });
   await expect(entry).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("combobox", { name: "Search tasks" }).press("Escape");
-  const newTask = page.getByRole("button", { name: "New task", exact: true });
+  await page.getByRole("combobox", { name: "Search conversations" }).press("Escape");
+  const newTask = page.getByRole("button", { name: "New conversation", exact: true });
   await expect(newTask).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".direct-composer")).toBeInViewport({ ratio: 1 });
   await picker.click();
   await newTask.click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New conversation" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Back to chats" }).click();
@@ -364,3 +364,128 @@ test("Chats uses the same Agent name in Chinese and searches saved profiles", as
   await expect(roster.getByRole("link")).toHaveCount(1);
   await expect(roster.getByRole("link")).toContainText(reviewer.name);
 });
+
+for (const locale of [
+  {
+    code: "en",
+    chats: "Chats",
+    agents: "Agents",
+    newConversation: "New conversation",
+    dialogHint: "Starts a new conversation only. Assign work separately in Agent tasks.",
+    quietChat: "No active chat replies",
+    chatOnly: "1 chat reply running",
+    assignmentOnly: "No active chat replies · 1 assignment active",
+    bothActive: "1 chat reply running · 1 assignment active",
+    assignmentsUnavailable: "No active chat replies · Assignments unavailable",
+    chatsUnavailable: "Chat status unavailable · 1 assignment active",
+    messageAnalyst: "Message Research Analyst",
+  },
+  {
+    code: "zh-CN",
+    chats: "对话",
+    agents: "Agent",
+    newConversation: "新建对话",
+    dialogHint: "仅新建对话，不会分派作业；如需分派作业，请前往「Agent 任务」。",
+    quietChat: "无进行中对话回复",
+    chatOnly: "1 条对话回复中",
+    assignmentOnly: "无进行中对话回复 · 1 项作业进行中",
+    bothActive: "1 条对话回复中 · 1 项作业进行中",
+    assignmentsUnavailable: "无进行中对话回复 · 作业状态不可用",
+    chatsUnavailable: "对话状态不可用 · 1 项作业进行中",
+    messageAnalyst: "给 Research Analyst 发消息",
+  },
+] as const) {
+  test(`Chats distinguishes chat replies from active assignments and unavailable status (${locale.code}) (#587)`, async ({
+    page,
+  }) => {
+    if (locale.code === "zh-CN") {
+      await page.addInitScript(() => localStorage.setItem("research-multiplier-language", "zh-CN"));
+    }
+    const quietThread = task("aa000000-0000-4000-8000-000000000011", "Boundary check", analyst.id, "answered");
+    const chatOnlyThread = task("aa000000-0000-4000-8000-000000000012", "Active reply", reviewer.id, "running");
+    const workDispatches: string[] = [];
+    let workMode: "active" | "unavailable" = "active";
+
+    await page.route(/\/api\/agent-work(?:\/.*|\?.*)?$/, (route) => {
+      if (route.request().method() !== "GET") {
+        workDispatches.push(route.request().url());
+        return route.fulfill({ status: 500, json: { error: "unexpected" } });
+      }
+      if (workMode === "unavailable") {
+        return route.fulfill({ status: 503, json: { error: "unavailable" } });
+      }
+      return route.fulfill({
+        json: {
+          available: true,
+          tasks: [
+            {
+              id: "cc000000-0000-4000-8000-000000000001",
+              title: "Verify lemma",
+              agent_id: analyst.id,
+              agent_name: analyst.name,
+              mode: "draft",
+              status: "running",
+              created_at: acceptedAt,
+              updated_at: acceptedAt,
+              delivery_sha256: null,
+              predecessor_id: null,
+              error: null,
+            },
+          ],
+        },
+      });
+    });
+
+    const { creates, previews, sends } = await openChats(page, [quietThread, chatOnlyThread], false, locale.chats);
+    const roster = page.getByRole("list", { name: locale.agents, exact: true });
+    const analystRow = roster.getByRole("link", { name: /Research Analyst/ });
+    const reviewerRow = roster.getByRole("link", { name: /Proof Reviewer/ });
+    const headerStatus = page.locator(".employee-chat-head .employee-chat-status");
+
+    // Assignment only (analyst) vs chat reply only (reviewer).
+    await expect(analystRow).toContainText(locale.assignmentOnly);
+    await expect(reviewerRow).toContainText(locale.chatOnly);
+    await expect(reviewerRow).not.toContainText(locale.assignmentOnly);
+
+    // Opening and switching conversations does not dispatch work or send messages.
+    await analystRow.click();
+    await expect(headerStatus).toHaveText(locale.assignmentOnly);
+    await reviewerRow.click();
+    await expect(headerStatus).toHaveText(locale.chatOnly);
+    await analystRow.click();
+    expect([creates.length, previews.length, sends.length, workDispatches.length]).toEqual([0, 0, 0, 0]);
+
+    // New conversation dialog clearly states it starts a conversation only.
+    await page.getByRole("button", { name: locale.newConversation, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: locale.newConversation });
+    await expect(dialog).toContainText(locale.dialogHint);
+    await dialog.getByRole("button").first().click();
+    await expect(dialog).toBeHidden();
+
+    // Starting a chat reply while the assignment remains active shows simultaneous activity.
+    const draft = page.getByRole("textbox", { name: locale.messageAnalyst });
+    await draft.fill("Share the intermediate bound.");
+    await draft.press("Enter");
+    await expect(headerStatus).toHaveText(locale.bothActive);
+    await expect(analystRow).toContainText(locale.bothActive);
+    expect(sends).toHaveLength(1);
+    expect(workDispatches).toHaveLength(0);
+
+    // Unavailable assignments status is surfaced explicitly instead of claiming global idleness.
+    workMode = "unavailable";
+    quietThread.running = false;
+    quietThread.latest_turn!.status = "answered";
+    await page.reload();
+    await expect(analystRow).toContainText(locale.assignmentsUnavailable);
+    await expect(headerStatus).toHaveText(locale.assignmentsUnavailable);
+
+    // Unavailable chat status still preserves visible active assignments.
+    workMode = "active";
+    await page.unroute(/\/api\/conversations(?:[/?]|$)/);
+    await page.route(/\/api\/conversations(?:[/?]|$)/, (route) =>
+      route.fulfill({ status: 503, json: { error: "conversation.unavailable" } }),
+    );
+    await page.reload();
+    await expect(analystRow).toContainText(locale.chatsUnavailable);
+  });
+}
