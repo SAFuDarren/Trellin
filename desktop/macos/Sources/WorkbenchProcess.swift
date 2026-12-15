@@ -99,7 +99,8 @@ struct WorkbenchReadiness: Decodable {
     }
 
     func matches(_ launch: WorkbenchLaunch) -> Bool {
-        launch.projectId == nil || project_id == launch.projectId || (launch.isRestore && reopenedLibrary)
+        if case let .registered(id, _, false) = launch { return project_id == id }
+        return launch.projectId == nil || project_id == launch.projectId || (launch.isRestore && reopenedLibrary)
     }
 
     var reopenedLibrary: Bool { reopen_failed != nil && project_id != nil }
@@ -142,7 +143,7 @@ func localDirectoryURL(_ path: String?) -> URL? {
 
 enum WorkbenchLaunch {
     case restore(URL)
-    case registered(UUID, URL)
+    case registered(UUID, URL, allowFallback: Bool = true)
     case reopen
     case reopenLegacy(String)
     case select(URL)
@@ -154,7 +155,9 @@ enum WorkbenchLaunch {
     var arguments: [String] {
         switch self {
         case let .restore(workspace): return Self.prefix + [workspace.path]
-        case let .registered(id, _): return Self.prefix + ["--registered-project", id.uuidString.lowercased()]
+        case let .registered(id, _, allowFallback):
+            return Self.prefix + [allowFallback ? "--registered-project" : "--open-registered-project",
+                                  id.uuidString.lowercased()]
         case .reopen: return Self.prefix + ["--reopen"]
         case let .reopenLegacy(payload): return Self.prefix + ["--reopen-legacy", payload]
         case let .select(folder): return Self.prefix + ["--select", folder.path]
@@ -165,7 +168,7 @@ enum WorkbenchLaunch {
 
     var location: URL? {
         switch self {
-        case let .restore(url), let .registered(_, url), let .select(url):
+        case let .restore(url), let .registered(_, url, _), let .select(url):
             return url.standardizedFileURL.resolvingSymlinksInPath()
         case .reopen, .reopenLegacy, .library, .newManaged:
             return nil
@@ -180,7 +183,7 @@ enum WorkbenchLaunch {
     }
 
     var projectId: UUID? {
-        if case let .registered(id, _) = self { return id }
+        if case let .registered(id, _, _) = self { return id }
         return nil
     }
 }

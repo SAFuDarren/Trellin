@@ -33,20 +33,22 @@ final class StorageSettings {
         }
     }
 
-    func chooseProject(runtime: URL, open: @escaping (URL) -> Void) {
+    func chooseProject(runtime: URL, recovering: Bool = false, excluding failed: URL? = nil,
+                       open: @escaping (UUID, URL) -> Void) {
         request(.information, runtime: runtime) { [weak self] reply in
             guard let self else { return }
             guard let reply, reply.isReady, let projects = reply.projects else {
                 self.showProblem("storage.openError", reply: reply)
                 return
             }
-            let entries = projects.compactMap { project in
-                project.workspace.map { (name: project.name, workspace: $0) }
+            let candidates = recovering ? StorageProject.recoveryChoices(projects, excluding: failed) : projects
+            let entries = candidates.compactMap { project in
+                project.workspace.map { (id: project.id, name: project.name, workspace: $0) }
             }
             let sheet = NSAlert()
-            sheet.messageText = localized("projects.open.title")
+            sheet.messageText = localized(recovering ? "projects.recovery.choose" : "projects.open.title")
             if entries.isEmpty {
-                sheet.informativeText = localized("projects.empty")
+                sheet.informativeText = localized(recovering ? "projects.recovery.empty" : "projects.empty")
                 sheet.addButton(withTitle: localized("storage.done"))
                 sheet.beginSheetModal(for: self.window)
                 return
@@ -66,7 +68,7 @@ final class StorageSettings {
             sheet.beginSheetModal(for: self.window) { response in
                 let index = project.indexOfSelectedItem
                 guard response == .alertFirstButtonReturn, entries.indices.contains(index) else { return }
-                open(entries[index].workspace)
+                open(entries[index].id, entries[index].workspace)
             }
         }
     }

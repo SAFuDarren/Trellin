@@ -174,8 +174,15 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
 
     @objc private func chooseProject() {
         guard canPresent, let runtime else { return }
-        storageSettings.chooseProject(runtime: runtime) { [weak self] workspace in
+        storageSettings.chooseProject(runtime: runtime) { [weak self] _, workspace in
             self?.switchProject(.restore(workspace))
+        }
+    }
+
+    private func chooseRecoveryProject(excluding failed: URL?) {
+        guard canPresent, let runtime else { return }
+        storageSettings.chooseProject(runtime: runtime, recovering: true, excluding: failed) { [weak self] id, workspace in
+            self?.switchProject(.registered(id, workspace, allowFallback: false))
         }
     }
 
@@ -343,7 +350,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         sheet.beginSheetModal(for: window, completionHandler: nil)
     }
 
-    private func showStatus(_ key: String, retry: Bool) {
+    private func showStatus(_ key: String, retry: Bool, failedWorkspace: URL? = nil) {
         window.subtitle = ""
         let presentation = StatusPresentation.of(key, canRetry: retry)
         let actions: [StatusScreen.Action] = presentation.actions.compactMap { action in
@@ -353,6 +360,10 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
             case .chooseFolder:
                 guard !storageBusy else { return nil }
                 return StatusScreen.Action(title: localized("choose")) { [weak self] in self?.chooseWorkspace() }
+            case .chooseProject:
+                return StatusScreen.Action(title: localized("projects.recovery.choose")) { [weak self] in
+                    self?.chooseRecoveryProject(excluding: failedWorkspace)
+                }
             case .openLibrary:
                 guard !storageBusy else { return nil }
                 return StatusScreen.Action(title: localized("library.open")) { [weak self] in
@@ -487,8 +498,13 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                 } else {
                     if self.recoverProofEdits() { return }
                     self.stop()
+                    if self.proofSwitchRecovery != nil {
+                        self.showStatus("projects.switch.recovery", retry: true)
+                        return
+                    }
                     let failure = result?.failure ?? .startup
-                    self.showStatus(failure.rawValue, retry: failure.canRetry || self.proofSwitchRecovery != nil)
+                    self.showStatus(failure.rawValue, retry: failure.canRetry,
+                                    failedWorkspace: result?.workspaceURL ?? self.requested)
                 }
             }, onExit: { [weak self, weak process] in
                 guard let self, let process, self.child === process, !self.starting else { return }

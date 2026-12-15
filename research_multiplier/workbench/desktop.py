@@ -114,9 +114,10 @@ def _stop_on_disconnect(server, lifetime):
 
 
 class _Failed(Exception):
-    def __init__(self, code):
+    def __init__(self, code, *, workspace=None):
         super().__init__(code)
         self.code = code
+        self.details = {"workspace": str(workspace)} if workspace is not None else {}
 
 
 # A remembered project that cannot be reopened is not an error the researcher
@@ -147,7 +148,7 @@ def _legacy_target(legacy):
 
 
 def run(workspace_path, lifetime, output, *, select=False, library=None, new_name=None, new_operation=None,
-        project_id=None, reopen=False, legacy=None):
+        project_id=None, reopen=False, legacy=None, allow_fallback=True):
     legacy_position = None
     if reopen and library is not None:
         try:
@@ -163,7 +164,7 @@ def run(workspace_path, lifetime, output, *, select=False, library=None, new_nam
             with suppress(LibraryError):
                 library.import_legacy_positions(legacy.get("positions"))
             project_id, workspace_path, legacy_position = _legacy_target(legacy)
-    reopening = (library is not None and not select and new_name is None
+    reopening = (allow_fallback and library is not None and not select and new_name is None
                  and (workspace_path is not None or project_id is not None))
     try:
         return _session(workspace_path, lifetime, output, select=select, library=library,
@@ -171,18 +172,20 @@ def run(workspace_path, lifetime, output, *, select=False, library=None, new_nam
                         legacy_position=legacy_position)
     except _Failed as failure:
         if not (reopening and _reopen_falls_back(failure.code)):
-            _reply(output, "error", code=failure.code)
+            _reply(output, "error", code=failure.code, **failure.details)
             return 2
         missed = failure.code
     try:
         return _session(None, lifetime, output, library=library, reopen_failed=missed)
     except _Failed as failure:
-        _reply(output, "error", code=failure.code)
+        _reply(output, "error", code=failure.code, **failure.details)
         return 2
 
 
 def _session(workspace_path, lifetime, output, *, select=False, library=None, new_name=None, new_operation=None,
              project_id=None, reopen_failed=None, legacy_position=None):
+    # An explicit workspace path is already known to the caller.
+    report_schema_workspace = library is not None and (workspace_path is None or select)
     try:
         if library is not None and project_id is not None:
             workspace_path = library.resolve_project(str(project_id))
@@ -247,7 +250,9 @@ def _session(workspace_path, lifetime, output, *, select=False, library=None, ne
                 selection["reopen_failed"] = reopen_failed
             warnings = [] if shutil.which("lean") else ["lean"]
         except _StartError as error:
-            raise _Failed(error.args[0]) from None
+            code = error.args[0]
+            failed_workspace = workspace_path if code == "schema" and report_schema_workspace else None
+            raise _Failed(code, workspace=failed_workspace) from None
         except _MissingAssets:
             raise _Failed("install") from None
         except LibraryError as error:
@@ -397,8 +402,9 @@ def main():
             return run(None, sys.stdin.buffer, sys.stdout, library=Library(), reopen=True, legacy=legacy)
         if args == ["--library"]:
             return run(None, sys.stdin.buffer, sys.stdout, library=Library())
-        if len(args) == 2 and args[0] == "--registered-project":
-            return run(None, sys.stdin.buffer, sys.stdout, library=Library(), project_id=UUID(uuid_text(args[1])))
+        if len(args) == 2 and args[0] in ("--registered-project", "--open-registered-project"):
+            return run(None, sys.stdin.buffer, sys.stdout, library=Library(),
+                       project_id=UUID(uuid_text(args[1])), allow_fallback=args[0] == "--registered-project")
         if len(args) in (2, 3) and args[0] == "--new-managed":
             operation = uuid_text(args[2]) if len(args) == 3 else None
             return run(None, sys.stdin.buffer, sys.stdout, library=Library(), new_name=args[1], new_operation=operation)

@@ -42,6 +42,8 @@
 "projects.open" = "Open Project…";
 "projects.new.title" = "New project";
 "projects.open.title" = "Open project";
+"projects.recovery.choose" = "Choose Another Project";
+"projects.recovery.empty" = "There are no other available projects to open.";
 "projects.switch.check" = "Could not check for unsaved proof edits.";
 "projects.switch.unsaved" = "Switch projects with unsaved proof edits?";
 "projects.switch.detail" = "Cancel to return and save your edits, or discard them when the other project opens.";
