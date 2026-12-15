@@ -28,6 +28,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private var last: LastWorkspace?
     private var requested: URL?
     private var requestedLaunch: WorkbenchLaunch = .reopen
+    private var proofSwitchRecovery: ProjectSwitchRecovery?
     private var child: WorkbenchProcess?
     private var webView: WKWebView?
     private var noticeView: NSView?
@@ -47,7 +48,8 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     private var canPresent: Bool {
-        !starting && !resolvingProject && !storageBusy && !storageSettings.busy && intake == nil && window.attachedSheet == nil
+        !starting && !resolvingProject && !storageBusy && !storageSettings.busy && intake == nil &&
+            window.attachedSheet == nil && (proofSwitchRecovery == nil || webView == nil)
     }
 
     private var workspaceForUpgrade: URL? {
@@ -163,7 +165,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
             guard let self, let current = self.intake else { return }
             self.window.endSheet(current.panel)
             self.intake = nil
-            if let destination { self.open(destination) }
+            if let destination { self.switchProject(destination) }
         }
         let controller = ProjectIntakePanel(session: session)
         intake = controller
@@ -173,7 +175,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     @objc private func chooseProject() {
         guard canPresent, let runtime else { return }
         storageSettings.chooseProject(runtime: runtime) { [weak self] workspace in
-            self?.open(.restore(workspace))
+            self?.switchProject(.restore(workspace))
         }
     }
 
@@ -189,7 +191,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         picker.allowsMultipleSelection = false
         picker.directoryURL = requested?.deletingLastPathComponent() ?? FileManager.default.homeDirectoryForCurrentUser
         picker.beginSheetModal(for: window) { [weak self] result in
-            if result == .OK, let url = picker.url { self?.open(.select(url)) }
+            if result == .OK, let url = picker.url { self?.switchProject(.select(url)) }
         }
     }
 
@@ -372,6 +374,65 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         ))
     }
 
+    private func switchProject(_ launch: WorkbenchLaunch, completion: @escaping (Bool) -> Void = { _ in }) {
+        guard canPresent else { completion(false); return }
+        if webView != nil, (launch.projectId != nil && launch.projectId == last?.projectId) ||
+            (launch.location != nil && launch.location == requested) {
+            completion(true)
+            return
+        }
+        guard let web = webView else {
+            guard proofSwitchRecovery == nil else { completion(false); return }
+            completion(true)
+            open(launch)
+            return
+        }
+        resolvingProject = true
+        web.callAsyncJavaScript("return JSON.stringify(window.trellinProofEdits);",
+                                arguments: [:], in: nil, in: .page) { [weak self, weak web] result in
+            guard let self else { completion(false); return }
+            self.resolvingProject = false
+            guard let web, self.webView === web, self.canPresent else { completion(false); return }
+            guard let edits = ProjectSwitchEdits(try? result.get()) else {
+                let sheet = NSAlert()
+                sheet.messageText = localized("projects.switch.check")
+                sheet.addButton(withTitle: localized("cancel"))
+                sheet.beginSheetModal(for: self.window) { _ in completion(true) }
+                return
+            }
+            if edits.isEmpty {
+                completion(true)
+                self.open(launch)
+                return
+            }
+            let sheet = NSAlert()
+            sheet.messageText = localized("projects.switch.unsaved")
+            sheet.informativeText = localized("projects.switch.detail")
+            sheet.addButton(withTitle: localized("cancel")).keyEquivalent = "\u{1b}"
+            sheet.addButton(withTitle: localized("projects.switch.discard"))
+            sheet.beginSheetModal(for: self.window) { [weak self, weak web] response in
+                completion(true)
+                guard response == .alertSecondButtonReturn, let self, let web, self.webView === web else { return }
+                self.proofSwitchRecovery = ProjectSwitchRecovery(original: self.requestedLaunch, edits: edits)
+                self.open(launch)
+            }
+        }
+    }
+
+    private func recoverProofEdits() -> Bool {
+        guard let original = proofSwitchRecovery?.failed() else { return false }
+        open(original)
+        return true
+    }
+
+    private func showRecoveredProofEdits() {
+        let sheet = NSAlert()
+        sheet.messageText = localized("projects.switch.failed")
+        sheet.informativeText = localized("projects.switch.restored")
+        sheet.addButton(withTitle: localized("storage.done"))
+        sheet.beginSheetModal(for: window)
+    }
+
     private func open(_ launch: WorkbenchLaunch) {
         let worker = child
         stop()
@@ -401,43 +462,62 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                 self.starting = false
                 if let result, result.matches(launch), let url = result.sessionURL, let opened = result.workspaceURL {
                     let reopened = result.reopenedLibrary
+                    if let recovery = self.proofSwitchRecovery {
+                        if recovery.returning && !recovery.restores(result) {
+                            self.stop()
+                            self.showStatus("projects.switch.recovery", retry: true)
+                            return
+                        }
+                        if reopened && !recovery.returning {
+                            _ = self.recoverProofEdits()
+                            return
+                        }
+                    }
+                    let edits = self.proofSwitchRecovery.flatMap { $0.restores(result) ? $0.edits : nil }
                     LegacyPreferencesMigration.complete(in: self.defaults)
                     self.requested = opened
                     self.requestedLaunch = result.project_id.map { .registered($0, opened) } ?? .restore(opened)
                     self.last = LastWorkspace(path: opened.path, projectId: result.project_id, position: result.position)
                     self.showWorkbench(url: url, workspace: opened, name: result.name,
-                                       leanMissing: result.warnings?.contains("lean") == true)
+                                       leanMissing: result.warnings?.contains("lean") == true, edits: edits)
                     if reopened { self.showReopenNotice() }
                 } else {
+                    if self.recoverProofEdits() { return }
                     self.stop()
                     let failure = result?.failure ?? .startup
-                    self.showStatus(failure.rawValue, retry: failure.canRetry)
+                    self.showStatus(failure.rawValue, retry: failure.canRetry || self.proofSwitchRecovery != nil)
                 }
             }, onExit: { [weak self, weak process] in
                 guard let self, let process, self.child === process, !self.starting else { return }
+                if self.recoverProofEdits() { return }
                 self.stop()
                 self.showStatus("disconnected", retry: true)
             })
         } catch {
             stop()
+            if recoverProofEdits() { return }
             showStatus("install", retry: false)
             return
         }
         guard launch.isRestore else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self, weak process] in
             guard let self, let process, self.child === process, self.starting else { return }
+            if self.recoverProofEdits() { return }
             self.stop()
             self.showStatus("timeout", retry: true)
         }
     }
 
-    private func showWorkbench(url: URL, workspace: URL, name: String?, leanMissing: Bool) {
+    private func showWorkbench(url: URL, workspace: URL, name: String?, leanMissing: Bool, edits: ProjectSwitchEdits?) {
         serverURL = url
         let folderName = workspace.lastPathComponent == "Trellin"
             ? workspace.deletingLastPathComponent().lastPathComponent : workspace.lastPathComponent
         let projectName = displayProjectName(name ?? folderName)
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: edits?.script ?? "window.trellinProofEdits = [];", injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
         configuration.userContentController.add(self, name: bridge)
         configuration.userContentController.add(self, name: upgradeBridge)
         configuration.userContentController.add(self, name: chatSizeBridge)
@@ -558,16 +638,26 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         decisionHandler(.allow)
     }
 
-    func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
-        guard web === webView else { return }
+    func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+        guard web === webView, let recovery = proofSwitchRecovery else { return }
+        proofSwitchRecovery = nil
+        if recovery.returning { showRecoveredProofEdits() }
+    }
+
+    private func workbenchNavigationFailed(_ web: WKWebView) {
+        guard web === webView, !recoverProofEdits() else { return }
         stop()
         showStatus("disconnected", retry: true)
     }
 
+    func webViewWebContentProcessDidTerminate(_ web: WKWebView) { workbenchNavigationFailed(web) }
+
     func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        guard web === webView else { return }
-        stop()
-        showStatus("disconnected", retry: true)
+        workbenchNavigationFailed(web)
+    }
+
+    func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        workbenchNavigationFailed(web)
     }
 
     func webView(_ web: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -656,8 +746,10 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                     replyHandler(nil, unavailable)
                     return
                 }
-                replyHandler(true, nil)
-                self.open(.registered(id, workspace))
+                self.switchProject(.registered(id, workspace)) { allowed in
+                    if allowed { replyHandler(true, nil) }
+                    else { replyHandler(nil, unavailable) }
+                }
             }
         case let .rename(id, name):
             StorageProcess.run(.rename(id, name), runtime: runtime) { [weak self, weak web] reply in

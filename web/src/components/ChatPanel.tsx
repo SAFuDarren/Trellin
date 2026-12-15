@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
 import { useComposerKeyboard } from "../hooks/useComposerKeyboard";
-import { desktopProjectUpgrade } from "../workbench/desktop";
+import { desktopProjectUpgrade, desktopProofEdit, setDesktopProofEdit } from "../workbench/desktop";
 import { errorText, guidanceBlockerText } from "../workbench/errorText";
 import { activityNode, type Graph } from "../workbench/graph";
 import { isCodex, modelName, nodeTitle } from "../workbench/text";
@@ -23,6 +23,7 @@ type Draft = {
   draftOperation?: DraftOperation;
   draftError?: DraftError;
   discarded?: boolean;
+  recoveredRevision?: string | null;
   text: string;
   audience?: string;
   requestId?: string;
@@ -230,7 +231,25 @@ function Composer({
   const nodeId = node?.id;
   const statement = graph?.statementId ?? null;
   const key = claimId && nodeId ? JSON.stringify([session, workspace, claimId, nodeId]) : null;
-  const draft: Draft | null = key ? (drafts.current.get(key) ?? drafts.current.set(key, { text: "" }).get(key)!) : null;
+  let draft = key ? drafts.current.get(key) : undefined;
+  if (key && claimId && nodeId && !draft) {
+    const edit = desktopProofEdit(claimId, nodeId);
+    draft = edit ? { text: edit.text, recoveredRevision: edit.baseRevision ?? null } : { text: "" };
+    drafts.current.set(key, draft);
+  }
+  const syncEdit = useCallback(() => {
+    if (!draft || !claimId || !nodeId) return;
+    const original = draft.saved?.text ?? "";
+    setDesktopProofEdit(
+      {
+        claimId,
+        nodeId,
+        text: draft.text,
+        baseRevision: draft.recoveredRevision !== undefined ? draft.recoveredRevision : (draft.saved?.revision ?? null),
+      },
+      draft.text !== original,
+    );
+  }, [claimId, draft, nodeId]);
 
   const currentActivity = activity?.claim_id === claimId ? activity : undefined;
   const declared = Array.isArray(currentActivity?.guidance_channels);
@@ -292,11 +311,19 @@ function Composer({
         const params = new URLSearchParams({ claim_id: claimId, node_id: nodeId });
         const { draft: saved } = await api<DraftResponse>(session, DRAFT_PATH + "?" + params, { signal });
         if (signal?.aborted) return;
-        if (replaceText || draft.text === (draft.saved?.text ?? "")) {
+        if (replaceText || (draft.recoveredRevision === undefined && draft.text === (draft.saved?.text ?? ""))) {
           draft.text = saved?.text ?? "";
           draft.requestId = undefined;
+          draft.recoveredRevision = undefined;
+        } else if (draft.recoveredRevision !== undefined) {
+          if (draft.recoveredRevision !== (saved?.revision ?? null) && draft.text !== (saved?.text ?? "")) {
+            draft.draftError = "conflict";
+          } else {
+            draft.recoveredRevision = undefined;
+          }
         }
         draft.saved = saved;
+        syncEdit();
       } catch {
         if (!signal?.aborted) draft.draftError = "loadFailed";
       } finally {
@@ -306,7 +333,7 @@ function Composer({
         }
       }
     },
-    [claimId, draft, nodeId, refresh, session],
+    [claimId, draft, nodeId, refresh, session, syncEdit],
   );
 
   const needsDraftLoad = active && draftAvailable && draft?.saved === undefined && !draft?.draftError;
@@ -343,6 +370,7 @@ function Composer({
       }
       draft.saved = saved;
       draft.discarded = discard;
+      syncEdit();
       onDraftChanged?.();
     } catch (error) {
       draft.draftError = isDraftConflict(error) ? "conflict" : discard ? "discardFailed" : "saveFailed";
@@ -399,6 +427,8 @@ function Composer({
       draft.discarded = undefined;
       draft.requestId = undefined;
       draft.audience = undefined;
+      draft.recoveredRevision = undefined;
+      syncEdit();
       draft.message = t(
         reply.submitted_at ? "composer.sentDelivered" : towardsCodex ? "composer.sentCodex" : "composer.sentLocal",
       );
@@ -459,6 +489,7 @@ function Composer({
           if (draft.draftError === "saveFailed" || draft.draftError === "discardFailed") draft.draftError = undefined;
           draft.message = "";
           draft.error = false;
+          syncEdit();
           refresh();
         }}
       />

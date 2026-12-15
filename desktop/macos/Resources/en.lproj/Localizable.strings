@@ -42,6 +42,14 @@
 "projects.open" = "Open Project…";
 "projects.new.title" = "New project";
 "projects.open.title" = "Open project";
+"projects.switch.check" = "Could not check for unsaved proof edits.";
+"projects.switch.unsaved" = "Switch projects with unsaved proof edits?";
+"projects.switch.detail" = "Cancel to return and save your edits, or discard them when the other project opens.";
+"projects.switch.discard" = "Discard Edits and Switch";
+"projects.switch.failed" = "Couldn’t open the other project";
+"projects.switch.restored" = "The original project has reopened with your unsaved proof edits.";
+"projects.switch.recovery.title" = "Couldn’t reopen the original project";
+"projects.switch.recovery.detail" = "Your unsaved proof edits are still in memory. Retry to reopen the original project.";
 "projects.name" = "Project name";
 "projects.create" = "Create";
 "projects.empty" = "No projects in this library yet.";
