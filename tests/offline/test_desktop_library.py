@@ -482,6 +482,77 @@ def _stub_desktop_open(monkeypatch, tmp_path):
     return opened
 
 
+def test_blank_project_launch_retry_reuses_registered_id(monkeypatch, library, tmp_path, capsys):
+    opened = _stub_desktop_open(monkeypatch, tmp_path)
+    open_project = desktop._open
+
+    def fail_first_open(path, resources, *, expected_project):
+        monkeypatch.setattr(desktop, "_open", open_project)
+        raise desktop._StartError("startup")
+
+    def create(name, operation):
+        monkeypatch.setattr(sys, "argv", ["desktop", "--new-managed", name, str(operation)])
+        monkeypatch.setattr(sys, "stdin", TextIOWrapper(BytesIO()))
+        code = desktop.main()
+        return code, json.loads(capsys.readouterr().out)
+
+    monkeypatch.setattr(desktop, "_open", fail_first_open)
+    operation = uuid4()
+    assert create("Synthetic project", operation) == (2, {"version": 1, "status": "error", "code": "startup"})
+    original, = library.status()["projects"]
+    code, ready = create("Synthetic project", operation)
+    assert (code, ready["project_id"], ready["workspace"]) == (0, original["id"], original["path"])
+    assert opened == [Path(original["path"])]
+    assert library.status()["projects"] == [original]
+
+    assert create("Changed title", operation) == (2, {"version": 1, "status": "error", "code": "storage-stale"})
+    code, second = create("Synthetic project", uuid4())
+    assert code == 0 and second["project_id"] != original["id"]
+    assert len(library.status()["projects"]) == 2
+
+
+def test_blank_project_retry_after_provisioning_failure(monkeypatch, library):
+    provision = desktop_library.create_workspace
+    destinations = []
+
+    def create(workspace, *, minimal=False):
+        destinations.append(workspace)
+        if len(destinations) == 1:
+            raise WorkspaceCreationError("create-postgres")
+        return provision(workspace, minimal=minimal)
+
+    monkeypatch.setattr(desktop_library, "create_workspace", create)
+    operation = uuid4()
+    with pytest.raises(LibraryError, match="create-postgres"):
+        library.create("A blank project", operation_id=str(operation))
+    assert library.status()["projects"] == []
+    workspace = library.create("A blank project", operation_id=str(operation))
+    assert destinations == [workspace, workspace]
+    assert library.create("A blank project", operation_id=str(operation)) == workspace
+    assert len(destinations) == 2
+
+
+def test_retry_recovers_provisioned_unpublished_blank_project(monkeypatch, library):
+    publish = library._write_managed_marker
+
+    def interrupt(*args, **kwargs):
+        monkeypatch.setattr(library, "_write_managed_marker", publish)
+        raise LibraryError("storage-unavailable")
+
+    monkeypatch.setattr(library, "_write_managed_marker", interrupt)
+    operation = uuid4()
+    with pytest.raises(LibraryError, match="storage-unavailable"):
+        library.create("An interrupted project", operation_id=str(operation))
+    original = library.anchor / "Library" / "Workspaces" / str(operation)
+    identity = paths.workspace_id(original)
+    assert identity is not None
+    monkeypatch.setattr(desktop_library.credentials, "read",
+                        lambda identifier: dict.fromkeys(desktop_library.credentials.KEYS, "fixture"))
+    assert library.create("An interrupted project", operation_id=str(operation)) == original
+    registered, = library.status()["projects"]
+    assert registered["id"] == str(identity)
+
+
 def test_deleted_registry_and_lock_file_rebuild_all_managed_projects(library, tmp_path):
     default = library.open_default()
     second = library.create("Second theorem")

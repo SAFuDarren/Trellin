@@ -602,11 +602,11 @@ class Library:
             _name(entry["name"])
         return dict(projects)
 
-    def _create(self, root, data, name, slot, *, default=False, binding=None):
+    def _create(self, root, data, name, slot, *, default=False, binding=None, recover_existing=False):
         workspace = root / "Workspaces" / slot
         if workspace.exists() or workspace.is_symlink():
-            # Recover a completed but unpublished default after an interrupted start.
-            if not default or workspace.is_symlink():
+            # Recover a completed but unpublished workspace after an interrupted start.
+            if not (default or recover_existing) or workspace.is_symlink():
                 raise LibraryError("storage-project")
             identifier, database = _project_markers(workspace)
             _check_binding(workspace, {"id": identifier, "database": database})
@@ -656,11 +656,23 @@ class Library:
         data["default_slot"] = str(uuid4())
         publish_metadata(root / _REGISTRY, data)
 
-    def create(self, name):
+    def create(self, name, *, operation_id=None):
         name = _name(name)
+        slot = str(uuid4()) if operation_id is None else uuid_text(operation_id)
         with self._locked():
             root, data = self._state(initialize=True, repair=True)
-            return self._create(root, data, name, str(uuid4()))
+            if operation_id is None:
+                return self._create(root, data, name, slot)
+            if slot == data["default_slot"] or slot in self._removed(root):
+                raise LibraryError("storage-stale")
+            existing = next((row for row in data["projects"] if row.get("slot") == slot), None)
+            if existing is not None:
+                if existing["name"] != name:
+                    raise LibraryError("storage-stale")
+                return self._registered_path(root, existing)
+            workspace = root / "Workspaces" / slot
+            recover = workspace.exists() and not workspace.is_symlink() and self._workspace_is_provisioned(workspace)
+            return self._create(root, data, name, slot, recover_existing=recover)
 
     def confirm_intake(self, *, operation_id, mode, root, identity, draft):
         operation_id = uuid_text(operation_id)
@@ -703,7 +715,7 @@ class Library:
                                            or marker["source_root"] != (source if mode == "folder" else None)
                                            or marker["source_identity"] != (identity if mode == "folder" else None)):
                     raise LibraryError("storage-verification")
-                if not self._provisioned_intake(workspace):
+                if not self._workspace_is_provisioned(workspace):
                     if stored is not None:
                         raise LibraryError("storage-database")
                     # An interrupted provisioning may have created a directory or database.
@@ -741,7 +753,7 @@ class Library:
             return self._project(library, row)
 
     @staticmethod
-    def _provisioned_intake(workspace):
+    def _workspace_is_provisioned(workspace):
         try:
             identifier, _ = _project_markers(workspace)
         except LibraryError:

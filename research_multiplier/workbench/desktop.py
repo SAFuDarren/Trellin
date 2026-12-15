@@ -146,8 +146,8 @@ def _legacy_target(legacy):
     return project_id, workspace_path, position
 
 
-def run(workspace_path, lifetime, output, *, select=False, library=None, new_name=None, project_id=None,
-        reopen=False, legacy=None):
+def run(workspace_path, lifetime, output, *, select=False, library=None, new_name=None, new_operation=None,
+        project_id=None, reopen=False, legacy=None):
     legacy_position = None
     if reopen and library is not None:
         try:
@@ -167,7 +167,8 @@ def run(workspace_path, lifetime, output, *, select=False, library=None, new_nam
                  and (workspace_path is not None or project_id is not None))
     try:
         return _session(workspace_path, lifetime, output, select=select, library=library,
-                        new_name=new_name, project_id=project_id, legacy_position=legacy_position)
+                        new_name=new_name, new_operation=new_operation, project_id=project_id,
+                        legacy_position=legacy_position)
     except _Failed as failure:
         if not (reopening and _reopen_falls_back(failure.code)):
             _reply(output, "error", code=failure.code)
@@ -180,13 +181,13 @@ def run(workspace_path, lifetime, output, *, select=False, library=None, new_nam
         return 2
 
 
-def _session(workspace_path, lifetime, output, *, select=False, library=None, new_name=None, project_id=None,
-             reopen_failed=None, legacy_position=None):
+def _session(workspace_path, lifetime, output, *, select=False, library=None, new_name=None, new_operation=None,
+             project_id=None, reopen_failed=None, legacy_position=None):
     try:
         if library is not None and project_id is not None:
             workspace_path = library.resolve_project(str(project_id))
         elif library is not None and new_name is not None:
-            workspace_path = library.create(new_name)
+            workspace_path = library.create(new_name, operation_id=new_operation)
         elif library is not None and workspace_path is None:
             workspace_path = library.open_default()
         elif select:
@@ -398,8 +399,9 @@ def main():
             return run(None, sys.stdin.buffer, sys.stdout, library=Library())
         if len(args) == 2 and args[0] == "--registered-project":
             return run(None, sys.stdin.buffer, sys.stdout, library=Library(), project_id=UUID(uuid_text(args[1])))
-        if len(args) == 2 and args[0] == "--new-managed":
-            return run(None, sys.stdin.buffer, sys.stdout, library=Library(), new_name=args[1])
+        if len(args) in (2, 3) and args[0] == "--new-managed":
+            operation = uuid_text(args[2]) if len(args) == 3 else None
+            return run(None, sys.stdin.buffer, sys.stdout, library=Library(), new_name=args[1], new_operation=operation)
         if len(args) == 2 and args[0] == "--select":
             return run(args[1], sys.stdin.buffer, sys.stdout, select=True, library=Library())
         if len(args) == 1 and not args[0].startswith("--"):

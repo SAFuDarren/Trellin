@@ -413,7 +413,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
             sheet.beginSheetModal(for: self.window) { [weak self, weak web] response in
                 completion(true)
                 guard response == .alertSecondButtonReturn, let self, let web, self.webView === web else { return }
-                self.proofSwitchRecovery = ProjectSwitchRecovery(original: self.requestedLaunch, edits: edits)
+                self.proofSwitchRecovery = ProjectSwitchRecovery(original: self.requestedLaunch, destination: launch, edits: edits)
                 self.open(launch)
             }
         }
@@ -425,12 +425,15 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         return true
     }
 
-    private func showRecoveredProofEdits() {
+    private func showRecoveredProofEdits(retry destination: WorkbenchLaunch) {
         let sheet = NSAlert()
         sheet.messageText = localized("projects.switch.failed")
         sheet.informativeText = localized("projects.switch.restored")
         sheet.addButton(withTitle: localized("storage.done"))
-        sheet.beginSheetModal(for: window)
+        if case .newManaged = destination { sheet.addButton(withTitle: localized("retry")) }
+        sheet.beginSheetModal(for: window) { [weak self] response in
+            if response == .alertSecondButtonReturn { self?.switchProject(destination) }
+        }
     }
 
     private func open(_ launch: WorkbenchLaunch) {
@@ -641,7 +644,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
         guard web === webView, let recovery = proofSwitchRecovery else { return }
         proofSwitchRecovery = nil
-        if recovery.returning { showRecoveredProofEdits() }
+        if recovery.returning { showRecoveredProofEdits(retry: recovery.destination) }
     }
 
     private func workbenchNavigationFailed(_ web: WKWebView) {

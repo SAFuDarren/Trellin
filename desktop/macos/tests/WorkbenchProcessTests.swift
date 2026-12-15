@@ -91,7 +91,9 @@ struct WorkbenchProcessTests {
         precondition(ProjectSwitchEdits("[]")!.isEmpty)
         precondition(ProjectSwitchEdits("[{}]") == nil)
 
-        var recovery = ProjectSwitchRecovery(original: .registered(original, origin), edits: edits)
+        let destination = WorkbenchLaunch.newManaged("Fixture")
+        var recovery = ProjectSwitchRecovery(original: .registered(original, origin), destination: destination, edits: edits)
+        precondition(recovery.destination.arguments == destination.arguments)
         func readiness(_ project: UUID, _ path: String) throws -> WorkbenchReadiness {
             let body = try JSONSerialization.data(withJSONObject: [
                 "version": 1, "status": "ready", "project_id": project.uuidString, "workspace": path,
@@ -442,7 +444,12 @@ struct WorkbenchProcessTests {
         precondition(WorkbenchLaunch.restore(parent).arguments.suffix(1) == [parent.path])
         precondition(WorkbenchLaunch.select(parent).arguments.suffix(2) == ["--select", parent.path])
         precondition(WorkbenchLaunch.library.arguments.suffix(1) == ["--library"])
-        precondition(WorkbenchLaunch.newManaged("量子图 Proofs").arguments.suffix(2) == ["--new-managed", "量子图 Proofs"])
+        let creation = WorkbenchLaunch.newManaged("量子图 Proofs")
+        let arguments = creation.arguments.suffix(3)
+        precondition(Array(arguments.prefix(2)) == ["--new-managed", "量子图 Proofs"])
+        precondition(arguments.last.flatMap(UUID.init(uuidString:)) != nil)
+        precondition(creation.arguments.suffix(3) == arguments)
+        precondition(WorkbenchLaunch.newManaged("量子图 Proofs").arguments.last != arguments.last)
         func ready(_ path: String) throws -> WorkbenchReadiness {
             let data = try JSONSerialization.data(withJSONObject: ["version": 1, "status": "ready", "workspace": path])
             return try JSONDecoder().decode(WorkbenchReadiness.self, from: data)

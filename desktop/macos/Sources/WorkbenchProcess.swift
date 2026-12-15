@@ -147,7 +147,7 @@ enum WorkbenchLaunch {
     case reopenLegacy(String)
     case select(URL)
     case library
-    case newManaged(String)
+    case newManaged(String, operation: UUID = UUID())
 
     static let prefix = ["-I", "-B", "-m", "research_multiplier.workbench.desktop"]
 
@@ -159,7 +159,7 @@ enum WorkbenchLaunch {
         case let .reopenLegacy(payload): return Self.prefix + ["--reopen-legacy", payload]
         case let .select(folder): return Self.prefix + ["--select", folder.path]
         case .library: return Self.prefix + ["--library"]
-        case let .newManaged(name): return Self.prefix + ["--new-managed", name]
+        case let .newManaged(name, operation): return Self.prefix + ["--new-managed", name, operation.uuidString.lowercased()]
         }
     }
 
@@ -216,6 +216,7 @@ struct ProjectSwitchEdits {
 
 struct ProjectSwitchRecovery {
     let original: WorkbenchLaunch
+    let destination: WorkbenchLaunch
     let edits: ProjectSwitchEdits
     private(set) var returning = false
 
