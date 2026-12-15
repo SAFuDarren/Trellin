@@ -40,6 +40,24 @@ it("shows the review question and workbench action before the audit payload", ()
   expect(onOpen).toHaveBeenCalledWith(claimId);
 });
 
+it.each(["en", "zh-CN"])("opens the exact conjecture review in %s", async (language) => {
+  const goal = { ...item, kind: "choose_conjecture", claim_id: null, claim_title: null };
+  const onOpen = vi.fn();
+  const original = i18n.language;
+  await i18n.changeLanguage(language);
+  try {
+    const t = i18n.getFixedT(language);
+    render(<OtherItem item={goal} onOpen={onOpen} />);
+    const link = screen.getByRole("link", { name: t("agentWork.openReview") });
+    expect(link.getAttribute("href")).toBe(reviewItemHref(goal));
+    expect(screen.queryByText(t("review.notInApp"))).toBeNull();
+    expect(onOpen).not.toHaveBeenCalled();
+  } finally {
+    cleanup();
+    await i18n.changeLanguage(original);
+  }
+});
+
 it("distinguishes reviews submitted at the same time without showing identifiers", () => {
   const next = { ...item, item_id: "20000000-0000-4000-8000-000000000004" };
   const [first, second] = reviewOptions(i18n.getFixedT("en"), "en", [item, next]);
