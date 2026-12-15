@@ -325,9 +325,20 @@ describe("App", () => {
         return Response.json(responses[path.split("?")[0]!] ?? {});
       }),
     );
-    window.history.replaceState(null, "", `#review/goal:${goal}`);
+    window.history.replaceState(null, "", "#agent-work");
     renderApp("token");
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(proposal.title) }));
+    const preview = await screen.findByRole("dialog", { name: proposal.title });
+    const directLink = within(preview).getByRole("link", { name: en.agentWork.openReview });
+    expect(decodeURIComponent(directLink.getAttribute("href") ?? "")).toMatch(new RegExp(`/goal:${goal}$`));
+    expect(requests).toHaveLength(0);
+    fireEvent.click(within(preview).getByRole("button", { name: en.workPeek.close }));
+
+    fireEvent.click(screen.getByRole("button", { name: en.workPanel.handleAll }));
+    const sequential = await screen.findByRole("dialog", { name: proposal.title });
+    fireEvent.click(within(sequential).getByRole("link", { name: en.agentWork.openReview }));
     expect(await screen.findByText("Version 2", { exact: false })).toBeTruthy();
+    expect(requests).toHaveLength(0);
     expect(screen.getByText("Recorded equality source", { exact: false })).toBeTruthy();
     expect(screen.getByText("A broader archived idea.")).toBeTruthy();
     expect(screen.getByText("n = 0 + n")).toBeTruthy();
