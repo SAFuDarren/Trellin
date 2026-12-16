@@ -1776,3 +1776,248 @@ def test_model_budget_route_validates_amount_identity_and_unlimited(server, monk
     payload = json.loads(content)
     assert payload["policy"]["limit_usd"] is None
     assert recorded[-1][1][0] is None
+
+
+def _bind_fake_workspace(tmp_path, monkeypatch, *, dsn="postgresql://human.test/db"):
+    workspace = paths.initialize_workspace(tmp_path / "bound-project")
+    workspace_id = paths.ensure_workspace_id(workspace)
+    database_id = uuid4()
+    paths.bind_database(workspace, database_id)
+    monkeypatch.setenv("RM_HUMAN_DSN", dsn)
+    return workspace, workspace_id, database_id
+
+
+class _FakeConn:
+    def __init__(self, *, closed=False, broken=False, autocommit=True, status=0):
+        self.closed = closed
+        self.broken = broken
+        self.autocommit = autocommit
+        self.info = SimpleNamespace(transaction_status=status)
+
+
+def _fake_store_factory(created, *, fail_before_entry=None, fail_after_entry=None):
+    class FakePooledStore:
+        def __init__(self):
+            workspace = paths.active_workspace()
+            self.strict = paths.strict_workspace()
+            self.workspace_id = paths.workspace_id(workspace)
+            self.database = paths.database_id(workspace)
+            self.connections = {}
+            self.verified_roles = set()
+            self.closed = False
+            self.modes = []
+            self.id = len(created) + 1
+            created.append(self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            self.closed = True
+            for conn in self.connections.values():
+                conn.closed = True
+
+        def transaction(self, role, action, *, read_only=False):
+            assert role == "human"
+            if role not in self.connections:
+                self.connections[role] = _FakeConn()
+                self.verified_roles.add(role)
+            self.modes.append(read_only)
+            if fail_before_entry is not None and fail_before_entry(self):
+                self.connections[role].broken = True
+                raise DatabaseOperationError("human", "57P01", "terminated", retryable=True)
+            result = action()
+            if fail_after_entry is not None and fail_after_entry(self):
+                self.connections[role].broken = True
+                raise DatabaseOperationError("human", "08006", "dropped", retryable=True)
+            return result
+
+    return FakePooledStore
+
+
+def test_store_pool_reuses_bounded_connections_and_closes_on_shutdown(tmp_path, monkeypatch):
+    workspace, _wid, _did = _bind_fake_workspace(tmp_path, monkeypatch)
+    created = []
+    monkeypatch.setattr(workbench_server, "Store", _fake_store_factory(created))
+
+    with WorkbenchServer(workspace, port=0, pool_size=3) as instance:
+        first = instance.read(lambda store: store.id)
+        second = instance.write(lambda store: store.id)
+        third = instance.read(lambda store: store.id)
+        assert first == second == third == 1
+        assert len(created) == 1
+        assert created[0].modes == [True, False, True]
+        assert not created[0].closed
+
+        # Concurrent burst exceeding pool_size stays bounded to <= 3 stores.
+        barrier = threading.Barrier(3)
+        def concurrent_read(store):
+            try:
+                barrier.wait(timeout=1.0)
+            except threading.BrokenBarrierError:
+                pass
+            return store.id
+
+        with ThreadPoolExecutor(max_workers=9) as pool:
+            ids = list(pool.map(lambda _: instance.read(concurrent_read), range(12)))
+        assert len(created) <= 3
+        assert set(ids) <= {store.id for store in created}
+
+        # open_store() stays dedicated/unpooled for SSE LISTEN.
+        before_open = len(created)
+        with instance.open_store() as dedicated:
+            assert dedicated.id == before_open + 1
+            assert not dedicated.closed
+        assert dedicated.closed
+        # Pooled read still reuses an existing pooled store, not the dedicated one.
+        assert instance.read(lambda store: store.id) <= before_open
+
+    assert all(store.closed for store in created)
+
+
+def test_store_pool_discards_on_error_dirty_state_role_leak_and_binding_change(tmp_path, monkeypatch):
+    workspace, _wid, _did = _bind_fake_workspace(tmp_path, monkeypatch)
+    created = []
+    monkeypatch.setattr(workbench_server, "Store", _fake_store_factory(created))
+
+    with WorkbenchServer(workspace, port=0, pool_size=2) as instance:
+        # Exception discards and closes the store.
+        with pytest.raises(ValueError, match="boom"):
+            instance.write(lambda _store: (_ for _ in ()).throw(ValueError("boom")))
+        assert len(created) == 1 and created[0].closed
+
+        # Next call opens a fresh clean store.
+        clean_id = instance.read(lambda store: store.id)
+        assert clean_id == 2 and not created[1].closed
+
+        # Opening a non-human role disqualifies the store from re-pooling.
+        def touch_scheduler(store):
+            store.connections["scheduler"] = _FakeConn()
+            return store.id
+
+        assert instance.read(touch_scheduler) == 2
+        assert created[1].closed
+
+        # Non-IDLE transaction status disqualifies the store from re-pooling.
+        def leave_in_tx(store):
+            store.connections["human"].info.transaction_status = 2
+            return store.id
+
+        assert instance.read(leave_in_tx) == 3
+        assert created[2].closed
+
+        # Healthy store pooled, then RM_HUMAN_DSN changes -> evicted and replaced.
+        assert instance.read(lambda store: store.id) == 4
+        assert not created[3].closed
+        monkeypatch.setenv("RM_HUMAN_DSN", "postgresql://other-human.test/db")
+        assert instance.read(lambda store: store.id) == 5
+        assert created[3].closed
+
+    assert all(store.closed for store in created)
+
+
+def test_store_pool_reconnects_broken_idle_and_never_replays_entered_writes(tmp_path, monkeypatch):
+    workspace, _wid, _did = _bind_fake_workspace(tmp_path, monkeypatch)
+    created = []
+    calls = {"before": 0, "after": 0}
+
+    def fail_once_before(store):
+        # Fail on the second transaction of store #1 (simulating broken idle connection).
+        if store.id == 1 and len(store.modes) == 2:
+            calls["before"] += 1
+            return True
+        return False
+
+    monkeypatch.setattr(workbench_server, "Store", _fake_store_factory(created, fail_before_entry=fail_once_before))
+    with WorkbenchServer(workspace, port=0, pool_size=2) as instance:
+        assert instance.read(lambda store: store.id) == 1
+        # Broken idle store is discarded and retried once on a fresh store for write (pre-entry) and read.
+        write_runs = []
+        assert instance.write(lambda store: write_runs.append(store.id) or store.id) == 2
+        assert write_runs == [2]
+        assert created[0].closed and calls["before"] == 1
+
+    # A write that already entered action MUST NOT be retried on retryable error.
+    created_after = []
+    monkeypatch.setattr(
+        workbench_server,
+        "Store",
+        _fake_store_factory(created_after, fail_after_entry=lambda store: store.id == 1 and len(store.modes) == 2),
+    )
+    with WorkbenchServer(workspace, port=0, pool_size=2) as instance:
+        assert instance.read(lambda store: store.id) == 1
+        write_attempts = []
+        with pytest.raises(DatabaseOperationError) as exc_info:
+            instance.write(lambda store: write_attempts.append(store.id) or store.id)
+        assert exc_info.value.retryable is True
+        assert write_attempts == [1]
+        assert created_after[0].closed
+
+
+def test_store_pool_evicts_expired_idle_and_wakes_waiters_on_close(tmp_path, monkeypatch):
+    workspace, _wid, _did = _bind_fake_workspace(tmp_path, monkeypatch)
+    created = []
+    monkeypatch.setattr(workbench_server, "Store", _fake_store_factory(created))
+    now = [100.0]
+
+    with WorkbenchServer(workspace, port=0, pool_size=1, pool_idle_seconds=5.0) as instance:
+        instance._store_pool._clock = lambda: now[0]
+        assert instance.read(lambda store: store.id) == 1
+        now[0] = 104.0
+        assert instance.read(lambda store: store.id) == 1
+        now[0] = 110.5
+        assert instance.read(lambda store: store.id) == 2
+        assert created[0].closed
+
+        # Verify pool busy timeout wakes cleanly when another checkout holds the only slot.
+        instance._store_pool._clock = workbench_server.time.monotonic
+        instance._store_pool._acquire_timeout = 0.05
+        entered = threading.Event()
+        release = threading.Event()
+
+        def hold(_store):
+            entered.set()
+            release.wait(timeout=2.0)
+            return "held"
+
+        holder = threading.Thread(target=instance.read, args=(hold,), daemon=True)
+        holder.start()
+        assert entered.wait(timeout=1.0)
+        with pytest.raises(DatabaseOperationError) as busy:
+            instance.read(lambda _store: "second")
+        assert busy.value.state == "53300" and busy.value.retryable is True
+        release.set()
+        holder.join(timeout=2.0)
+
+        # Closing the server immediately wakes any thread waiting for a pool slot.
+        instance._store_pool._acquire_timeout = 5.0
+        entered2 = threading.Event()
+        release2 = threading.Event()
+        waiter_error = []
+
+        def hold_until_close(_store):
+            entered2.set()
+            release2.wait(timeout=2.0)
+            return "done"
+
+        def wait_for_slot():
+            try:
+                instance.read(lambda _store: "waiter")
+            except DatabaseOperationError as exc:
+                waiter_error.append(exc)
+
+        holder2 = threading.Thread(target=instance.read, args=(hold_until_close,), daemon=True)
+        holder2.start()
+        assert entered2.wait(timeout=1.0)
+        waiter = threading.Thread(target=wait_for_slot, daemon=True)
+        waiter.start()
+        # Give waiter a moment to enter _condition.wait, then close the server.
+        workbench_server.time.sleep(0.05)
+        instance.server_close()
+        waiter.join(timeout=1.0)
+        assert not waiter.is_alive()
+        assert len(waiter_error) == 1 and waiter_error[0].state == "57P01"
+        release2.set()
+        holder2.join(timeout=2.0)
+
+    assert all(store.closed for store in created)

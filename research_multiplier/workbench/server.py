@@ -63,6 +63,7 @@ from .errors import (
 from .params import MAX_GUIDANCE_BYTES, parse_json_body
 from .routes_api import Attachment, dispatch_get, dispatch_post
 from .routes_v1 import handle_get_v1, handle_post_v1
+from .store_pool import DEFAULT_IDLE_SECONDS, DEFAULT_POOL_SIZE, HumanStorePool
 
 
 # The interface is built from web/ into the package (docs/engineering.md); only its exact files are served.
@@ -101,7 +102,15 @@ def _app_assets():
 
 
 class WorkbenchServer(ThreadingHTTPServer):
-    def __init__(self, workspace, claim_id=None, port=0):
+    def __init__(
+        self,
+        workspace,
+        claim_id=None,
+        port=0,
+        *,
+        pool_size=DEFAULT_POOL_SIZE,
+        pool_idle_seconds=DEFAULT_IDLE_SECONDS,
+    ):
         self.workspace = workspace
         self.claim_id = claim_id
         self.session = secrets.token_urlsafe(32)
@@ -134,6 +143,11 @@ class WorkbenchServer(ThreadingHTTPServer):
         self._proof_task_lock = threading.Lock()
         self._lemma_plan_lock = threading.Lock()
         self._lean_setup_lock = threading.Lock()
+        self._store_pool = HumanStorePool(
+            lambda: Store(),
+            max_size=pool_size,
+            idle_timeout=pool_idle_seconds,
+        )
         self.closing = threading.Event()
         self.source_observer = None
         self._running_policy = None
@@ -181,16 +195,15 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.closing.set()
         self._squad_wakeup.set()
         self._agent_work_wakeup.set()
+        self._store_pool.close()
         super().server_close()
 
     def read(self, action, *values):
         # Request threads do not inherit the CLI's workspace ContextVar.
-        with paths.use_workspace(self.workspace, strict=True), Store() as store:
-            return store.transaction("human", lambda: action(store, *values), read_only=True)
+        return self._store_pool.run(self.workspace, action, values, read_only=True)
 
     def write(self, action, *values):
-        with paths.use_workspace(self.workspace, strict=True), Store() as store:
-            return store.transaction("human", lambda: action(store, *values))
+        return self._store_pool.run(self.workspace, action, values, read_only=False)
 
     def _offer_source_inputs(self, reference_ids):
         if self.source_observer is None:
