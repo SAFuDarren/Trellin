@@ -1047,6 +1047,8 @@
   "common": {
     "cancel": "Cancel",
     "loading": "Loading…",
+    "stillWorking": "Still working…",
+    "retry": "Retry",
     "shortcutHint": "{{label}} ({{shortcut}})",
     "technicalDetails": "Technical details",
     "openIn": "Open in {{destination}}",

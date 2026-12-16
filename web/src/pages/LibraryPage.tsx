@@ -8,6 +8,7 @@ import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDial
 import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { destinationHref } from "../shell/spaces";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { statusSpec } from "../ui/status";
 import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
@@ -131,7 +132,10 @@ export function LibraryPage({
         },
       ]}
     >
-      <PageHead title={t("rail.library")} note={t("library.count", { count: shown.length })} />
+      <PageHead
+        title={t("rail.library")}
+        note={library.isSuccess ? t("library.count", { count: shown.length }) : undefined}
+      />
       <div className="page-body split library-page">
         <div className="primary">
           <label className="search-field">
@@ -148,9 +152,62 @@ export function LibraryPage({
             />
           </label>
           {library.isError ? (
-            <Empty>{errorText(t, library.error, "graphActions.libraryUnavailable")}</Empty>
+            <LoadError
+              fill
+              message={errorText(t, library.error, "graphActions.libraryUnavailable")}
+              onRetry={() => void library.refetch()}
+              retrying={library.isFetching}
+            />
+          ) : library.isPending ? (
+            <LoadingRegion className="library-loading" label={t("common.loading")}>
+              <div className="table-wrap" aria-hidden="true">
+                <table className="table library-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("library.name")}</th>
+                      <th scope="col">{t("library.statement")}</th>
+                      <th scope="col">{t("library.version")}</th>
+                      <th scope="col" className="num">
+                        {t("library.usedBy")}
+                      </th>
+                      <th scope="col">{t("library.source")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ["74%", "88%", "28px", "18px", "64px"],
+                      ["62%", "76%", "28px", "18px", "72px"],
+                      ["80%", "92%", "28px", "18px", "58px"],
+                      ["68%", "80%", "28px", "18px", "66px"],
+                      ["72%", "84%", "28px", "18px", "60px"],
+                    ].map(([nameW, stmtW, verW, usedW, srcW], index) => (
+                      <tr key={index}>
+                        <td>
+                          <div className="library-placeholder-cell">
+                            <PlaceholderBar width={nameW} />
+                            <PlaceholderBar variant="pill" width="76px" height="14px" />
+                          </div>
+                        </td>
+                        <td>
+                          <PlaceholderBar width={stmtW} />
+                        </td>
+                        <td>
+                          <PlaceholderBar width={verW} />
+                        </td>
+                        <td className="num">
+                          <PlaceholderBar width={usedW} />
+                        </td>
+                        <td>
+                          <PlaceholderBar width={srcW} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </LoadingRegion>
           ) : shown.length === 0 ? (
-            <Empty>{library.isPending ? t("common.loading") : t("library.none")}</Empty>
+            <Empty>{t("library.none")}</Empty>
           ) : (
             <div className="table-wrap">
               <table className="table library-table">
@@ -219,6 +276,22 @@ export function LibraryPage({
         </div>
         {isFoundation ? (
           <ProjectFoundationInspector session={session} id={selectedId} onOpen={onOpen} />
+        ) : library.isPending ? (
+          <aside className="aside library-aside-loading" aria-hidden="true">
+            <PlaceholderBar width="42%" />
+            <PlaceholderBar variant="title" width="78%" />
+            <PlaceholderBar width="96%" />
+            <PlaceholderBar width="84%" />
+            <PlaceholderBar variant="code" width="100%" />
+            <div className="inspector-placeholder-facts">
+              <PlaceholderBar width="58px" />
+              <PlaceholderBar width="74%" />
+              <PlaceholderBar width="52px" />
+              <PlaceholderBar width="60%" />
+              <PlaceholderBar width="64px" />
+              <PlaceholderBar width="68%" />
+            </div>
+          </aside>
         ) : (
           selected && (
             <aside className="aside" aria-label={selectedName}>

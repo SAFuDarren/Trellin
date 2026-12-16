@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { StatusMark } from "../ui/StatusMark";
 import { api, type Claim } from "../api/client";
 import { useFallbackInterval } from "../api/liveUpdates";
@@ -194,11 +195,19 @@ export function ClaimReader({
                       {claim.title || t("sidebar.untitled")}
                     </h2>
                     {snapshot.isPending ? (
-                      <p role="status">{t("common.loading")}</p>
+                      <LoadingRegion className="inspector-placeholder-block" label={t("notice.loadingClaim")}>
+                        <PlaceholderBar width="94%" />
+                        <PlaceholderBar width="78%" />
+                        <PlaceholderBar variant="code" width="100%" />
+                      </LoadingRegion>
                     ) : graph ? (
                       <ClaimStatement graph={graph} />
                     ) : (
-                      <p role="alert">{t("claimReader.unavailable")}</p>
+                      <LoadError
+                        message={t("claimReader.unavailable")}
+                        onRetry={() => void snapshot.refetch()}
+                        retrying={snapshot.isFetching}
+                      />
                     )}
                   </div>
                   <ClaimNow claim={claim} graph={graph} data={data} />

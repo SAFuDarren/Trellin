@@ -4,6 +4,7 @@ import { useLibraryVersion } from "../../api/sections";
 import { LeanStatementBlock } from "../LeanStatementBlock";
 import { ProjectFoundationState } from "../ProjectCanvasFoundationCard";
 import { TechnicalDetails } from "../TechnicalDetails";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../../ui/LoadingState";
 
 export function ProjectFoundationInspector({
   session,
@@ -28,14 +29,26 @@ export function ProjectFoundationInspector({
   ) {
     return (
       <aside className="aside" aria-label={t("projectCanvas.foundations.label")}>
-        <p role="alert">{t("projectCanvas.foundations.itemUnavailable")}</p>
+        <LoadError
+          message={t("projectCanvas.foundations.itemUnavailable")}
+          onRetry={() => {
+            void foundations.refetch();
+            if (node) void version.refetch();
+          }}
+          retrying={foundations.isFetching || version.isFetching}
+        />
       </aside>
     );
   }
   if (!node || !item) {
     return (
       <aside className="aside" aria-label={t("projectCanvas.foundations.label")}>
-        <p role="status">{t("common.loading")}</p>
+        <LoadingRegion className="library-aside-loading" label={t("common.loading")}>
+          <PlaceholderBar width="42%" />
+          <PlaceholderBar variant="title" width="76%" />
+          <PlaceholderBar width="94%" />
+          <PlaceholderBar variant="code" width="100%" />
+        </LoadingRegion>
       </aside>
     );
   }

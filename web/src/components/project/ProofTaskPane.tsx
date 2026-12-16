@@ -22,6 +22,7 @@ import { looksLikeLeanDiagnostic } from "../../workbench/leanErrors";
 import { formatLeanStatement } from "../../workbench/leanStatement";
 import { LeanErrorBanner } from "../LeanErrorBanner";
 import { LeanStatementBlock } from "../LeanStatementBlock";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../../ui/LoadingState";
 
 type AvailableConnection = ModelConnection & PublicModel;
 type StartDetails = {
@@ -305,13 +306,38 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
         ),
       ),
   });
-  if (task.isError || !task.data) {
+  if (task.isError) {
     return (
-      <p className="project-entry-status" role={task.isError ? "alert" : "status"}>
-        {task.isError
-          ? t(`errors.${task.error.message}`, { defaultValue: t("proofTask.loadFailed") })
-          : t("common.loading")}
-      </p>
+      <LoadError
+        fill
+        className="proof-task-error"
+        message={t(`errors.${task.error.message}`, { defaultValue: t("proofTask.loadFailed") })}
+        onRetry={() => void task.refetch()}
+        retrying={task.isFetching}
+      />
+    );
+  }
+  if (!task.data) {
+    return (
+      <LoadingRegion className="proof-task-placeholder" label={t("common.loading")}>
+        <PlaceholderBar variant="title" width="68%" />
+        <PlaceholderBar variant="block" width="100%" height="36px" />
+        <div className="inspector-placeholder-block" aria-hidden="true">
+          <PlaceholderBar width="96px" />
+          <PlaceholderBar variant="code" width="100%" />
+        </div>
+        <div className="inspector-placeholder-block" aria-hidden="true">
+          <PlaceholderBar width="78%" />
+          <PlaceholderBar variant="field" width="100%" />
+        </div>
+        <div className="inspector-placeholder-row" aria-hidden="true">
+          <PlaceholderBar width="16px" height="16px" />
+          <PlaceholderBar width="72%" />
+        </div>
+        <div className="proof-task-placeholder-actions" aria-hidden="true">
+          <PlaceholderBar variant="button" width="128px" />
+        </div>
+      </LoadingRegion>
     );
   }
   const {
