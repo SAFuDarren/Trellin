@@ -5,6 +5,7 @@ import type { ClaimsResponse } from "../api/client";
 import { useClaimGraph, useClaims, type InboxItem } from "../api/sections";
 import { ClaimProgressSummary, claimProgressText } from "../components/ClaimProgress";
 import { ClaimReviewLinks } from "../components/ClaimReviewLinks";
+import { LeanStatementBlock } from "../components/LeanStatementBlock";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { BoardControls, BoardFilterChips, useBoardDisplay, useCollapsedLanes } from "../components/BoardControls";
 import { ResearchLanes, TrustBadge } from "../components/ResearchLanes";
@@ -57,7 +58,7 @@ function ClaimPreview({
           {goal.formalization ? (
             <>
               <span className="field-label">{t("detail.lean")}</span>
-              <pre className="code-block">{goal.formalization}</pre>
+              <LeanStatementBlock text={goal.formalization} />
             </>
           ) : (
             <p>{t("claimsPage.noLean")}</p>

@@ -13,6 +13,7 @@ import { blockerText, kindText, nodeStatus, nodeStatusValue, nodeTitle, nodeTone
 import type { ImpactEntry, ImpactPreview } from "../workbench/types";
 import { ClaimProgressSummary, claimProgressText } from "./ClaimProgress";
 import { ClaimReviewLinks } from "./ClaimReviewLinks";
+import { LeanStatementBlock } from "./LeanStatementBlock";
 import { ProofLedger } from "./ProofLedger";
 import { reviewItemHref, reviewLinkLabel, reviewOptions } from "../shell/reviewItems";
 import { evidenceResultHref } from "../shell/route";
@@ -418,7 +419,7 @@ function Block({ label, value, lean }: { label: string; value: string; lean?: bo
   return (
     <div className="detail-block">
       <span>{label}</span>
-      {lean ? <pre className="lean">{value}</pre> : <p className="formula">{value}</p>}
+      {lean ? <LeanStatementBlock text={value} className="lean" /> : <p className="formula">{value}</p>}
     </div>
   );
 }

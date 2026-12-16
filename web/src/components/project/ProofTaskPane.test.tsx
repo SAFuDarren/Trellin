@@ -27,7 +27,7 @@ const MODELS = [
   },
 ];
 
-function openTask(external: boolean, local = false) {
+function openTask(external: boolean, local = false, proposition = "True") {
   const fetch = vi.fn(async (path: string, options?: RequestInit) => {
     if (path === "/api/model-connections") return Response.json({ connections: MODELS });
     if (path === "/api/proof-task/start" && options?.method === "POST") return Response.json({ policy_id: "signed" });
@@ -41,7 +41,7 @@ function openTask(external: boolean, local = false) {
         can_stop: false,
         local_model_allowed: local,
         external_model_allowed: external,
-        scope: { token: "scope-token", proposition: "True", basis: [], omitted_basis: 0 },
+        scope: { token: "scope-token", proposition, basis: [], omitted_basis: 0 },
         decisions: [],
         policy: null,
         receipt: null,
@@ -141,4 +141,15 @@ it("bounds on-device route choices by the shared budget and resets consent when 
   fireEvent.change(rounds, { target: { value: "2" } });
   expect(width()!.value).toBe("1");
   expect(fetch).not.toHaveBeenCalledWith("/api/proof-task/start", expect.anything());
+});
+
+it("renders checker-wrapped Lean statements readably while keeping exact text reachable", async () => {
+  const raw = "∀ (n : Nat), (\nn > 0\n) → (\nn + 1 > 1\n)";
+  openTask(false, false, raw);
+  const toggle = await screen.findByText(en.detail.showExactText);
+  expect(document.querySelector(".lean-statement-block > pre")?.textContent).toBe(
+    "∀ (n : Nat),\n  n > 0 →\n  n + 1 > 1",
+  );
+  fireEvent.click(toggle);
+  expect(document.querySelector(".lean-statement-exact > pre")?.textContent).toBe(raw);
 });

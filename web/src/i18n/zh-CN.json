@@ -615,7 +615,11 @@
     "leanRecord": "Lean 状态",
     "usedBy": "用于",
     "parameters": "Lean 参数",
-    "provenance": "来源与版本"
+    "provenance": "来源与版本",
+    "showExactText": "查看原文",
+    "copyExactText": "复制原文",
+    "copiedExactText": "已复制原文",
+    "copyExactFailed": "无法复制"
   },
   "reference": {
     "claim_id": "课题 ID",
