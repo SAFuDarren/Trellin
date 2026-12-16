@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { StatusMark } from "../ui/StatusMark";
 import type { ClaimsResponse } from "../api/client";
 import { useClaimGraph, useClaims, type InboxItem } from "../api/sections";
@@ -46,9 +47,17 @@ function ClaimPreview({
   return (
     <div className="board-preview" id={id}>
       {graph.isPending ? (
-        <p role="status">{t("common.loading")}</p>
+        <LoadingRegion className="board-preview-loading" label={t("notice.loadingClaim")}>
+          <PlaceholderBar width="92%" />
+          <PlaceholderBar width="74%" />
+          <PlaceholderBar variant="code" width="100%" height="64px" />
+        </LoadingRegion>
       ) : graph.isError ? (
-        <p role="alert">{errorText(t, graph.error, "graphActions.claimUnavailable")}</p>
+        <LoadError
+          message={errorText(t, graph.error, "graphActions.claimUnavailable")}
+          onRetry={() => void graph.refetch()}
+          retrying={graph.isFetching}
+        />
       ) : goal ? (
         <>
           {goal.statement && <p>{goal.statement}</p>}
@@ -316,9 +325,16 @@ export function ClaimsPage({
       />
       <BoardFilterChips filters={filters} {...filterActions} />
       {claims.isError ? (
-        <Empty>{errorText(t, claims.error, "requestErrors.claims")}</Empty>
+        <LoadError
+          fill
+          message={errorText(t, claims.error, "requestErrors.claims")}
+          onRetry={() => void claims.refetch()}
+          retrying={claims.isFetching}
+        />
+      ) : claims.isPending ? (
+        <ClaimsLoadingPlaceholder layout={layout} title={title} />
       ) : shown.length === 0 ? (
-        <Empty>{claims.isPending ? t("common.loading") : t("claimsPage.none")}</Empty>
+        <Empty>{t("claimsPage.none")}</Empty>
       ) : layout === "lanes" ? (
         <ResearchLanes
           claims={shown}
@@ -381,5 +397,104 @@ export function ClaimsPage({
         </div>
       )}
     </SectionLayout>
+  );
+}
+
+function ClaimsLoadingPlaceholder({ layout, title }: { layout: "lanes" | "board" | "list" | "table"; title: string }) {
+  const { t } = useTranslation();
+  const card = (key: string) => (
+    <div className="claims-placeholder-card" key={key} aria-hidden="true">
+      <PlaceholderBar variant="title" width="76%" />
+      <PlaceholderBar width="100%" height="6px" />
+      <PlaceholderBar width="48%" />
+    </div>
+  );
+  return (
+    <LoadingRegion className="claims-loading-region" label={t("common.loading")}>
+      {layout === "table" ? (
+        <div aria-hidden="true">
+          <WorkTable
+            label={title}
+            columns={[t("workDisplay.claim"), t("workDisplay.domain"), t("workDisplay.progress")]}
+            selectionLabel={t("workSelection.column")}
+          >
+            {[0, 1, 2, 3].map((row) => (
+              <tr key={row}>
+                <td className="work-selection-cell">
+                  <PlaceholderBar width="16px" height="16px" />
+                </td>
+                <td>
+                  <PlaceholderBar width={row % 2 ? "66%" : "78%"} />
+                </td>
+                <td>
+                  <PlaceholderBar width="64%" />
+                </td>
+                <td>
+                  <PlaceholderBar width="54%" />
+                </td>
+              </tr>
+            ))}
+          </WorkTable>
+        </div>
+      ) : layout === "list" ? (
+        <div className="page-body" aria-hidden="true">
+          <ul className="work-display-list" role="list">
+            {[0, 1, 2, 3].map((row) => (
+              <li className="board-card work-selection-row" key={row}>
+                <PlaceholderBar width="16px" height="16px" />
+                <div className="work-selection-row-content claims-placeholder-lane-cards">
+                  <PlaceholderBar variant="title" width={row % 2 ? "62%" : "74%"} />
+                  <PlaceholderBar width="42%" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : layout === "board" ? (
+        <div className="board" aria-hidden="true">
+          {[0, 1].map((column) => (
+            <section className="board-column" key={column}>
+              <header>
+                <PlaceholderBar variant="title" width="112px" />
+                <PlaceholderBar width="24px" />
+              </header>
+              {card(`b-${column}-0`)}
+              {card(`b-${column}-1`)}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="research-lanes" aria-hidden="true">
+          <div className="lanes-scroll">
+            <div className="lanes-head claims-lanes-placeholder-grid">
+              <div className="lanes-corner" />
+              <div className="lanes-column">
+                <PlaceholderBar variant="title" width="108px" />
+              </div>
+              <div className="lanes-column">
+                <PlaceholderBar variant="title" width="88px" />
+              </div>
+            </div>
+            {[0, 1].map((lane) => (
+              <section className="lane" key={lane}>
+                <div className="lane-grid claims-lanes-placeholder-grid">
+                  <div className="lane-toggle">
+                    <span>
+                      <PlaceholderBar variant="title" width="96px" />
+                      <PlaceholderBar width="64px" />
+                    </span>
+                  </div>
+                  <div className="claims-placeholder-lane-cards">
+                    {card(`l-${lane}-0`)}
+                    {lane === 0 && card(`l-${lane}-1`)}
+                  </div>
+                  <div className="claims-placeholder-lane-cards">{card(`l-${lane}-2`)}</div>
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+    </LoadingRegion>
   );
 }

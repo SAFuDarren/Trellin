@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { Claim } from "../api/client";
 import type { InboxItem } from "../api/sections";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { StatusMark } from "../ui/StatusMark";
 import type { ClaimProgress } from "../workbench/claimProgress";
 import { domainName } from "../workbench/domains";
@@ -50,6 +51,10 @@ type Props = {
   impact: ImpactPreview | undefined;
   impactLoading: boolean;
   impactError: string;
+  loading?: boolean;
+  error?: string;
+  retrying?: boolean;
+  onRetry?: () => void;
   notice?: { text: string; error: boolean };
   actions?: { primary: FloatingOption; secondary: FloatingOption[] } | null;
   children?: ReactNode;
@@ -110,6 +115,12 @@ export function ReviewPanel(props: Props) {
           </button>
         </header>
         <ul>
+          {props.loading && !graph && (
+            <li className="queue-placeholder-row" aria-hidden="true">
+              <PlaceholderBar width="58%" />
+              <PlaceholderBar variant="pill" width="24%" />
+            </li>
+          )}
           {entries.length === 0 && graph && (
             <li className="queue-empty">{t(isImpact ? "impact.noPremise" : "review.empty")}</li>
           )}
@@ -167,7 +178,42 @@ export function ReviewPanel(props: Props) {
             {props.notice.text}
           </p>
         )}
-        <NodeDetail {...props} />
+        {!graph && props.error ? (
+          <LoadError message={props.error} onRetry={props.onRetry} retrying={props.retrying} />
+        ) : !graph && props.loading ? (
+          <LoadingRegion className="inspector-placeholder" label={t("notice.loadingClaim")}>
+            <div className="inspector-placeholder-head" aria-hidden="true">
+              <PlaceholderBar variant="title" width="76%" />
+              <div className="inspector-placeholder-row">
+                <PlaceholderBar variant="pill" width="84px" />
+                <PlaceholderBar width="104px" />
+              </div>
+              <div className="inspector-placeholder-row">
+                <PlaceholderBar variant="button" width="112px" />
+                <PlaceholderBar variant="button" width="94px" />
+              </div>
+            </div>
+            <div className="inspector-placeholder-block" aria-hidden="true">
+              <PlaceholderBar width="72px" />
+              <PlaceholderBar width="100%" />
+              <PlaceholderBar width="84%" />
+            </div>
+            <div className="inspector-placeholder-block" aria-hidden="true">
+              <PlaceholderBar width="56px" />
+              <PlaceholderBar variant="code" width="100%" />
+            </div>
+            <div className="inspector-placeholder-facts" aria-hidden="true">
+              <PlaceholderBar width="64px" />
+              <PlaceholderBar width="72%" />
+              <PlaceholderBar width="58px" />
+              <PlaceholderBar width="82%" />
+              <PlaceholderBar width="68px" />
+              <PlaceholderBar width="54%" />
+            </div>
+          </LoadingRegion>
+        ) : (
+          <NodeDetail {...props} />
+        )}
       </section>
       {graph && !isImpact && <ProofLedger graph={graph} onSelect={props.onSelect} />}
       {props.children}

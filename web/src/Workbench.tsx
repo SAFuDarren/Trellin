@@ -32,6 +32,7 @@ import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
 import { Splitter } from "./components/Splitter";
+import { LoadError, LoadingRegion, PlaceholderBar } from "./ui/LoadingState";
 import {
   useMapIdea,
   parseWorkbenchAddress,
@@ -711,15 +712,12 @@ export function Workbench({
       : claims.isPending || canvas.loadingClaims
         ? t("notice.loadingProject")
         : "";
-  const detailsNotice = snapshot.isError
-    ? errorText(t, snapshot.error, "graphActions.claimUnavailable")
-    : !graph
-      ? t("notice.loadingClaim")
-      : !node
-        ? t("notice.noNodes")
-        : target && !graph.nodes.has(target)
-          ? t("claimCodes.nodeAbsent")
-          : "";
+  const detailsNotice =
+    graph && !node
+      ? t("notice.noNodes")
+      : graph && target && !graph.nodes.has(target)
+        ? t("claimCodes.nodeAbsent")
+        : "";
   const workspaceState = claims.isError
     ? t("sidebar.readFailed")
     : claims.data
@@ -1028,10 +1026,42 @@ export function Workbench({
                         </section>
                       )}
                     </>
+                  ) : snapshot.isError ? (
+                    <LoadError
+                      fill
+                      message={errorText(t, snapshot.error, "graphActions.claimUnavailable")}
+                      onRetry={() => void snapshot.refetch()}
+                      retrying={snapshot.isFetching}
+                      announce={!showReview}
+                    />
                   ) : (
-                    <p className="notice" role={snapshot.isError ? "alert" : "status"}>
-                      {detailsNotice || t("notice.loadingClaim")}
-                    </p>
+                    <LoadingRegion
+                      className="proof-surface-placeholder"
+                      label={t("notice.loadingClaim")}
+                      announce={!showReview}
+                    >
+                      <div className="proof-surface-placeholder-bar" aria-hidden="true">
+                        <PlaceholderBar variant="button" width="210px" />
+                        <PlaceholderBar variant="button" width="88px" />
+                      </div>
+                      <div className="proof-surface-placeholder-canvas" aria-hidden="true">
+                        <div className="proof-surface-placeholder-card">
+                          <PlaceholderBar variant="title" width="70%" />
+                          <PlaceholderBar width="92%" />
+                          <PlaceholderBar width="54%" />
+                        </div>
+                        <div className="proof-surface-placeholder-row">
+                          <div className="proof-surface-placeholder-card">
+                            <PlaceholderBar variant="title" width="65%" />
+                            <PlaceholderBar width="88%" />
+                          </div>
+                          <div className="proof-surface-placeholder-card">
+                            <PlaceholderBar variant="title" width="75%" />
+                            <PlaceholderBar width="80%" />
+                          </div>
+                        </div>
+                      </div>
+                    </LoadingRegion>
                   )}
                 </div>
               )}
@@ -1092,7 +1122,11 @@ export function Workbench({
             impact={impactPreview}
             impactLoading={impact.isFetching}
             impactError={impact.isError ? errorText(t, impact.error, "requestErrors.impact") : ""}
-            notice={detailsNotice ? { text: detailsNotice, error: snapshot.isError } : undefined}
+            loading={!graph && !snapshot.isError}
+            error={snapshot.isError ? errorText(t, snapshot.error, "graphActions.claimUnavailable") : undefined}
+            retrying={snapshot.isFetching}
+            onRetry={() => void snapshot.refetch()}
+            notice={detailsNotice ? { text: detailsNotice, error: false } : undefined}
             actions={
               view === "impact" || !graph || !node
                 ? null

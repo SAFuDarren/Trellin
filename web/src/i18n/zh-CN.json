@@ -1047,6 +1047,8 @@
   "common": {
     "cancel": "取消",
     "loading": "正在加载…",
+    "stillWorking": "仍在加载中…",
+    "retry": "重试",
     "shortcutHint": "{{label}}（{{shortcut}}）",
     "technicalDetails": "技术详情",
     "openIn": "在{{destination}}中打开",

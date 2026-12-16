@@ -28,6 +28,7 @@ import { useStickyValue } from "../hooks/useStickyValue";
 import { EMPLOYEE_CHAT_PATH } from "../shell/route";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { proofActivityKey } from "../shell/workspaceActivity";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { nodeTitle, timeText } from "../workbench/text";
 import "../styles/chats-page.css";
 
@@ -232,12 +233,23 @@ export function ConversationsPage({
   const error = createError?.route === sub ? createError : undefined;
   // With no saved Agents the panel leads with the templates, so an empty direct history needs no note.
   const quietEmpty = profiles.isSuccess && employees.length === 0;
+  const mainPending =
+    !historyView &&
+    !(showProof && selectedProof) &&
+    !(!showProof && current) &&
+    !employee &&
+    Boolean(sub) &&
+    !newView &&
+    (direct.isPending || (showProof && proof.isPending) || ((!sub || Boolean(employeeId)) && profiles.isPending));
   const historyList = (
     <History
       rows={history}
       quietEmpty={quietEmpty}
       pending={direct.isPending || profiles.isPending}
+      announce={!mainPending}
       error={direct.isError ? conversationErrorText(t, direct.error) : undefined}
+      retrying={direct.isFetching}
+      onRetry={() => void direct.refetch()}
       renderRow={row}
       proofRows={proofRows}
       selectedProof={selectedProof}
@@ -506,7 +518,13 @@ export function ConversationsPage({
       ) : employee ? (
         <>
           {employeeHeader(employee, back)}
-          {direct.isError && <Empty>{conversationErrorText(t, direct.error)}</Empty>}
+          {direct.isError && (
+            <LoadError
+              message={conversationErrorText(t, direct.error)}
+              onRetry={() => void direct.refetch()}
+              retrying={direct.isFetching}
+            />
+          )}
           {/* #323: opening an Agent from the panel is ready to type to it. */}
           {compose(employee.id, true)}
         </>
@@ -516,25 +534,70 @@ export function ConversationsPage({
             title={t(newView ? "agentDock.newConversation" : "rail.chat")}
             actions={newView ? back : undefined}
           />
-          {direct.isError && <Empty>{conversationErrorText(t, direct.error)}</Empty>}
+          {direct.isError && (
+            <LoadError
+              message={conversationErrorText(t, direct.error)}
+              onRetry={() => void direct.refetch()}
+              retrying={direct.isFetching}
+            />
+          )}
           {compose(sub === DIRECT_ROUTE ? DIRECT_MODEL : undefined)}
         </>
       ) : (
         <>
           <PageHead title={t("rail.chat")} actions={back} />
-          <Empty>
-            {direct.isError && !showProof
-              ? conversationErrorText(t, direct.error)
-              : proof.isError && showProof
-                ? conversationErrorText(t, proof.error)
-                : direct.isPending || (showProof && proof.isPending) || ((!sub || employeeId) && profiles.isPending)
-                  ? t("common.loading")
-                  : employeeId && profiles.isError
-                    ? t("teamAgents.listFailed")
-                    : sub
-                      ? t("conversations.conversationMissing")
-                      : t(employees.length ? "employeeChats.chooseEmployee" : "conversations.emptyProject")}
-          </Empty>
+          {direct.isError && !showProof ? (
+            <LoadError
+              fill
+              message={conversationErrorText(t, direct.error)}
+              onRetry={() => void direct.refetch()}
+              retrying={direct.isFetching}
+            />
+          ) : proof.isError && showProof ? (
+            <LoadError
+              fill
+              message={conversationErrorText(t, proof.error)}
+              onRetry={() => void proof.refetch()}
+              retrying={proof.isFetching}
+            />
+          ) : mainPending ? (
+            <div className="conversation-panel">
+              <LoadingRegion
+                as="ol"
+                className="chat-feed chat-feed-loading"
+                ariaLabel={t("chat.feed")}
+                label={t("common.loading")}
+              >
+                <li className="chat-feed-placeholder-item" data-from="you" aria-hidden="true">
+                  <PlaceholderBar width="42px" />
+                  <div className="chat-feed-placeholder-bubble">
+                    <PlaceholderBar width="86%" />
+                    <PlaceholderBar width="60%" />
+                  </div>
+                </li>
+                <li className="chat-feed-placeholder-item" data-from="model" aria-hidden="true">
+                  <PlaceholderBar width="96px" />
+                  <div className="chat-feed-placeholder-bubble">
+                    <PlaceholderBar width="92%" />
+                    <PlaceholderBar width="74%" />
+                  </div>
+                </li>
+              </LoadingRegion>
+            </div>
+          ) : employeeId && profiles.isError ? (
+            <LoadError
+              fill
+              message={t("teamAgents.listFailed")}
+              onRetry={() => void profiles.refetch()}
+              retrying={profiles.isFetching}
+            />
+          ) : (
+            <Empty>
+              {sub
+                ? t("conversations.conversationMissing")
+                : t(employees.length ? "employeeChats.chooseEmployee" : "conversations.emptyProject")}
+            </Empty>
+          )}
         </>
       )}
     </SectionFrame>
@@ -544,7 +607,10 @@ export function ConversationsPage({
 function History({
   rows,
   pending,
+  announce = true,
   error,
+  retrying = false,
+  onRetry,
   renderRow,
   proofRows,
   selectedProof,
@@ -554,7 +620,10 @@ function History({
   quietEmpty?: boolean;
   rows: ConversationSummary[];
   pending: boolean;
+  announce?: boolean;
   error?: string;
+  retrying?: boolean;
+  onRetry?: () => void;
   renderRow: (thread: ConversationSummary) => ReactNode;
   proofRows: Thread[];
   selectedProof?: Thread;
@@ -564,13 +633,16 @@ function History({
   return (
     <>
       {pending ? (
-        <p className="chat-list-note" role="status">
-          {t("common.loading")}
-        </p>
+        <LoadingRegion className="chat-list-loading" label={t("common.loading")} announce={announce}>
+          {[0, 1, 2].map((index) => (
+            <div className="chat-list-placeholder-row" key={index} aria-hidden="true">
+              <PlaceholderBar width={index % 2 ? "68%" : "82%"} />
+              <PlaceholderBar width="54%" />
+            </div>
+          ))}
+        </LoadingRegion>
       ) : error ? (
-        <p className="chat-list-note" role="alert">
-          {error}
-        </p>
+        <LoadError message={error} onRetry={onRetry} retrying={retrying} />
       ) : rows.length ? (
         <ul aria-label={t("conversations.threads")}>{rows.map(renderRow)}</ul>
       ) : (

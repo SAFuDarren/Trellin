@@ -1,0 +1,328 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Layout-stable loading placeholders, slow-wait indicator, and inline retry (#159). */
+
+@keyframes rm-placeholder-pulse {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.48;
+  }
+}
+
+.loading-block {
+  display: block;
+  min-width: 0;
+  height: 12px;
+  border-radius: var(--radius-inline);
+  background: var(--track);
+  animation: rm-placeholder-pulse 1.6s var(--ease) infinite;
+}
+
+.loading-block[data-variant="title"] {
+  height: 18px;
+  border-radius: var(--radius-control);
+}
+
+.loading-block[data-variant="pill"] {
+  height: 20px;
+  border-radius: var(--radius-pill);
+}
+
+.loading-block[data-variant="button"] {
+  height: var(--control-h);
+  border-radius: var(--radius-control);
+}
+
+.loading-block[data-variant="field"] {
+  height: var(--field-h);
+  border-radius: var(--radius-control);
+}
+
+.loading-block[data-variant="code"] {
+  height: 92px;
+  border-radius: var(--radius-card);
+}
+
+.loading-block[data-variant="block"] {
+  height: 44px;
+  border-radius: var(--radius-card);
+}
+
+.loading-block[data-variant="avatar"] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+.loading-slow-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--track);
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-medium);
+}
+
+.loading-slow-note::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--edge);
+  animation: rm-placeholder-pulse 1.4s var(--ease) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-block,
+  .loading-slow-note::before {
+    animation: none;
+  }
+}
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--crit-soft);
+  color: var(--ink);
+}
+
+.load-error[data-fill="true"] {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 32px 22px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+
+.load-error-message {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--ink);
+  font-size: var(--type-body-size);
+}
+
+.load-error[data-fill="true"] .load-error-message {
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: var(--crit-soft);
+}
+
+.load-error-retry {
+  flex: none;
+}
+
+/* Surface placeholder layouts matching each loaded geometry. */
+
+.queue-placeholder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
+}
+
+.inspector-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inspector-placeholder-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inspector-placeholder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspector-placeholder-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector-placeholder-facts {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+}
+
+.proof-surface-placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px 22px 22px;
+  background: var(--canvas);
+}
+
+.proof-surface-placeholder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.proof-surface-placeholder-canvas {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  min-height: 260px;
+}
+
+.proof-surface-placeholder-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.proof-surface-placeholder-card {
+  width: 210px;
+  padding: 14px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-card);
+  background: var(--node);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proof-task-placeholder {
+  display: grid;
+  gap: 14px;
+  min-height: 340px;
+}
+
+.proof-task-placeholder-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.proof-task-error {
+  min-height: 220px;
+}
+
+.library-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.library-placeholder-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.library-aside-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.claims-loading-region {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.claims-loading-region > .loading-slow-note {
+  margin: 12px 22px 0;
+  align-self: flex-start;
+}
+
+.claims-lanes-placeholder-grid {
+  grid-template-columns: var(--lane-label-w) repeat(2, minmax(220px, 1fr));
+}
+
+.claims-placeholder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-card);
+  background: var(--node);
+}
+
+.claims-placeholder-lane-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.board-preview-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chat-feed-loading {
+  padding-top: 12px;
+}
+
+.chat-feed-loading > .loading-slow-note {
+  align-self: center;
+  margin-bottom: 4px;
+}
+
+.chat-feed-placeholder-item {
+  width: 100%;
+}
+
+.chat-feed-placeholder-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(72%, 380px);
+  padding: 10px 12px;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--track) 55%, var(--main));
+}
+
+.chat-list-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.chat-list-placeholder-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hair);
+}

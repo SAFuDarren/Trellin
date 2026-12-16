@@ -13,6 +13,7 @@ import {
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
 import { useComposerKeyboard } from "../hooks/useComposerKeyboard";
 import { useConversationEditor } from "../shell/ConversationEditors";
+import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { timeText } from "../workbench/text";
 import { SendArrow, Spin } from "./Icons";
 import { Menu } from "./FloatingControls";
@@ -248,9 +249,43 @@ export function ConversationPanel({
     <section className="conversation-panel" data-empty={empty || undefined} aria-label={thread.title}>
       {header?.({ remove: () => setRemoving(true), removeDisabled: disabled, triggerRef: archiveTrigger })}
       {detail.isPending ? (
-        <p role="status">{t("common.loading")}</p>
+        <LoadingRegion
+          as="ol"
+          className="chat-feed chat-feed-loading"
+          ariaLabel={t("chat.feed")}
+          label={t("common.loading")}
+        >
+          <li className="chat-feed-placeholder-item" data-from="you" aria-hidden="true">
+            <PlaceholderBar width="42px" />
+            <div className="chat-feed-placeholder-bubble">
+              <PlaceholderBar width="90%" />
+              <PlaceholderBar width="64%" />
+            </div>
+          </li>
+          <li className="chat-feed-placeholder-item" data-from="model" aria-hidden="true">
+            <PlaceholderBar width="96px" />
+            <div className="chat-feed-placeholder-bubble">
+              <PlaceholderBar width="96%" />
+              <PlaceholderBar width="84%" />
+              <PlaceholderBar width="58%" />
+            </div>
+          </li>
+          <li className="chat-feed-placeholder-item" data-from="you" aria-hidden="true">
+            <PlaceholderBar width="42px" />
+            <div className="chat-feed-placeholder-bubble">
+              <PlaceholderBar width="78%" />
+            </div>
+          </li>
+        </LoadingRegion>
       ) : detail.isError ? (
-        <p role="alert">{conversationErrorText(t, detail.error)}</p>
+        <div className="chat-feed">
+          <LoadError
+            fill
+            message={conversationErrorText(t, detail.error)}
+            onRetry={() => void detail.refetch()}
+            retrying={detail.isFetching}
+          />
+        </div>
       ) : (
         <ol
           className="chat-feed"
