@@ -22,6 +22,7 @@ import {
   timeText,
 } from "../workbench/text";
 import type { ActivitySnapshot, GraphNode, GraphSnapshot } from "../workbench/types";
+import { LeanStatementBlock } from "./LeanStatementBlock";
 import { TrustBadge } from "./ResearchLanes";
 import { Splitter } from "./Splitter";
 import type { WorkPeekData } from "./WorkPeek";
@@ -238,7 +239,7 @@ function ClaimStatement({ graph }: { graph: GraphSnapshot }) {
       {goal.formalization && (
         <details>
           <summary>{t("detail.lean")}</summary>
-          <pre className="code-block">{goal.formalization}</pre>
+          <LeanStatementBlock text={goal.formalization} />
         </details>
       )}
     </>

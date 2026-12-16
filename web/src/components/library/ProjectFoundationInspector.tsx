@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useProjectCanvasClaims, useProjectCanvasFoundations } from "../../api/projectCanvas";
 import { useLibraryVersion } from "../../api/sections";
+import { LeanStatementBlock } from "../LeanStatementBlock";
 import { ProjectFoundationState } from "../ProjectCanvasFoundationCard";
 import { TechnicalDetails } from "../TechnicalDetails";
 
@@ -48,7 +49,7 @@ export function ProjectFoundationInspector({
       <span className="field-label">{t(`library.kinds.${node.kind}`)}</span>
       <h3>{node.title}</h3>
       {item.natural && item.natural.trim() !== node.title && <p>{item.natural}</p>}
-      {item.lean && <pre className="code-block">{item.lean}</pre>}
+      {item.lean && <LeanStatementBlock text={item.lean} />}
       <dl className="facts">
         <dt>{t("library.version")}</dt>
         <dd>{t("projectCanvas.foundations.version", { version: node.reference.version })}</dd>

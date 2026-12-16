@@ -1771,6 +1771,40 @@ button.resource-path-hop {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.lean-statement-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lean-statement-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.lean-statement-copy {
+  padding: 2px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+}
+.lean-statement-copy:hover {
+  color: var(--ink);
+  border-color: var(--edge-strong);
+}
+.lean-statement-exact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lean-statement-exact > summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
 .facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

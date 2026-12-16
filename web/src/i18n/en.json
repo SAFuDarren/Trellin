@@ -615,7 +615,11 @@
     "leanRecord": "Lean status",
     "usedBy": "Used by",
     "parameters": "Lean parameters",
-    "provenance": "Sources and versions"
+    "provenance": "Sources and versions",
+    "showExactText": "Show exact text",
+    "copyExactText": "Copy exact text",
+    "copiedExactText": "Copied exact text",
+    "copyExactFailed": "Could not copy"
   },
   "reference": {
     "claim_id": "Claim ID",

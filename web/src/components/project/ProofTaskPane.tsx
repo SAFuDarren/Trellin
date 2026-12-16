@@ -19,7 +19,9 @@ import {
 import { Picker } from "../FloatingControls";
 import { destinationHref } from "../../shell/spaces";
 import { looksLikeLeanDiagnostic } from "../../workbench/leanErrors";
+import { formatLeanStatement } from "../../workbench/leanStatement";
 import { LeanErrorBanner } from "../LeanErrorBanner";
+import { LeanStatementBlock } from "../LeanStatementBlock";
 
 type AvailableConnection = ModelConnection & PublicModel;
 type StartDetails = {
@@ -37,8 +39,9 @@ type Action =
 
 function LeanStatement({ text }: { text: string }) {
   const { t } = useTranslation();
-  const code = <pre className="code-block">{text}</pre>;
-  return text.length > 240 || text.split("\n").length > 5 ? (
+  const formatted = formatLeanStatement(text);
+  const code = <LeanStatementBlock text={text} />;
+  return formatted.length > 240 || formatted.split("\n").length > 5 ? (
     <details>
       <summary>{t("proofTask.showLean")}</summary>
       {code}

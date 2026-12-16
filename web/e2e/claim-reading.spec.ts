@@ -93,6 +93,23 @@ test("the proof inspector keeps the complete formula and Lean text", async ({ pa
   expect(await details.locator(".lean").textContent()).toBe(formalization);
 });
 
+test("the claim inspector strips checker wrapper parentheses while preserving exact stored text", async ({ page }) => {
+  const raw = "(\n∀ a b : Nat, a = b → b = a\n)";
+  await page.route("**/api/graph?*", async (route) => {
+    const response = await route.fetch();
+    const graph = (await response.json()) as GraphSnapshot;
+    const goal = graph.nodes.find((node) => node.kind === "goal")!;
+    Object.assign(goal, { formalization: raw });
+    await route.fulfill({ response, json: graph });
+  });
+  await page.goto("/#session=fixture");
+  await openProof(page);
+  const details = page.locator("#node-detail");
+  await expect(details.locator(".lean-statement-block > pre.lean")).toHaveText("∀ a b : Nat, a = b → b = a");
+  await details.getByText("Show exact text", { exact: true }).click();
+  expect(await details.locator(".lean-statement-exact > pre.lean").textContent()).toBe(raw);
+});
+
 test("Library shows the same state in the list and the inspector", async ({ page }) => {
   await open(page);
   await openDestination(page, "Library");

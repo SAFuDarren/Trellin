@@ -127,3 +127,29 @@ it("loads the exact version at either entry point, discards unsaved text, and sy
     expect(within(row).getByText("v2")).toBeTruthy();
   });
 });
+
+it("renders checker-wrapped Lean statements readably in the Library table and inspector", async () => {
+  const raw = "(\n∀ a b : Nat, a = b → b = a\n)";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string) => {
+      if (input === "/api/library") {
+        return Response.json({
+          items: [{ ...OLD, lean: raw }],
+        });
+      }
+      return Response.json({}, { status: 404 });
+    }),
+  );
+  openLibrary();
+
+  const row = await within(await screen.findByRole("table")).findByRole("row", { name: /∀ a b : Nat/ });
+  expect(row.textContent).toContain("∀ a b : Nat, a = b → b = a");
+  expect(row.textContent).not.toContain("( ∀ a b : Nat");
+
+  const inspector = screen.getByRole("complementary");
+  const readable = inspector.querySelector(".lean-statement-block > pre");
+  expect(readable?.textContent).toBe("∀ a b : Nat, a = b → b = a");
+  fireEvent.click(within(inspector).getByText(en.detail.showExactText));
+  expect(inspector.querySelector(".lean-statement-exact > pre")?.textContent).toBe(raw);
+});

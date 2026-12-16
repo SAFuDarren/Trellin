@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError, api } from "../../api/client";
+import { LeanStatementBlock } from "../LeanStatementBlock";
 
 export type LemmaPlanScope = {
   claimId: string;
@@ -120,7 +121,7 @@ export function LemmaPlanPane({ session, scope }: { session: string; scope: Lemm
       <div className="project-entry-item">
         <strong>{scope.title}</strong>
         <span className="project-entry-note">{t("lemmaPlan.destination", { version: scope.version })}</span>
-        <pre className="project-entry-lean lemma-plan-statement">{scope.statement}</pre>
+        <LeanStatementBlock text={scope.statement} className="project-entry-lean lemma-plan-statement" />
       </div>
 
       {!usingJson && (

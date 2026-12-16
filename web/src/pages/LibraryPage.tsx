@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useLibrary, type LibraryItem } from "../api/sections";
+import { LeanStatementBlock } from "../components/LeanStatementBlock";
 import { LibraryRevisionDialog } from "../components/library/LibraryRevisionDialog";
 import { ProjectFoundationInspector } from "../components/library/ProjectFoundationInspector";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
@@ -10,6 +11,7 @@ import { destinationHref } from "../shell/spaces";
 import { statusSpec } from "../ui/status";
 import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
+import { formatLeanStatement } from "../workbench/leanStatement";
 import { itemName } from "../workbench/libraryText";
 import { summarize, timeText } from "../workbench/text";
 
@@ -201,7 +203,9 @@ export function LibraryPage({
                             </button>
                           </div>
                         </td>
-                        <td className="math">{summarize(item.lean ?? item.formula ?? "", 60)}</td>
+                        <td className="math">
+                          {summarize(item.lean ? formatLeanStatement(item.lean) : (item.formula ?? ""), 60)}
+                        </td>
                         <td className="muted">{"v" + (item.statement_revision ?? item.version)}</td>
                         <td className="num">{item.used_by.length}</td>
                         <td className="muted">{t(`library.origins.${item.origin}`, { defaultValue: item.origin })}</td>
@@ -232,7 +236,7 @@ export function LibraryPage({
               </div>
               {selected.natural && selected.natural.trim() !== selectedName && <p>{selected.natural}</p>}
               {selected.formula && <p className="formula">{selected.formula}</p>}
-              {selected.lean && <pre className="code-block">{selected.lean}</pre>}
+              {selected.lean && <LeanStatementBlock text={selected.lean} />}
               <dl className="facts">
                 <dt>{t("library.version")}</dt>
                 <dd>
