@@ -47,9 +47,9 @@ from .lean_search_model import (
     _model_round_key,
     _obligation_key,
     _open_routes,
-    _parallel_attempts,
+    _parallel_attempts as _run_parallel_attempts,
     _proposal_payload,
-    _propose,
+    _propose as _run_propose,
     _record,
     _reduction_record,
     _request,
@@ -67,6 +67,20 @@ from .lean_search_program import (
     _seed_reductions,
     _try_native,
 )
+
+
+def _load_scope(*args, **kwargs):
+    return load_model_search_scope(*args, **kwargs)
+
+
+def _parallel_attempts(*args, **kwargs):
+    kwargs.setdefault("load_scope", _load_scope)
+    return _run_parallel_attempts(*args, **kwargs)
+
+
+def _propose(*args, **kwargs):
+    kwargs.setdefault("load_scope", _load_scope)
+    return _run_propose(*args, **kwargs)
 
 
 def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False, retry=False, lean=None,
@@ -360,7 +374,7 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                     requests=requests, batch_ref=batch_ref, prefix=prefix, start=index, route=route,
                     epoch=epoch, prompt=prompt, continue_work=continue_work, policy_id=policy_id, private=private,
                     slots=route_slots, public_view=public_view, allow_codex_guidance=allow_codex_guidance,
-                    load_scope=load_model_search_scope,
+                    load_scope=_load_scope,
                 )
                 denied = [request["round"] for request, _, attempt in calls if attempt is None]
                 native_fields["parallel_batch"] = {"request_count": len(requests), "record": batch_ref,
@@ -382,7 +396,7 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                                        key=key, route=route, prompt=prompt, continue_work=continue_work, private=private,
                                        policy_id=policy_id, allow_codex_guidance=allow_codex_guidance,
                                        public_model=public_model, use_public_model=use_public_model,
-                                       budget_policy_id=budget_policy_id, load_scope=load_model_search_scope)
+                                       budget_policy_id=budget_policy_id, load_scope=_load_scope)
                 except lean_budget.Inactive:
                     return {"status": "stopped"}
                 except lean_budget.Exhausted:

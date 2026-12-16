@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from unittest.mock import Mock, patch
 
 import pytest
 
 from research_multiplier.protocol import verification_plugins
 from research_multiplier.protocol.verification_plugins import VerificationPlugin
+from research_multiplier.storage.postgres import DatabaseOperationError
+from research_multiplier.workflows import lean_search, runtime
 
 
 pytestmark = pytest.mark.offline
@@ -73,3 +76,28 @@ def test_custom_plugin_registration_isolates_kernel_callers():
         assert calls == [("syntax", {"proposition": "True"})]
     finally:
         verification_plugins.unregister("synthetic-prover")
+
+
+def test_lean_search_propose_resolves_load_model_search_scope_dynamically():
+    def run_action(store, artifacts, subject, contract, kind, action, **options):
+        unavailable = DatabaseOperationError("verifier", "57P01", retryable=True)
+        with patch.object(lean_search, "load_model_search_scope", side_effect=unavailable):
+            return action()
+
+    artifacts = Mock()
+    artifacts.put.return_value = {"sha256": "abc"}
+    statement = {
+        "id": "s1",
+        "packet_id": "p1",
+        "statement_sha256": "h1",
+        "body": {"scope": {"principal_packet_sha256": "pp"}},
+    }
+    config = Mock(provider="test", model="m")
+    with (
+        patch.object(runtime, "execute", side_effect=run_action),
+        pytest.raises(runtime.BeforeDispatchUnavailable),
+    ):
+        lean_search._propose(
+            Mock(), artifacts, "subj", "ctr", statement, config, {"round": 1}, set(), False,
+            key="k", route="r", prompt="p", continue_work=None, private=False,
+        )
