@@ -3,7 +3,6 @@
 from contextlib import contextmanager, suppress
 import os
 from pathlib import Path
-import re
 import shutil
 import stat
 from tempfile import TemporaryDirectory
@@ -12,136 +11,52 @@ from uuid import uuid4
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage import credentials, paths
 from research_multiplier.storage.managed_workspaces import (
-    LibraryError, LOCATION_FILE, MANAGED_FILE, _stored_source_identity, application_home, canonical_path, library_lock, library_root,
-    publish_metadata, read_metadata, stored_absolute_path, uuid_text, workspace_marker, workspace_registration,
+    LibraryError, LOCATION_FILE, MANAGED_FILE, _stored_source_identity, application_home, canonical_path, library_lock,
+    library_root, publish_metadata, read_metadata, stored_absolute_path, uuid_text, workspace_marker,
+    workspace_registration,
 )
-from research_multiplier.storage.project_archive import _fingerprint
-from research_multiplier.workflows import desktop_intake_confirm as intake_confirm, desktop_references, source_run_directory, source_worktree
-from research_multiplier.workflows.desktop_source import check_references, source_identity, source_status
+from research_multiplier.workflows import desktop_intake_confirm as intake_confirm, desktop_references
+from research_multiplier.workflows.desktop_source import source_identity
 from research_multiplier.workflows.desktop_workspace import WorkspaceCreationError, create_workspace, inspect_folder
-
-
-_REGISTRY = "registry.json"
-_EXTERNAL_SOURCES = "ExternalSources"
-_BINDING_FILE = "binding.json"
-# Managed projects removed from the list keep their folder; this records their name so Open Folder restores it.
-_REMOVED = "removed.json"
-_SETTINGS = "settings.json"
-DEFAULT_NAME = "My research"
-# Earlier releases named the default project after the library itself (#302).
-_LEGACY_DEFAULT_NAME = "Library"
-_ROOT_INFO = {"format_version", "default_id", "default_slot", "projects"}
-_NODE_ID = re.compile(r"^[a-z-]+:[0-9a-f:-]+$")
-
-
-def _name(value):
-    if not isinstance(value, str) or not value.strip() or len(value.strip()) > 120 or not value.isprintable():
-        raise LibraryError("storage-project")
-    return value.strip()
-
-
-def _directory(path):
-    try:
-        info = path.lstat()
-        if not stat.S_ISDIR(info.st_mode):
-            raise ValueError
-    except (OSError, ValueError):
-        raise LibraryError("storage-unavailable") from None
-
-
-def _workspace_path(root, row):
-    return Path(row["path"]) if "path" in row else root / "Workspaces" / row["slot"]
-
-
-def _separate_source(source, data_root):
-    if (any(_same_source(source, parent) for parent in (data_root, *data_root.parents))
-            or any(_same_source(data_root, parent) for parent in (source, *source.parents))):
-        raise LibraryError("storage-destination")
-
-
-def _same_source(source, saved):
-    if source == saved:
-        return True
-    if str(source).casefold() == str(saved).casefold():
-        # Path.resolve can preserve spelling on a case-insensitive volume.
-        with suppress(OSError):
-            return source.samefile(saved)
-    return False
-
-
-def _new_source_binding(root, identity):
-    return {"source_root": root, "source_identity": identity, "source_revision": str(uuid4())}
-
-
-def _source_revision(identifier, binding):
-    return binding["source_revision"] or identifier
-
-
-def _require_source_revision(identifier, binding, expected):
-    revision = _source_revision(identifier, binding)
-    if revision != uuid_text(expected):
-        raise LibraryError("storage-stale")
-    return revision
-
-
-def _source_reply(identifier, binding, status):
-    return {
-        "source_id": identifier, "root": str(binding["source_root"]),
-        "revision": _source_revision(identifier, binding), "status": status,
-    }
-
-
-def _external_source(root, row):
-    catalog = root / _EXTERNAL_SOURCES / row["id"]
-    # A missing directory means no attachment. An incomplete or redirected
-    # published directory must never be treated as an unused destination.
-    for directory in (catalog.parent, catalog):
-        try:
-            info = directory.lstat()
-        except FileNotFoundError:
-            return catalog, None
-        if not stat.S_ISDIR(info.st_mode):
-            raise LibraryError("storage-invalid")
-    return catalog, _read_external_binding(catalog, row)
-
-
-def _read_external_binding(catalog, row=None):
-    try:
-        doc = read_metadata(catalog / _BINDING_FILE)
-        if not stat.S_ISREG((catalog / desktop_references.REFERENCES_FILE).lstat().st_mode):
-            raise LibraryError("storage-invalid")
-    except FileNotFoundError:
-        raise LibraryError("storage-invalid") from None
-    if doc.keys() != {"format_version", "id", "database", "path", "source_root", "source_identity", "source_revision"}:
-        raise LibraryError("storage-invalid")
-    if doc["id"] != uuid_text(catalog.name) or (row is not None and any(
-        doc[key] != row[key] for key in ("database", "path")
-    )):
-        raise LibraryError("storage-verification")
-    return {
-        "source_root": stored_absolute_path(doc["source_root"]),
-        "source_identity": _stored_source_identity(doc["source_identity"]),
-        "source_revision": uuid_text(doc["source_revision"]),
-    }
+from .desktop_library_helpers import (
+    DEFAULT_NAME,
+    _BINDING_FILE,
+    _EXTERNAL_SOURCES,
+    _LEGACY_DEFAULT_NAME,
+    _NODE_ID,
+    _REGISTRY,
+    _REMOVED,
+    _ROOT_INFO,
+    _SETTINGS,
+    _destination,
+    _directory,
+    _external_source,
+    _inventory,
+    _legacy_default,
+    _name,
+    _new_source_binding,
+    _position,
+    _project_markers,
+    _publish_external_binding as _publish_external_binding_impl,
+    _read_external_binding,
+    _read_settings,
+    _reject_storage_path,
+    _require_source_revision,
+    _same_source,
+    _scan_error,
+    _separate_source,
+    _source_reply,
+    _source_revision,
+    _sync_copy,
+    _sync_file,
+    _workspace_path,
+    _write_settings,
+)
+from .desktop_library_sources import LinkedSourceMixin
 
 
 def _publish_external_binding(catalog, row, binding):
-    publish_metadata(catalog / _BINDING_FILE, {
-        "id": row["id"], "database": row["database"], "path": row["path"],
-        **binding, "source_root": str(binding["source_root"]),
-    })
-
-
-def _project_markers(workspace):
-    try:
-        paths.workspace_details(workspace)
-        identifier = paths.workspace_id(workspace)
-        database = paths.database_id(workspace)
-        if identifier is None or database is None:
-            raise ValueError
-    except (OSError, ValueError):
-        raise LibraryError("storage-project") from None
-    return str(identifier), str(database)
+    return _publish_external_binding_impl(catalog, row, binding, publisher=publish_metadata)
 
 
 def _check_binding(workspace, row):
@@ -160,79 +75,6 @@ def _check_binding(workspace, row):
     except Exception:
         # Driver diagnostics can contain credentials. Never send them to the UI.
         raise LibraryError("storage-database") from None
-
-
-def _inventory(root):
-    """Compare files, directory structure and permissions without following links."""
-    files, directories = {}, {}
-    try:
-        _directory(root)
-        for parent, children, names in os.walk(root, onerror=_scan_error):
-            parent = Path(parent)
-            for child in children:
-                directory = parent / child
-                info = directory.lstat()
-                if not stat.S_ISDIR(info.st_mode):
-                    raise LibraryError("storage-verification")
-                directories[directory.relative_to(root).as_posix()] = stat.S_IMODE(info.st_mode)
-            for name in names:
-                file = parent / name
-                info = file.lstat()
-                if not stat.S_ISREG(info.st_mode):
-                    raise LibraryError("storage-verification")
-                files[file.relative_to(root).as_posix()] = {**_fingerprint(file), "mode": stat.S_IMODE(info.st_mode)}
-    except OSError:
-        raise LibraryError("storage-verification") from None
-    return files, directories
-
-
-def _scan_error(error):
-    raise error
-
-
-def _reject_storage_path(path):
-    paths._reject_program_path(path)
-    if any(parent.suffix.casefold() == ".app" for parent in (path, *path.parents)):
-        raise ValueError
-
-
-def _sync_file(path):
-    descriptor = os.open(path, os.O_NOFOLLOW | os.O_RDONLY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-
-
-def _sync_copy(staged, inventory):
-    files, directories = inventory
-    for relative in files:
-        _sync_file(staged / relative)
-    for relative in sorted(directories, key=lambda name: name.count("/"), reverse=True):
-        _sync_file(staged / relative)
-    _sync_file(staged)
-
-
-def _destination(source, anchor, location):
-    try:
-        entered = Path(location)
-        target = canonical_path(entered)
-        if (target.is_relative_to(source) or source.is_relative_to(target) or anchor.is_relative_to(target)
-                or target != canonical_path(entered.parent) / entered.name
-                or target.exists() or target.is_symlink() or not target.parent.is_dir()
-                or paths._workspace_above(target.parent) is not None):
-            raise ValueError
-        _reject_storage_path(target)
-    except (OSError, TypeError, ValueError):
-        raise LibraryError("storage-destination") from None
-    return target
-
-
-def _legacy_default(data):
-    default = data["default_id"]
-    return default is not None and any(
-        row["id"] == default and row["name"] == _LEGACY_DEFAULT_NAME for row in data["projects"]
-    )
 
 
 def _has_claims(row):
@@ -261,44 +103,17 @@ def _is_empty(root, row):
     return not _has_claims(row)
 
 
-def _position(value):
-    if not isinstance(value, dict) or set(value) != {"claimId", "nodeId"}:
-        raise LibraryError("storage-invalid")
-    claim_id = uuid_text(value["claimId"])
-    node_id = value["nodeId"]
-    if not isinstance(node_id, str) or len(node_id.encode("utf-8")) > 100 or _NODE_ID.fullmatch(node_id) is None:
-        raise LibraryError("storage-invalid")
-    return {"claimId": claim_id, "nodeId": node_id}
-
-
-def _read_settings(root):
-    """Saved preferences are a hint for what to open, never a condition for opening (#285)."""
-    empty = {"last_project_id": None, "positions": {}}
-    try:
-        raw = read_metadata(root / _SETTINGS)
-    except (FileNotFoundError, LibraryError):
-        return empty
-    if not (set(raw) <= {"format_version", "last_project_id", "positions"}):
-        return empty
-    last_id = None
-    if raw.get("last_project_id") is not None:
-        with suppress(LibraryError):
-            last_id = uuid_text(raw["last_project_id"])
-    positions = {}
-    raw_positions = raw.get("positions")
-    if isinstance(raw_positions, dict):
-        for key, value in raw_positions.items():
-            with suppress(LibraryError):
-                positions[uuid_text(key)] = _position(value)
-    return {"last_project_id": last_id, "positions": positions}
-
-
-def _write_settings(root, data):
-    publish_metadata(root / _SETTINGS, {"last_project_id": data["last_project_id"], "positions": data["positions"]})
-
-
-class Library:
+class Library(LinkedSourceMixin):
     """One local registry. Older projects remain at their own paths."""
+
+    def _check_project_binding(self, workspace, row):
+        return _check_binding(workspace, row)
+
+    def _publish_metadata(self, path, payload):
+        return publish_metadata(path, payload)
+
+    def _publish_binding(self, catalog, row, binding):
+        return _publish_external_binding(catalog, row, binding)
 
     def __init__(self, anchor=None):
         self.anchor = application_home(anchor)
@@ -820,272 +635,6 @@ class Library:
             if identity is None:
                 raise LibraryError("storage-destination")
             return self._create(root, data, name, str(uuid4()), binding=_new_source_binding(source, identity))
-
-    def attach_source(self, identifier, location, references, *, expected_revision=None):
-        """Attach a registered external workspace to verified files on this device."""
-        entered = stored_absolute_path(location)
-        with self._locked():
-            root, data = self._state()
-            row = self._project_row(data, uuid_text(identifier))
-            if "path" not in row:
-                raise LibraryError("storage-project")
-            workspace = self._registered_path(root, row)
-            _check_binding(workspace, row)
-            catalog, binding = _external_source(root, row)
-            if expected_revision is not None:
-                if binding is None:
-                    raise LibraryError("storage-stale")
-                _require_source_revision(row["id"], binding, expected_revision)
-            try:
-                source, existing = inspect_folder(entered)
-                if existing is not None or paths._workspace_above(source) is not None:
-                    raise ValueError
-            except (OSError, ValueError):
-                raise LibraryError("storage-destination") from None
-            for protected in (self.anchor, root, workspace):
-                _separate_source(source, protected)
-            identity = source_identity(entered)
-            if identity is None or source != entered:
-                raise LibraryError("storage-destination")
-
-            if binding is None:
-                binding = _new_source_binding(source, identity)
-                catalog.parent.mkdir(mode=0o700, exist_ok=True)
-                _directory(catalog.parent)
-                with TemporaryDirectory(dir=catalog.parent, prefix=".trellin-attach-") as directory:
-                    staged = Path(directory)
-                    _publish_external_binding(staged, row, binding)
-                    records = desktop_references.verified_selection(binding, references)
-                    publish_metadata(staged / desktop_references.REFERENCES_FILE, {"references": records})
-                    self._registered_path(root, row)
-                    staged.rename(catalog)
-                with suppress(OSError):
-                    _sync_file(catalog.parent)
-            else:
-                changed = not _same_source(source, binding["source_root"]) or binding["source_identity"] != identity
-                if changed:
-                    if expected_revision is None:
-                        raise LibraryError("storage-stale")
-                    binding = _new_source_binding(source, identity)
-                records = desktop_references.verified_selection(binding, references, desktop_references.list_references(catalog))
-                if changed:
-                    self._registered_path(root, row)
-                    _publish_external_binding(catalog, row, binding)
-            return {"source": _source_reply(row["id"], binding, "available"), "references": records}
-
-    def _source_catalog(self, root, row):
-        workspace = self._registered_path(root, row)
-        if "path" in row:
-            return _external_source(root, row)
-        return workspace, workspace_marker(workspace)
-
-    def has_linked_source(self, identifier):
-        with self._reading_state() as (root, data):
-            _, binding = self._source_catalog(root, self._project_row(data, uuid_text(identifier)))
-            return binding is not None and binding["source_root"] is not None
-
-    def _linked_source(self, root, data, identifier):
-        row = self._project_row(data, uuid_text(identifier))
-        catalog, binding = self._source_catalog(root, row)
-        if binding is None or binding["source_root"] is None:
-            raise LibraryError("storage-project")
-        return catalog, row, binding
-
-    @contextmanager
-    def _lease_linked_source(self, identifier, *, exclusive=False):
-        with self._locked(exclusive=exclusive):
-            root, data = self._state()
-            workspace, row, binding = self._linked_source(root, data, identifier)
-            yield workspace, row["id"], binding
-
-    def source_info(self, identifier):
-        """Read the private binding of a single registered linked project."""
-        with self._lease_linked_source(identifier) as (_, project_id, binding):
-            status = source_status(binding["source_root"], binding["source_identity"])
-            return _source_reply(project_id, binding, status)
-
-    def source_mode(self, project_id, document=None):
-        """Store an advisory mode beside managed project metadata, scoped to the current binding."""
-        # The open Workbench holds a shared library lease. It pins the source binding;
-        # atomic metadata publication orders concurrent preference changes.
-        with self._lease_linked_source(project_id) as (catalog, project, binding):
-            revision = _source_revision(project, binding)
-            if source_status(binding["source_root"], binding["source_identity"]) != "available":
-                raise LibraryError("storage-stale")
-            path = catalog / ".trellin-source-mode.json"
-            if document is not None:
-                if (not isinstance(document, dict) or document.keys() != {"source_revision", "source_mode"}
-                        or document["source_mode"] not in (None, "direct", "isolated")):
-                    raise LibraryError("storage-invalid")
-                _require_source_revision(project, binding, document["source_revision"])
-                publish_metadata(path, document)
-                return dict(document)
-            try:
-                saved = read_metadata(path)
-            except FileNotFoundError:
-                saved = {}
-            if saved and (saved.keys() != {"format_version", "source_revision", "source_mode"}
-                          or saved["source_mode"] not in (None, "direct", "isolated")):
-                raise LibraryError("storage-invalid")
-            return {"source_revision": revision,
-                    "source_mode": saved.get("source_mode") if saved.get("source_revision") == revision else None}
-
-    def source_workspace(self, project_id):
-        """Return safe, non-path metadata describing the bound folder and preferred mode."""
-        with self._lease_linked_source(project_id) as (catalog, project, binding):
-            revision = _source_revision(project, binding)
-            root = binding["source_root"]
-            status = source_status(root, binding["source_identity"])
-            is_git = False
-            if status == "available":
-                try:
-                    (root / ".git").lstat()
-                    is_git = True
-                except OSError:
-                    is_git = False
-            path = catalog / ".trellin-source-mode.json"
-            try:
-                saved = read_metadata(path)
-            except FileNotFoundError:
-                saved = {}
-            if saved and (saved.keys() != {"format_version", "source_revision", "source_mode"}
-                          or saved["source_mode"] not in (None, "direct", "isolated")):
-                raise LibraryError("storage-invalid")
-            mode = saved.get("source_mode") if saved.get("source_revision") == revision else None
-            return {
-                "bound": True,
-                "folder_name": root.name,
-                "is_git": is_git,
-                "isolated_kind": "worktree" if is_git else "copy",
-                "source_revision": revision,
-                "source_mode": mode,
-                "status": status,
-            }
-
-    def apply_reviewed_patch(self, project_id, expected_revision, files, replacements, *, allowed_prefixes=()):
-        """Conditionally apply verified replacement text to the project's bound folder under an exclusive lease."""
-        with self._lease_linked_source(project_id, exclusive=True) as (_, project, binding):
-            if _source_revision(project, binding) != expected_revision:
-                return {
-                    "status": "conflict",
-                    "conflicts": [{"reason": "source_revision_changed"}],
-                    "applied_files": [],
-                }
-            return source_run_directory.apply_reviewed_to_source(
-                binding, files, replacements, allowed_prefixes=allowed_prefixes,
-            )
-
-    def retire_run_directory(self, project_id, run, directory, files, receipt, versions, review, *, confirm):
-        with self._lease_linked_source(project_id) as (_, project, binding):
-            return source_run_directory.retire(self.anchor, project, run, binding, directory, files, receipt, versions,
-                                               review, confirm=confirm)
-
-    def describe_run_directory(self, project_id, mode, revision, files):
-        with self._lease_linked_source(project_id) as (_, _, binding):
-            return source_run_directory.describe(binding, mode, revision, files)
-
-    def use_run_directory(self, project_id, run, directory, files, previous, **output):
-        with self._lease_linked_source(project_id) as (_, project_id, binding):
-            return source_run_directory.use(self.anchor, project_id, run, binding, directory, files, previous, **output)
-
-    def list_worktrees(self, project_id):
-        with self._lease_linked_source(project_id) as (_, project_id, binding):
-            return source_worktree.listing(self.anchor, project_id, binding)
-
-    def manage_worktree(self, project_id, action, worktree_id, expected_revision, label=None):
-        """Use the linked folder of the requested project, never a caller-supplied path."""
-        if action not in ("create", "inspect", "remove"):
-            raise LibraryError("storage-invalid")
-        with self._lease_linked_source(project_id, exclusive=action != "inspect") as (_, project_id, binding):
-            return source_worktree.manage(
-                self.anchor, project_id, binding, action, worktree_id, expected_revision, label,
-            )
-
-    def rebind_source(self, identifier, expected_root, destination, *, expected_revision):
-        """Update the source only after comparing the previously observed binding."""
-        expected = stored_absolute_path(expected_root)
-        if not isinstance(destination, str):
-            raise LibraryError("storage-invalid")
-        with self._locked():
-            root, data = self._state()
-            workspace, row, binding = self._linked_source(root, data, identifier)
-            if "slot" not in row:
-                raise LibraryError("storage-project")
-            previous = binding["source_root"]
-            _require_source_revision(row["id"], binding, expected_revision)
-            if previous != expected:
-                raise LibraryError("storage-stale")
-            try:
-                source, existing = inspect_folder(destination)
-                if existing is not None or paths._workspace_above(source) is not None:
-                    raise ValueError
-            except (OSError, ValueError):
-                raise LibraryError("storage-destination") from None
-            _separate_source(source, self.anchor)
-            _separate_source(source, root)
-            matches = self._source_matches(root, source)
-            if any(path != workspace for path, _ in matches):
-                raise LibraryError("storage-destination")
-            identity = source_identity(source)
-            if identity is None:
-                raise LibraryError("storage-destination")
-            if matches:
-                source = previous
-                if identity == binding["source_identity"]:
-                    return _source_reply(row["id"], binding, "available")
-            binding = _new_source_binding(source, identity)
-            self._write_managed_marker(workspace, row["slot"], row["name"], binding=binding)
-            return _source_reply(row["id"], binding, "available")
-
-    def check_source(self, identifier, references):
-        """Check selected references while the project's root binding is leased."""
-        with self._lease_linked_source(identifier) as (_, project_id, binding):
-            report = check_references(
-                binding["source_root"], references, expected_identity=binding["source_identity"],
-            )
-            return {"source_id": project_id, **report}
-
-    def list_source_references(self, identifier):
-        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
-            return {
-                "source_id": project_id, "revision": _source_revision(project_id, binding),
-                "references": desktop_references.list_references(workspace),
-            }
-
-    def track_source_reference(self, identifier, path, *, expected_revision):
-        with self._lease_linked_source(identifier, exclusive=True) as (workspace, project_id, binding):
-            revision = _require_source_revision(project_id, binding, expected_revision)
-            reference = desktop_references.track_reference(workspace, binding, path)
-            return {"source_id": project_id, "revision": revision, "reference": reference}
-
-    def check_source_references(self, identifier, reference_ids):
-        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
-            report = desktop_references.check_tracked_references(workspace, binding, reference_ids)
-            return {"source_id": project_id, "revision": _source_revision(project_id, binding), **report}
-
-    def capture_source_inputs(self, identifier, pins, byte_budget):
-        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
-            if any(pin["source_id"] != project_id for pin in pins):
-                raise LibraryError("storage-verification")
-            files = desktop_references.capture_tracked_inputs(workspace, binding, pins, byte_budget)
-            return {"source_id": project_id, "revision": _source_revision(project_id, binding), "files": files}
-
-    def check_pinned_source(self, identifier, expected_revision, files):
-        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
-            if _source_revision(project_id, binding) != expected_revision:
-                return "changed", [{"reason": "binding_changed"}]
-            return desktop_references.check_pinned_locators(workspace, binding, files)
-
-    def observe_source_references(self, identifier, sample):
-        """Sample the current source and locator catalog under one short read lease."""
-        with self._lease_linked_source(identifier) as (workspace, project_id, binding):
-            sample(_source_revision(project_id, binding), binding, desktop_references.list_references(workspace))
-
-    def repair_source_reference(self, identifier, reference_id, path, *, expected_revision, expected_reference_revision):
-        with self._lease_linked_source(identifier, exclusive=True) as (workspace, project_id, binding):
-            revision = _require_source_revision(project_id, binding, expected_revision)
-            reference = desktop_references.repair_reference(workspace, binding, reference_id, expected_reference_revision, path)
-            return {"source_id": project_id, "revision": revision, "reference": reference}
 
     def register_external(self, path):
         workspace = canonical_path(path)

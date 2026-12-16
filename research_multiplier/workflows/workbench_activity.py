@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from research_multiplier.storage.lean_progress import ACTIVE_LEAN_POLICY_SQL
+from research_multiplier.protocol import verification_plugins
 
 _MAX_ACTIVITY = 60
 
@@ -74,13 +74,14 @@ SELECT selected.id AS claim_id,
 FROM selected
 """
 
-_SNAPSHOT = _CLAIM_ACTIVITY.format(claim_id="%s::uuid", active_policy=ACTIVE_LEAN_POLICY_SQL)
+_ACTIVE_POLICY_SQL = verification_plugins.get("lean-core").active_policy_sql
+_SNAPSHOT = _CLAIM_ACTIVITY.format(claim_id="%s::uuid", active_policy=_ACTIVE_POLICY_SQL)
 # Keep the job, policy and pass limits inside the per-claim read.
 _SNAPSHOTS = """
 SELECT activity.*
 FROM unnest(%s::uuid[]) WITH ORDINALITY AS requested(id, position)
 CROSS JOIN LATERAL (
-""" + _CLAIM_ACTIVITY.format(claim_id="requested.id", active_policy=ACTIVE_LEAN_POLICY_SQL) + """
+""" + _CLAIM_ACTIVITY.format(claim_id="requested.id", active_policy=_ACTIVE_POLICY_SQL) + """
 ) activity
 ORDER BY requested.position
 """

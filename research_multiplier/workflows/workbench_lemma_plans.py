@@ -3,9 +3,8 @@
 import re
 from uuid import UUID
 
-from research_multiplier import general_lean
+from research_multiplier.protocol import verification_plugins
 from research_multiplier.storage.postgres import DatabaseOperationError
-from research_multiplier.workflows import lean_verification
 
 
 MAX_REQUEST_BYTES = 64_000
@@ -56,15 +55,16 @@ def verify(store, document):
         raise LemmaPlanError("lemmaPlan.identity") from None
     if identity is None:
         raise LemmaPlanError("lemmaPlan.identity")
+    plugin = verification_plugins.get("lean-core")
     scope = store.query("human", """
         SELECT id FROM rm.lean_statement_status
         WHERE id = %s AND claim_id = %s AND statement_sha256 = %s AND check_ready
           AND body ->> 'theorem' = %s
-    """, statement_id, claim_id, checksum, general_lean.THEOREM)
+    """, statement_id, claim_id, checksum, plugin.theorem_name)
     if not scope:
         raise LemmaPlanError("lemmaPlan.stale")
     try:
-        result = lean_verification.derive_plan(statement_id, plan, retry=True)
+        result = plugin.derive_lemma_plan(statement_id, plan, retry=True)
     except DatabaseOperationError:
         raise
     except ValueError:

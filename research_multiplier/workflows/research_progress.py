@@ -9,8 +9,8 @@ from uuid import UUID
 from research_multiplier.workflows import research_plans
 from research_multiplier.workflows.runtime import BeforeDispatchUnavailable, VerificationQueueError
 from research_multiplier.storage.postgres import DatabaseOperationError, Store
+from research_multiplier.protocol import verification_plugins
 from research_multiplier.protocol.serialization import json_text
-from research_multiplier.storage.lean_progress import PendingLeanPass, hold_lean_pass, pending_lean_passes
 
 _METRICS = ("exact-closure", "flow-interval-width")
 _ACTIONS = ("prove", "await-review", "snapshot")
@@ -228,10 +228,10 @@ def _public_model_author(binding, claimed):
     return config, continue_work, use
 
 
-def _run_lean_policy(item: PendingLeanPass, *, lean, mathlib_project, lean_search_strategy=None, route_slots=1):
-    from research_multiplier.workflows.lean_search import search
+def _run_lean_policy(item, *, lean, mathlib_project, lean_search_strategy=None, route_slots=1):
+    plugin = verification_plugins.get("lean-core")
 
-    with Store() as store, hold_lean_pass(store, item) as claimed:
+    with Store() as store, plugin.hold_pass(store, item) as claimed:
         if claimed is None:
             return None
         started_at = monotonic_ns()
@@ -251,8 +251,7 @@ def _run_lean_policy(item: PendingLeanPass, *, lean, mathlib_project, lean_searc
         if public_model is not None:
             author, continue_work, use_public_model = _public_model_author(public_model, claimed)
         elif lean_search_strategy is None and private is None:
-            from research_multiplier.evaluations import lean_evolution
-            strategy, author, route_event = lean_evolution.selection(store, needs_model=bool(rounds))
+            strategy, author, route_event = plugin.select_search_strategy(store, needs_model=bool(rounds))
         options = {"author_config": author} if author is not None else {}
         if public_model is not None:
             options.update(policy_id=item.policy_id, public_model=public_model, use_public_model=use_public_model)
@@ -267,10 +266,10 @@ def _run_lean_policy(item: PendingLeanPass, *, lean, mathlib_project, lean_searc
         elif rounds and public_model is None:
             options["budget_policy_id"] = item.policy_id
         try:
-            outcome = search(item.statement_id, rounds=rounds, confirm_public=bool(rounds) and private is None,
-                             confirm_local=private is not None, lean=lean, mathlib_project=mathlib_project,
-                             continue_work=continue_work, continuation=continuation,
-                             max_new_rounds=min(route_width, route_slots), strategy=strategy, **options)
+            outcome = plugin.run_search(item.statement_id, rounds=rounds, confirm_public=bool(rounds) and private is None,
+                                        confirm_local=private is not None, lean=lean, mathlib_project=mathlib_project,
+                                        continue_work=continue_work, continuation=continuation,
+                                        max_new_rounds=min(route_width, route_slots), strategy=strategy, **options)
         except VerificationQueueError as error:
             if error.retryable:
                 # Leave the last completed checkpoint in place so the next pass
@@ -346,8 +345,9 @@ def advance_cycle(stage, limit, policy_ids=None, parallel=2, *, lean=None, mathl
             if stage == "combined" and started < work_limit:
                 if lake_watch is not None:
                     lake_watch.observe(store, scope)
-                lean_ready = pending_lean_passes(store, work_limit - started, scope,
-                                                 public_model_policies=public_model_policies)
+                lean_ready = verification_plugins.get("lean-core").pending_passes(
+                    store, work_limit - started, scope, public_model_policies=public_model_policies,
+                )
                 if lean_ready:
                     worker_count = min(parallel, len(lean_ready))
                     route_slots = max(1, parallel // worker_count)

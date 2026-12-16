@@ -314,10 +314,10 @@ class Setup:
         if not (system == "Darwin" or (system == "Linux" and platform.libc_ver()[0] == "glibc")):
             self.say("  Native Lean checks need macOS or a glibc-based Linux. Skipped.")
             return
-        from research_multiplier.proof.packaged_lean import prepare
+        from research_multiplier.protocol import verification_plugins
 
         project = self.workspace / "lean-project"
-        prepare(None, project)
+        verification_plugins.get("lean-core").prepare_environment(None, project)
         self.say(f"  Pinned Lean project ready at {project}.")
         elan = shutil.which("elan") or _existing(Path.home() / ".elan" / "bin" / "elan")
         if elan is None:

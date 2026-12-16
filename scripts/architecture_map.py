@@ -92,26 +92,8 @@ EXISTING_LEAN_NAMED_KERNEL_MODULES: frozenset[str] = frozenset({
 })
 
 # Existing imports from kernel / non-Lean workflow modules into Lean-specific modules (A3).
-# Delete entries as modules migrate to the plugin boundary; this allowlist may only shrink.
-EXISTING_KERNEL_TO_LEAN_IMPORTS: frozenset[tuple[str, str]] = frozenset({
-    ("policy/scope_review.py", "research_multiplier.workflows.lean_workflow"),
-    ("workflows/doctor.py", "research_multiplier.proof.lean_runner.digest"),
-    ("workflows/doctor.py", "research_multiplier.proof.packaged_lean.SETUP_SOURCES"),
-    ("workflows/intake.py", "research_multiplier.proof.lean_statement_syntax.require_supported"),
-    ("workflows/research_followup.py", "research_multiplier.general_lean"),
-    ("workflows/research_followup.py", "research_multiplier.proof.lean_proof_search"),
-    ("workflows/research_progress.py", "research_multiplier.evaluations.lean_evolution"),
-    ("workflows/research_progress.py", "research_multiplier.storage.lean_progress.PendingLeanPass"),
-    ("workflows/research_progress.py", "research_multiplier.storage.lean_progress.hold_lean_pass"),
-    ("workflows/research_progress.py", "research_multiplier.storage.lean_progress.pending_lean_passes"),
-    ("workflows/research_progress.py", "research_multiplier.workflows.lean_search.search"),
-    ("workflows/runtime.py", "research_multiplier.policy.lean_budget.claim"),
-    ("workflows/setup.py", "research_multiplier.proof.packaged_lean.prepare"),
-    ("workflows/target_draft.py", "research_multiplier.lean_parameters.parameters"),
-    ("workflows/workbench_activity.py", "research_multiplier.storage.lean_progress.ACTIVE_LEAN_POLICY_SQL"),
-    ("workflows/workbench_lemma_plans.py", "research_multiplier.general_lean"),
-    ("workflows/workbench_lemma_plans.py", "research_multiplier.workflows.lean_verification"),
-})
+# All resolved in #441 via protocol/verification_plugins; keep empty.
+EXISTING_KERNEL_TO_LEAN_IMPORTS: frozenset[tuple[str, str]] = frozenset()
 
 
 @dataclass(frozen=True)
