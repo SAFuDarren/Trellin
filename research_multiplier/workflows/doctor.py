@@ -297,17 +297,18 @@ class Doctor:
         if self.workspace is None:
             self.add("lean-project", group, title, SKIP, "Needs a workspace.")
             return
-        from research_multiplier.proof.lean_runner import digest
-        from research_multiplier.proof.packaged_lean import SETUP_SOURCES
+        from research_multiplier.protocol import verification_plugins
 
+        plugin = verification_plugins.get("lean-core")
+        setup_sources = plugin.setup_sources()
         project = self.workspace / "lean-project"
         fix = f"research-multiplier --workspace {self.workspace} lean prepare"
-        missing = [name for name in SETUP_SOURCES if not (project / name).is_file()]
+        missing = [name for name in setup_sources if not (project / name).is_file()]
         if missing:
             self.add("lean-project", group, title, FAIL, f"{project} has no {', '.join(missing)}.", fix)
             return
-        changed = [name for name, checksum in SETUP_SOURCES.items()
-                   if digest((project / name).read_bytes()) != checksum]
+        changed = [name for name, checksum in setup_sources.items()
+                   if plugin.source_digest((project / name).read_bytes()) != checksum]
         if changed:
             self.add("lean-project", group, title, FAIL,
                      f"{', '.join(changed)} differ from the pinned setup.",

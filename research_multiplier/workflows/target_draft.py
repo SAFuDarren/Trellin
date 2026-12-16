@@ -84,10 +84,10 @@ def formalize(data, *, reviewed_context=None, confirm_local=False, answers=()):
                 or not _text(lean["proposition"], 4000)):
             raise ModelOutputError("Return a Lean proposition in the reviewed target format.", reply)
         if "parameters" in lean:
-            from ..lean_parameters import parameters
+            from research_multiplier.protocol import verification_plugins
 
             try:
-                parameters(formal)
+                verification_plugins.get("lean-core").parse_parameters(formal)
             except ValueError as error:
                 raise ModelOutputError(str(error), reply) from None
         target = {key: data[key] for key in TARGET_FIELDS}

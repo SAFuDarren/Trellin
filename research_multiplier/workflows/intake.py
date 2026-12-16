@@ -182,9 +182,9 @@ def _read_target(raw):
 def _require_checkable(document, domain):
     """Stop Lean propositions that the statement audit will reject before they are frozen or reviewed (#296)."""
     if domain == "lean-core":
-        from research_multiplier.proof.lean_statement_syntax import require_supported
+        from research_multiplier.protocol import verification_plugins
 
-        require_supported(document)
+        verification_plugins.get(domain).validate_statement_syntax(document)
 
 
 def preview_target(store, raw):

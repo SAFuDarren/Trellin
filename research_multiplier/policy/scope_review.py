@@ -3,8 +3,8 @@
 from pathlib import Path
 import re
 
-from research_multiplier.workflows import lean_workflow
 from research_multiplier import model_adapters
+from research_multiplier.protocol import verification_plugins
 from research_multiplier.storage import paths
 from ..storage.artifacts import Artifacts
 from ..models.model_errors import ModelOutputError
@@ -129,7 +129,7 @@ def expected_scope(store, packet_id):
 
 def lean_statement(store, statement_id, *, backtranslate=False):
     """Put the intended statement and the exact Lean scope side by side."""
-    statement = lean_workflow._statement(store, "human", statement_id)
+    statement = verification_plugins.get("lean-core").read_statement(store, "human", statement_id)
     packet = expected_scope(store, statement["packet_id"])
     body = statement["body"]
     scope = body["scope"]

@@ -108,9 +108,11 @@ def execute(store, artifacts, subject: Subject, contract: ArtifactRef, kind, act
         store.requeue_job(job_id)
     owner = str(uuid4())
     if budgeted:
-        from research_multiplier.policy.lean_budget import claim
+        from research_multiplier.protocol import verification_plugins
 
-        leased = claim(store, owner, seconds, job_id, retry=failed_retry, policy_id=budget_policy_id)
+        leased = verification_plugins.get("lean-core").claim_budgeted_job(
+            store, owner, seconds, job_id, retry=failed_retry, policy_id=budget_policy_id,
+        )
     else:
         leased = store.claim_job(kind, owner, seconds, job_id)
     if not leased:

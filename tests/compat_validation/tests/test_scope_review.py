@@ -72,7 +72,7 @@ class ScopeReviewTests(unittest.TestCase):
         run = scope_review.model_adapters.ModelRun(findings, {"id": "fixed-auditor"}, {"response": findings})
         store = Mock()
         with TemporaryDirectory() as root, patch.dict(os.environ, {"RM_ARTIFACT_ROOT": root}), \
-                patch.object(scope_review.lean_workflow, "_statement", return_value=statement), \
+                patch("research_multiplier.workflows.lean_workflow._statement", return_value=statement), \
                 patch.object(scope_review, "expected_scope", return_value=packet), \
                 patch.object(scope_review.model_adapters.ModelConfig, "from_env", return_value="auditor"), \
                 patch.object(scope_review.model_adapters, "complete_structured", return_value=run) as completion:

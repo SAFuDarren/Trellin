@@ -1,7 +1,6 @@
 """Prepare a prospective next Lean goal from an adopted proof and its scope."""
 
-from .. import general_lean
-from ..proof import lean_proof_search
+from research_multiplier.protocol import verification_plugins
 from research_multiplier.protocol.serialization import fingerprint
 
 
@@ -24,7 +23,8 @@ def _source(store, claim_id):
 
 def _choices(source):
     frozen = source["contract"]
-    target, premises = general_lean._target(frozen)
+    plugin = verification_plugins.get("lean-core")
+    target, premises = plugin.extract_target(frozen)
     checked = {row["item"]: row for row in source["premise_usage"] or [] if isinstance(row, dict) and "item" in row}
     variants = []
     for hypothesis, proposition in zip(frozen["hypotheses"], premises):
@@ -39,7 +39,7 @@ def _choices(source):
                 "proposition": target, "omit_label": label,
                 "reason": f"The adopted proof term does not use the {label} binder. Check the goal again without it.",
             })
-    structure = lean_proof_search.conjunction(target, len(premises))
+    structure = plugin.conjunction_obligations(target, len(premises))
     if structure:
         variants.extend({
             "kind": "separate_consequence", "statement": proposition, "proposition": proposition,

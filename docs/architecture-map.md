@@ -18,12 +18,12 @@ flowchart TD
         workbench["workbench (9 modules)"]
     end
     subgraph layer_workflows["Workflows (A2)"]
-        workflows["workflows (81 modules)"]
+        workflows["workflows (85 modules)"]
     end
     subgraph layer_kernel["Kernel foundation (A1, A3)"]
         models["models (7 modules)"]
         policy["policy (9 modules)"]
-        protocol["protocol (2 modules)"]
+        protocol["protocol (3 modules)"]
         sources["sources (3 modules)"]
         storage["storage (12 modules)"]
     end
@@ -31,7 +31,7 @@ flowchart TD
         domain_packages["domain_packages (3 modules)"]
         evaluations["evaluations (10 modules)"]
         lean_support["lean_support (0 modules)"]
-        proof["proof (14 modules)"]
+        proof["proof (15 modules)"]
     end
     cli --> domain_packages
     cli --> evaluations
@@ -59,6 +59,8 @@ flowchart TD
     policy --> protocol
     policy --> storage
     policy --> workflows
+    proof --> evaluations
+    proof --> policy
     proof --> protocol
     proof --> storage
     proof --> workflows
@@ -70,7 +72,6 @@ flowchart TD
     workbench --> storage
     workbench --> workflows
     workflows --> domain_packages
-    workflows --> evaluations
     workflows --> models
     workflows --> policy
     workflows --> proof
@@ -85,16 +86,16 @@ flowchart TD
 | --- | --- | ---: | --- | --- |
 | `cli` | entry | 19 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | — |
 | `domain_packages` | plugin | 3 | `protocol` | `cli`, `evaluations`, `workflows` |
-| `evaluations` | plugin | 10 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `workflows` |
+| `evaluations` | plugin | 10 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `proof` |
 | `lean_support` | plugin | 0 | — | — |
 | `models` | kernel | 7 | `protocol`, `storage` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
-| `policy` | kernel | 9 | `evaluations`, `models`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `storage`, `workflows` |
-| `proof` | plugin | 14 | `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
-| `protocol` | kernel | 2 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workbench`, `workflows` |
+| `policy` | kernel | 9 | `evaluations`, `models`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `proof`, `storage`, `workflows` |
+| `proof` | plugin | 15 | `evaluations`, `policy`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
+| `protocol` | kernel | 3 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workbench`, `workflows` |
 | `sources` | kernel | 3 | — | `cli`, `workflows` |
 | `storage` | kernel | 12 | `policy`, `protocol` | `cli`, `evaluations`, `models`, `policy`, `proof`, `workbench`, `workflows` |
 | `workbench` | entry | 9 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
-| `workflows` | workflows | 81 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
+| `workflows` | workflows | 85 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
 
 ## Enforced layering boundaries
 
@@ -112,27 +113,9 @@ forbidden import or a stale allowlist entry (baselines may only shrink):
 
 None.
 
-### Recorded kernel-to-Lean imports (17)
+### Recorded kernel-to-Lean imports (0)
 
-| Source | Target |
-| --- | --- |
-| `policy/scope_review.py` | `research_multiplier.workflows.lean_workflow` |
-| `workflows/doctor.py` | `research_multiplier.proof.lean_runner.digest` |
-| `workflows/doctor.py` | `research_multiplier.proof.packaged_lean.SETUP_SOURCES` |
-| `workflows/intake.py` | `research_multiplier.proof.lean_statement_syntax.require_supported` |
-| `workflows/research_followup.py` | `research_multiplier.general_lean` |
-| `workflows/research_followup.py` | `research_multiplier.proof.lean_proof_search` |
-| `workflows/research_progress.py` | `research_multiplier.evaluations.lean_evolution` |
-| `workflows/research_progress.py` | `research_multiplier.storage.lean_progress.PendingLeanPass` |
-| `workflows/research_progress.py` | `research_multiplier.storage.lean_progress.hold_lean_pass` |
-| `workflows/research_progress.py` | `research_multiplier.storage.lean_progress.pending_lean_passes` |
-| `workflows/research_progress.py` | `research_multiplier.workflows.lean_search.search` |
-| `workflows/runtime.py` | `research_multiplier.policy.lean_budget.claim` |
-| `workflows/setup.py` | `research_multiplier.proof.packaged_lean.prepare` |
-| `workflows/target_draft.py` | `research_multiplier.lean_parameters.parameters` |
-| `workflows/workbench_activity.py` | `research_multiplier.storage.lean_progress.ACTIVE_LEAN_POLICY_SQL` |
-| `workflows/workbench_lemma_plans.py` | `research_multiplier.general_lean` |
-| `workflows/workbench_lemma_plans.py` | `research_multiplier.workflows.lean_verification` |
+None.
 
 ### Recorded Lean-named kernel modules (5)
 
