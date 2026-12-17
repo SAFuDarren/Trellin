@@ -126,6 +126,17 @@ record, plus the common frozen statement and verified facts. Responses run on
 separate role connections and are admitted in the recorded order by the normal
 Lean verifier. An already recorded result is reused after an interruption.
 
+When several routes need the same lemma, the worker requests it only once
+per pass. A full set of distinct requests stays in its original order. If a
+slot would go unused, the worker can switch an earlier route to another open
+obligation to make room. For example, with three slots and routes needing
+`(P, Q)`, `(R, S)` and `(P, R)`, choosing `P` and `R` leaves the third route
+idle. Choosing `Q`, `R` and `P` gives every route a distinct target. This can
+use more of the approved calls in that pass. It never raises the signed
+limits or changes requests already on record.
+
+[简体中文 · 并行路线如何分配待证目标](lean-search.zh-CN.md)
+
 The database counts every reserved call, including recovery leases, toward the
 signed policy allowance and toward the frozen goal's allowance. After the
 signed number of stalled checkpoints, the worker gives the route's future
