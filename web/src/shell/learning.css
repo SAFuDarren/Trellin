@@ -98,7 +98,7 @@
   align-items: center;
   gap: 6px;
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--type-meta-size);
 }
 
 .learning-legend li::before {
@@ -139,14 +139,14 @@
   gap: 4px 10px;
   margin-bottom: 5px;
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--type-meta-size);
 }
 
 .learning-detail pre {
   padding: 9px;
   margin: 0;
   border: 1px solid var(--hair);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--canvas);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -441,7 +441,7 @@
   z-index: var(--z-canvas);
   padding: 1px 6px;
   border: 1px solid var(--hair);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--node);
   color: var(--sub);
   font-size: 11px;
@@ -483,7 +483,7 @@
   white-space: nowrap;
   justify-self: start;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--hair);
   color: var(--accent);
   font-size: 11px;
@@ -522,7 +522,7 @@
   max-width: 210px;
   padding: 2px 7px;
   border: 1px solid var(--accent);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--node);
   color: var(--ink);
   font-size: 11px;
