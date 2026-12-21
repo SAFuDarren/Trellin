@@ -23,7 +23,7 @@
   min-height: 24px;
   padding: 0 6px 0 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--sub);
   font: inherit;
@@ -84,7 +84,7 @@
   margin-top: -12px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--sub);
   cursor: pointer;
@@ -182,7 +182,7 @@
 .waiting-text strong {
   overflow: hidden;
   font-family: var(--math);
-  font-size: 14px;
+  font-size: var(--type-body-size);
   font-weight: var(--type-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -216,11 +216,11 @@
   height: 22px;
   padding: 0 8px;
   border: 1px solid var(--composer-line);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--node);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--type-meta-size);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -238,7 +238,7 @@
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--type-meta-size);
   text-decoration: none;
   cursor: pointer;
 }

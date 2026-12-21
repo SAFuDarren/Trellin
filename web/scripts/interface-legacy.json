@@ -168,8 +168,6 @@
     "button": 12
   },
   "src/components/source-workspace-bar.css": {
-    "font-size: 0.875rem": 1,
-    "font-size: 0.8125rem": 2,
     "color: var(--bad, #b91c1c)": 1
   },
   "src/components/SourceWorkspaceBar.tsx": {
@@ -248,9 +246,7 @@
     "button": 7
   },
   "src/shell/learning.css": {
-    "border-radius: 10px": 1,
-    "font-size: 12px": 2,
-    "border-radius: 6px": 1
+    "border-radius: 10px": 1
   },
   "src/styles/claim-reader.css": {
     "font-size: 26px": 1,
@@ -268,7 +264,6 @@
   "src/styles/project-canvas.css": {
     "font-size: calc(var(--type-meta-size) - 1px)": 1,
     "border-radius: 50%": 3,
-    "border-radius: 999px": 3,
     "font-size: 11px": 3
   },
   "src/styles/project-entry.css": {
@@ -276,32 +271,22 @@
     "font-size: 17px": 1
   },
   "src/styles/research-board.css": {
-    "border-radius: 8px": 4,
     "border-radius: 7px": 1,
     "border-radius: 5px": 1,
     "box-shadow: 10px 0 14px -14px rgb(0 0 0 / 35%)": 1,
     "border-radius: 9px": 2,
     "box-shadow: 0 1px 2px rgb(0 0 0 / 4%)": 1,
     "font-size: 11.5px": 1,
-    "font-size: 15px": 1,
-    "font-size: 14px": 1,
     "font-size: 11px": 1,
     "font-family: var(--math)": 2
   },
   "src/styles/shortcut-sheet.css": {
     "background: rgb(0 0 0 / 34%)": 1
   },
-  "src/styles/team.css": {
-    "font-size: 12px": 1,
-    "border-radius: 6px": 1
-  },
   "src/styles/work-panel.css": {
-    "border-radius: 6px": 3,
     "font-size: 11.5px": 3,
     "border-radius: 9px": 2,
     "box-shadow: 0 1px 3px rgb(0 0 0 / 6%)": 1,
-    "font-size: 14px": 1,
-    "font-size: 12px": 2,
     "font-size: 11px": 1,
     "border-radius: 2px": 1,
     "font-family: var(--math)": 1

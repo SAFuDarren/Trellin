@@ -5,7 +5,7 @@
   gap: 8px 14px;
   padding: 6px 12px;
   border-block-end: 1px solid var(--hair);
-  font-size: 0.875rem;
+  font-size: var(--type-body-size);
   color: var(--sub);
 }
 
@@ -72,10 +72,10 @@ button.source-workspace-folder:focus-visible {
 
 .source-workspace-hint {
   color: var(--sub);
-  font-size: 0.8125rem;
+  font-size: var(--type-control-size);
 }
 
 .source-workspace-error {
   color: var(--bad, #b91c1c);
-  font-size: 0.8125rem;
+  font-size: var(--type-control-size);
 }
