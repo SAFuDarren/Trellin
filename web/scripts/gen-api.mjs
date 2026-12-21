@@ -22,6 +22,7 @@ function fieldType(field) {
     throw new Error(`Unsupported API type reference: ${field.$ref}`);
   }
   if (field.type === "array") return `Array<${fieldType(field.items)}>`;
+  if (field.type === "object" && !field.properties) return "Record<string, unknown>";
   if (Array.isArray(field.type)) return field.type.map(scalar).join(" | ");
   return scalar(field.type);
 }
