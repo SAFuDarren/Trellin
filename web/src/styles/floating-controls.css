@@ -65,6 +65,10 @@ dialog[open]:has(> .floating-popover) {
 .floating-option:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--state-hover);
 }
+/* Picker listboxes track one active row with data-highlighted; avoid painting a second hover row (#327). */
+.floating-results .floating-option:hover:not(:disabled, [aria-disabled="true"], [data-highlighted="true"]) {
+  background: transparent;
+}
 .floating-option:focus-visible,
 .floating-option[data-highlighted="true"] {
   background: var(--state-selected);

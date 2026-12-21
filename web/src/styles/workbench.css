@@ -268,7 +268,7 @@ select:disabled {
   #workbench {
     position: relative;
     --map-inspector-overlay: 1;
-    --drawer-width: min(var(--right-w), clamp(208px, 32vw, 300px));
+    --drawer-width: min(var(--right-w), clamp(208px, 32vw, 264px));
   }
   #workbench[data-review="open"] .main {
     margin-inline-end: var(--drawer-width);
@@ -1522,13 +1522,61 @@ select:disabled {
 .inspector-actions-measure .button[data-label]::before {
   content: attr(data-label);
 }
+.detail-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.detail-title-row > h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.detail-title-row > .icon-button {
+  flex: 0 0 auto;
+  margin-block-start: -2px;
+}
+.detail-disclosure {
+  border-top: 0;
+}
+.detail-disclosure > summary {
+  padding: 6px 0;
+}
+.detail-disclosure > summary:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.node-detail + .queue {
+  border-top: 1px solid var(--hair);
+}
 .inspector-disclosure {
   border-top: 1px solid var(--hair);
 }
 .inspector-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 11px 16px;
   cursor: pointer;
+  list-style: none;
   font-weight: var(--type-semibold);
+}
+.inspector-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.inspector-disclosure > summary > .chevron {
+  width: 11px;
+  height: 11px;
+  color: var(--sub);
+  transition: transform 0.15s;
+}
+.inspector-disclosure[open] > summary > .chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .inspector-disclosure > summary > .chevron {
+    transition: none;
+  }
 }
 .inspector-disclosure > summary:hover {
   background: var(--track);

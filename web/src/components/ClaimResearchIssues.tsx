@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useResearchOffers } from "../api/squadRuns";
 import { newResearchIssueHref, researchIssueHref } from "../shell/route";
+import { Chevron } from "./Icons";
 
 export function ClaimResearchIssues({
   session,
@@ -19,7 +20,10 @@ export function ClaimResearchIssues({
 
   return (
     <details className="inspector-disclosure" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{t("spaces.entries.researchIssues")}</summary>
+      <summary>
+        <Chevron />
+        {t("spaces.entries.researchIssues")}
+      </summary>
       {open && (
         <div className="squad-stack">
           {offers.isPending ? (

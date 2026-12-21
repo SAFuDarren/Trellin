@@ -134,9 +134,15 @@ export function WorkspaceActivityList({
         {unavailable && <p role="status">{t("agentDock.activityUnavailable")}</p>}
         {rows.length ? (
           <ul>
-            {rows.map((row) => {
+            {rows.map((row, index) => {
               const { title, status, mark, details, url } = workspaceActivityDisplay(t, agents, row);
-              const summary = details.filter(Boolean).join(" · ");
+              const previous = index > 0 ? rows[index - 1] : undefined;
+              const claimId = row.claimId;
+              const sameClaimAsPrevious = Boolean(
+                claimId && previous?.claimId === claimId && row.source === "job" && previous.source === "job",
+              );
+              const heading = sameClaimAsPrevious ? details[0] || title : title;
+              const summary = (sameClaimAsPrevious ? details.slice(1) : details).filter(Boolean).join(" · ");
               const caption =
                 row.time &&
                 t(`workspaceActivity.time.${row.time.kind}`, {
@@ -144,7 +150,7 @@ export function WorkspaceActivityList({
                 });
               const content = (
                 <>
-                  <strong>{title}</strong>
+                  <strong>{heading}</strong>
                   <span className="activity-row-state">
                     <StatusMark {...mark} />
                     {status}
@@ -162,13 +168,13 @@ export function WorkspaceActivityList({
                   )}
                 </>
               );
-              const claimId = row.claimId;
               return (
                 <li
                   key={row.id}
                   data-activity-source={row.source}
                   data-activity-state={row.state}
                   data-activity-id={row.id}
+                  data-grouped-claim={sameClaimAsPrevious ? "true" : undefined}
                 >
                   {row.source === "job" && claimId ? (
                     <button

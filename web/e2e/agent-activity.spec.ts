@@ -159,3 +159,41 @@ test("Agent tasks empty state explains active proof runs and links to Claims and
   await expect(page).toHaveURL(/#team\/jobs$/);
   await expect(main.getByRole("table").getByText("Running", { exact: true })).toHaveCount(2);
 });
+
+test("Agent activity filter chips stay on one row at 1440 and 860 px (#327)", async ({ page, request }) => {
+  await request.post("/__reset", { data: {} });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 860, height: 720 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/#session=fixture");
+    await page.getByRole("button", { name: /^Agent activity/ }).click();
+    const filters = page.getByRole("region", { name: "Agent activity", exact: true }).getByRole("group", {
+      name: "Filter activity",
+      exact: true,
+    });
+    const buttons = filters.getByRole("button");
+    await expect(buttons).toHaveCount(6);
+    const tops = await buttons.evaluateAll((elements) =>
+      elements.map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBe(1);
+    const overflow = await filters.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("Agent activity groups consecutive running jobs for the same claim (#327)", async ({ page, request }) => {
+  await request.post("/__reset", { data: {} });
+  await page.goto("/#session=fixture");
+  await page.getByRole("button", { name: /^Agent activity/ }).click();
+  const activity = page.getByRole("region", { name: "Agent activity", exact: true });
+  await activity.getByRole("button", { name: "Running", exact: true }).click();
+  const rows = activity.locator('[data-activity-source="job"][data-activity-state="running"]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator("strong")).toHaveText(CLAIM_TITLE);
+  await expect(rows.nth(1)).toHaveAttribute("data-grouped-claim", "true");
+  await expect(rows.nth(1).locator("strong")).not.toHaveText(CLAIM_TITLE);
+});

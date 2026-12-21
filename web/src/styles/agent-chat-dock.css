@@ -200,20 +200,24 @@
 .agent-dock-activity-filters {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 8px 10px;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--hair);
 }
 
 .agent-dock-activity-filters button {
+  flex: none;
   min-height: 27px;
-  padding: 2px 7px;
+  padding: 2px 6px;
   border: 0;
   border-radius: var(--radius-control);
   background: none;
   color: var(--sub);
   font-size: var(--type-meta-size);
+  white-space: nowrap;
 }
 
 .agent-dock-activity-filters button:hover {

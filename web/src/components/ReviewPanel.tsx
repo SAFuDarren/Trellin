@@ -14,6 +14,7 @@ import { blockerText, kindText, nodeStatus, nodeStatusValue, nodeTitle, nodeTone
 import type { ImpactEntry, ImpactPreview } from "../workbench/types";
 import { ClaimProgressSummary, claimProgressText } from "./ClaimProgress";
 import { ClaimReviewLinks } from "./ClaimReviewLinks";
+import { Chevron } from "./Icons";
 import { LeanStatementBlock } from "./LeanStatementBlock";
 import { ProofLedger } from "./ProofLedger";
 import { reviewItemHref, reviewLinkLabel, reviewOptions } from "../shell/reviewItems";
@@ -99,122 +100,137 @@ export function ReviewPanel(props: Props) {
   const reviewByEvidence = new Map(
     props.claimReviews?.filter((item) => item.kind === "review_evidence").map((item) => [item.item_id, item]),
   );
+  const closeButton = (
+    <button type="button" className="icon-button" aria-label={t("review.close")} onClick={props.onClose}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+        <path d="M14.5 4.5v15" />
+      </svg>
+    </button>
+  );
+  const titleLeads = !isImpact && Boolean(graph);
+  const queueSection = (
+    <section className="queue" aria-labelledby="queue-title">
+      <header>
+        <h2 id="queue-title" tabIndex={-1}>
+          {isImpact ? t("review.affected") : t("review.title")}
+        </h2>
+        <span id="queue-count">{count}</span>
+        {!titleLeads && closeButton}
+      </header>
+      <ul>
+        {props.loading && !graph && (
+          <li className="queue-placeholder-row" aria-hidden="true">
+            <PlaceholderBar width="58%" />
+            <PlaceholderBar variant="pill" width="24%" />
+          </li>
+        )}
+        {entries.length === 0 && graph && (
+          <li className="queue-empty">{t(isImpact ? "impact.noPremise" : "review.empty")}</li>
+        )}
+        {entries.map(({ id, kind, nodeValue }) => {
+          const node = graph?.nodes.get(id);
+          const evidenceId = node?.reference?.evidence_id;
+          const item = !isImpact && typeof evidenceId === "string" ? reviewByEvidence.get(evidenceId) : undefined;
+          const effect = affected?.get(id);
+          const label = node ? nodeTitle(t, node) : effect ? impactTitle(t, effect, claims, claimId) : t("kind.record");
+          const content = (
+            <>
+              <span>
+                {nodeValue === undefined ? (
+                  <StatusMark kind="tone" value="bad" label={kind} />
+                ) : (
+                  <StatusMark kind="node" value={nodeValue} label={kind} />
+                )}
+                <span className="label" title={label}>
+                  {label}
+                </span>
+              </span>
+              <span className="kind">{kind}</span>
+            </>
+          );
+          return (
+            <li key={id}>
+              {item ? (
+                <a className="queue-item" href={reviewItemHref(item)}>
+                  {content}
+                </a>
+              ) : node ? (
+                <button
+                  type="button"
+                  className="queue-item"
+                  aria-current={id === selected ? "true" : undefined}
+                  onClick={() => props.onSelect(id)}
+                >
+                  {content}
+                </button>
+              ) : (
+                <span className="queue-item">{content}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+  const detailSection = (
+    <section className="node-detail" id="node-detail" tabIndex={-1} aria-label={t("review.detail")}>
+      {props.notice && (
+        <p className="notice" role={props.notice.error ? "alert" : "status"} data-error={props.notice.error}>
+          {props.notice.text}
+        </p>
+      )}
+      {!graph && props.error ? (
+        <LoadError message={props.error} onRetry={props.onRetry} retrying={props.retrying} />
+      ) : !graph && props.loading ? (
+        <LoadingRegion className="inspector-placeholder" label={t("notice.loadingClaim")}>
+          <div className="inspector-placeholder-head" aria-hidden="true">
+            <PlaceholderBar variant="title" width="76%" />
+            <div className="inspector-placeholder-row">
+              <PlaceholderBar variant="pill" width="84px" />
+              <PlaceholderBar width="104px" />
+            </div>
+            <div className="inspector-placeholder-row">
+              <PlaceholderBar variant="button" width="112px" />
+              <PlaceholderBar variant="button" width="94px" />
+            </div>
+          </div>
+          <div className="inspector-placeholder-block" aria-hidden="true">
+            <PlaceholderBar width="72px" />
+            <PlaceholderBar width="100%" />
+            <PlaceholderBar width="84%" />
+          </div>
+          <div className="inspector-placeholder-block" aria-hidden="true">
+            <PlaceholderBar width="56px" />
+            <PlaceholderBar variant="code" width="100%" />
+          </div>
+          <div className="inspector-placeholder-facts" aria-hidden="true">
+            <PlaceholderBar width="64px" />
+            <PlaceholderBar width="72%" />
+            <PlaceholderBar width="58px" />
+            <PlaceholderBar width="82%" />
+            <PlaceholderBar width="68px" />
+            <PlaceholderBar width="54%" />
+          </div>
+        </LoadingRegion>
+      ) : (
+        <NodeDetail {...props} closeButton={titleLeads ? closeButton : undefined} />
+      )}
+    </section>
+  );
   return (
     <aside className="review" id="review" aria-label={t("review.label")}>
-      <section className="queue" aria-labelledby="queue-title">
-        <header>
-          <h2 id="queue-title" tabIndex={-1}>
-            {isImpact ? t("review.affected") : t("review.title")}
-          </h2>
-          <span id="queue-count">{count}</span>
-          <button type="button" className="icon-button" aria-label={t("review.close")} onClick={props.onClose}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-              <path d="M14.5 4.5v15" />
-            </svg>
-          </button>
-        </header>
-        <ul>
-          {props.loading && !graph && (
-            <li className="queue-placeholder-row" aria-hidden="true">
-              <PlaceholderBar width="58%" />
-              <PlaceholderBar variant="pill" width="24%" />
-            </li>
-          )}
-          {entries.length === 0 && graph && (
-            <li className="queue-empty">{t(isImpact ? "impact.noPremise" : "review.empty")}</li>
-          )}
-          {entries.map(({ id, kind, nodeValue }) => {
-            const node = graph?.nodes.get(id);
-            const evidenceId = node?.reference?.evidence_id;
-            const item = !isImpact && typeof evidenceId === "string" ? reviewByEvidence.get(evidenceId) : undefined;
-            const effect = affected?.get(id);
-            const label = node
-              ? nodeTitle(t, node)
-              : effect
-                ? impactTitle(t, effect, claims, claimId)
-                : t("kind.record");
-            const content = (
-              <>
-                <span>
-                  {nodeValue === undefined ? (
-                    <StatusMark kind="tone" value="bad" label={kind} />
-                  ) : (
-                    <StatusMark kind="node" value={nodeValue} label={kind} />
-                  )}
-                  <span className="label" title={label}>
-                    {label}
-                  </span>
-                </span>
-                <span className="kind">{kind}</span>
-              </>
-            );
-            return (
-              <li key={id}>
-                {item ? (
-                  <a className="queue-item" href={reviewItemHref(item)}>
-                    {content}
-                  </a>
-                ) : node ? (
-                  <button
-                    type="button"
-                    className="queue-item"
-                    aria-current={id === selected ? "true" : undefined}
-                    onClick={() => props.onSelect(id)}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <span className="queue-item">{content}</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <section className="node-detail" id="node-detail" tabIndex={-1} aria-label={t("review.detail")}>
-        {props.notice && (
-          <p className="notice" role={props.notice.error ? "alert" : "status"} data-error={props.notice.error}>
-            {props.notice.text}
-          </p>
-        )}
-        {!graph && props.error ? (
-          <LoadError message={props.error} onRetry={props.onRetry} retrying={props.retrying} />
-        ) : !graph && props.loading ? (
-          <LoadingRegion className="inspector-placeholder" label={t("notice.loadingClaim")}>
-            <div className="inspector-placeholder-head" aria-hidden="true">
-              <PlaceholderBar variant="title" width="76%" />
-              <div className="inspector-placeholder-row">
-                <PlaceholderBar variant="pill" width="84px" />
-                <PlaceholderBar width="104px" />
-              </div>
-              <div className="inspector-placeholder-row">
-                <PlaceholderBar variant="button" width="112px" />
-                <PlaceholderBar variant="button" width="94px" />
-              </div>
-            </div>
-            <div className="inspector-placeholder-block" aria-hidden="true">
-              <PlaceholderBar width="72px" />
-              <PlaceholderBar width="100%" />
-              <PlaceholderBar width="84%" />
-            </div>
-            <div className="inspector-placeholder-block" aria-hidden="true">
-              <PlaceholderBar width="56px" />
-              <PlaceholderBar variant="code" width="100%" />
-            </div>
-            <div className="inspector-placeholder-facts" aria-hidden="true">
-              <PlaceholderBar width="64px" />
-              <PlaceholderBar width="72%" />
-              <PlaceholderBar width="58px" />
-              <PlaceholderBar width="82%" />
-              <PlaceholderBar width="68px" />
-              <PlaceholderBar width="54%" />
-            </div>
-          </LoadingRegion>
-        ) : (
-          <NodeDetail {...props} />
-        )}
-      </section>
+      {titleLeads ? (
+        <>
+          {detailSection}
+          {entries.length > 0 && queueSection}
+        </>
+      ) : (
+        <>
+          {queueSection}
+          {detailSection}
+        </>
+      )}
       {graph && !isImpact && <ProofLedger graph={graph} onSelect={props.onSelect} />}
       {props.children}
     </aside>
@@ -253,7 +269,8 @@ function NodeDetail({
   actions,
   onSelect,
   onReviewPremise,
-}: Props) {
+  closeButton,
+}: Props & { closeButton?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const node = graph && selected ? graph.nodes.get(selected) : undefined;
   if (!graph || !node) return null;
@@ -324,7 +341,16 @@ function NodeDetail({
   return (
     <>
       <header className="detail-header">
-        <h2>{node.kind === "goal" && graph.claim.title ? graph.claim.title : nodeTitle(t, node, { full: true })}</h2>
+        {closeButton ? (
+          <div className="detail-title-row">
+            <h2>
+              {node.kind === "goal" && graph.claim.title ? graph.claim.title : nodeTitle(t, node, { full: true })}
+            </h2>
+            {closeButton}
+          </div>
+        ) : (
+          <h2>{node.kind === "goal" && graph.claim.title ? graph.claim.title : nodeTitle(t, node, { full: true })}</h2>
+        )}
         <div className="detail-head">
           <ClaimProgressSummary
             {...progress}
@@ -374,8 +400,11 @@ function NodeDetail({
           <div key={`${node.id}:${position}`}>
             <p className="detail-note">{t("node.blockedReason", { reason: explanation })}</p>
             {original && original !== explanation && (
-              <details>
-                <summary>{t("activityCopy.original")}</summary>
+              <details className="inspector-disclosure detail-disclosure">
+                <summary>
+                  <Chevron />
+                  {t("activityCopy.original")}
+                </summary>
                 <p className="message">{original}</p>
               </details>
             )}
@@ -440,14 +469,20 @@ function NodeDetail({
         )}
       </dl>
       {parameters && (
-        <details>
-          <summary>{t("detail.parameters")}</summary>
+        <details className="inspector-disclosure detail-disclosure">
+          <summary>
+            <Chevron />
+            {t("detail.parameters")}
+          </summary>
           <pre className="lean">{parameters}</pre>
         </details>
       )}
       {references.length > 0 && (
-        <details>
-          <summary>{t("detail.provenance")}</summary>
+        <details className="inspector-disclosure detail-disclosure">
+          <summary>
+            <Chevron />
+            {t("detail.provenance")}
+          </summary>
           <dl className="facts">
             {references.map((key) => (
               <Fact key={key} heading={t(`reference.${key}`)} mono>

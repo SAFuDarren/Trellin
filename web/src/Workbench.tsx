@@ -1220,7 +1220,10 @@ export function Workbench({
                 open={activityOpen}
                 onToggle={(event) => setActivityOpen(event.currentTarget.open)}
               >
-                <summary>{t("conversations.proofActivity")}</summary>
+                <summary>
+                  <Chevron />
+                  {t("conversations.proofActivity")}
+                </summary>
                 <ProofActivity
                   workspace={workspace}
                   session={session}
