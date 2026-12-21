@@ -11,45 +11,94 @@
         "operationId": "setAutomationPaused",
         "summary": "Pause or resume an approved automation in the local workbench",
         "description": "This private operation requires database revision 0093. It checks the current local researcher, rule fingerprint and pause revision. Pausing prevents new work while tasks already underway can finish. Resuming restores eligibility on a later worker pass with the original approval and remaining budget.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
           {
             "name": "Origin",
             "in": "header",
             "required": true,
             "description": "The exact origin of the local workbench launcher.",
-            "schema": { "type": "string", "format": "uri" }
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ],
         "requestBody": {
           "required": true,
           "description": "One UTF-8 JSON document of at most 16384 bytes.",
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationPauseRequest"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "The updated rule with its new pause revision and unchanged approval fingerprint.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseReview" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPauseReview"
+                }
+              }
+            }
           },
           "400": {
             "description": "Malformed JSON request, invalid fields (automation.invalid) or missing or invalid reason (automation.reason).",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPauseError"
+                }
+              }
+            }
           },
           "403": {
             "description": "The Host, Origin or local session does not match the launcher.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPauseError"
+                }
+              }
+            }
           },
           "409": {
             "description": "The rule is missing (automation.missing), stopped (automation.stopped), unapproved or stale (automation.stale). The same status covers a required database upgrade (automation.upgrade) or unavailable worker access on resume (automation.worker_unavailable).",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPauseError"
+                }
+              }
+            }
           },
           "500": {
             "description": "Unexpected workbench failure (automation.unavailable).",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPauseError"
+                }
+              }
+            }
           },
           "503": {
             "description": "Temporary database failure (automation.unavailable).",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationPauseError" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPauseError"
+                }
+              }
+            }
           }
         }
       }
@@ -59,27 +108,56 @@
         "operationId": "listRecentClaims",
         "summary": "List the selected workspace's recent frozen claims",
         "description": "Returns up to the 100 most recent visible frozen researcher claims, sorted by creation time (newest first) and then by ID. Archived and superseded claims are excluded. This pilot is a snapshot with no query parameters or pagination. The legacy /api/claims endpoint remains available with its existing response.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
           {
             "name": "workspace_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "The selected workspace's claim snapshot.",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClaimsList" } } }
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimsList"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/InvalidQuery" },
-          "401": { "$ref": "#/components/responses/Unauthenticated" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/Failed" },
-          "503": { "$ref": "#/components/responses/Unavailable" }
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
         }
       }
     },
@@ -88,44 +166,123 @@
         "operationId": "getClaimActivity",
         "summary": "Read proof activity on a claim in the selected workspace",
         "description": "Returns the same authorized snapshot as GET /api/activity?claim={claim_id}, with current proof job state, recorded outcomes, guidance and proof draft availability. This local-session read takes no query parameters and does not start a worker.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
-          { "name": "workspace_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "claim_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "Current claim activity and saved guidance.",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["claim_id", "activity", "guidance", "guidance_available", "guidance_channels",
-                    "guidance_reason", "guidance_blocker", "proof_draft_available"],
+                  "required": [
+                    "claim_id",
+                    "activity",
+                    "guidance",
+                    "guidance_available",
+                    "guidance_channels",
+                    "guidance_reason",
+                    "guidance_blocker",
+                    "proof_draft_available"
+                  ],
                   "properties": {
-                    "claim_id": { "type": "string", "format": "uuid" },
+                    "claim_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
                     "activity": {
                       "type": "array",
                       "maxItems": 60,
                       "items": {
                         "type": "object",
-                        "required": ["id", "kind", "state", "text", "at", "node_id", "fallback_node_id"],
+                        "required": [
+                          "id",
+                          "kind",
+                          "state",
+                          "text",
+                          "at",
+                          "node_id",
+                          "fallback_node_id"
+                        ],
                         "properties": {
-                          "id": { "type": "string" },
-                          "kind": { "type": "string" },
-                          "state": { "type": "string" },
-                          "text": { "type": "string" },
-                          "at": { "type": ["string", "null"], "format": "date-time" },
-                          "node_id": { "type": "string" },
-                          "fallback_node_id": { "type": "string" },
-                          "policy_id": { "type": "string", "format": "uuid" },
-                          "job_id": { "type": "string", "format": "uuid" },
-                          "statement_id": { "type": "string", "format": "uuid" },
-                          "attempt_id": { "type": "string", "format": "uuid" },
-                          "provider": { "type": "string" },
-                          "model": { "type": "string" },
-                          "effort": { "type": "string" }
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "node_id": {
+                            "type": "string"
+                          },
+                          "fallback_node_id": {
+                            "type": "string"
+                          },
+                          "policy_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "job_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "statement_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "attempt_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "effort": {
+                            "type": "string"
+                          }
                         }
                       }
                     },
@@ -134,36 +291,98 @@
                       "maxItems": 40,
                       "items": {
                         "type": "object",
-                        "required": ["id", "node_id", "text", "created_at", "submitted_at", "attempt_id",
-                          "audience", "current_scope"],
+                        "required": [
+                          "id",
+                          "node_id",
+                          "text",
+                          "created_at",
+                          "submitted_at",
+                          "attempt_id",
+                          "audience",
+                          "current_scope"
+                        ],
                         "properties": {
-                          "id": { "type": "string", "format": "uuid" },
-                          "node_id": { "type": "string" },
-                          "text": { "type": "string" },
-                          "created_at": { "type": "string", "format": "date-time" },
-                          "submitted_at": { "type": ["string", "null"], "format": "date-time" },
-                          "attempt_id": { "type": ["string", "null"], "format": "uuid" },
-                          "audience": { "type": "string" },
-                          "current_scope": { "type": "boolean" }
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "node_id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "submitted_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "attempt_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "audience": {
+                            "type": "string"
+                          },
+                          "current_scope": {
+                            "type": "boolean"
+                          }
                         }
                       }
                     },
-                    "guidance_available": { "type": "boolean" },
-                    "guidance_channels": { "type": "array", "items": { "type": "string" } },
-                    "guidance_reason": { "type": "string" },
-                    "guidance_blocker": { "type": ["string", "null"] },
-                    "proof_draft_available": { "type": "boolean" }
+                    "guidance_available": {
+                      "type": "boolean"
+                    },
+                    "guidance_channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "guidance_reason": {
+                      "type": "string"
+                    },
+                    "guidance_blocker": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "proof_draft_available": {
+                      "type": "boolean"
+                    }
                   }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/ClaimActivityInvalidQuery" },
-          "401": { "$ref": "#/components/responses/Unauthenticated" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/ClaimActivityNotFound" },
-          "500": { "$ref": "#/components/responses/Failed" },
-          "503": { "$ref": "#/components/responses/Unavailable" }
+          "400": {
+            "$ref": "#/components/responses/ClaimActivityInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClaimActivityNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
         }
       }
     },
@@ -172,51 +391,155 @@
         "operationId": "getClaimGraph",
         "summary": "Read the proof graph of a frozen claim in the selected workspace",
         "description": "Returns the same authorized snapshot as GET /api/graph?claim={claim_id}, with current proof nodes, dependencies, blockers and the verified ledger. This local-session read takes no query parameters and does not start a worker.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
-          { "name": "workspace_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "claim_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "Current proof graph and its recorded assurance history.",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["claim", "nodes", "edges", "focus_id", "blockers", "ledger"],
+                  "required": [
+                    "claim",
+                    "nodes",
+                    "edges",
+                    "focus_id",
+                    "blockers",
+                    "ledger"
+                  ],
                   "properties": {
                     "claim": {
                       "type": "object",
-                      "required": ["id", "title", "statement", "statement_id", "status", "domain"],
+                      "required": [
+                        "id",
+                        "title",
+                        "statement",
+                        "statement_id",
+                        "status",
+                        "domain"
+                      ],
                       "properties": {
-                        "id": { "type": "string", "format": "uuid" },
-                        "title": { "type": ["string", "null"] },
-                        "statement": { "type": ["string", "null"] },
-                        "statement_id": { "type": ["string", "null"], "format": "uuid" },
-                        "status": { "type": "string" },
-                        "domain": { "type": ["string", "null"] },
-                        "code": { "type": "string" },
-                        "lemma_plan_ready": { "type": "boolean" },
-                        "premise_review": { "type": "object" }
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "statement": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "statement_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "lemma_plan_ready": {
+                          "type": "boolean"
+                        },
+                        "premise_review": {
+                          "type": "object"
+                        }
                       }
                     },
                     "nodes": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "kind", "status"],
+                        "required": [
+                          "id",
+                          "kind",
+                          "status"
+                        ],
                         "properties": {
-                          "id": { "type": "string" },
-                          "kind": { "type": "string" },
-                          "status": { "type": ["string", "null"] },
-                          "title": { "type": ["string", "null"] },
-                          "statement": { "type": ["string", "null"] },
-                          "formalization": { "type": ["string", "null"] },
-                          "verification_status": { "type": "string" },
-                          "reference": { "type": "object" },
-                          "code": { "type": "string" }
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "statement": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "formalization": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "verification_status": {
+                            "type": "string"
+                          },
+                          "reference": {
+                            "type": "object"
+                          },
+                          "code": {
+                            "type": "string"
+                          }
                         }
                       }
                     },
@@ -224,44 +547,101 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["source", "target", "kind"],
+                        "required": [
+                          "source",
+                          "target",
+                          "kind"
+                        ],
                         "properties": {
-                          "source": { "type": "string" },
-                          "target": { "type": "string" },
-                          "kind": { "type": "string", "description": "Frozen scope, planned proof route or actual dependency." },
-                          "relation": { "type": "string" }
+                          "source": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "Frozen scope, planned proof route or actual dependency."
+                          },
+                          "relation": {
+                            "type": "string"
+                          }
                         }
                       }
                     },
-                    "focus_id": { "type": "string" },
+                    "focus_id": {
+                      "type": "string"
+                    },
                     "blockers": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["node_id", "kind", "reason"],
+                        "required": [
+                          "node_id",
+                          "kind",
+                          "reason"
+                        ],
                         "properties": {
-                          "node_id": { "type": "string" },
-                          "kind": { "type": "string" },
-                          "reason": { "type": "string" }
+                          "node_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
                         }
                       }
                     },
                     "ledger": {
                       "type": "object",
-                      "required": ["lemmas", "tried_routes", "counts"],
+                      "required": [
+                        "lemmas",
+                        "tried_routes",
+                        "counts"
+                      ],
                       "properties": {
                         "lemmas": {
                           "type": "array",
                           "maxItems": 40,
                           "items": {
                             "type": "object",
-                            "required": ["lemma_id", "proposition", "verification_attempt_id", "recorded_at", "used_by"],
+                            "required": [
+                              "lemma_id",
+                              "proposition",
+                              "verification_attempt_id",
+                              "recorded_at",
+                              "used_by"
+                            ],
                             "properties": {
-                              "lemma_id": { "type": "string", "format": "uuid" },
-                              "proposition": { "type": "string" },
-                              "verification_attempt_id": { "type": ["string", "null"], "format": "uuid" },
-                              "recorded_at": { "type": ["string", "null"] },
-                              "used_by": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+                              "lemma_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "proposition": {
+                                "type": "string"
+                              },
+                              "verification_attempt_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              },
+                              "recorded_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "used_by": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              }
                             }
                           }
                         },
@@ -270,25 +650,74 @@
                           "maxItems": 16,
                           "items": {
                             "type": "object",
-                            "required": ["implication_id", "status", "obligations", "open_obligation", "reason", "attempt_id", "recorded_at"],
+                            "required": [
+                              "implication_id",
+                              "status",
+                              "obligations",
+                              "open_obligation",
+                              "reason",
+                              "attempt_id",
+                              "recorded_at"
+                            ],
                             "properties": {
-                              "implication_id": { "type": "string", "format": "uuid" },
-                              "status": { "type": "string" },
-                              "obligations": { "type": "array", "maxItems": 8, "items": { "type": "string" } },
-                              "open_obligation": { "type": ["string", "null"] },
-                              "reason": { "type": ["string", "null"] },
-                              "attempt_id": { "type": ["string", "null"], "format": "uuid" },
-                              "recorded_at": { "type": ["string", "null"] }
+                              "implication_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "obligations": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "open_obligation": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "attempt_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              },
+                              "recorded_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
                             }
                           }
                         },
                         "counts": {
                           "description": "Total counts before the display limits of the two arrays.",
                           "type": "object",
-                          "required": ["lemmas", "tried_routes"],
+                          "required": [
+                            "lemmas",
+                            "tried_routes"
+                          ],
                           "properties": {
-                            "lemmas": { "type": "integer", "minimum": 0 },
-                            "tried_routes": { "type": "integer", "minimum": 0 }
+                            "lemmas": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "tried_routes": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
                           }
                         }
                       }
@@ -298,12 +727,24 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/ClaimGraphInvalidQuery" },
-          "401": { "$ref": "#/components/responses/Unauthenticated" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/ClaimGraphNotFound" },
-          "500": { "$ref": "#/components/responses/Failed" },
-          "503": { "$ref": "#/components/responses/Unavailable" }
+          "400": {
+            "$ref": "#/components/responses/ClaimGraphInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ClaimGraphNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
         }
       }
     },
@@ -312,9 +753,21 @@
         "operationId": "previewResearchIssue",
         "summary": "Prepare a research issue draft from a question or an exact private proof note",
         "description": "Requires a bound local researcher, a local session and the launcher Origin. Accepts up to 65,536 UTF-8 JSON bytes and no query parameters. Reads the researcher's current proof note when specified. Preview makes no writes or provider calls.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
-          { "name": "workspace_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
@@ -323,29 +776,105 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["title", "deliverable", "acceptance_criteria", "required_capabilities"],
+                "required": [
+                  "title",
+                  "deliverable",
+                  "acceptance_criteria",
+                  "required_capabilities"
+                ],
                 "oneOf": [
-                  { "required": ["question"], "not": { "required": ["proof_note"] } },
-                  { "required": ["proof_note"], "not": { "anyOf": [{ "required": ["question"] }, { "required": ["claim_id"] }] } }
+                  {
+                    "required": [
+                      "question"
+                    ],
+                    "not": {
+                      "required": [
+                        "proof_note"
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "proof_note"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "question"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "claim_id"
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 ],
                 "properties": {
-                  "title": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S" },
-                  "question": { "type": "string", "minLength": 1, "maxLength": 6000, "pattern": "\\S" },
-                  "deliverable": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" },
-                  "acceptance_criteria": { "type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S" },
-                  "claim_id": { "type": "string", "format": "uuid" },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "pattern": "\\S"
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 6000,
+                    "pattern": "\\S"
+                  },
+                  "deliverable": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "pattern": "\\S"
+                  },
+                  "acceptance_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "pattern": "\\S"
+                  },
+                  "claim_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "required_capabilities": {
-                    "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
-                    "items": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" }
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+                    }
                   },
                   "proof_note": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["claim_id", "node_id", "draft_revision"],
+                    "required": [
+                      "claim_id",
+                      "node_id",
+                      "draft_revision"
+                    ],
                     "properties": {
-                      "claim_id": { "type": "string", "format": "uuid" },
-                      "node_id": { "type": "string", "minLength": 1, "maxLength": 128 },
-                      "draft_revision": { "type": "string", "format": "uuid" }
+                      "claim_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "node_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "draft_revision": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
                     }
                   }
                 }
@@ -356,26 +885,48 @@
         "responses": {
           "200": {
             "description": "A normalized draft and the exact source revision, when sourced from a proof note. Capability IDs are sorted.",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["draft"],
+                  "required": [
+                    "draft"
+                  ],
                   "properties": {
-                    "draft": {"$ref": "#/components/schemas/ResearchDirection"}
+                    "draft": {
+                      "$ref": "#/components/schemas/ResearchDirection"
+                    }
                   }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/ResearchIssueInvalid" },
-          "401": { "$ref": "#/components/responses/Unauthenticated" },
-          "403": { "$ref": "#/components/responses/ResearchIssueForbidden" },
-          "404": { "$ref": "#/components/responses/ResearchIssueNotFound" },
-          "409": { "$ref": "#/components/responses/ResearchIssueStale" },
-          "500": { "$ref": "#/components/responses/Failed" },
-          "503": { "$ref": "#/components/responses/ResearchIssueUnavailable" }
+          "400": {
+            "$ref": "#/components/responses/ResearchIssueInvalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchIssueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchIssueNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchIssueStale"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchIssueUnavailable"
+          }
         }
       }
     },
@@ -500,7 +1051,9 @@
                     "items": {
                       "type": "array",
                       "maxItems": 100,
-                      "items": {"$ref": "#/components/schemas/ResearchOffer"}
+                      "items": {
+                        "$ref": "#/components/schemas/ResearchOffer"
+                      }
                     },
                     "next_cursor": {
                       "type": "null"
@@ -737,43 +1290,77 @@
         "operationId": "listAgentWork",
         "summary": "List Agent work for the local researcher in the selected workspace",
         "description": "Returns the same task summaries as GET /api/agent-work in a v1 list envelope, newest updates first, with task ID as a tie-breaker. Older databases without Agent work support return available=false and an empty list. This snapshot has no query parameters or pagination and does not start or wake a worker.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
           {
             "name": "workspace_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Agent work list snapshot.",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["items", "next_cursor", "available"],
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "available"
+                  ],
                   "additionalProperties": false,
                   "properties": {
-                    "next_cursor": { "type": "null", "description": "Always null for the list snapshot." },
-                    "available": { "type": "boolean" },
+                    "next_cursor": {
+                      "type": "null",
+                      "description": "Always null for the list snapshot."
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
                     "items": {
                       "type": "array",
-                      "items": { "$ref": "./agent-work.schema.json#/$defs/TaskSummary" }
+                      "items": {
+                        "$ref": "./agent-work.schema.json#/$defs/TaskSummary"
+                      }
                     }
                   }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/AgentWorkInvalidQuery" },
-          "401": { "$ref": "#/components/responses/Unauthenticated" },
-          "403": { "$ref": "#/components/responses/AgentWorkForbidden" },
-          "404": { "$ref": "#/components/responses/AgentWorkNotFound" },
-          "500": { "$ref": "#/components/responses/Failed" },
-          "503": { "$ref": "#/components/responses/Unavailable" }
+          "400": {
+            "$ref": "#/components/responses/AgentWorkInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentWorkForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AgentWorkNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
         }
       }
     },
@@ -782,153 +1369,754 @@
         "operationId": "getAgentWorkTask",
         "summary": "Read an Agent work task for the local researcher in the selected workspace",
         "description": "Returns the same authorized task detail as GET /api/agent-work?task={task_id}, including instructions, acceptance criteria, and any recorded delivery and review. This read takes no query parameters.",
-        "security": [{ "LocalSession": [] }],
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
         "parameters": [
           {
             "name": "workspace_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "name": "task_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Authorized Agent work task detail.",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["task"],
+                  "required": [
+                    "task"
+                  ],
                   "additionalProperties": false,
-                  "properties": { "task": { "$ref": "./agent-work.schema.json#/$defs/TaskDetail" } }
+                  "properties": {
+                    "task": {
+                      "$ref": "./agent-work.schema.json#/$defs/TaskDetail"
+                    }
+                  }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/AgentWorkInvalidQuery" },
-          "401": { "$ref": "#/components/responses/Unauthenticated" },
-          "403": { "$ref": "#/components/responses/AgentWorkForbidden" },
-          "404": { "$ref": "#/components/responses/AgentWorkNotFound" },
-          "409": { "$ref": "#/components/responses/AgentWorkConflict" },
-          "500": { "$ref": "#/components/responses/Failed" },
-          "503": { "$ref": "#/components/responses/Unavailable" }
+          "400": {
+            "$ref": "#/components/responses/AgentWorkInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentWorkForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AgentWorkNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AgentWorkConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/claims": {
+      "get": {
+        "operationId": "listLegacyClaims",
+        "summary": "List recent visible claims for the workbench",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List recent visible claims for the workbench.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyClaimsList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/atlas": {
+      "get": {
+        "operationId": "getAtlas",
+        "summary": "Read the claim overview atlas for the workspace",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the claim overview atlas for the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Atlas"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/impact": {
+      "get": {
+        "operationId": "getImpactPreview",
+        "summary": "Preview consequences of withdrawing a frozen hypothesis version",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preview consequences of withdrawing a frozen hypothesis version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "claim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "basis",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/project-canvas/active-agents": {
+      "get": {
+        "operationId": "listActiveCanvasAgents",
+        "summary": "List active Squad run agent badges on the project map",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List active Squad run agent badges on the project map.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveAgentsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/project-canvas/claims": {
+      "get": {
+        "operationId": "listProjectCanvasClaims",
+        "summary": "List visible claims with obligation counts for the project map",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List visible claims with obligation counts for the project map.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCanvasClaimsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/project-canvas/intake": {
+      "get": {
+        "operationId": "getProjectCanvasIntake",
+        "summary": "Read the checksum-verified project map intake draft",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the checksum-verified project map intake draft.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCanvasIntakeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/lean-setup": {
+      "get": {
+        "operationId": "getLeanSetupStatus",
+        "summary": "Read local Lean verification environment status",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read local Lean verification environment status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeanSetupStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/squad-runs/source-workspace": {
+      "get": {
+        "operationId": "getSourceWorkspaceSummary",
+        "summary": "Read the bound source workspace summary for Squad runs",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the bound source workspace summary for Squad runs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceWorkspaceSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/source-writeback/consent": {
+      "get": {
+        "operationId": "getSourceWritebackConsent",
+        "summary": "Read source writeback consent settings",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read source writeback consent settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritebackConsent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/model-connections/native": {
+      "get": {
+        "operationId": "listNativeModelProviders",
+        "summary": "Discover locally installed CLI model providers",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Discover locally installed CLI model providers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeModelProvidersResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
         }
       }
     }
   },
   "components": {
     "securitySchemes": {
-      "LocalSession": { "type": "apiKey", "in": "header", "name": "X-RM-Session" }
+      "LocalSession": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-RM-Session"
+      }
     },
     "headers": {
       "RequestId": {
         "description": "Server-generated correlation ID. Also included in each error body.",
         "required": true,
-        "schema": { "type": "string", "format": "uuid" }
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
       }
     },
     "responses": {
       "ClaimActivityInvalidQuery": {
         "description": "Claim activity does not accept query parameters (claim_activity.invalid_query).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ClaimActivityNotFound": {
         "description": "Malformed or inaccessible workspace or frozen claim (claim_activity.not_found).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ClaimGraphInvalidQuery": {
         "description": "The proof graph does not accept query parameters (claim_graph.invalid_query).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ClaimGraphNotFound": {
         "description": "Malformed or inaccessible workspace or frozen claim (claim_graph.not_found).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ResearchIssueInvalid": {
         "description": "Invalid draft, source or query parameters (research_issue.invalid).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ResearchIssueForbidden": {
         "description": "Untrusted request (request.forbidden) or missing bound researcher (research_issue.identity_required).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ResearchIssueNotFound": {
         "description": "The workspace, claim, node or private note is absent or inaccessible (research_issue.not_found).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ResearchIssueStale": {
         "description": "The saved proof note has a different revision (research_issue.stale).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "ResearchIssueUnavailable": {
         "description": "The workspace database (database.unavailable) or proof note storage (research_issue.source_unavailable) is unavailable.",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "AgentWorkInvalidQuery": {
         "description": "Agent work reads do not accept query parameters (agent_work.invalid_query).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "AgentWorkForbidden": {
         "description": "Untrusted request (request.forbidden) or missing local researcher identity (agent_work.identity_required).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "AgentWorkNotFound": {
         "description": "Malformed or inaccessible workspace or task reference (agent_work.not_found).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "AgentWorkConflict": {
         "description": "Agent work requires a database upgrade (agent_work.upgrade_required) or its recorded delivery is unavailable (agent_work.delivery_unavailable).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "InvalidQuery": {
         "description": "The recent claims pilot does not accept query parameters (claims.invalid_query).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "Unauthenticated": {
         "description": "Local session missing or invalid (request.unauthenticated).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "Forbidden": {
         "description": "Request Host or Origin does not match the launcher (request.forbidden).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "NotFound": {
         "description": "Malformed or inaccessible workspace reference (claims.not_found).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "Failed": {
         "description": "Unexpected server error (request.failed).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       },
       "Unavailable": {
         "description": "The selected database is unavailable (database.unavailable).",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
-        "content": { "application/json": { "schema": { "$ref": "./error.schema.json" } } }
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -1149,65 +2337,866 @@
       "AutomationPauseRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["policy_id", "fingerprint", "revision", "paused", "reason"],
+        "required": [
+          "policy_id",
+          "fingerprint",
+          "revision",
+          "paused",
+          "reason"
+        ],
         "properties": {
-          "policy_id": { "type": "string", "format": "uuid" },
-          "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "policy_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
           "revision": {
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647,
             "description": "The pause_revision from the most recent rule review."
           },
-          "paused": { "type": "boolean", "description": "Send true to pause or false to resume." },
-          "reason": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" }
+          "paused": {
+            "type": "boolean",
+            "description": "Send true to pause or false to resume."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
         }
       },
       "AutomationPauseReview": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "policy_id", "claim_id", "claim_title", "statement", "packet_id", "packet_sha256",
-          "contract_sha256", "lean_statement_id", "lean_statement_sha256", "priority", "proof_timeout_seconds",
-          "proof_max_attempts", "fingerprint", "state", "paused", "pause_revision", "approved", "stopped",
-          "template", "metric", "actions", "model_rounds", "budget_seconds", "max_rounds"
+          "policy_id",
+          "claim_id",
+          "claim_title",
+          "statement",
+          "packet_id",
+          "packet_sha256",
+          "contract_sha256",
+          "lean_statement_id",
+          "lean_statement_sha256",
+          "priority",
+          "proof_timeout_seconds",
+          "proof_max_attempts",
+          "fingerprint",
+          "state",
+          "paused",
+          "pause_revision",
+          "approved",
+          "stopped",
+          "template",
+          "metric",
+          "actions",
+          "model_rounds",
+          "budget_seconds",
+          "max_rounds"
         ],
         "properties": {
-          "policy_id": { "type": "string", "format": "uuid" },
-          "claim_id": { "type": "string", "format": "uuid" },
-          "claim_title": { "type": ["string", "null"] },
-          "statement": { "type": ["string", "null"] },
-          "packet_id": { "type": "string", "format": "uuid" },
-          "packet_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "lean_statement_id": { "type": ["string", "null"], "format": "uuid" },
-          "lean_statement_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
-          "priority": { "type": "integer", "minimum": -100, "maximum": 100 },
-          "proof_timeout_seconds": { "type": "integer", "minimum": 0, "maximum": 240 },
-          "proof_max_attempts": { "type": "integer", "minimum": 0, "maximum": 4 },
-          "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "state": { "type": "string" },
-          "paused": { "type": "boolean" },
-          "pause_revision": { "type": "integer", "minimum": 1 },
-          "approved": { "type": "boolean", "const": true },
-          "stopped": { "type": "boolean", "const": false },
-          "template": { "type": "string", "enum": ["lean-reuse", "observe", "proof"] },
-          "metric": { "type": "string", "enum": ["exact-closure", "flow-interval-width"] },
-          "actions": { "type": "array", "items": { "type": "string" } },
-          "model_rounds": { "type": "integer", "minimum": 0, "maximum": 8 },
-          "budget_seconds": { "type": "integer", "minimum": 0, "maximum": 36000 },
-          "max_rounds": { "type": "integer", "minimum": 0, "maximum": 4 },
-          "route_parallelism": { "type": "integer", "minimum": 2, "maximum": 3 },
-          "route_stall_limit": { "type": "integer", "minimum": 1, "maximum": 3 },
-          "requires_connection_review": { "type": "boolean", "const": true }
+          "policy_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statement": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "packet_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packet_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "contract_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "lean_statement_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "lean_statement_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "proof_timeout_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 240
+          },
+          "proof_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "state": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "pause_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "approved": {
+            "type": "boolean",
+            "const": true
+          },
+          "stopped": {
+            "type": "boolean",
+            "const": false
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "lean-reuse",
+              "observe",
+              "proof"
+            ]
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "exact-closure",
+              "flow-interval-width"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "model_rounds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "budget_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36000
+          },
+          "max_rounds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "route_parallelism": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3
+          },
+          "route_stall_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "requires_connection_review": {
+            "type": "boolean",
+            "const": true
+          }
         }
       },
       "AutomationPauseError": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
-          "error": { "type": "string", "description": "A local workbench error code or request validation message." }
+          "error": {
+            "type": "string",
+            "description": "A local workbench error code or request validation message."
+          }
+        }
+      },
+      "LegacyClaimsList": {
+        "type": "object",
+        "required": [
+          "claims",
+          "claim_id"
+        ],
+        "properties": {
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            }
+          },
+          "claim_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "claim_codes": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AtlasNode": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "citation": {
+            "type": "string"
+          }
+        }
+      },
+      "AtlasClaim": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "domain",
+          "status",
+          "nodes",
+          "edges"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtlasNode"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "awaiting_review": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "blocked": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Atlas": {
+        "type": "object",
+        "required": [
+          "claims"
+        ],
+        "properties": {
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtlasClaim"
+            }
+          }
+        }
+      },
+      "ImpactEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_title": {
+            "type": "string"
+          }
+        }
+      },
+      "ImpactPreview": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "basis_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "affected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactEntry"
+            }
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactEntry"
+            }
+          },
+          "includes_frozen_scope": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ActiveClaimAgent": {
+        "type": "object",
+        "required": [
+          "claim_id",
+          "run_id",
+          "offer_id",
+          "agent_id",
+          "agent_name",
+          "role",
+          "stage",
+          "state",
+          "issue_title"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string"
+          },
+          "agent_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "executor",
+              "reviewer"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "execute",
+              "review",
+              "rework",
+              "review-rework",
+              "report"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "running",
+              "completed",
+              "blocked"
+            ]
+          },
+          "issue_title": {
+            "type": "string"
+          }
+        }
+      },
+      "ActiveAgentsResponse": {
+        "type": "object",
+        "required": [
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveClaimAgent"
+            }
+          }
+        }
+      },
+      "ObligationCount": {
+        "type": "object",
+        "required": [
+          "verified",
+          "total"
+        ],
+        "properties": {
+          "verified": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ClaimAssurance": {
+        "type": "object",
+        "required": [
+          "kind",
+          "review",
+          "supporting"
+        ],
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supporting": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProjectClaim": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status",
+          "domain"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "obligations": {
+            "$ref": "#/components/schemas/ObligationCount"
+          },
+          "assurance": {
+            "$ref": "#/components/schemas/ClaimAssurance"
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProjectCanvasClaimsResponse": {
+        "type": "object",
+        "required": [
+          "claims"
+        ],
+        "properties": {
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectClaim"
+            }
+          }
+        }
+      },
+      "ProjectIntakeSource": {
+        "type": "object",
+        "required": [
+          "file",
+          "quote"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "quote": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectIntakeItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "definition",
+              "hypothesis",
+              "theorem"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ProjectIntakeSource"
+          }
+        }
+      },
+      "ProjectIntakeLink": {
+        "type": "object",
+        "required": [
+          "dependent",
+          "prerequisite"
+        ],
+        "properties": {
+          "dependent": {
+            "type": "string"
+          },
+          "prerequisite": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectCanvasIntake": {
+        "type": "object",
+        "required": [
+          "question",
+          "items",
+          "links"
+        ],
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectIntakeItem"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectIntakeLink"
+            }
+          }
+        }
+      },
+      "ProjectCanvasIntakeResponse": {
+        "type": "object",
+        "required": [
+          "intake"
+        ],
+        "properties": {
+          "intake": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectCanvasIntake"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LeanSetupStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "toolchain",
+          "platform_supported",
+          "project_prepared",
+          "toolchain_installed",
+          "toolchain_default",
+          "mathlib_ready",
+          "lean_core_ready",
+          "can_prepare",
+          "can_fetch_mathlib"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "needs_prepare",
+              "missing_toolchain",
+              "missing_mathlib",
+              "unsupported_platform"
+            ]
+          },
+          "toolchain": {
+            "type": "string"
+          },
+          "platform_supported": {
+            "type": "boolean"
+          },
+          "project_prepared": {
+            "type": "boolean"
+          },
+          "toolchain_installed": {
+            "type": "boolean"
+          },
+          "toolchain_default": {
+            "type": "boolean"
+          },
+          "mathlib_ready": {
+            "type": "boolean"
+          },
+          "lean_core_ready": {
+            "type": "boolean"
+          },
+          "can_prepare": {
+            "type": "boolean"
+          },
+          "can_fetch_mathlib": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceWorkspaceSummary": {
+        "type": "object",
+        "required": [
+          "bound",
+          "folder_name",
+          "is_git",
+          "isolated_kind",
+          "source_revision",
+          "source_mode",
+          "status"
+        ],
+        "properties": {
+          "bound": {
+            "type": "boolean"
+          },
+          "folder_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_git": {
+            "type": "boolean"
+          },
+          "isolated_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "worktree",
+                  "copy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "direct",
+                  "isolated"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "WritebackConsent": {
+        "type": "object",
+        "required": [
+          "format_version",
+          "consented",
+          "enabled",
+          "allowed_prefixes",
+          "updated_at"
+        ],
+        "properties": {
+          "format_version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "consented": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "allowed_prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NativeModelProvider": {
+        "type": "object",
+        "required": [
+          "provider",
+          "status"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NativeModelProvidersResponse": {
+        "type": "object",
+        "required": [
+          "providers"
+        ],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NativeModelProvider"
+            }
+          }
         }
       }
     }
