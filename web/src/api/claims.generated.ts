@@ -345,3 +345,69 @@ export type DoctorReport = {
   capabilities: Record<string, unknown>;
   checks: Array<DoctorCheck>;
 };
+
+export type GraphSnapshotResponse = {
+  claim: Record<string, unknown>;
+  focus_id?: string | null;
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<Record<string, unknown>>;
+  blockers?: Array<Record<string, unknown>>;
+  ledger?: Record<string, unknown>;
+};
+
+export type InboxResponse = {
+  items: Array<Record<string, unknown>>;
+  review_identity?: Record<string, unknown>;
+  clarification_review?: Record<string, unknown>;
+};
+
+export type LibraryResponse = {
+  items: Array<Record<string, unknown>>;
+};
+
+export type TeamOverviewResponse = {
+  jobs: Array<Record<string, unknown>>;
+  agents: Array<Record<string, unknown>>;
+  verifier: Record<string, unknown>;
+  services: Array<Record<string, unknown>>;
+  machine: Record<string, unknown>;
+  budget: Record<string, unknown>;
+};
+
+export type ProgressResponse = {
+  policies: Array<Record<string, unknown>>;
+};
+
+export type AutomationTemplatesResponse = {
+  templates: Array<Record<string, unknown>>;
+};
+
+export type ThreadsResponse = {
+  threads: Array<Record<string, unknown>>;
+};
+
+export type RoleModelsResponse = {
+  roles: Record<string, unknown>;
+  revision: number;
+  authorized_connections: Array<Record<string, unknown>>;
+};
+
+export type DecisionRecordsResponse = {
+  records: Array<Record<string, unknown>>;
+};
+
+export type ProofTaskResponse = {
+  claim_id: string;
+  title: string | null;
+  state: string;
+  blocker?: string | null;
+  can_start: boolean;
+  can_stop: boolean;
+  local_model_allowed?: boolean;
+  external_model_allowed?: boolean;
+  scope: Record<string, unknown>;
+  decisions: Array<Record<string, unknown>>;
+  policy?: Record<string, unknown> | null;
+  receipt?: Record<string, unknown> | null;
+  adopted: boolean;
+};

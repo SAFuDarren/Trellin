@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validate workbench fixture GET responses against documented OpenAPI schemas."""
 
+import http.client
 import importlib.util
 import json
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.request import urlopen
 
 import pytest
 
@@ -40,6 +40,16 @@ ENDPOINTS = [
     "/api/source-writeback/consent",
     "/api/model-connections/native",
     "/api/doctor",
+    "/api/graph",
+    "/api/inbox",
+    "/api/library",
+    "/api/team",
+    "/api/progress",
+    "/api/automation",
+    "/api/threads",
+    "/api/role-models",
+    "/api/decision-records",
+    "/api/proof-task?claim=11111111-1111-4111-8111-111111111111",
 ]
 
 
@@ -63,22 +73,33 @@ def _deref(schema):
     return schema
 
 
-@pytest.mark.parametrize("path", ENDPOINTS)
-def test_fixture_get_response_matches_openapi_schema(path):
+@pytest.fixture(scope="module")
+def fixture_port():
     fixture = _load_fixture()
     server = ThreadingHTTPServer(("127.0.0.1", 0), fixture.Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        with urlopen(f"http://127.0.0.1:{server.server_address[1]}{path}", timeout=5) as response:
-            assert response.status == 200
-            payload = json.loads(response.read().decode("utf-8"))
+        yield server.server_address[1]
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
 
-    raw_schema = SPEC["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+
+@pytest.mark.parametrize("path", ENDPOINTS)
+def test_fixture_get_response_matches_openapi_schema(fixture_port, path):
+    conn = http.client.HTTPConnection("127.0.0.1", fixture_port, timeout=5)
+    try:
+        conn.request("GET", path)
+        response = conn.getresponse()
+        assert response.status == 200
+        payload = json.loads(response.read().decode("utf-8"))
+    finally:
+        conn.close()
+
+    spec_path = path.split("?", 1)[0]
+    raw_schema = SPEC["paths"][spec_path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     jsonschema.Draft202012Validator(_deref(raw_schema)).validate(payload)
 
 
