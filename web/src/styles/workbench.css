@@ -268,7 +268,7 @@ select:disabled {
   #workbench {
     position: relative;
     --map-inspector-overlay: 1;
-    --drawer-width: min(var(--right-w), clamp(208px, 32vw, 300px));
+    --drawer-width: min(var(--right-w), clamp(208px, 28vw, 260px));
   }
   #workbench[data-review="open"] .main {
     margin-inline-end: var(--drawer-width);
@@ -1521,6 +1521,33 @@ select:disabled {
 }
 .inspector-actions-measure .button[data-label]::before {
   content: attr(data-label);
+}
+.detail-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.detail-title-row > h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.detail-title-row > .icon-button {
+  flex: 0 0 auto;
+  margin-block-start: -2px;
+}
+.detail-disclosure {
+  border-top: 0;
+}
+.detail-disclosure > summary {
+  padding: 6px 0;
+}
+.detail-disclosure > summary:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.node-detail + .queue {
+  border-top: 1px solid var(--hair);
 }
 .inspector-disclosure {
   border-top: 1px solid var(--hair);

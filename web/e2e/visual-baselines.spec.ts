@@ -112,6 +112,10 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.locator(".chats-main .chat-feed").getByText(reply)).toBeVisible();
     await expect(page.locator(".chats-main .direct-composer")).toBeVisible();
   },
+  "activity-drawer": async (page) => {
+    await page.getByRole("button", { name: /^Agent activity/ }).click();
+    await expect(page.getByRole("region", { name: "Agent activity", exact: true })).toBeVisible();
+  },
 };
 
 for (const colorScheme of ["light", "dark"] as const) {

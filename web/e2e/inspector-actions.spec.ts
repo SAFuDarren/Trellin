@@ -137,3 +137,25 @@ test("compact single click highlights immediately and keeps explicit proof entry
   await page.keyboard.press("Escape");
   await expect(inspector).toBeHidden();
 });
+
+test("inspector leads with the claim title, uses shared disclosure chevrons, and stays compact at 860×720 (#327)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 860, height: 720 });
+  await page.goto("/#session=fixture");
+  await mapClaim(page, FIXTURE_CLAIM_TITLE).click();
+  const inspector = page.locator("#review");
+  await expect(inspector).toBeVisible();
+  const box = (await inspector.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(260);
+
+  const detail = (await inspector.locator("#node-detail").boundingBox())!;
+  const queue = (await inspector.locator(".queue").boundingBox())!;
+  expect(detail.y).toBeLessThan(queue.y);
+
+  const provenance = inspector.locator("details.inspector-disclosure > summary", { hasText: "Sources and versions" });
+  await expect(provenance).toBeVisible();
+  await expect(provenance.locator("svg.chevron")).toHaveCount(1);
+  const marker = await provenance.evaluate((el) => getComputedStyle(el).listStyleType);
+  expect(marker).toBe("none");
+});

@@ -184,3 +184,16 @@ test("Agent activity filter chips stay on one row at 1440 and 860 px (#327)", as
     await page.keyboard.press("Escape");
   }
 });
+
+test("Agent activity groups consecutive running jobs for the same claim (#327)", async ({ page, request }) => {
+  await request.post("/__reset", { data: {} });
+  await page.goto("/#session=fixture");
+  await page.getByRole("button", { name: /^Agent activity/ }).click();
+  const activity = page.getByRole("region", { name: "Agent activity", exact: true });
+  await activity.getByRole("button", { name: "Running", exact: true }).click();
+  const rows = activity.locator('[data-activity-source="job"][data-activity-state="running"]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator("strong")).toHaveText(CLAIM_TITLE);
+  await expect(rows.nth(1)).toHaveAttribute("data-grouped-claim", "true");
+  await expect(rows.nth(1).locator("strong")).not.toHaveText(CLAIM_TITLE);
+});
