@@ -354,7 +354,7 @@
     "background: #0007": 1
   },
   "src/Workbench.tsx": {
-    "button": 6,
+    "button": 5,
     "select": 1
   }
 }

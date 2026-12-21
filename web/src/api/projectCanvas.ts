@@ -181,6 +181,10 @@ export function useProjectCanvasIntake(session: string, enabled: boolean) {
 export function useProjectCanvas(session: string, enabled: boolean) {
   const key = ["project-canvas", session];
   const busy = useRef(false);
+  const lastOperation = useRef<{
+    operation: ProjectCanvasOperation;
+    onSaved?: (layout: ProjectCanvasLayout) => void;
+  } | null>(null);
   const index = useProjectCanvasClaims(session, enabled);
   const canvas = useQuery({
     queryKey: key,
@@ -193,6 +197,9 @@ export function useProjectCanvas(session: string, enabled: boolean) {
     mutationFn: (change) => api<ProjectCanvasLayout>(session, PATH, { data: change }),
     optimisticUpdate: (current, change) => preview(current ?? EMPTY, change),
     invalidateOnSettle: false,
+    onSuccess: () => {
+      lastOperation.current = null;
+    },
     onSettled: () => {
       busy.current = false;
     },
@@ -223,16 +230,30 @@ export function useProjectCanvas(session: string, enabled: boolean) {
     loadError: canvas.error,
     indexError: index.error,
     saveError: save.error || restore.error,
+    canRetry: Boolean(save.error && lastOperation.current),
     reload: () => {
+      lastOperation.current = null;
       save.reset();
       restore.reset();
       void index.refetch();
       void canvas.refetch();
     },
+    dismissError: () => {
+      lastOperation.current = null;
+      save.reset();
+      restore.reset();
+    },
     apply: (operation: ProjectCanvasOperation, onSaved?: (layout: ProjectCanvasLayout) => void) => {
       if (!canvas.isSuccess || busy.current) return;
       busy.current = true;
+      lastOperation.current = { operation, onSaved };
       save.mutate(operation, { onSuccess: onSaved });
+    },
+    retryLast: () => {
+      const pending = lastOperation.current;
+      if (!pending || !canvas.isSuccess || busy.current) return;
+      busy.current = true;
+      save.mutate(pending.operation, { onSuccess: pending.onSaved });
     },
     restorePositions: (positions: Record<string, Point>, onSaved?: (layout: ProjectCanvasLayout) => void) => {
       if (!canvas.isSuccess || busy.current || Object.keys(positions).length === 0) return;
