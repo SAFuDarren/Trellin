@@ -77,11 +77,12 @@ test("New theorem confirms a goal as the bound researcher", async ({ page }) => 
   await page.goto("/#session=fixture");
   await openAddEntry(page, THEOREM_ENTRY);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText(`Recorded by ${SIGNER}`, { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Your name")).toHaveCount(0);
   await dialog.getByLabel("Title", { exact: true }).fill("Reflexivity");
   await dialog.getByLabel("Mathematical statement in your own words").fill("Every natural number equals itself.");
   await dialog.getByLabel("Lean proposition", { exact: true }).fill("∀ n : Nat, n = n");
+  await dialog.getByRole("button", { name: "Review & confirm" }).click();
+  await expect(dialog.getByText(`Recorded by ${SIGNER}`, { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Your name")).toHaveCount(0);
   await dialog.getByLabel("Reason").fill("Checked the proposition");
   await dialog.getByLabel("The Lean proposition expresses my intended theorem, including its premises.").check();
   await dialog.getByRole("button", { name: "Confirm statement and add goal" }).click();

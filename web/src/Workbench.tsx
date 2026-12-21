@@ -27,6 +27,7 @@ import { ProjectCanvas } from "./components/ProjectCanvas";
 import { ProofNotePins } from "./components/ProofNotePins";
 import { IdeaBrowser } from "./components/project/IdeaBrowser";
 import { ProjectActions } from "./components/project/ProjectActions";
+import { ProofTaskPane } from "./components/project/ProofTaskPane";
 import { RefreshRetryAlert } from "./components/project/RefreshRetryAlert";
 import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
@@ -147,6 +148,7 @@ export function Workbench({
         : null),
   );
   const [activityOpen, setActivityOpen] = useState(false);
+  const [proofTaskOpen, setProofTaskOpen] = useState(false);
   const [view, setView] = useState<View>(returnTo?.view ?? "proof");
   const [assumptionId, setAssumption] = useState<string | null>(returnTo?.assumption ?? null);
   const [mapAtlasOpen, setMapAtlasOpen] = useState(false);
@@ -1213,6 +1215,23 @@ export function Workbench({
                 workspace={workspace}
                 claim={claimId}
               />
+            )}
+            {graph && claimId && view !== "impact" && (
+              <details
+                className="inspector-disclosure inspector-proof-task"
+                open={proofTaskOpen}
+                onToggle={(event) => setProofTaskOpen(event.currentTarget.open)}
+              >
+                <summary>
+                  <Chevron />
+                  {t("proofTask.title")}
+                </summary>
+                {proofTaskOpen && (
+                  <div className="inspector-proof-task-body">
+                    <ProofTaskPane key={claimId} session={session} claimId={claimId} />
+                  </div>
+                )}
+              </details>
             )}
             {graph && claimId && (
               <details

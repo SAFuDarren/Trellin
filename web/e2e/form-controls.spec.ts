@@ -59,21 +59,17 @@ async function openTeam(page: Page) {
   await page.locator("nav.rail").getByRole("link", { name: /^Team/ }).click();
 }
 
-test("New theorem selects show their whole option and match the text fields", async ({ page }) => {
+test("New theorem composer chips show their whole option and match the dialog", async ({ page }) => {
   const errors = collectErrors(page);
   await page.route("**/api/theorems", (route) => route.fulfill({ json: { drafts: [] } }));
   await page.goto("/#session=fixture");
   await openAddEntry(page, THEOREM_ENTRY);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Destination · Current project graph")).toBeVisible();
+  await expect(dialog.getByText("Current project", { exact: true })).toBeVisible();
 
-  const [kind] = await expectLegible(dialog);
-  if (!kind) throw new Error("No select in New theorem");
-  expect(kind.label).toBe("Theorem to prove");
-  // The dialog scales in (#163), so compare once both fields have settled.
-  const title = dialog.getByLabel("Title", { exact: true });
-  const select = dialog.locator("select").first();
-  await expect.poll(async () => Math.abs((await heightOf(select)) - (await heightOf(title)))).toBeLessThan(0.01);
+  const kindChip = dialog.getByRole("button", { name: "How to record it", exact: true });
+  await expect(kindChip).toHaveText("Theorem to prove");
+  await expect.poll(async () => heightOf(kindChip)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 

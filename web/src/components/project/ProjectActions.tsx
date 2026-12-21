@@ -119,14 +119,15 @@ export function ProjectActions({
               {mode === "add-theorem" && (
                 <TheoremPane
                   session={session}
-                  onRecorded={(action) => {
+                  onRecorded={(action, keepOpen) => {
                     if (action.kind === "theorem-goal") {
-                      dialog.current?.close();
+                      if (!keepOpen) dialog.current?.close();
                       onGoalRecorded(action.claimId);
                       return Promise.resolve({ failed: [] });
                     }
                     return onRecorded(action);
                   }}
+                  onClose={() => dialog.current?.close()}
                 />
               )}
               {mode === "add-idea" && onApplyIdea && (

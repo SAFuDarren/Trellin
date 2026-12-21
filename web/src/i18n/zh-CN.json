@@ -2610,7 +2610,16 @@
       "confirmed": "定理已确认并收入资料库。",
       "confirm": "确认资料库定理",
       "pending": "待审的定理草稿",
-      "back": "返回添加定理"
+      "back": "返回添加定理",
+      "addAnother": "继续添加下一条",
+      "continueReview": "审阅并确认",
+      "pendingInReview": "{{count}} 条定理草稿待审阅",
+      "pendingInReview_other": "{{count}} 条定理草稿待审阅",
+      "openReview": "打开审阅",
+      "destinationShortGoal": "当前项目",
+      "destinationShortLibrary": "资料库",
+      "codeChip": "课题编号",
+      "codeChipValue": "编号：{{code}}"
     },
     "intake": {
       "localHint": "选择你想整理的资料。模型在本机运行，提取的条目由你审阅。",

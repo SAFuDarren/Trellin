@@ -2015,7 +2015,8 @@ describe("App", () => {
     renderApp("token");
     await openAddEntry(en.projectEntry.addTheorem);
     const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.change(dialog.getByLabelText(en.projectEntry.theorem.kind), { target: { value: "library" } });
+    fireEvent.click(dialog.getByRole("button", { name: en.projectEntry.theorem.kind }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.projectEntry.theorem.library }));
     fireEvent.change(dialog.getByLabelText(en.projectEntry.title), { target: { value: "Reflexivity over Nat" } });
     fireEvent.change(dialog.getByLabelText(en.projectEntry.theorem.wording), {
       target: { value: "Each natural number equals itself." },
@@ -2049,11 +2050,13 @@ describe("App", () => {
     renderApp("token");
     await openAddEntry(en.projectEntry.addTheorem);
     const modal = within(await screen.findByRole("dialog"));
+    fireEvent.click(await modal.findByRole("button", { name: en.projectEntry.theorem.codeChip }));
     fireEvent.change(await modal.findByLabelText(en.claimCodes.optional), { target: { value: "test1" } });
     fireEvent.change(modal.getByLabelText(en.projectEntry.title), { target: { value: "Reflexivity" } });
     fireEvent.change(modal.getByLabelText(en.projectEntry.theorem.wording), { target: { value: "Zero equals zero." } });
     fireEvent.change(modal.getByLabelText(en.projectEntry.lean), { target: { value: "(0 : Nat) = 0" } });
-    fireEvent.change(modal.getByLabelText(en.review.reviewer), { target: { value: "Reviewer" } });
+    fireEvent.click(modal.getByRole("button", { name: en.projectEntry.theorem.continueReview }));
+    fireEvent.change(await modal.findByLabelText(en.review.reviewer), { target: { value: "Reviewer" } });
     fireEvent.change(modal.getByLabelText(en.review.reason), { target: { value: "Exact statement checked" } });
     fireEvent.click(modal.getByLabelText(en.projectEntry.theorem.goalReview));
     fireEvent.click(modal.getByRole("button", { name: en.projectEntry.theorem.saveGoal }));
@@ -2241,7 +2244,8 @@ describe("App", () => {
       renderApp("token");
       await openAddEntry(en.projectEntry.addTheorem);
       const dialog = within(await screen.findByRole("dialog"));
-      fireEvent.change(dialog.getByLabelText(en.projectEntry.theorem.kind), { target: { value: "library" } });
+      fireEvent.click(dialog.getByRole("button", { name: en.projectEntry.theorem.kind }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: en.projectEntry.theorem.library }));
       fireEvent.change(dialog.getByLabelText(en.projectEntry.title), { target: { value: "Reflexivity over Nat" } });
       fireEvent.change(dialog.getByLabelText(en.projectEntry.theorem.wording), {
         target: { value: "Each natural number equals itself." },

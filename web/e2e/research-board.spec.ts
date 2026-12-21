@@ -211,7 +211,7 @@ test("filters show as removable chips, search matches codes, and Display changes
 test("New claim opens New theorem", async ({ page }) => {
   await board(page);
   await page.getByRole("button", { name: "New claim" }).click();
-  await expect(page.getByRole("dialog").getByText("Destination · Current project graph")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Current project", { exact: true })).toBeVisible();
 });
 
 test("the board reads in Chinese", async ({ page }) => {

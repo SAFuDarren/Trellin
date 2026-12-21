@@ -69,10 +69,11 @@ test("adding a project goal keeps the current proof open and draws no dependency
 
   await openAddEntry(page, THEOREM_ENTRY);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Destination · Current project graph")).toBeVisible();
+  await expect(dialog.getByText("Current project", { exact: true })).toBeVisible();
   await dialog.getByLabel("Title", { exact: true }).fill(NEW_GOAL.title);
   await dialog.getByLabel("Mathematical statement in your own words").fill("Every natural number equals itself.");
   await dialog.getByLabel("Lean proposition", { exact: true }).fill("∀ n : Nat, n = n");
+  await dialog.getByRole("button", { name: "Review & confirm" }).click();
   await dialog.getByLabel("Your name").fill("Fixture reviewer");
   await dialog.getByLabel("Reason").fill("Checked the proposition");
   await dialog.getByLabel("The Lean proposition expresses my intended theorem, including its premises.").check();
