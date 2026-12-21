@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReleaseUpdates } from "../api/releaseUpdates";
 import { LANGUAGES, setLanguage, type Language } from "../i18n";
@@ -49,12 +49,27 @@ export function SettingsPage({
 }) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState(sub);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const suppressScrollRef = useRef(false);
   const hasUpdates = Boolean(updates.state);
   useEffect(() => setQuery(""), [sub]);
   useEffect(() => {
     if (!sub) return;
-    const frame = requestAnimationFrame(() => focusSetting(sub));
-    return () => cancelAnimationFrame(frame);
+    setActiveId(sub);
+    suppressScrollRef.current = true;
+    let innerFrame = 0;
+    const frame = requestAnimationFrame(() => {
+      focusSetting(sub);
+      innerFrame = requestAnimationFrame(() => {
+        suppressScrollRef.current = false;
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (innerFrame) cancelAnimationFrame(innerFrame);
+      suppressScrollRef.current = false;
+    };
   }, [sub, hasUpdates]);
 
   const desktop = desktopProjectLibrary();
@@ -181,7 +196,48 @@ export function SettingsPage({
   ];
   // A group can be empty in a browser session (no updates or advanced tools there).
   const shown = groups.filter((group) => group.entries.length > 0);
+  const entryIds = shown.flatMap(({ entries }) => entries.map(({ id }) => id));
+  const entryKey = entryIds.join(",");
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const showingResults = words.length > 0;
+  const currentId = entryIds.includes(activeId) ? activeId : entryIds.includes(sub) ? sub : (entryIds[0] ?? "");
+
+  // Keep the left Settings navigation synced with normal scrolling (#276).
+  useEffect(() => {
+    if (showingResults) return;
+    const body = bodyRef.current;
+    const scroller = body?.closest<HTMLElement>("main.section-main");
+    if (!scroller) return;
+    const ids = entryKey ? entryKey.split(",") : [];
+    if (ids.length === 0) return;
+
+    function syncFromScroll() {
+      if (suppressScrollRef.current || !scroller) return;
+      const atBottom =
+        scroller.scrollTop > 0 && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 2;
+      if (atBottom) {
+        setActiveId(ids[ids.length - 1]!);
+        return;
+      }
+      const threshold = scroller.getBoundingClientRect().top + 96;
+      let next = ids[0]!;
+      for (const id of ids) {
+        const heading = document.getElementById(`setting-${id}`);
+        if (!heading) continue;
+        if (heading.getBoundingClientRect().top <= threshold) next = id;
+        else break;
+      }
+      setActiveId(next);
+    }
+
+    scroller.addEventListener("scroll", syncFromScroll, { passive: true });
+    window.addEventListener("resize", syncFromScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", syncFromScroll);
+      window.removeEventListener("resize", syncFromScroll);
+    };
+  }, [entryKey, showingResults]);
+
   const results = groups.flatMap(({ label, entries }) =>
     entries.flatMap((entry) => {
       const haystack = normalize([label, entry.label, entry.note, ...(entry.terms ?? [])].join(" "));
@@ -198,7 +254,7 @@ export function SettingsPage({
           key: entry.id,
           label: entry.label,
           href: settingHref(entry),
-          current: sub === entry.id,
+          current: currentId === entry.id,
         })),
       }))}
     >
@@ -236,7 +292,16 @@ export function SettingsPage({
                     href={settingHref(entry)}
                     onClick={() => {
                       setQuery("");
-                      if (entry.id === sub) requestAnimationFrame(() => focusSetting(entry.id));
+                      setActiveId(entry.id);
+                      if (entry.id === sub) {
+                        suppressScrollRef.current = true;
+                        requestAnimationFrame(() => {
+                          focusSetting(entry.id);
+                          requestAnimationFrame(() => {
+                            suppressScrollRef.current = false;
+                          });
+                        });
+                      }
                     }}
                   >
                     <strong>{entry.label}</strong>
@@ -248,7 +313,7 @@ export function SettingsPage({
           )}
         </div>
       ) : (
-        <div className="page-body settings">
+        <div ref={bodyRef} className="page-body settings">
           {shown.map(({ id, label, entries }) => (
             <section key={id} className="settings-group" aria-labelledby={`settings-group-${id}`}>
               <h2 id={`settings-group-${id}`}>{label}</h2>

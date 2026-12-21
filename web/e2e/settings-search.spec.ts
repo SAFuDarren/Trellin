@@ -43,6 +43,46 @@ test("settings search matches full-width text and clears an empty search", async
   await layout.press("Enter");
   await expect(page).toHaveURL(/#settings\/layout$/);
   await expect(page.getByRole("heading", { name: "Workbench layout", exact: true })).toBeFocused();
+  const side = page.getByRole("navigation", { name: "Settings", exact: true });
+  await expect(side.getByRole("link", { name: "Workbench layout", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("settings navigation tracks the section in view when scrolling and after search jumps", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await openSettings(page);
+  const side = page.getByRole("navigation", { name: "Settings", exact: true });
+  const scroller = page.locator("main.section-main");
+
+  // Initial load marks the first entry.
+  await expect(side.getByRole("link", { name: "Language", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Scrolling to the bottom marks the final visible section.
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(side.getByRole("link", { name: "Updates", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Scrolling back to the top restores Language.
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(side.getByRole("link", { name: "Language", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Jumping via search highlights the target section in the navigation.
+  const search = page.getByRole("searchbox", { name: "Search settings" });
+  await search.fill("lean");
+  await page
+    .getByRole("list", { name: "Settings search results" })
+    .getByRole("link", { name: /Lean verification environment/ })
+    .click();
+  await expect(page).toHaveURL(/#settings\/lean-setup$/);
+  await expect(side.getByRole("link", { name: "Lean verification environment", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
 test("search focuses existing update and shortcut controls", async ({ page }) => {
