@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "source": {
+    "issue": 23,
+    "postgres_profile_revision": "8cf88a2",
+    "postgres_profile_run": "46160951581",
+    "delivery_baseline_note": "1.0.5 median delivery sample and historic 1.0.1 ceiling"
+  },
+  "thresholds": {
+    "atlas_40_claims_p95_ms": {
+      "baseline": 463.35,
+      "max": 700.0,
+      "unit": "ms",
+      "description": "40-claim Atlas HTTP p95 latency on disposable PostgreSQL 18.7"
+    },
+    "threads_42_claims_p95_ms": {
+      "baseline": 582.08,
+      "max": 875.0,
+      "unit": "ms",
+      "description": "42-claim Threads HTTP p95 latency on disposable PostgreSQL 18.7"
+    },
+    "main_checks_median_seconds": {
+      "baseline": 810.0,
+      "max": 1200.0,
+      "unit": "s",
+      "description": "Median duration of recent successful Checks workflow runs on main"
+    },
+    "pr_open_to_merge_median_seconds": {
+      "baseline": 1088.0,
+      "max": 2791.0,
+      "unit": "s",
+      "description": "Median PR open-to-merge cycle time (1.0.5 baseline vs 1.0.1 ceiling)"
+    }
+  }
+}

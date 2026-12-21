@@ -1,0 +1,50 @@
+name: Delivery metrics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  checks-duration:
+    name: Sample main Checks runtime against threshold
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Evaluate recent successful Checks runs on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          from datetime import datetime
+          from pathlib import Path
+
+          raw = subprocess.check_output(
+              ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/checks.yml/runs?branch=main&status=success&per_page=10"],
+              text=True,
+          )
+          runs = json.loads(raw).get("workflow_runs", [])
+          durations = []
+          for run in runs:
+              start = datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
+              end = datetime.fromisoformat(run["updated_at"].replace("Z", "+00:00"))
+              durations.append((end - start).total_seconds())
+          if not durations:
+              raise SystemExit("No successful Checks runs found on main.")
+          durations.sort()
+          mid = len(durations) // 2
+          med = durations[mid] if len(durations) % 2 else (durations[mid - 1] + durations[mid]) / 2
+          sample = {"main_checks_median_seconds": round(med, 2)}
+          Path("metrics-sample.json").write_text(json.dumps(sample), encoding="utf-8")
+          print(f"Sampled {len(durations)} run(s): {sample}")
+          PY
+          python scripts/check_metrics_thresholds.py --sample metrics-sample.json
