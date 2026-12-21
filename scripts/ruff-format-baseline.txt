@@ -57,7 +57,6 @@ research_multiplier/proof/lean_search_session.py
 research_multiplier/proof/lean_statement_syntax.py
 research_multiplier/proof/lean_working_reuse.py
 research_multiplier/proof/packaged_lean.py
-research_multiplier/protocol/verification_plugins.py
 research_multiplier/sources/formalpedia.py
 research_multiplier/sources/formalpedia_lean.py
 research_multiplier/storage/artifacts.py

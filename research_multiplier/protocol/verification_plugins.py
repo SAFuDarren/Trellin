@@ -65,9 +65,7 @@ def _load_plugin(domain: str) -> VerificationPlugin:
         plugin = factory()
     else:
         matches = [
-            entry
-            for entry in entry_points(group="research_multiplier.verification_plugins")
-            if entry.name == domain
+            entry for entry in entry_points(group="research_multiplier.verification_plugins") if entry.name == domain
         ]
         if len(matches) != 1:
             raise ValueError(f"No verification plugin is registered for domain {domain!r}.")
@@ -79,7 +77,7 @@ def _load_plugin(domain: str) -> VerificationPlugin:
 
 def get(domain: str) -> VerificationPlugin:
     """Return the cached VerificationPlugin for the requested formal verification domain."""
-    if not isinstance(domain, str) or not domain:
+    if not domain:
         raise ValueError(f"No verification plugin is registered for domain {domain!r}.")
     cached = _CACHE.get(domain)
     if cached is None:
