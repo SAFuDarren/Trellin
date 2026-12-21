@@ -268,7 +268,7 @@ select:disabled {
   #workbench {
     position: relative;
     --map-inspector-overlay: 1;
-    --drawer-width: min(var(--right-w), clamp(208px, 28vw, 260px));
+    --drawer-width: min(var(--right-w), clamp(208px, 32vw, 264px));
   }
   #workbench[data-review="open"] .main {
     margin-inline-end: var(--drawer-width);

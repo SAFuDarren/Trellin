@@ -147,7 +147,7 @@ test("inspector leads with the claim title, uses shared disclosure chevrons, and
   const inspector = page.locator("#review");
   await expect(inspector).toBeVisible();
   const box = (await inspector.boundingBox())!;
-  expect(box.width).toBeLessThanOrEqual(260);
+  expect(box.width).toBeLessThanOrEqual(264);
 
   const detail = (await inspector.locator("#node-detail").boundingBox())!;
   const queue = (await inspector.locator(".queue").boundingBox())!;
