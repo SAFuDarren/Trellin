@@ -272,7 +272,7 @@
   top: 60px;
   right: 8px;
   bottom: 8px;
-  z-index: 5;
+  z-index: var(--z-notice);
   display: flex;
   width: min(var(--peek-w), calc(100% - 16px));
   overflow: hidden;
@@ -287,7 +287,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  z-index: 2;
+  z-index: var(--z-raised);
   width: 10px;
   margin: 0;
   background: none;

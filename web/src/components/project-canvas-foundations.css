@@ -19,7 +19,7 @@
 }
 
 .project-canvas-foundation[href]:is(:hover, :focus-visible) {
-  z-index: 1;
+  z-index: var(--z-canvas);
   border-color: var(--accent);
   background: var(--state-selected);
   text-decoration: none;

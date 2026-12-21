@@ -149,7 +149,7 @@
 .lanes-head {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: var(--z-raised);
   padding: 12px 0 8px;
   background: var(--canvas);
 }
@@ -158,7 +158,7 @@
 .lane-grid > .lane-toggle {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: var(--z-canvas);
   align-self: stretch;
   margin-left: -22px;
   padding-left: 22px;

@@ -92,7 +92,7 @@
 
 .agent-dock-panel {
   position: absolute;
-  z-index: 20;
+  z-index: var(--z-dock);
   right: 12px;
   bottom: calc(100% + 8px);
   display: flex;
@@ -328,7 +328,7 @@
 
 .agent-chat-resize {
   position: absolute;
-  z-index: 1;
+  z-index: var(--z-canvas);
   touch-action: none;
 }
 
