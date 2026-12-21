@@ -1,0 +1,16 @@
+{
+  "include": ["research_multiplier"],
+  "exclude": [
+    "**/__pycache__",
+    "research_multiplier/_compat",
+    "research_multiplier/**/_pinned",
+    "research_multiplier/workbench/app",
+    "build",
+    "tests/compat_validation"
+  ],
+  "typeCheckingMode": "basic",
+  "pythonVersion": "3.10",
+  "strict": [
+    "research_multiplier/protocol/verification_plugins.py"
+  ]
+}

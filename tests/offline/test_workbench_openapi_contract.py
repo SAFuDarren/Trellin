@@ -22,6 +22,16 @@ ENDPOINTS = [
     "/api/claims",
     "/api/atlas",
     "/api/impact",
+    "/api/activity",
+    "/api/agent-work",
+    "/api/conversations",
+    "/api/team-agents",
+    "/api/team-squads",
+    "/api/squad-runs",
+    "/api/model-connections",
+    "/api/project-intake/grants",
+    "/api/project-canvas",
+    "/api/project-canvas/ideas",
     "/api/project-canvas/active-agents",
     "/api/project-canvas/claims",
     "/api/project-canvas/intake",
@@ -29,6 +39,7 @@ ENDPOINTS = [
     "/api/squad-runs/source-workspace",
     "/api/source-writeback/consent",
     "/api/model-connections/native",
+    "/api/doctor",
 ]
 
 
@@ -69,3 +80,12 @@ def test_fixture_get_response_matches_openapi_schema(path):
 
     raw_schema = SPEC["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     jsonschema.Draft202012Validator(_deref(raw_schema)).validate(payload)
+
+
+def test_project_canvas_foundations_schema_accepts_canonical_shape():
+    raw_schema = SPEC["paths"]["/api/project-canvas/foundations"]["get"]["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]
+    jsonschema.Draft202012Validator(_deref(raw_schema)).validate(
+        {"nodes": [{"id": "item:1", "kind": "definition", "title": "D", "status": "current"}], "edges": []}
+    )
