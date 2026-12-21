@@ -685,6 +685,9 @@ export function PickerContent({
                 className="floating-option"
                 data-highlighted={option.id === active?.id || undefined}
                 disabled={option.disabled}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") setHighlight(option.id);
+                }}
                 onPointerMove={(event) => {
                   if (event.pointerType === "mouse") setHighlight(option.id);
                 }}

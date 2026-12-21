@@ -159,3 +159,28 @@ test("Agent tasks empty state explains active proof runs and links to Claims and
   await expect(page).toHaveURL(/#team\/jobs$/);
   await expect(main.getByRole("table").getByText("Running", { exact: true })).toHaveCount(2);
 });
+
+test("Agent activity filter chips stay on one row at 1440 and 860 px (#327)", async ({ page, request }) => {
+  await request.post("/__reset", { data: {} });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 860, height: 720 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/#session=fixture");
+    await page.getByRole("button", { name: /^Agent activity/ }).click();
+    const filters = page.getByRole("region", { name: "Agent activity", exact: true }).getByRole("group", {
+      name: "Filter activity",
+      exact: true,
+    });
+    const buttons = filters.getByRole("button");
+    await expect(buttons).toHaveCount(6);
+    const tops = await buttons.evaluateAll((elements) =>
+      elements.map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBe(1);
+    const overflow = await filters.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+  }
+});

@@ -570,3 +570,31 @@ test("palette finds Agent tasks and review records by title, claim, declaration,
   );
   expect(posts).toEqual([]);
 });
+
+test("command palette highlights only one option when keyboard and pointer interact (#327)", async ({ page }) => {
+  await page.goto("/#session=fixture");
+  const search = await openPalette(page);
+  const options = palette(page).getByRole("option");
+  expect(await options.count()).toBeGreaterThanOrEqual(2);
+
+  // Move pointer onto the second option so it becomes the single active row.
+  const second = options.nth(1);
+  await second.hover();
+  await expect(second).toHaveAttribute("data-highlighted", "true");
+
+  // Move back up with the keyboard while the pointer remains over the second row.
+  await search.press("ArrowUp");
+  await expect(options.nth(0)).toHaveAttribute("data-highlighted", "true");
+  await expect(second).not.toHaveAttribute("data-highlighted", "true");
+
+  const highlightedBackgrounds = await options.evaluateAll((elements) =>
+    elements
+      .map((el) => ({
+        bg: getComputedStyle(el).backgroundColor,
+        active: el.getAttribute("data-highlighted") === "true",
+      }))
+      .filter((item) => item.bg !== "rgba(0, 0, 0, 0)" && item.bg !== "transparent"),
+  );
+  expect(highlightedBackgrounds).toHaveLength(1);
+  expect(highlightedBackgrounds[0]?.active).toBe(true);
+});

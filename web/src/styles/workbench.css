@@ -1526,9 +1526,30 @@ select:disabled {
   border-top: 1px solid var(--hair);
 }
 .inspector-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 11px 16px;
   cursor: pointer;
+  list-style: none;
   font-weight: var(--type-semibold);
+}
+.inspector-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.inspector-disclosure > summary > .chevron {
+  width: 11px;
+  height: 11px;
+  color: var(--sub);
+  transition: transform 0.15s;
+}
+.inspector-disclosure[open] > summary > .chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .inspector-disclosure > summary > .chevron {
+    transition: none;
+  }
 }
 .inspector-disclosure > summary:hover {
   background: var(--track);
