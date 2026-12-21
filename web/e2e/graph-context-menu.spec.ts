@@ -117,9 +117,15 @@ test("the claim menu opens existing proof tools, copies exact text and shows rec
   await expect(review).toBeHidden();
   await action(menu, "Copy reference").click();
   await expect.poll(clipboard).toBe(GOAL_REFERENCE);
-  await expect(page.locator(".workbench-action-feedback")).toHaveText(/Copied to clipboard/);
+  const copyToast = page.locator(".workbench-action-toast");
+  await expect(copyToast).toHaveAttribute("data-tone", "success");
+  await expect(copyToast).toHaveText(/Copied to clipboard/);
 
   await claim.press("Shift+F10");
+  const toolbarLink = page.getByRole("button", { name: "Link selected claim", exact: true });
+  await expect(toolbarLink).toBeVisible();
+  const menuLink = action(menu, "Link selected claim");
+  await expect(menuLink).toHaveAttribute("aria-keyshortcuts", "L");
   const copyLean = action(menu, "Copy Lean statement");
   await expect(copyLean.locator("svg.workbench-icon")).toBeVisible();
   await expect(copyLean).toHaveAttribute("aria-keyshortcuts", "Alt+L");
@@ -127,6 +133,7 @@ test("the claim menu opens existing proof tools, copies exact text and shows rec
   await expect(copyLean.locator("kbd")).toHaveText(mac ? "⌥L" : "Alt+L");
   await action(menu, "Open proof").press("Alt+l");
   await expect.poll(clipboard).toBe(GOAL_LEAN);
+  await expect(copyToast).toHaveAttribute("data-tone", "success");
 
   await claim.press("Shift+F10");
   await action(menu, "Open proof").click();
@@ -231,4 +238,26 @@ test("a missing saved reference explains why copying is unavailable and does not
   await copy.press("Enter");
   await expect(menu).toBeVisible();
   expect(await clipboard()).toBe("");
+});
+
+test("copy failure confirms through an error toast without replacing focus behavior", async ({ page }) => {
+  await withRecordedReferences(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("denied");
+        },
+      },
+    });
+  });
+  await page.goto("/#session=fixture");
+  const claim = mapClaim(page, FIXTURE_CLAIM_TITLE);
+  await claim.press("Shift+F10");
+  const menu = actionsFor(page, FIXTURE_CLAIM_TITLE);
+  await action(menu, "Copy reference").click();
+  const toast = page.locator(".workbench-action-toast");
+  await expect(toast).toHaveAttribute("data-tone", "error");
+  await expect(toast).toHaveText(/Could not copy to clipboard/);
 });
