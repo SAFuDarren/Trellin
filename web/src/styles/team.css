@@ -102,7 +102,7 @@
   display: block;
   margin-top: 2px;
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--type-meta-size);
   font-weight: 400;
 }
 
@@ -185,7 +185,7 @@
   height: var(--field-h);
   padding: 0 8px;
   border: 1px solid var(--node-line);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--node);
   color: var(--ink);
   font-size: var(--type-control-size);
