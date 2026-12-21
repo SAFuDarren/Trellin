@@ -1,6 +1,16 @@
 import { useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, type Claim } from "./client";
+import { api } from "./client";
+import type { ActiveClaimAgent, ProjectCanvasIntake, ProjectClaim } from "./claims.generated";
+
+export type {
+  ActiveClaimAgent,
+  ClaimAssurance,
+  ObligationCount,
+  ProjectCanvasIntake,
+  ProjectClaim,
+  ProjectIntakeItem,
+} from "./claims.generated";
 import { useOptimisticMutation } from "./optimisticMutation";
 
 type Point = { x: number; y: number };
@@ -68,23 +78,8 @@ export type ProjectFoundation = {
   status: "current" | "stale" | "retired";
   reference: { basis_version_id: string; version: number; sha256: string };
 };
-export type ProjectIntakeItem = {
-  id: string;
-  kind: "definition" | "hypothesis" | "theorem";
-  label: string;
-  source: { file: string; page?: number; quote: string };
-};
-export type ProjectCanvasIntake = {
-  question: string;
-  items: ProjectIntakeItem[];
-  links: { dependent: string; prerequisite: string }[];
-};
 export type ProjectBasisEdge = { source: string; target: string };
 export type ProjectCanvasFoundations = { nodes: ProjectFoundation[]; edges: ProjectBasisEdge[] };
-export type ObligationCount = { verified: number; total: number };
-/** #342: the decisive evidence kind and its review, and the kinds of other verified evidence, as recorded. */
-export type ClaimAssurance = { kind: string | null; review: string | null; supporting: string[] };
-export type ProjectClaim = Claim & { obligations?: ObligationCount; assurance?: ClaimAssurance; uses?: string[] };
 export type ProjectCanvasOperation =
   | ({ action: "move"; id: string } & Point)
   | ({ action: "link" | "unlink" } & ResearchLink)
@@ -128,18 +123,6 @@ function preview(layout: ProjectCanvasLayout, operation: ProjectCanvasOperation)
   const others = layout.links.filter((candidate) => !sameResearchLink(candidate, link));
   return { ...layout, links: operation.action === "link" ? [...others, link] : others };
 }
-
-export type ActiveClaimAgent = {
-  claim_id: string;
-  run_id: string;
-  offer_id: string;
-  agent_id: string;
-  agent_name: string;
-  role: "executor" | "reviewer";
-  stage: "execute" | "review" | "rework" | "review-rework" | "report";
-  state: "ready" | "running" | "completed" | "blocked";
-  issue_title: string;
-};
 
 export function useProjectCanvasActiveAgents(session: string, enabled: boolean) {
   return useQuery({

@@ -89,3 +89,160 @@ export type AutomationPauseReview = {
 export type AutomationPauseError = {
   error: string;
 };
+
+export type LegacyClaimsList = {
+  claims: Array<Claim>;
+  claim_id: string | null;
+  claim_codes?: boolean;
+};
+
+export type AtlasNode = {
+  id: string;
+  kind: string;
+  status?: string | null;
+  title?: string;
+  citation?: string;
+};
+
+export type AtlasClaim = {
+  id: string;
+  title: string | null;
+  domain: string | null;
+  status: string;
+  nodes: Array<AtlasNode>;
+  edges: Array<Array<string>>;
+  awaiting_review?: number;
+  blocked?: number;
+};
+
+export type Atlas = {
+  claims: Array<AtlasClaim>;
+};
+
+export type ImpactEntry = {
+  id: string;
+  kind: string;
+  relation?: string;
+  status?: string;
+  title?: string;
+  label?: string;
+  claim_id?: string;
+  claim_title?: string;
+};
+
+export type ImpactPreview = {
+  basis_version_id?: string;
+  affected?: Array<ImpactEntry>;
+  scope?: Array<ImpactEntry>;
+  includes_frozen_scope?: boolean;
+};
+
+export type ActiveClaimAgent = {
+  claim_id: string;
+  run_id: string;
+  offer_id: string;
+  agent_id: string;
+  agent_name: string;
+  role: "executor" | "reviewer";
+  stage: "execute" | "review" | "rework" | "review-rework" | "report";
+  state: "ready" | "running" | "completed" | "blocked";
+  issue_title: string;
+};
+
+export type ActiveAgentsResponse = {
+  agents: Array<ActiveClaimAgent>;
+};
+
+export type ObligationCount = {
+  verified: number;
+  total: number;
+};
+
+export type ClaimAssurance = {
+  kind: string | null;
+  review: string | null;
+  supporting: Array<string>;
+};
+
+export type ProjectClaim = {
+  id: string;
+  title: string | null;
+  status: string;
+  domain: string | null;
+  obligations?: ObligationCount;
+  assurance?: ClaimAssurance;
+  uses?: Array<string>;
+};
+
+export type ProjectCanvasClaimsResponse = {
+  claims: Array<ProjectClaim>;
+};
+
+export type ProjectIntakeSource = {
+  file: string;
+  page?: number;
+  quote: string;
+};
+
+export type ProjectIntakeItem = {
+  id: string;
+  kind: "definition" | "hypothesis" | "theorem";
+  label: string;
+  source: ProjectIntakeSource;
+};
+
+export type ProjectIntakeLink = {
+  dependent: string;
+  prerequisite: string;
+};
+
+export type ProjectCanvasIntake = {
+  question: string;
+  items: Array<ProjectIntakeItem>;
+  links: Array<ProjectIntakeLink>;
+};
+
+export type ProjectCanvasIntakeResponse = {
+  intake: ProjectCanvasIntake | null;
+};
+
+export type LeanSetupStatus = {
+  state: "ready" | "needs_prepare" | "missing_toolchain" | "missing_mathlib" | "unsupported_platform";
+  toolchain: string;
+  platform_supported: boolean;
+  project_prepared: boolean;
+  toolchain_installed: boolean;
+  toolchain_default: boolean;
+  mathlib_ready: boolean;
+  lean_core_ready: boolean;
+  can_prepare: boolean;
+  can_fetch_mathlib: boolean;
+};
+
+export type SourceWorkspaceSummary = {
+  bound: boolean;
+  folder_name: string | null;
+  is_git: boolean;
+  isolated_kind: "worktree" | "copy" | null;
+  source_revision: string | null;
+  source_mode: "direct" | "isolated" | null;
+  status: string;
+};
+
+export type WritebackConsent = {
+  format_version: 1;
+  consented: boolean;
+  enabled: boolean;
+  allowed_prefixes: Array<string>;
+  updated_at: string | null;
+};
+
+export type NativeModelProvider = {
+  provider: string;
+  status: string;
+  models?: Array<string>;
+};
+
+export type NativeModelProvidersResponse = {
+  providers: Array<NativeModelProvider>;
+};

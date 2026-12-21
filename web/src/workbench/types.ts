@@ -1,5 +1,7 @@
 // Shapes returned by the local workbench API (docs/interfaces.md). Fields not listed are ignored.
 
+export type { ImpactEntry, ImpactPreview } from "../api/claims.generated";
+
 export type Reference = Partial<Record<string, string | number>> & {
   basis_version_id?: string;
   evidence_id?: string;
@@ -86,18 +88,6 @@ export type GraphSnapshot = {
   blockers?: Blocker[];
   ledger?: ProofLedger;
 };
-
-export type ImpactEntry = {
-  id: string;
-  kind: string;
-  relation?: string;
-  status?: string;
-  title?: string;
-  label?: string;
-  claim_id?: string;
-  claim_title?: string;
-};
-export type ImpactPreview = { affected?: ImpactEntry[]; scope?: ImpactEntry[] };
 
 export type ActivityRecord = {
   id: string;

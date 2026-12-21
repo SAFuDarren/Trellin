@@ -1,11 +1,8 @@
 import { api } from "./client";
+import type { LeanSetupStatus } from "./claims.generated";
 
-export type LeanSetupState =
-  | "ready"
-  | "needs_prepare"
-  | "missing_toolchain"
-  | "missing_mathlib"
-  | "unsupported_platform";
+export type { LeanSetupStatus } from "./claims.generated";
+export type LeanSetupState = LeanSetupStatus["state"];
 
 export type LeanErrorCode =
   | "missing_toolchain"
@@ -21,19 +18,6 @@ export type LeanErrorTranslation = {
   code: LeanErrorCode;
   detail: string | null;
   raw_log: string;
-};
-
-export type LeanSetupStatus = {
-  state: LeanSetupState;
-  toolchain: string;
-  platform_supported: boolean;
-  project_prepared: boolean;
-  toolchain_installed: boolean;
-  toolchain_default: boolean;
-  mathlib_ready: boolean;
-  lean_core_ready: boolean;
-  can_prepare: boolean;
-  can_fetch_mathlib: boolean;
 };
 
 export type LeanPrepareResult = LeanSetupStatus & {

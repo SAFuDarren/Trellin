@@ -3,9 +3,22 @@ import { ApiError, api, apiBlob } from "./client";
 import { workspaceId as isUuid } from "./workspaceEvents";
 import { useFallbackInterval } from "./liveUpdates";
 import type { AdvancementPolicy, PromotionPolicy, Squad, SquadRole, SquadTemplate } from "./teamSquads";
-import type { InputPin, ResearchDirection, ResearchOffer, ResearchOfferDetail } from "./claims.generated";
+import type {
+  InputPin,
+  ResearchDirection,
+  ResearchOffer,
+  ResearchOfferDetail,
+  SourceWorkspaceSummary,
+  WritebackConsent,
+} from "./claims.generated";
 
-export type { InputPin, ResearchDirection, ResearchOffer } from "./claims.generated";
+export type {
+  InputPin,
+  ResearchDirection,
+  ResearchOffer,
+  SourceWorkspaceSummary,
+  WritebackConsent,
+} from "./claims.generated";
 
 type SourceSnapshot = { format_version: number; sha256: string; file_count: number; byte_count: number };
 export type SourceMode = "direct" | "isolated";
@@ -445,24 +458,6 @@ export function useRunSource(session: string, run: string, snapshot: string) {
     retry: false,
   });
 }
-
-export type SourceWorkspaceSummary = {
-  bound: boolean;
-  folder_name: string | null;
-  is_git: boolean;
-  isolated_kind: "worktree" | "copy" | null;
-  source_revision: string | null;
-  source_mode: SourceMode | null;
-  status: string;
-};
-
-export type WritebackConsent = {
-  format_version: 1;
-  consented: boolean;
-  enabled: boolean;
-  allowed_prefixes: string[];
-  updated_at: string | null;
-};
 
 export type WritebackConflict = { reason: string; path?: string; reference_id?: string };
 
