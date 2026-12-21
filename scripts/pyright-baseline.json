@@ -1,0 +1,584 @@
+{
+  "research_multiplier/cli/__init__.py": {
+    "reportMissingImports": 6
+  },
+  "research_multiplier/cli/eval_cli.py": {
+    "reportAttributeAccessIssue": 4
+  },
+  "research_multiplier/cli/formalization_cli.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/cli/lean_cli.py": {
+    "reportArgumentType": 2,
+    "reportCallIssue": 1,
+    "reportMissingImports": 5
+  },
+  "research_multiplier/domain_packages/flow_alignment.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/domain_packages/production_domains.py": {
+    "reportAttributeAccessIssue": 6
+  },
+  "research_multiplier/evaluations/evolution.py": {
+    "reportAttributeAccessIssue": 9
+  },
+  "research_multiplier/evaluations/lean_eval_corpus.py": {
+    "reportAttributeAccessIssue": 4
+  },
+  "research_multiplier/evaluations/lean_evolution.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "research_multiplier/evaluations/lean_incident_regression.py": {
+    "reportArgumentType": 1,
+    "reportAttributeAccessIssue": 4
+  },
+  "research_multiplier/evaluations/lean_rechecks.py": {
+    "reportAttributeAccessIssue": 1
+  },
+  "research_multiplier/evaluations/lean_shadow.py": {
+    "reportAttributeAccessIssue": 3,
+    "reportOptionalSubscript": 2
+  },
+  "research_multiplier/evaluations/lean_shadow_campaign.py": {
+    "reportArgumentType": 1,
+    "reportAttributeAccessIssue": 2,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/evaluations/lean_worker.py": {
+    "reportArgumentType": 1
+  },
+  "research_multiplier/migrations/versions/0001_initial.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0002_engineering_integrity.py": {
+    "reportGeneralTypeIssues": 4,
+    "reportOptionalMemberAccess": 1
+  },
+  "research_multiplier/migrations/versions/0003_formalization_alignment.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0004_research_derivations.py": {
+    "reportGeneralTypeIssues": 4,
+    "reportOptionalMemberAccess": 2
+  },
+  "research_multiplier/migrations/versions/0005_lean_checks.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0006_research_foundation.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0007_runtime_records.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0008_production_domains.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0009_research_goals.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0010_research_review.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0011_lean_core.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0012_research_plans.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0013_fixed_evaluations.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0014_trust_incidents.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0015_research_intake.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0016_lean_core_reuse.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0017_research_progress.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0018_workspace_domains.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0019_literature_vectors.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0020_checker_monitor.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0021_lean_mathlib.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0022_reviewed_novelty.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0023_scoped_workers.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0024_proof_scope_review.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0025_native_mathlib.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0026_target_first.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0027_condition_basis.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0028_lean_refutation.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0029_active_research_review.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0030_progress_and_plan_leases.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0031_condition_and_disclosure_gates.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0032_local_lean_lemmas.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0033_final_local_lemma_use.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0034_route_condition_local_lemma.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0035_whole_lean_negation.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0036_final_lean_report_retirement.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0037_scoped_checker_identity.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0038_route_condition_disposition_fence.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0039_interpretation_status.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0040_native_lean_runtime.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0041_review_capacity.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0042_lean_search_budget.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0043_lean_reductions.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0044_workspace_binding.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0045_lean_source_audit.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0046_lean_lake_baselines.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0047_native_lean_replay.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0048_lean_advance.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0049_project_operations.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0050_shadow_evolution.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0051_private_local_model.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0052_sustained_lean_inquiry.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0053_lean_inquiry_metrics.py": {
+    "reportGeneralTypeIssues": 4
+  },
+  "research_multiplier/migrations/versions/0054_shared_lean_parameters.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0055_target_clarifications.py": {
+    "reportGeneralTypeIssues": 4
+  },
+  "research_multiplier/migrations/versions/0056_lean_working_reuse.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0057_lean_working_reuse_graph.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0058_lean_evolution.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0059_lean_route_upgrade.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0060_lean_route_attestation.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0061_lean_eval_corpus.py": {
+    "reportCallIssue": 1
+  },
+  "research_multiplier/migrations/versions/0063_lean_route_parallelism.py": {
+    "reportCallIssue": 1
+  },
+  "research_multiplier/migrations/versions/0066_lean_model_context.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0067_formalpedia_review.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0068_formalpedia_lifecycle.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0069_proof_graph.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0070_workbench_guidance.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0071_workbench_codex.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0072_claim_references.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0073_local_user_identity.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0074_workspace_events.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0075_research_workflow_events.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0076_workspace_change_events.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0077_human_ledger_identity.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0078_public_model_lean_progress.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0079_workbench_conversations.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0080_library_revisions.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0081_connected_codex_guidance.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0082_workbench_proof_drafts.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0083_agent_work.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0084_claim_withdrawal.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0085_research_issues.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0086_squad_runs.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0087_restored_work_history.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0088_workspace_result_history.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0089_work_result_placement.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0090_work_result_placement_projection.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0091_agent_work_squad_origins.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0092_work_auto_claims.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/migrations/versions/0093_automation_pause.py": {
+    "reportGeneralTypeIssues": 2
+  },
+  "research_multiplier/models/cli_executor.py": {
+    "reportOptionalMemberAccess": 1
+  },
+  "research_multiplier/models/connections.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/models/local_ollama.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/models/model_http.py": {
+    "reportAttributeAccessIssue": 6
+  },
+  "research_multiplier/policy/contracts.py": {
+    "reportCallIssue": 1
+  },
+  "research_multiplier/policy/lean_model_context.py": {
+    "reportCallIssue": 2
+  },
+  "research_multiplier/policy/lean_search_scope.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "research_multiplier/policy/project_budget.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/policy/review_disclosure.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/policy/scope_review.py": {
+    "reportArgumentType": 2,
+    "reportAttributeAccessIssue": 1
+  },
+  "research_multiplier/proof/lean_blueprint.py": {
+    "reportMissingImports": 3,
+    "reportOptionalSubscript": 6
+  },
+  "research_multiplier/proof/lean_counterexamples.py": {
+    "reportArgumentType": 1
+  },
+  "research_multiplier/proof/lean_plugin.py": {
+    "reportAttributeAccessIssue": 2,
+    "reportMissingImports": 1
+  },
+  "research_multiplier/proof/lean_reductions.py": {
+    "reportAttributeAccessIssue": 5,
+    "reportMissingImports": 1,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/proof/lean_search_proposals.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "research_multiplier/proof/lean_watch.py": {
+    "reportAttributeAccessIssue": 2,
+    "reportCallIssue": 1
+  },
+  "research_multiplier/proof/lean_working_reuse.py": {
+    "reportAttributeAccessIssue": 3
+  },
+  "research_multiplier/proof/packaged_lean.py": {
+    "reportArgumentType": 1,
+    "reportMissingImports": 1
+  },
+  "research_multiplier/storage/artifacts.py": {
+    "reportArgumentType": 1,
+    "reportReturnType": 1
+  },
+  "research_multiplier/storage/paths.py": {
+    "reportArgumentType": 3
+  },
+  "research_multiplier/storage/postgres.py": {
+    "reportArgumentType": 6,
+    "reportCallIssue": 5
+  },
+  "research_multiplier/storage/project_archive.py": {
+    "reportGeneralTypeIssues": 6,
+    "reportOperatorIssue": 2
+  },
+  "research_multiplier/storage/workspace_archive.py": {
+    "reportArgumentType": 4
+  },
+  "research_multiplier/workbench/desktop.py": {
+    "reportArgumentType": 1,
+    "reportAttributeAccessIssue": 1
+  },
+  "research_multiplier/workbench/routes_api.py": {
+    "reportAssignmentType": 4
+  },
+  "research_multiplier/workbench/routes_v1.py": {
+    "reportIndexIssue": 2
+  },
+  "research_multiplier/workbench/server.py": {
+    "reportAttributeAccessIssue": 6,
+    "reportGeneralTypeIssues": 4,
+    "reportOptionalMemberAccess": 1,
+    "reportOptionalSubscript": 6
+  },
+  "research_multiplier/workflows/desktop_intake_draft.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/desktop_library.py": {
+    "reportOptionalMemberAccess": 1,
+    "reportOptionalSubscript": 3
+  },
+  "research_multiplier/workflows/desktop_library_sources.py": {
+    "reportAttributeAccessIssue": 27
+  },
+  "research_multiplier/workflows/desktop_source.py": {
+    "reportArgumentType": 2,
+    "reportCallIssue": 2
+  },
+  "research_multiplier/workflows/desktop_source_watch.py": {
+    "reportGeneralTypeIssues": 1
+  },
+  "research_multiplier/workflows/doctor.py": {
+    "reportArgumentType": 1,
+    "reportOptionalMemberAccess": 3,
+    "reportOptionalOperand": 1
+  },
+  "research_multiplier/workflows/exploration.py": {
+    "reportAttributeAccessIssue": 3
+  },
+  "research_multiplier/workflows/formalpedia_replay.py": {
+    "reportCallIssue": 1
+  },
+  "research_multiplier/workflows/goal_suggestions.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/intake.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/intake_fidelity.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/lean_jobs.py": {
+    "reportArgumentType": 1,
+    "reportAttributeAccessIssue": 2,
+    "reportMissingImports": 1,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/workflows/lean_search.py": {
+    "reportArgumentType": 1,
+    "reportAttributeAccessIssue": 2,
+    "reportMissingImports": 3,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/workflows/lean_search_model.py": {
+    "reportAttributeAccessIssue": 1,
+    "reportMissingImports": 2,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/workflows/lean_search_program.py": {
+    "reportAttributeAccessIssue": 3,
+    "reportMissingImports": 5,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/workflows/lean_verification.py": {
+    "reportAttributeAccessIssue": 4
+  },
+  "research_multiplier/workflows/lean_workflow.py": {
+    "reportAttributeAccessIssue": 1,
+    "reportMissingImports": 1,
+    "reportOptionalSubscript": 2
+  },
+  "research_multiplier/workflows/proof_graph.py": {
+    "reportAttributeAccessIssue": 2
+  },
+  "research_multiplier/workflows/release_updates.py": {
+    "reportOperatorIssue": 1,
+    "reportOptionalMemberAccess": 2
+  },
+  "research_multiplier/workflows/research_metrics.py": {
+    "reportArgumentType": 1
+  },
+  "research_multiplier/workflows/research_progress.py": {
+    "reportMissingImports": 2
+  },
+  "research_multiplier/workflows/runtime.py": {
+    "reportArgumentType": 1
+  },
+  "research_multiplier/workflows/setup.py": {
+    "reportOperatorIssue": 1,
+    "reportOptionalSubscript": 1
+  },
+  "research_multiplier/workflows/source_run_directory.py": {
+    "reportOptionalIterable": 1
+  },
+  "research_multiplier/workflows/source_worktree.py": {
+    "reportArgumentType": 1,
+    "reportCallIssue": 1
+  },
+  "research_multiplier/workflows/target_clarifications.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/target_draft.py": {
+    "reportArgumentType": 1,
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/workbench_agent_eligibility.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/workbench_agent_work.py": {
+    "reportArgumentType": 5,
+    "reportCallIssue": 1,
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/workbench_agents.py": {
+    "reportOptionalMemberAccess": 12
+  },
+  "research_multiplier/workflows/workbench_clarification.py": {
+    "reportCallIssue": 2,
+    "reportOptionalIterable": 1
+  },
+  "research_multiplier/workflows/workbench_conversations.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/workbench_guidance.py": {
+    "reportArgumentType": 1,
+    "reportCallIssue": 1
+  },
+  "research_multiplier/workflows/workbench_intake.py": {
+    "reportArgumentType": 1,
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/workbench_lemma_plans.py": {
+    "reportGeneralTypeIssues": 1
+  },
+  "research_multiplier/workflows/workbench_project_canvas.py": {
+    "reportArgumentType": 2,
+    "reportAssignmentType": 3,
+    "reportOptionalMemberAccess": 17
+  },
+  "research_multiplier/workflows/workbench_proof_note_pins.py": {
+    "reportGeneralTypeIssues": 1,
+    "reportOptionalIterable": 2,
+    "reportOptionalMemberAccess": 7
+  },
+  "research_multiplier/workflows/workbench_proof_tasks.py": {
+    "reportGeneralTypeIssues": 1,
+    "reportMissingImports": 1,
+    "reportOptionalSubscript": 2
+  },
+  "research_multiplier/workflows/workbench_results.py": {
+    "reportOptionalSubscript": 7
+  },
+  "research_multiplier/workflows/workbench_role_models.py": {
+    "reportOptionalMemberAccess": 4
+  },
+  "research_multiplier/workflows/workbench_sections.py": {
+    "reportMissingImports": 1
+  },
+  "research_multiplier/workflows/workbench_squad_runs.py": {
+    "reportArgumentType": 3,
+    "reportAttributeAccessIssue": 1,
+    "reportMissingImports": 1,
+    "reportOptionalCall": 2,
+    "reportOptionalSubscript": 2
+  },
+  "research_multiplier/workflows/workbench_squads.py": {
+    "reportOptionalMemberAccess": 7
+  },
+  "research_multiplier/workflows/workflow.py": {
+    "reportMissingImports": 1
+  }
+}
