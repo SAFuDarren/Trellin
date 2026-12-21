@@ -3018,12 +3018,23 @@ button.resource-path-hop {
   width: max-content;
   max-width: 100%;
   pointer-events: auto;
-  padding: 7px 9px;
+  padding: 7px 10px;
   border: 1px solid var(--hair);
+  border-inline-start-width: 3px;
+  border-inline-start-color: var(--edge);
   border-radius: var(--radius-card);
   background: var(--main);
   color: var(--ink);
   box-shadow: var(--elevation-float);
   font-size: var(--type-control-size);
   animation: rm-float-in var(--duration-enter) var(--ease);
+}
+
+.workbench-action-toast[data-tone="success"] {
+  border-inline-start-color: var(--good);
+}
+
+.workbench-action-toast[data-tone="error"] {
+  border-inline-start-color: var(--crit);
+  background: var(--crit-soft);
 }

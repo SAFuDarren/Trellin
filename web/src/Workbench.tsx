@@ -858,16 +858,6 @@ export function Workbench({
             {notice}
           </p>
         )}
-        {recordedGoal && (
-          <div className="workbench-map-status" role="status">
-            {t("canvasShell.goalAdded")}
-            {claimId !== recordedGoal && (
-              <button type="button" className="conversation-text-action" onClick={() => inspectClaim(recordedGoal)}>
-                {t("canvasShell.viewOnMap")}
-              </button>
-            )}
-          </div>
-        )}
         {goalRefreshFailed.length > 0 && (
           <RefreshRetryAlert
             className="workbench-map-status"
@@ -1098,8 +1088,40 @@ export function Workbench({
         )}
         <div className="workbench-action-feedback" aria-live="polite">
           <div className="workbench-action-feedback-stack">
+            {recordedGoal && (
+              <ActionFeedback
+                tone="success"
+                message={t("canvasShell.goalAdded")}
+                action={
+                  claimId !== recordedGoal
+                    ? {
+                        label: t("canvasShell.viewOnMap"),
+                        disabled: false,
+                        run: () => {
+                          inspectClaim(recordedGoal);
+                          setRecordedGoal(null);
+                        },
+                      }
+                    : undefined
+                }
+                onDismiss={() => setRecordedGoal(null)}
+              />
+            )}
+            {Boolean(canvas.saveError) && (
+              <ActionFeedback
+                tone="error"
+                message={errorText(t, canvas.saveError, "errors.project_canvas.unavailable")}
+                action={
+                  canvas.canRetry
+                    ? { label: t("common.retry"), disabled: canvas.saving, run: canvas.retryLast }
+                    : undefined
+                }
+                onDismiss={canvas.dismissError}
+              />
+            )}
             {addressNotice && (
               <ActionFeedback
+                tone="info"
                 message={t(`workbenchAddress.${addressNotice}`)}
                 onDismiss={() => setAddressNotice(null)}
               />
@@ -1107,12 +1129,14 @@ export function Workbench({
             {copyNotice && (
               <ActionFeedback
                 key={copyNotice.id}
+                tone={copyNotice.copied ? "success" : "error"}
                 message={t(copyNotice.copied ? "graphActions.copied" : "graphActions.copyFailed")}
                 onDismiss={() => setCopyNotice(undefined)}
               />
             )}
             {linkFeedback?.session === session && (
               <ActionFeedback
+                tone={removedLink ? "info" : "success"}
                 message={t(removedLink ? "projectCanvas.linkRemoved" : "projectCanvas.linkRestored")}
                 action={
                   removedLink
@@ -1124,6 +1148,7 @@ export function Workbench({
             )}
             {layoutFeedback?.session === session && (
               <ActionFeedback
+                tone={resetPositions ? "info" : "success"}
                 message={t(resetPositions ? "projectCanvas.layoutReset" : "projectCanvas.layoutRestored")}
                 action={
                   resetPositions
