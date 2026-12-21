@@ -1,6 +1,12 @@
 // Shapes returned by the local workbench API (docs/interfaces.md). Fields not listed are ignored.
 
-export type { ImpactEntry, ImpactPreview } from "../api/claims.generated";
+export type {
+  ActivityRecord,
+  ActivitySnapshot,
+  GuidanceNote,
+  ImpactEntry,
+  ImpactPreview,
+} from "../api/claims.generated";
 
 export type Reference = Partial<Record<string, string | number>> & {
   basis_version_id?: string;
@@ -89,47 +95,10 @@ export type GraphSnapshot = {
   ledger?: ProofLedger;
 };
 
-export type ActivityRecord = {
-  id: string;
-  kind: string;
-  state: string;
-  text?: string;
-  at?: string | null;
-  created_at?: string;
-  submitted_at?: string | null;
-  node_id?: string;
-  fallback_node_id?: string;
-  provider?: string;
-  model_provider?: string;
-  model?: string;
-  /** Reasoning effort the agent ran with, for example "xhigh". */
-  effort?: string;
-  audience?: string;
-  current_scope?: boolean;
-};
-export type GuidanceNote = {
-  id: string;
-  node_id: string;
-  text: string;
-  created_at: string;
-  submitted_at?: string | null;
-  audience?: string;
-  current_scope?: boolean;
-};
 export type ProofDraft = {
   revision: string;
   text: string;
   updated_at: string;
-};
-export type ActivitySnapshot = {
-  claim_id: string;
-  activity: ActivityRecord[];
-  guidance?: GuidanceNote[];
-  guidance_channels?: string[];
-  guidance_available?: boolean;
-  guidance_reason?: string;
-  guidance_blocker?: string | null;
-  proof_draft_available?: boolean;
 };
 
 export type AtlasClaim = {
