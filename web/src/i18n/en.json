@@ -2610,7 +2610,16 @@
       "confirmed": "The theorem was confirmed in the library.",
       "confirm": "Confirm library theorem",
       "pending": "Theorem drafts to review",
-      "back": "Back to adding a theorem"
+      "back": "Back to adding a theorem",
+      "addAnother": "Add another",
+      "continueReview": "Review & confirm",
+      "pendingInReview": "{{count}} theorem draft awaiting review",
+      "pendingInReview_other": "{{count}} theorem drafts awaiting review",
+      "openReview": "Open Review",
+      "destinationShortGoal": "Current project",
+      "destinationShortLibrary": "Library",
+      "codeChip": "Claim code",
+      "codeChipValue": "Code: {{code}}"
     },
     "intake": {
       "localHint": "Choose material you want to organize. The selected model runs on this Mac and proposes items for your review.",

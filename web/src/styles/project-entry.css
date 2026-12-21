@@ -159,6 +159,81 @@
   line-height: 1.55;
 }
 
+.theorem-composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.theorem-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: var(--type-meta-size);
+  white-space: nowrap;
+}
+
+button.theorem-chip:hover {
+  background: var(--state-hover);
+}
+
+.theorem-chip-static {
+  color: var(--sub);
+}
+
+.theorem-composer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hair);
+}
+
+.project-entry-form .theorem-add-another {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+  font-size: var(--type-control-size);
+  cursor: pointer;
+}
+
+.theorem-submit-hint {
+  margin-inline-start: 6px;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-inline);
+  font-family: var(--mono);
+  font-size: var(--type-meta-size);
+  opacity: 0.78;
+}
+
+.theorem-pending-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+
+.inspector-proof-task-body {
+  padding: 0 16px 14px;
+}
+
 .project-entry-status {
   margin-bottom: 12px;
   padding: 8px 10px;

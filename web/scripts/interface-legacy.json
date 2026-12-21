@@ -117,8 +117,7 @@
     "button": 2
   },
   "src/components/project/TheoremPane.tsx": {
-    "button": 4,
-    "select": 1
+    "button": 4
   },
   "src/components/ProjectCanvas.tsx": {
     "camera": 31,
