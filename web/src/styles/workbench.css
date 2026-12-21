@@ -275,7 +275,7 @@ select:disabled {
   }
   #workbench .review {
     position: absolute;
-    z-index: 4;
+    z-index: var(--z-overlay);
     inset-block: 0;
     inset-inline-end: 0;
     width: var(--drawer-width);
@@ -291,7 +291,7 @@ select:disabled {
 
 .splitter {
   position: relative;
-  z-index: 3;
+  z-index: var(--z-sticky);
   flex: 0 0 7px;
   margin: 0 -3px;
   cursor: col-resize;
@@ -411,7 +411,7 @@ select:disabled {
   position: absolute;
   left: 8px;
   top: calc(100% + 4px);
-  z-index: 10;
+  z-index: var(--z-popover);
   min-width: 168px;
   display: flex;
   flex-direction: column;
@@ -912,7 +912,7 @@ select:disabled {
 
 .atlas {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-raised);
   top: var(--atlas-y, 14px);
   left: var(--atlas-x, 18px);
   width: var(--atlas-w, 186px);
@@ -2013,7 +2013,7 @@ button.resource-path-hop {
 }
 .rail-hint {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-dialog);
   max-width: min(220px, calc(100vw - 70px));
   padding: 5px 9px;
   border-radius: var(--radius-control);
@@ -2047,7 +2047,7 @@ button.resource-path-hop {
 .section-nav-header {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-canvas);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2156,7 +2156,7 @@ button.resource-path-hop {
 .page-head {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-canvas);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2890,7 +2890,7 @@ button.resource-path-hop {
   position: fixed;
   right: 14px;
   bottom: 14px;
-  z-index: 5;
+  z-index: var(--z-notice);
   display: grid;
   gap: 8px;
   max-width: calc(100vw - 92px);
@@ -2995,7 +2995,7 @@ button.resource-path-hop {
 
 .workbench-action-feedback {
   position: relative;
-  z-index: 2;
+  z-index: var(--z-raised);
   flex: none;
 }
 

@@ -32,6 +32,27 @@ function tokenKind(prop, value) {
   return kind;
 }
 
+const formulaSelector = /(?:^|[\s>+~,(])\.(?:formula|math)(?=$|[\s>+~,):.[])/;
+
+function usesMathToken(prop, value) {
+  if (prop !== "font-family" && prop !== "font") return false;
+  let found = false;
+  parse(value).walk((node) => {
+    if (node.type === "function" && node.value.toLowerCase() === "var") {
+      const first = node.nodes.find((child) => child.type === "word");
+      if (first?.value === "--math") found = true;
+    }
+  });
+  return found;
+}
+
+function isFormulaRole(selector = "") {
+  return selector
+    .split(",")
+    .map((part) => part.trim())
+    .every((part) => part.length > 0 && formulaSelector.test(part));
+}
+
 const rule = () => (root, result) => {
   const limits = budget(root.source.input.file);
   function report(node, message) {
@@ -40,10 +61,16 @@ const rule = () => (root, result) => {
   root.walkDecls((decl) => {
     const { prop, value } = decl;
     if (prop.startsWith("--") && tokenSheets.has(limits.file) && themeRoot.test(decl.parent.selector)) return;
-    const kind = tokenKind(prop.toLowerCase(), value);
+    const lowered = prop.toLowerCase();
     const key = prop + ": " + value;
+    const kind = tokenKind(lowered, value);
     if (kind && !limits.use(key))
       report(decl, `[${key}] Use a shared ${kind} token with var(--…) from the root theme.`);
+    if (usesMathToken(lowered, value) && !isFormulaRole(decl.parent.selector) && !limits.use(key))
+      report(
+        decl,
+        `[${key}] Use var(--math) only for formula rules (.formula or .math). Use var(--sans) for interface text or var(--mono) for code and Lean.`,
+      );
   });
   const message = limits.unused();
   if (message) report(root, message);

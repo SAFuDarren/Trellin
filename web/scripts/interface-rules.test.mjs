@@ -78,6 +78,19 @@ test("only root token declarations in the shared stylesheets may define literal 
   assert.equal((await styles(code)).length, 3);
 });
 
+test("var(--math) is restricted to formula rules outside legacy allowances", async () => {
+  assert.deepEqual(await styles(".formula { font-family: var(--math); }"), []);
+  assert.deepEqual(await styles(".table .math { font-family: var(--math); }"), []);
+  assert.deepEqual(await styles(".formula { font: var(--type-body-size) var(--math); }"), []);
+  const warnings = await styles(".card-title { font-family: var(--math); } .entry { font: 16px/1.4 var(--math); }");
+  assert.equal(warnings.length, 2);
+  for (const warning of warnings) {
+    assert.match(warning, /var\(--math\)/);
+    assert.match(warning, /var\(--sans\)/);
+    assert.match(warning, /var\(--mono\)/);
+  }
+});
+
 test("legacy allowances are finite, file-specific and retired when no longer used", () => {
   for (const [file, limits] of Object.entries(legacy)) {
     assert.ok(existsSync(file), "Remove the allowance for deleted file " + file);

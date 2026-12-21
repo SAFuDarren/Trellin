@@ -29,6 +29,17 @@
   /* Elevation. Floating layers (menus, popovers) and dialogs or docked panels. */
   --elevation-float: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 12%);
   --elevation-dialog: 0 2px 6px rgb(0 0 0 / 8%), 0 18px 56px rgb(0 0 0 / 22%);
+
+  /* Layering scale (z-index). Preserves stacking order across canvas, overlays, popovers, dialogs and toasts. */
+  --z-canvas: 1;
+  --z-raised: 2;
+  --z-sticky: 3;
+  --z-overlay: 4;
+  --z-notice: 5;
+  --z-popover: 10;
+  --z-dock: 20;
+  --z-dialog: 60;
+  --z-toast: 1000;
 }
 @media (prefers-color-scheme: dark) {
   :root {
