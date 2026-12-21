@@ -420,6 +420,10 @@ test("palette actions open the existing forms and wait for explicit authorizatio
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog).toBeVisible();
     if (name === "New theorem…") {
+      await dialog.getByLabel("Title", { exact: true }).fill("Draft check");
+      await dialog.getByLabel("Mathematical statement in your own words").fill("Every natural number equals itself.");
+      await dialog.getByLabel("Lean proposition", { exact: true }).fill("∀ n : Nat, n = n");
+      await dialog.getByRole("button", { name: "Review & confirm" }).click();
       const confirmation = dialog.getByRole("checkbox", { name: /The Lean proposition expresses/ });
       await expect(confirmation).toBeVisible();
       await expect(confirmation).not.toBeChecked();
