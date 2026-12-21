@@ -246,3 +246,102 @@ export type NativeModelProvider = {
 export type NativeModelProvidersResponse = {
   providers: Array<NativeModelProvider>;
 };
+
+export type ActivityRecord = {
+  id: string;
+  kind: string;
+  state: string;
+  text?: string;
+  at?: string | null;
+  created_at?: string;
+  submitted_at?: string | null;
+  node_id?: string;
+  fallback_node_id?: string;
+  provider?: string;
+  model_provider?: string;
+  model?: string;
+  effort?: string;
+  audience?: string;
+  current_scope?: boolean;
+};
+
+export type GuidanceNote = {
+  id: string;
+  node_id: string;
+  text: string;
+  created_at: string;
+  submitted_at?: string | null;
+  audience?: string;
+  current_scope?: boolean;
+};
+
+export type ActivitySnapshot = {
+  claim_id: string;
+  activity: Array<ActivityRecord>;
+  guidance?: Array<GuidanceNote>;
+  guidance_channels?: Array<string>;
+  guidance_available?: boolean;
+  guidance_reason?: string;
+  guidance_blocker?: string | null;
+  proof_draft_available?: boolean;
+};
+
+export type LegacyAgentWorkResponse = {
+  available: boolean;
+  tasks: Array<Record<string, unknown>>;
+};
+
+export type ConversationsResponse = {
+  threads: Array<Record<string, unknown>>;
+};
+
+export type TeamAgentsResponse = {
+  agents: Array<Record<string, unknown>>;
+};
+
+export type TeamSquadsResponse = {
+  templates: Array<Record<string, unknown>>;
+  squads: Array<Record<string, unknown>>;
+  presets: Array<Record<string, unknown>>;
+};
+
+export type SquadRunsResponse = {
+  available: boolean;
+  runs: Array<Record<string, unknown>>;
+};
+
+export type ModelConnectionsResponse = {
+  connections: Array<Record<string, unknown>>;
+};
+
+export type IntakeGrantsResponse = {
+  grants: Array<Record<string, unknown>>;
+};
+
+export type ProjectCanvasLayout = {
+  positions: Record<string, unknown>;
+  links: Array<Record<string, unknown>>;
+};
+
+export type ProjectCanvasIdeasResponse = {
+  ideas: Array<Record<string, unknown>>;
+};
+
+export type ProjectCanvasFoundations = {
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<Record<string, unknown>>;
+};
+
+export type DoctorCheck = {
+  id: string;
+  group: string;
+  title: string;
+  status: string;
+  detail: string;
+  fix?: string;
+};
+
+export type DoctorReport = {
+  capabilities: Record<string, unknown>;
+  checks: Array<DoctorCheck>;
+};
