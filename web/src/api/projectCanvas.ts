@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api, type Claim } from "./client";
+import { useOptimisticMutation } from "./optimisticMutation";
 
 type Point = { x: number; y: number };
 export const LINK_RELATIONS = ["related", "depends_on", "extends", "corollary", "potential_link"] as const;
@@ -178,7 +179,6 @@ export function useProjectCanvasIntake(session: string, enabled: boolean) {
 }
 
 export function useProjectCanvas(session: string, enabled: boolean) {
-  const queries = useQueryClient();
   const key = ["project-canvas", session];
   const busy = useRef(false);
   const index = useProjectCanvasClaims(session, enabled);
@@ -188,14 +188,28 @@ export function useProjectCanvas(session: string, enabled: boolean) {
     enabled,
     retry: false,
   });
-  const save = useMutation({
-    mutationFn: (change: ProjectCanvasOperation) => api<ProjectCanvasLayout>(session, PATH, { data: change }),
-    onSuccess: (result) => {
-      queries.setQueryData(key, result);
+  const save = useOptimisticMutation<ProjectCanvasLayout, ProjectCanvasOperation>({
+    queryKey: key,
+    mutationFn: (change) => api<ProjectCanvasLayout>(session, PATH, { data: change }),
+    optimisticUpdate: (current, change) => preview(current ?? EMPTY, change),
+    invalidateOnSettle: false,
+    onSettled: () => {
+      busy.current = false;
     },
-    onError: () => {
-      void queries.invalidateQueries({ queryKey: key });
+  });
+  const restore = useOptimisticMutation<ProjectCanvasLayout, Record<string, Point>>({
+    queryKey: key,
+    mutationFn: async (positions) => {
+      let latest = canvas.data ?? EMPTY;
+      for (const [id, point] of Object.entries(positions)) {
+        latest = await api<ProjectCanvasLayout>(session, PATH, {
+          data: { action: "move", id, x: point.x, y: point.y },
+        });
+      }
+      return latest;
     },
+    optimisticUpdate: (current, positions) => ({ ...(current ?? EMPTY), positions: { ...positions } }),
+    invalidateOnSettle: false,
     onSettled: () => {
       busy.current = false;
     },
@@ -203,14 +217,15 @@ export function useProjectCanvas(session: string, enabled: boolean) {
   return {
     claims: index.data?.claims,
     loadingClaims: index.isPending,
-    layout: save.isPending && save.variables ? preview(canvas.data ?? EMPTY, save.variables) : (canvas.data ?? EMPTY),
+    layout: canvas.data ?? EMPTY,
     loading: canvas.isPending,
-    saving: save.isPending,
+    saving: save.isPending || restore.isPending,
     loadError: canvas.error,
     indexError: index.error,
-    saveError: save.error,
+    saveError: save.error || restore.error,
     reload: () => {
       save.reset();
+      restore.reset();
       void index.refetch();
       void canvas.refetch();
     },
@@ -219,13 +234,17 @@ export function useProjectCanvas(session: string, enabled: boolean) {
       busy.current = true;
       save.mutate(operation, { onSuccess: onSaved });
     },
+    restorePositions: (positions: Record<string, Point>, onSaved?: (layout: ProjectCanvasLayout) => void) => {
+      if (!canvas.isSuccess || busy.current || Object.keys(positions).length === 0) return;
+      busy.current = true;
+      restore.mutate(positions, { onSuccess: onSaved });
+    },
   };
 }
 
 export const projectCanvasIdeasKey = (session: string) => ["project-canvas-ideas", session];
 
 export function useProjectCanvasIdeas(session: string, enabled: boolean) {
-  const queries = useQueryClient();
   const key = projectCanvasIdeasKey(session);
   const query = useQuery({
     queryKey: key,
@@ -234,24 +253,27 @@ export function useProjectCanvasIdeas(session: string, enabled: boolean) {
     enabled,
     retry: false,
   });
-  const save = useMutation({
-    mutationFn: (change: CanvasIdeaOperation) =>
-      api<{ ideas: CanvasIdea[]; idea?: CanvasIdea }>(session, `${PATH}/ideas`, { data: change }),
-    onSuccess: (result, operation) => {
-      queries.setQueryData(key, { ideas: result.ideas });
-      if (["archive", "unarchive", "delete"].includes(operation.action)) {
-        void queries.invalidateQueries({ queryKey: ["idea-visibility", session] });
-      }
+  const save = useOptimisticMutation<
+    { ideas: CanvasIdea[] },
+    CanvasIdeaOperation,
+    { ideas: CanvasIdea[]; idea?: CanvasIdea }
+  >({
+    queryKey: key,
+    mutationFn: (change) => api<{ ideas: CanvasIdea[]; idea?: CanvasIdea }>(session, `${PATH}/ideas`, { data: change }),
+    optimisticUpdate: (current, operation) => {
+      if (operation.action !== "move" || !current) return undefined;
+      return {
+        ideas: current.ideas.map((item) =>
+          item.id === operation.id ? { ...item, x: operation.x, y: operation.y } : item,
+        ),
+      };
     },
-    onError: () => {
-      void queries.invalidateQueries({ queryKey: key });
-    },
+    applyResult: (result) => ({ ideas: result.ideas }),
+    invalidateOnSettle: false,
+    invalidateKeys: (operation) =>
+      ["archive", "unarchive", "delete"].includes(operation.action) ? [["idea-visibility", session]] : [],
   });
-  const baseIdeas = Array.isArray(query.data?.ideas) ? query.data.ideas : [];
-  const pendingMove = save.isPending && save.variables?.action === "move" ? save.variables : null;
-  const ideas = pendingMove
-    ? baseIdeas.map((item) => (item.id === pendingMove.id ? { ...item, x: pendingMove.x, y: pendingMove.y } : item))
-    : baseIdeas;
+  const ideas = Array.isArray(query.data?.ideas) ? query.data.ideas : [];
   return {
     ideas,
     refreshed: query.isSuccess && query.isFetchedAfterMount,
@@ -266,7 +288,6 @@ type IdeaVisibility = { available: boolean; visible: boolean; hidden_ids: string
 const visibilityKey = (session: string, workspace?: string) => ["idea-visibility", session, workspace];
 
 export function useIdeaVisibility(session: string, workspace?: string) {
-  const queries = useQueryClient();
   const key = visibilityKey(session, workspace);
   const snapshot = useQuery({
     queryKey: key,
@@ -275,17 +296,22 @@ export function useIdeaVisibility(session: string, workspace?: string) {
     retry: false,
     gcTime: 0,
   });
-  const save = useMutation({
-    mutationFn: ({ session, visible, id }: { session: string; workspace?: string; visible: boolean; id?: string }) =>
+  const save = useOptimisticMutation<
+    IdeaVisibility,
+    { session: string; workspace?: string; visible: boolean; id?: string }
+  >({
+    queryKey: (change) => visibilityKey(change.session, change.workspace),
+    mutationFn: ({ session, visible, id }) =>
       api<IdeaVisibility>(session, PATH + "/ideas", { data: { action: "visibility", visible, id } }),
-    onSuccess: async (data, change) => {
-      const key = visibilityKey(change.session, change.workspace);
-      await queries.cancelQueries({ queryKey: key, exact: true });
-      queries.setQueryData(key, data);
+    optimisticUpdate: (current, change) => {
+      if (!current) return undefined;
+      if (!change.id) return { ...current, visible: change.visible };
+      const hidden = new Set(current.hidden_ids);
+      if (change.visible) hidden.delete(change.id);
+      else hidden.add(change.id);
+      return { ...current, hidden_ids: [...hidden] };
     },
-    onError: (_, change) => {
-      void queries.invalidateQueries({ queryKey: visibilityKey(change.session, change.workspace), exact: true });
-    },
+    invalidateOnSettle: false,
   });
   const data = snapshot.isSuccess && snapshot.isFetchedAfterMount ? snapshot.data : undefined;
   return {

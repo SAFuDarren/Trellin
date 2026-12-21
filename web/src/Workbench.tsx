@@ -161,6 +161,10 @@ export function Workbench({
   const [contextClaim, setContextClaim] = useState<string | null>(null);
   const [copyNotice, setCopyNotice] = useState<{ id: number; copied: boolean }>();
   const [linkFeedback, setLinkFeedback] = useState<{ session: string; removed: ResearchLink | null }>();
+  const [layoutFeedback, setLayoutFeedback] = useState<{
+    session: string;
+    positions: Record<string, { x: number; y: number }> | null;
+  }>();
   const copySequence = useRef(0);
   const [liveRight, setLiveRight] = useState<number>();
   const canvas = useProjectCanvas(session, true);
@@ -359,8 +363,17 @@ export function Workbench({
     const timer = window.setTimeout(() => setLinkFeedback(undefined), linkFeedback.removed ? 6500 : 4200);
     return () => window.clearTimeout(timer);
   }, [linkFeedback, canvas.saving]);
+  useEffect(() => {
+    if (!layoutFeedback || canvas.saving) return;
+    const timer = window.setTimeout(() => setLayoutFeedback(undefined), layoutFeedback.positions ? 6500 : 4200);
+    return () => window.clearTimeout(timer);
+  }, [layoutFeedback, canvas.saving]);
 
   const removedLink = linkFeedback?.session === session ? linkFeedback.removed : null;
+  const resetPositions = layoutFeedback?.session === session ? layoutFeedback.positions : null;
+  const canRestorePositions = Boolean(
+    resetPositions && !canvas.saving && !canvas.loading && !canvas.loadError && Object.keys(resetPositions).length > 0,
+  );
   const canRestoreLink =
     removedLink &&
     !canvas.saving &&
@@ -370,7 +383,15 @@ export function Workbench({
     !canvas.layout.links.some((link) => sameResearchLink(link, removedLink));
 
   const applyCanvas = (operation: ProjectCanvasOperation) => {
-    if (operation.action === "move" || operation.action === "reset-layout") return canvas.apply(operation);
+    if (operation.action === "move") return canvas.apply(operation);
+    if (operation.action === "reset-layout") {
+      const previous = { ...canvas.layout.positions };
+      return canvas.apply(operation, (layout) => {
+        if (Object.keys(previous).length > 0 && Object.keys(layout.positions).length === 0) {
+          setLayoutFeedback({ session, positions: previous });
+        }
+      });
+    }
     canvas.apply(operation, (layout) => {
       const exists = layout.links.some((link) => sameResearchLink(link, operation));
       if (operation.action === "unlink" && !exists) setLinkFeedback({ session, removed: operation });
@@ -379,6 +400,13 @@ export function Workbench({
           current?.session === session && sameResearchLink(current.removed, operation) ? undefined : current,
         );
       }
+    });
+  };
+
+  const restoreLayout = () => {
+    if (!resetPositions || !canRestorePositions) return;
+    canvas.restorePositions(resetPositions, () => {
+      setLayoutFeedback({ session, positions: null });
     });
   };
 
@@ -1092,6 +1120,17 @@ export function Workbench({
                     : undefined
                 }
                 onDismiss={() => setLinkFeedback(undefined)}
+              />
+            )}
+            {layoutFeedback?.session === session && (
+              <ActionFeedback
+                message={t(resetPositions ? "projectCanvas.layoutReset" : "projectCanvas.layoutRestored")}
+                action={
+                  resetPositions
+                    ? { label: t("projectCanvas.undo"), disabled: !canRestorePositions, run: restoreLayout }
+                    : undefined
+                }
+                onDismiss={() => setLayoutFeedback(undefined)}
               />
             )}
           </div>
