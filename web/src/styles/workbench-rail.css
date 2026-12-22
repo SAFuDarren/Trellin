@@ -1,0 +1,157 @@
+@layer components {
+  /* Function rail */
+  .rail {
+    flex: 0 0 52px;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 6px 9px;
+    border-right: 1px solid var(--hair);
+    background: var(--rail);
+  }
+  .rail-brand {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin: 0 auto 10px;
+    border-radius: var(--radius-card);
+  }
+  /* #289: the current project, like Multica's workspace tile. It opens the project switcher. */
+  .rail-project-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 2px auto 12px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-card);
+    /* #349: the project is marked in the brand navy in both themes, not in the selection accent. */
+    background: var(--brand-navy);
+    color: #ffffff;
+    font: var(--type-semibold) 15px/1 var(--font);
+    cursor: pointer;
+    transition: box-shadow var(--duration-base) var(--ease);
+  }
+  @media (prefers-color-scheme: dark) {
+    .rail-project-tile {
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%);
+    }
+  }
+  .rail-project-tile:hover,
+  .rail-project-tile[aria-expanded="true"] {
+    box-shadow:
+      0 0 0 2px var(--rail),
+      0 0 0 4px var(--accent-wash);
+  }
+  .rail-project-tile:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .rail-brand img {
+    display: block;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-card);
+  }
+  .rail-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .rail-group,
+  .rail-foot {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+  }
+  .rail-group + .rail-group {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--hair);
+  }
+  .rail-link {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--sub);
+    text-decoration: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .rail-link:hover {
+    color: var(--ink);
+  }
+  .rail-link[aria-current="page"],
+  .rail-link[aria-expanded="true"],
+  .rail-link[data-current="true"] {
+    color: var(--ink);
+  }
+  .rail :focus-visible {
+    outline-offset: -2px;
+  }
+  .rail svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.6;
+  }
+  .rail-badge {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: var(--radius-pill);
+    background: var(--warn);
+    color: #1a1a19;
+    font-size: 9px;
+    font-weight: 650;
+    line-height: 14px;
+    text-align: center;
+  }
+  .rail-badge.live {
+    background: var(--live-soft);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--live);
+  }
+  .rail-foot {
+    flex: none;
+    padding-top: 7px;
+    border-top: 1px solid var(--hair);
+  }
+  @media (pointer: coarse) {
+    .rail {
+      flex-basis: 56px;
+      padding-inline: 5px;
+    }
+    .rail-link {
+      width: 44px;
+      height: 44px;
+    }
+  }
+  .rail-hint {
+    position: fixed;
+    z-index: var(--z-dialog);
+    max-width: min(220px, calc(100vw - 70px));
+    padding: 5px 9px;
+    border-radius: var(--radius-control);
+    transform: translateY(-50%);
+    background: var(--ink);
+    color: var(--on-ink);
+    font-size: 12px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+}

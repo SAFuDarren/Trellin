@@ -4,7 +4,7 @@ import stylelint from "stylelint";
 import { budget } from "./scripts/interface-budget.mjs";
 
 const ruleName = "workbench/design-tokens";
-const tokenSheets = new Set(["src/styles/foundation.css", "src/styles/workbench.css"]);
+const tokenSheets = new Set(["src/styles/foundation.css", "src/styles/tokens.css"]);
 const themeRoot = /^:root(?:\[data-theme=["']?(?:light|dark)["']?\])?$/;
 const literalColour = /^(?:rgba?|hsla?|hwb|(?:ok)?l(?:ab|ch)|color|device-cmyk)$/i;
 

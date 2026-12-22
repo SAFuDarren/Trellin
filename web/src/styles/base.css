@@ -1,0 +1,110 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--side);
+    color: var(--ink);
+    font: 13px/1.45 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  a {
+    color: inherit;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  dl,
+  dd,
+  figure,
+  ol,
+  ul {
+    margin: 0;
+  }
+  ol,
+  ul {
+    padding: 0;
+    list-style: none;
+  }
+  button,
+  select,
+  textarea,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* One select style for the whole workbench. Containers only change the
+     height (--field-h in forms) and the surface colour. The chevron is two
+     gradient strokes, so it follows the theme and needs no image under the
+     workbench's img-src 'self' policy. */
+  select {
+    appearance: none;
+    height: var(--control-h);
+    max-width: 100%;
+    padding: 0 28px 0 9px;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-control);
+    background-color: var(--main);
+    background-image:
+      linear-gradient(45deg, transparent 41%, var(--sub) 41% 59%, transparent 59%),
+      linear-gradient(135deg, transparent 41%, var(--sub) 41% 59%, transparent 59%);
+    background-position:
+      right 14px center,
+      right 9px center;
+    background-repeat: no-repeat;
+    background-size: 5px 5px;
+    color: var(--ink);
+    font-size: var(--type-control-size);
+    line-height: normal;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  select:hover:not(:disabled) {
+    border-color: var(--edge-soft);
+  }
+  select:disabled {
+    color: var(--sub);
+    cursor: default;
+  }
+  @media (forced-colors: active) {
+    select {
+      appearance: auto;
+      background-image: none;
+    }
+  }
+}
