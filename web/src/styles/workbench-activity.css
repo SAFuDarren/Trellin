@@ -1,0 +1,289 @@
+@layer components {
+  /* Proof activity */
+  .chat {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 18px 14px;
+  }
+  .chat-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .chat-head h2 {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-semibold);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .chat-head .chip {
+    white-space: nowrap;
+  }
+  .chat-code {
+    font: var(--type-medium) var(--type-meta-size) / 1 var(--mono);
+    color: var(--sub);
+  }
+  .chat-state {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--type-meta-size);
+    color: var(--sub);
+    white-space: nowrap;
+    font-weight: var(--type-regular);
+  }
+  .chat-state[data-error="true"] {
+    color: var(--crit);
+  }
+  .chip {
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--sub);
+    font-size: var(--type-control-size);
+    font-weight: var(--type-medium);
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--edge);
+    color: var(--ink);
+  }
+  .chat-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .chat-feed {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 2px;
+  }
+  .chat-feed > li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .chat-feed > li[data-from="you"] {
+    align-items: flex-end;
+  }
+  .chat-empty {
+    color: var(--sub);
+    font-size: var(--type-body-size);
+  }
+  .bubble {
+    max-width: 78%;
+    padding: 7px 12px;
+    border-radius: var(--radius-panel);
+    background: var(--track);
+    font-size: var(--type-body-size);
+    font-weight: var(--type-regular);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .guidance-note-status {
+    display: grid;
+    gap: 2px;
+    max-width: 78%;
+    color: var(--sub);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-regular);
+    overflow-wrap: anywhere;
+    text-align: end;
+  }
+  .guidance-note-status strong {
+    color: var(--ink);
+    font-weight: var(--type-semibold);
+  }
+  .speaker {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: 6px;
+    font-size: var(--type-meta-size);
+    overflow-wrap: anywhere;
+    color: var(--sub);
+    font-weight: var(--type-regular);
+  }
+  .speaker b {
+    font-family: var(--mono);
+    font-weight: var(--type-medium);
+    color: var(--ink);
+  }
+  .message {
+    max-width: 92%;
+    font-size: var(--type-body-size);
+    font-weight: var(--type-regular);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .tool {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 3px 9px;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-control);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-regular);
+    color: var(--sub);
+  }
+  .tool .result {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink);
+  }
+  .chat-feed .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-regular);
+    color: var(--sub);
+  }
+  .live .spin {
+    width: 13px;
+    height: 13px;
+    animation: spin 1.1s linear infinite;
+  }
+  .live b {
+    font-family: var(--mono);
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .node-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sub);
+    font-size: var(--type-control-size);
+    font-weight: var(--type-medium);
+    text-decoration: underline;
+    text-decoration-color: var(--edge-soft);
+    text-underline-offset: 3px;
+  }
+  .composer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--composer-line);
+    border-radius: var(--radius-panel);
+    background: var(--composer);
+  }
+  .composer textarea {
+    width: 100%;
+    min-height: 40px;
+    resize: none;
+    padding: 2px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: var(--type-body-size);
+    font-weight: var(--type-regular);
+  }
+  .composer textarea::placeholder {
+    color: var(--sub);
+  }
+  .composer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .proof-recipient {
+    max-width: 100%;
+  }
+  .proof-recipient-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-height: 30px;
+    padding: 5px 8px;
+    border: 1px solid var(--edge-soft);
+    border-radius: var(--radius-control);
+    background-color: var(--track);
+    color: var(--ink);
+    font-size: var(--type-control-size);
+    font-weight: var(--type-medium);
+    text-align: start;
+  }
+  .proof-recipient-picker::after {
+    width: 5px;
+    height: 5px;
+    flex-shrink: 0;
+    border-inline-end: 1px solid currentColor;
+    border-block-end: 1px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    content: "";
+  }
+  .composer-row .send {
+    margin-left: auto;
+  }
+  .composer-row .proof-queue-button {
+    height: auto;
+    min-height: 30px;
+    max-width: 100%;
+    margin-inline-start: auto;
+    padding-block: 5px;
+    white-space: normal;
+  }
+  .proof-draft-actions .button {
+    height: auto;
+    min-height: 28px;
+    padding-block: 4px;
+    white-space: normal;
+  }
+  .composer-status {
+    font-size: var(--type-meta-size);
+    color: var(--sub);
+    font-weight: var(--type-regular);
+  }
+  .composer-status:empty {
+    display: none;
+  }
+  .composer-status[data-error="true"] {
+    color: var(--crit);
+  }
+  .send {
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--action-fill);
+    color: var(--action-label);
+  }
+  .send svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2.2;
+  }
+  .send:disabled {
+    background: var(--track);
+    color: var(--sub);
+  }
+}

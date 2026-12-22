@@ -1,0 +1,102 @@
+@layer tokens {
+  /* Workbench layout: full-width canvas with an optional inspector. */
+  :root {
+    color-scheme: light;
+    accent-color: var(--accent);
+    /* #326: the light theme is paper, warm and quiet, like the brand's paper icon; dark stays ink. */
+    --rail: #e9e7e0;
+    --side: #eeece6;
+    --main: #f8f7f3;
+    --canvas: #f3f2ed;
+    --map-grid-dot: color-mix(in srgb, var(--brand-navy) 19%, var(--canvas));
+    --code: #ecebe4;
+    --track: #e7e4db;
+    --pick: #e1ded4;
+    --hair: #dfdcd3;
+    --grip: #bcb8ad;
+    --ink: #151821;
+    --sub: #55575e;
+    --edge: #77756e;
+    --edge-soft: #a5a29a;
+    --node: #fffefb;
+    --node-line: #d5d1c6;
+    --composer: #fffefb;
+    --composer-line: #d2cec3;
+    --good: #23724e;
+    --warn: #fab219;
+    --warn-soft: #fdf3dc;
+    --crit: #d03b3b;
+    --crit-soft: #fbedec;
+    /* Brand Navy, with the same hue and saturation lightened for the dark theme. */
+    --brand-navy: #16233f;
+    --accent: var(--brand-navy);
+    --accent-wash: color-mix(in srgb, var(--accent) 11%, var(--main));
+    --accent-ink: #ffffff;
+    --live: var(--accent);
+    --live-soft: var(--accent-wash);
+    --on-ink: #fafafa;
+    --cat-1: #6250d6;
+    --cat-2: #eb6834;
+    --cat-3: #1baf7a;
+    --cat-4: #eda100;
+    --cat-5: #e87ba4;
+    --font:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --math: "STIX Two Text", "Cambria Math", "Songti SC", Georgia, serif;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    --type-title-size: 18px;
+    --type-section-size: 15px;
+    /* Headings for work areas, sections within them, and cards within sections. */
+    --type-page-title-size: 22px;
+    --type-section-title-size: 16px;
+    --type-card-title-size: 14px;
+    --type-body-size: 14px;
+    --type-control-size: 13px;
+    --type-meta-size: 12px;
+    --type-regular: 400;
+    --type-medium: 500;
+    --type-semibold: 600;
+    --side-w: 240px;
+    --right-w: 340px;
+    /* Control heights: compact for toolbars and composers, field for forms. */
+    --control-h: 28px;
+    --field-h: 32px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --rail: #191919;
+      --side: #222222;
+      --main: #1e1e1e;
+      --canvas: #171717;
+      --map-grid-dot: var(--hair);
+      --code: #2b2b2b;
+      --track: #2b2b2b;
+      --pick: #343434;
+      --hair: #363636;
+      --grip: #555555;
+      --ink: #f1f1f1;
+      --sub: #b7b7b7;
+      --edge: #909090;
+      --edge-soft: #636363;
+      --node: #252525;
+      --node-line: #434343;
+      --composer: #2a2a2a;
+      --composer-line: #454545;
+      --good: #7ab99a;
+      --warn: #fab219;
+      --warn-soft: #3a2e12;
+      --crit: #e05252;
+      --crit-soft: #2c1c1b;
+      --accent: #a4b7df;
+      --accent-wash: color-mix(in srgb, var(--accent) 17%, var(--main));
+      --accent-ink: var(--brand-navy);
+      --on-ink: #1e1e1e;
+      --cat-1: #9085e9;
+      --cat-2: #d95926;
+      --cat-3: #199e70;
+      --cat-4: #c98500;
+      --cat-5: #d55181;
+    }
+  }
+}

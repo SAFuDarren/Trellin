@@ -1,0 +1,89 @@
+@layer components {
+  /* Frame */
+  .shell {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 520px;
+    overflow: hidden;
+  }
+  .shell:has(#workbench) {
+    min-height: 0;
+  }
+  .app {
+    --canvas-min-width: 270px;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    height: 100%;
+  }
+  .main {
+    flex: 1 1 auto;
+    min-width: 0;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    background: var(--main);
+  }
+  .review {
+    container: workbench-inspector / inline-size;
+    flex: 0 0 min(var(--right-w), calc(100% - var(--canvas-min-width)));
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--side);
+    overflow: auto;
+  }
+
+  @media (width < 900px) {
+    #workbench {
+      position: relative;
+      --map-inspector-overlay: 1;
+      --drawer-width: min(var(--right-w), clamp(208px, 32vw, 264px));
+    }
+    #workbench[data-review="open"] .main {
+      margin-inline-end: var(--drawer-width);
+    }
+    #workbench .review {
+      position: absolute;
+      z-index: var(--z-overlay);
+      inset-block: 0;
+      inset-inline-end: 0;
+      width: var(--drawer-width);
+      border-inline-start: 1px solid var(--hair);
+      border-start-start-radius: var(--radius-panel);
+      border-end-start-radius: var(--radius-panel);
+      box-shadow: var(--elevation-float);
+    }
+    #workbench .splitter[data-split="right"] {
+      display: none;
+    }
+  }
+
+  .splitter {
+    position: relative;
+    z-index: var(--z-sticky);
+    flex: 0 0 7px;
+    margin: 0 -3px;
+    cursor: col-resize;
+    touch-action: none;
+    background: linear-gradient(90deg, transparent 3px, var(--hair) 3px, var(--hair) 4px, transparent 4px);
+  }
+  .splitter.horizontal {
+    flex: 0 0 7px;
+    margin: -3px 0;
+    cursor: row-resize;
+    background: linear-gradient(180deg, transparent 3px, var(--hair) 3px, var(--hair) 4px, transparent 4px);
+  }
+  .splitter:focus-visible {
+    outline: none;
+  }
+  .splitter:focus-visible,
+  .splitter[data-dragging="true"] {
+    background: linear-gradient(90deg, transparent 3px, var(--live) 3px, var(--live) 4px, transparent 4px);
+  }
+  .splitter.horizontal:focus-visible,
+  .splitter.horizontal[data-dragging="true"] {
+    background: linear-gradient(180deg, transparent 3px, var(--live) 3px, var(--live) 4px, transparent 4px);
+  }
+}
