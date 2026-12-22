@@ -14,6 +14,7 @@ struct WorkbenchProcessTests {
         try storageDestinationAliases()
         try storageReplyBounds()
         try position()
+        atlasBoxPreference()
         try projectPositions()
         try legacyPreferencesMigration()
         environment()
@@ -775,6 +776,17 @@ struct WorkbenchProcessTests {
         for address in rejectedTags.map({ path + $0 }) + rejectedAddresses {
             precondition(!ReleaseNotesLink.isOfficial(URL(string: address)!), "Accepted disallowed URL: " + address)
         }
+    }
+
+    private static func atlasBoxPreference() {
+        precondition(AtlasBoxPreference.validated(["x": 18, "y": 14, "w": 186]) == ["x": 18, "y": 14, "w": 186])
+        precondition(AtlasBoxPreference.validated(["x": 120.6, "y": 40.2, "w": 199.8]) == ["x": 121, "y": 40, "w": 200])
+        precondition(AtlasBoxPreference.validated(["x": 18, "y": 14, "w": 109]) == nil)
+        precondition(AtlasBoxPreference.validated(["x": 18, "y": 14, "w": 421]) == nil)
+        precondition(AtlasBoxPreference.validated(["x": -1, "y": 14, "w": 186]) == nil)
+        precondition(AtlasBoxPreference.validated(["x": 18, "y": 14, "w": true]) == nil)
+        precondition(AtlasBoxPreference.validated(["x": 18, "y": 14]) == nil)
+        precondition(AtlasBoxPreference.validated(["x": Double.nan, "y": 14, "w": 186]) == nil)
     }
 
     private static func environment() {

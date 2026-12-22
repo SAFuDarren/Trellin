@@ -183,14 +183,54 @@ for (const viewport of [
   { width: 1280, height: 640 },
   { width: 640, height: 460 },
 ]) {
-  test(`with no free corner at ${viewport.width}×${viewport.height} the global map leaves the selected claim visible (#154)`, async ({
+  test(`with no free corner at ${viewport.width}×${viewport.height} the global map reserves space without covering cards (#154)`, async ({
     page,
   }) => {
     const { box, cards, covered } = await openOverview(page, viewport);
     expect(cards.some((card) => card.selected)).toBe(true);
-    expect(covered.filter((card) => card.selected)).toEqual([]);
-    expect(covered.length).toBeLessThanOrEqual(1);
+    expect(covered.map((card) => card.label)).toEqual([]);
     if (viewport.width < 800) expect(box.width).toBeLessThan(160);
+  });
+}
+
+for (const count of [1, 3, 12]) {
+  test(`global map avoids covering ${count} root-only claim(s) at 640×460 (#154)`, async ({ page }) => {
+    const claims = Array.from({ length: count }, (_, index) => {
+      const id = `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
+      return {
+        id,
+        title: `Root claim ${index + 1}`,
+        status: "open",
+        summary: "",
+        nodes: [{ id: `goal:${id}`, kind: "goal", title: `Root claim ${index + 1}`, status: "open" }],
+        edges: [],
+      };
+    });
+    await page.route("**/api/claims", (route) => route.fulfill({ json: { claims, claim_id: null } }));
+    await page.route("**/api/project-canvas/claims", (route) => route.fulfill({ json: { claims } }));
+    await page.route("**/api/atlas", (route) => route.fulfill({ json: { claims } }));
+    await page.route("**/api/project-canvas", (route) =>
+      route.fulfill({ json: { available: true, revision: "rev-1", positions: {}, links: [], ideas: [] } }),
+    );
+    await page.setViewportSize({ width: 640, height: 460 });
+    await page.goto("/#session=fixture");
+    const canvas = page.locator(".project-canvas");
+    await expect(mapClaim(page, "Root claim 1")).toBeVisible();
+    await canvas.getByRole("button", { name: "Global map", exact: true }).click();
+    const overview = canvas.locator(".atlas");
+    await expect(overview).toBeVisible();
+    const box = (await overview.boundingBox())!;
+    const cards = await canvas.locator(".project-canvas-plot [data-claim-id]").evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { label: element.textContent ?? "", x: rect.x, y: rect.y, w: rect.width, h: rect.height };
+      }),
+    );
+    const covered = cards.filter(
+      (card) =>
+        card.x < box.x + box.width && box.x < card.x + card.w && card.y < box.y + box.height && box.y < card.y + card.h,
+    );
+    expect(covered.map((card) => card.label)).toEqual([]);
   });
 }
 

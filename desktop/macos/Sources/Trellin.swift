@@ -22,6 +22,8 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private let projectsBridge = "trellinProjects"
     private let chatSizeBridge = "trellinAgentChatSize"
     private let chatSizeKey = "agentChatSizeV1"
+    private let atlasBoxBridge = "trellinAtlasBox"
+    private let atlasBoxKey = "atlasBoxV1"
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1260, height: 820),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
@@ -540,6 +542,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         configuration.userContentController.add(self, name: bridge)
         configuration.userContentController.add(self, name: upgradeBridge)
         configuration.userContentController.add(self, name: chatSizeBridge)
+        configuration.userContentController.add(self, name: atlasBoxBridge)
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: projectsBridge)
         if let encoded = try? JSONEncoder().encode(projectName), let value = String(data: encoded, encoding: .utf8) {
             configuration.userContentController.addUserScript(WKUserScript(
@@ -550,6 +553,14 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
            let encoded = try? JSONEncoder().encode(size), let value = String(data: encoded, encoding: .utf8) {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.trellinAgentChatSize = \(value);", injectionTime: .atDocumentStart, forMainFrameOnly: true
+            ))
+        }
+        if let projectKey = last?.projectId?.uuidString.lowercased(),
+           let boxes = defaults.dictionary(forKey: atlasBoxKey),
+           let box = AtlasBoxPreference.validated(boxes[projectKey]),
+           let encoded = try? JSONEncoder().encode(box), let value = String(data: encoded, encoding: .utf8) {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.trellinAtlasBox = \(value);", injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
         }
         if let position = last?.position {
@@ -632,6 +643,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: bridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: upgradeBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: chatSizeBridge)
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: atlasBoxBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: projectsBridge, contentWorld: .page)
         webView?.stopLoading()
         webView = nil
@@ -723,6 +735,19 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         }
         if message.name == chatSizeBridge {
             if let size = validatedChatSize(message.body) { defaults.set(size, forKey: chatSizeKey) }
+            return
+        }
+        if message.name == atlasBoxBridge {
+            guard let projectKey = last?.projectId?.uuidString.lowercased() else { return }
+            var boxes = defaults.dictionary(forKey: atlasBoxKey) ?? [:]
+            if message.body is NSNull {
+                boxes.removeValue(forKey: projectKey)
+            } else if let box = AtlasBoxPreference.validated(message.body) {
+                boxes[projectKey] = box
+            } else {
+                return
+            }
+            defaults.set(boxes, forKey: atlasBoxKey)
             return
         }
         guard message.name == bridge, let position = WorkbenchPosition(message: message.body),
