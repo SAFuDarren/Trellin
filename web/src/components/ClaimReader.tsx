@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
@@ -7,7 +7,7 @@ import { api, type Claim } from "../api/client";
 import { useFallbackInterval } from "../api/liveUpdates";
 import { useClaimGraph } from "../api/sections";
 import { reviewItemHref } from "../shell/reviewItems";
-import { useWork, type PeekTarget } from "../shell/workContext";
+import { canNavigateWork, useWork, type PeekTarget } from "../shell/workContext";
 import { trustMark, type Lane } from "../workbench/claimBoard";
 import { domainName } from "../workbench/domains";
 import { activityNode, buildGraph } from "../workbench/graph";
@@ -65,6 +65,16 @@ export function ClaimReader({
   const pinned = work.isPinned(target.id);
   const snapshot = useClaimGraph(data.session, target.id, Boolean(claim));
   const graph = snapshot.data?.claim.id === target.id ? snapshot.data : undefined;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "p" || !canNavigateWork(event)) return;
+      event.preventDefault();
+      work.togglePin(target.id, claim?.title ?? null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [claim?.title, target.id, work]);
 
   useLayoutEffect(() => {
     const selected = list.current?.querySelector<HTMLElement>('[aria-current="true"]');
@@ -155,11 +165,35 @@ export function ClaimReader({
           aria-labelledby={claim ? "claim-reader-title" : undefined}
         >
           {!claim ? (
-            <p className="page-empty">{t("workPeek.gone")}</p>
+            <div className="page-empty work-pin-missing">
+              <p>{t("workPeek.gone")}</p>
+              <div className="work-pin-missing-actions">
+                {pinned && (
+                  /* trellin-native: no shared Button primitive yet (#226); unpin a missing claim */
+                  <button
+                    type="button"
+                    className="button"
+                    aria-keyshortcuts="p"
+                    onClick={() => work.togglePin(target.id)}
+                  >
+                    {t("workPeek.unpin")}
+                  </button>
+                )}
+                <a className="button" href="#claims" onClick={() => work.setPeek(null)}>
+                  {t("workPanel.backToWork")}
+                </a>
+              </div>
+            </div>
           ) : (
             <>
               <header>
-                <button type="button" className="button" aria-pressed={pinned} onClick={() => work.togglePin(claim.id)}>
+                <button
+                  type="button"
+                  className="button"
+                  aria-pressed={pinned}
+                  aria-keyshortcuts="p"
+                  onClick={() => work.togglePin(claim.id, claim.title)}
+                >
                   {t(pinned ? "workPeek.unpin" : "workPeek.pin")}
                 </button>
                 <button

@@ -1,5 +1,5 @@
 // #326: what the Work panel and the side panel share — items waiting for you, claim views, pins and the open item.
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { canManageAgentWork } from "../api/agentWork";
 import type { TeamAgent } from "../api/teamAgents";
 import type { ActivityRow } from "./workspaceActivity";
@@ -87,32 +87,127 @@ export function stepTarget(target: PeekTarget, items: readonly WaitingItem[], st
   return next ? { ...target, id: next } : null;
 }
 
-const PIN_KEY = "trellin.work.pinned";
+export type PinnedRecordKind = "claim" | "task";
+export type PinnedWorkRecord = { kind: PinnedRecordKind; id: string; label?: string };
 
-/** Claims pinned for quick return, kept on this device (#301 keeps them across devices later). */
-export function usePinnedClaims() {
-  const [pinned, setPinned] = useState<string[]>(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(PIN_KEY) ?? "[]");
-      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
-    } catch {
-      return [];
-    }
-  });
-  function toggle(id: string) {
-    const next = pinned.includes(id) ? pinned.filter((entry) => entry !== id) : [id, ...pinned];
-    setPinned(next);
-    try {
-      window.localStorage.setItem(PIN_KEY, JSON.stringify(next));
-    } catch {
-      // Pinning still applies to this window.
-    }
+const PIN_KEY_PREFIX = "trellin.work.pinned.v2.";
+const MAX_PINS = 50;
+
+type DesktopPinsWindow = Window & {
+  trellinWorkPins?: unknown;
+  webkit?: { messageHandlers?: { trellinWorkPins?: { postMessage: (pins: PinnedWorkRecord[]) => void } } };
+};
+
+export function pinKey(kind: PinnedRecordKind, id: string): string {
+  return `${kind}:${id}`;
+}
+
+function pinStorageKey(scope: string): string {
+  return `${PIN_KEY_PREFIX}${encodeURIComponent(scope)}`;
+}
+
+export function normalizePinnedRecords(value: unknown): PinnedWorkRecord[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: PinnedWorkRecord[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const candidate = entry as Partial<PinnedWorkRecord>;
+    if ((candidate.kind !== "claim" && candidate.kind !== "task") || typeof candidate.id !== "string") continue;
+    const id = candidate.id.trim();
+    if (!id || id.length > 128) continue;
+    const key = pinKey(candidate.kind, id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = typeof candidate.label === "string" ? candidate.label.trim().slice(0, 200) : "";
+    result.push(label ? { kind: candidate.kind, id, label } : { kind: candidate.kind, id });
+    if (result.length >= MAX_PINS) break;
   }
-  return [pinned, toggle] as const;
+  return result;
+}
+
+function loadPinnedRecords(scope: string): PinnedWorkRecord[] {
+  let saved: PinnedWorkRecord[] = [];
+  try {
+    const raw = window.localStorage.getItem(pinStorageKey(scope));
+    if (raw) saved = normalizePinnedRecords(JSON.parse(raw));
+  } catch {
+    saved = [];
+  }
+  const desktop = window as DesktopPinsWindow;
+  if (desktop.webkit?.messageHandlers?.trellinWorkPins) {
+    // Native WKWebView uses a non-persistent data store, so restore per-project pins from the host (#301).
+    const native = normalizePinnedRecords(desktop.trellinWorkPins);
+    if (native.length) return native;
+  }
+  return saved;
+}
+
+function savePinnedRecords(scope: string, pins: PinnedWorkRecord[]): void {
+  try {
+    window.localStorage.setItem(pinStorageKey(scope), JSON.stringify(pins));
+  } catch {
+    // Pinning still applies to this window.
+  }
+  const desktop = window as DesktopPinsWindow;
+  const bridge = desktop.webkit?.messageHandlers?.trellinWorkPins;
+  if (bridge) {
+    desktop.trellinWorkPins = pins;
+    bridge.postMessage(pins);
+  }
+}
+
+export function togglePinnedRecordList(
+  current: readonly PinnedWorkRecord[],
+  kind: PinnedRecordKind,
+  id: string,
+  label?: string | null,
+): PinnedWorkRecord[] {
+  const key = pinKey(kind, id);
+  if (current.some((entry) => pinKey(entry.kind, entry.id) === key)) {
+    return current.filter((entry) => pinKey(entry.kind, entry.id) !== key);
+  }
+  const trimmed = label?.trim().slice(0, 200);
+  const next: PinnedWorkRecord = trimmed ? { kind, id, label: trimmed } : { kind, id };
+  return [next, ...current].slice(0, MAX_PINS);
+}
+
+/** Claims and Agent tasks pinned for quick return, strictly scoped to the active project (#301). */
+export function usePinnedWork(scope: string) {
+  const [state, setState] = useState<{ scope: string; pins: PinnedWorkRecord[] }>(() => ({
+    scope,
+    pins: loadPinnedRecords(scope),
+  }));
+  useEffect(() => {
+    setState((current) => (current.scope === scope ? current : { scope, pins: loadPinnedRecords(scope) }));
+  }, [scope]);
+  const pins = state.scope === scope ? state.pins : loadPinnedRecords(scope);
+  const toggle = useCallback(
+    (kind: PinnedRecordKind, id: string, label?: string | null) => {
+      setState((current) => {
+        const base = current.scope === scope ? current.pins : loadPinnedRecords(scope);
+        const next = togglePinnedRecordList(base, kind, id, label);
+        savePinnedRecords(scope, next);
+        return { scope, pins: next };
+      });
+    },
+    [scope],
+  );
+  return [pins, toggle] as const;
 }
 
 export type WorkView = { key: string; href: string; count: number };
 export type WorkClaim = { id: string; title: string | null; code: string };
+export type WorkPinnedItem = {
+  kind: PinnedRecordKind;
+  id: string;
+  title: string | null;
+  code?: string;
+  status: string;
+  missing: boolean;
+  inWaiting: boolean;
+  href?: string;
+};
 
 type WaitingRead = {
   isPending: boolean;
@@ -152,9 +247,11 @@ export type WorkContextValue = {
   /** The waiting items the panel lists and the floating window steps through. */
   shown: WaitingItem[];
   views: WorkView[];
-  pinned: WorkClaim[];
+  pinned: WorkPinnedItem[];
   isPinned: (claimId: string) => boolean;
-  togglePin: (claimId: string) => void;
+  togglePin: (claimId: string, label?: string | null) => void;
+  isRecordPinned: (kind: PinnedRecordKind, id: string) => boolean;
+  toggleRecordPin: (kind: PinnedRecordKind, id: string, label?: string | null) => void;
   peek: PeekTarget | null;
   setPeek: (target: PeekTarget | null) => void;
   /** The side panel's content, built by the shell, which owns the data it needs. */

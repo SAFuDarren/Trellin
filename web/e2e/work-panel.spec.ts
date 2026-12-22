@@ -25,6 +25,9 @@ test.beforeEach(async ({ page, request }) => {
     if (sessionStorage.getItem("work-panel-test")) return;
     sessionStorage.setItem("work-panel-test", "1");
     localStorage.removeItem("trellin.work.pinned");
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("trellin.work.pinned.v2.")) localStorage.removeItem(key);
+    }
     localStorage.removeItem("trellin.claims.display");
     localStorage.removeItem("trellin.work.panel.folded");
     localStorage.removeItem("research-multiplier-workbench-layout");
@@ -180,6 +183,113 @@ test("a claim pinned in the reading area reopens there after a reload", async ({
   await page.reload();
   await pin.click();
   await expect(reader(page).locator(".claim-reader-title")).toHaveText(FIXTURE_CLAIM_TITLE);
+});
+
+test("pins support tasks, keyboard toggle, missing-record removal, and project isolation (#301)", async ({ page }) => {
+  const workspaceA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const workspaceB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const taskId = "11111111-aaaa-4111-8111-111111111111";
+  const missingTaskId = "22222222-aaaa-4222-8222-222222222222";
+  const task = {
+    id: taskId,
+    title: "Check pinned boundary lemma",
+    agent_id: null,
+    agent_name: "Formal Reviewer",
+    mode: "review",
+    status: "delivered",
+    created_at: "2026-11-20T10:00:00Z",
+    updated_at: "2026-11-20T10:05:00Z",
+    delivery_sha256: "a".repeat(64),
+    predecessor_id: null,
+    error: null,
+  };
+  await page.route("**/api/agent-work*", (route) => {
+    const url = new URL(route.request().url());
+    const session = route.request().headers()["x-rm-session"];
+    const requested = url.searchParams.get("task");
+    if (requested) {
+      if (requested === taskId && session !== "project-b") {
+        return route.fulfill({
+          json: {
+            task: {
+              ...task,
+              instructions: "Verify boundary.",
+              delivery: { kind: "review", summary: "OK.", body: "Checked.", checks: [] },
+              review: null,
+            },
+          },
+        });
+      }
+      return route.fulfill({ status: 404, json: { error: "agent_work.not_found" } });
+    }
+    return route.fulfill({ json: { available: true, tasks: session === "project-b" ? [] : [task] } });
+  });
+  await page.route("**/api/inbox", async (route) => {
+    const session = route.request().headers()["x-rm-session"];
+    const response = await route.fetch();
+    const data = await response.json();
+    const workspaceId = session === "project-b" ? workspaceB : workspaceA;
+    await route.fulfill({
+      response,
+      json: {
+        ...data,
+        review_identity: { ...(data.review_identity ?? {}), workspace_id: workspaceId },
+      },
+    });
+  });
+
+  await page.goto("/#session=project-a");
+  await page.evaluate(
+    ([ws, missingId]) => {
+      localStorage.setItem(
+        `trellin.work.pinned.v2.${encodeURIComponent(ws!)}`,
+        JSON.stringify([{ kind: "task", id: missingId, label: "Deleted task" }]),
+      );
+      location.hash = `#agent-work/${"11111111-aaaa-4111-8111-111111111111"}`;
+    },
+    [workspaceA, missingTaskId],
+  );
+  // Missing pinned record stays visible with a removable unpin button and link back to Work.
+  const missingRow = panel(page).locator('.work-pin-row[data-missing="true"]');
+  await expect(missingRow).toContainText("Deleted task");
+  await missingRow.getByRole("button", { name: "Unpin Deleted task" }).click();
+  await expect(missingRow).toHaveCount(0);
+
+  // Pin the open Agent task with the keyboard (p), verify single highlight when also in Needs you.
+  await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+  await page.keyboard.press("p");
+  const pinRow = panel(page).locator(".work-pin-row", { hasText: task.title });
+  await expect(pinRow).toBeVisible();
+  await expect(pinRow.locator(".status-mark")).toHaveAttribute("data-status", "delivered");
+  await expect(pinRow).toContainText("Needs you");
+  await expect(pinRow.locator('a[aria-current="page"]')).toHaveCount(1);
+  await expect(panel(page).locator('.work-record a[aria-current="page"]')).toHaveCount(0);
+
+  // Reloading keeps the pin and reopens the task.
+  await page.reload();
+  await page.evaluate(() => {
+    location.hash = "#claims";
+  });
+  await expect(pinRow).toBeVisible();
+  await pinRow.locator("a.work-pin").click();
+  await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+
+  // Keyboard unpin removes the group.
+  await page.keyboard.press("p");
+  await expect(panel(page).locator(".work-pins")).toHaveCount(0);
+
+  // Second project is isolated from project A's pins.
+  await page.evaluate((ws) => {
+    localStorage.setItem(
+      `trellin.work.pinned.v2.${encodeURIComponent(ws)}`,
+      JSON.stringify([{ kind: "task", id: "11111111-aaaa-4111-8111-111111111111", label: "Project A only" }]),
+    );
+  }, workspaceA);
+  await page.goto("/#session=project-b");
+  await page.evaluate(() => {
+    location.hash = "#claims";
+  });
+  await expect(panel(page).locator(".work-pins")).toHaveCount(0);
 });
 
 test("the panel reads in Chinese", async ({ page }) => {

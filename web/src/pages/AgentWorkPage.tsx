@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -37,6 +37,7 @@ import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "
 import { squadRunHref } from "../shell/route";
 import { destinationHref } from "../shell/spaces";
 import { readResultsTaskOrigin, returnToResults } from "../shell/resultsReturn";
+import { canNavigateWork, useWork } from "../shell/workContext";
 import { describeAgentTask, type AgentTaskDescription } from "../shell/workDescriptions";
 import { StatusMark } from "../ui/StatusMark";
 import { desktopProjectName, desktopProjectUpgrade } from "../workbench/desktop";
@@ -1064,15 +1065,43 @@ export function AgentWorkDetail({
   returnToWaiting?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const work = useWork();
   const result = useAgentWorkTask(session, id);
+  const pinned = work?.isRecordPinned("task", id) ?? false;
+  const taskTitle = result.data?.title ?? tasks.find((entry) => entry.id === id)?.title ?? null;
+
+  useEffect(() => {
+    if (!work) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "p" || !canNavigateWork(event)) return;
+      event.preventDefault();
+      work.toggleRecordPin("task", id, taskTitle);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [id, taskTitle, work]);
+
   if (result.isPending) return <Empty>{t("common.loading")}</Empty>;
   const task = result.data;
   if (!task)
     return (
-      <EmptyState
-        title={t("agentWork.errors.loadTask")}
-        action={{ label: t("agentWork.showAll"), href: agentWorkHref() }}
-      />
+      <div className="work-pin-missing">
+        <EmptyState
+          title={t("agentWork.errors.loadTask")}
+          action={{ label: t("agentWork.showAll"), href: agentWorkHref() }}
+        />
+        {work && pinned && (
+          /* trellin-native: no shared Button primitive yet (#226); unpin a missing task */
+          <button
+            type="button"
+            className="button"
+            aria-keyshortcuts="p"
+            onClick={() => work.toggleRecordPin("task", id)}
+          >
+            {t("workPeek.unpin")}
+          </button>
+        )}
+      </div>
     );
   const inputTitle = tasks.find((entry) => entry.id === task.predecessor_id)?.title;
   const canManage = canManageAgentWork(task);
@@ -1127,6 +1156,18 @@ export function AgentWorkDetail({
         <p role="status">
           <AgentTaskStatus info={describeAgentTask(t, task)} />
         </p>
+        {work && (
+          /* trellin-native: no shared Button primitive yet (#226); pin/unpin this task */
+          <button
+            type="button"
+            className="button"
+            aria-pressed={pinned}
+            aria-keyshortcuts="p"
+            onClick={() => work.toggleRecordPin("task", task.id, task.title)}
+          >
+            {t(pinned ? "workPeek.unpin" : "workPeek.pin")}
+          </button>
+        )}
         {task.squad_run && (
           <a className="button" href={squadRunHref(task.squad_run.run_id)}>
             {t("squadRun.openRun")}
