@@ -1,5 +1,26 @@
 import Foundation
 
+struct AtlasBoxPreference: Codable, Equatable {
+    let x: Int
+    let y: Int
+    let w: Int
+
+    static func validated(_ value: Any?) -> [String: Int]? {
+        guard let fields = value as? [String: NSNumber], fields.count == 3 else { return nil }
+        func finiteInt(_ key: String, in range: ClosedRange<Int>) -> Int? {
+            guard let number = fields[key], CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+            let raw = number.doubleValue
+            guard raw.isFinite else { return nil }
+            let rounded = Int(raw.rounded())
+            return range.contains(rounded) ? rounded : nil
+        }
+        guard let x = finiteInt("x", in: 0...8192),
+              let y = finiteInt("y", in: 0...8192),
+              let w = finiteInt("w", in: 110...420) else { return nil }
+        return ["x": x, "y": y, "w": w]
+    }
+}
+
 struct WorkbenchPosition: Codable, Equatable {
     let claimId: UUID
     let nodeId: String

@@ -44,7 +44,7 @@ import {
 import { nodeTitle } from "../workbench/text";
 import type { AtlasClaim } from "../workbench/types";
 import type { AtlasBox } from "../workbench/useLayout";
-import { AtlasMap, atlasOpening, atlasPlacement } from "./AtlasMap";
+import { AtlasMap, atlasOpeningFit, atlasPlacement, atlasReservedFit, type StageArea } from "./AtlasMap";
 import { ClaimProgressSummary, claimProgressText } from "./ClaimProgress";
 import {
   ContextMenu,
@@ -541,30 +541,68 @@ export function ProjectCanvas({
     cameraAtSelection.current = fit(false) ?? null;
   }, [active, camera, fit, size]);
 
+  const fitInArea = useCallback((area: StageArea, bounds: ReturnType<typeof cardBounds>): Camera | undefined => {
+    const first = bounds[0];
+    if (!first || area.w <= 0 || area.h <= 0) return;
+    const left = Math.min(...bounds.map(({ x }) => x));
+    const top = Math.min(...bounds.map(({ y }) => y));
+    const width = Math.max(...bounds.map(({ x, w }) => x + w)) - left;
+    const height = Math.max(...bounds.map(({ y, h }) => y + h)) - top;
+    const k = Math.min(1.15, Math.max(8, area.w - 24) / width, Math.max(8, area.h - 48) / height);
+    return {
+      x: area.x + (area.w - width * k) / 2 - left * k,
+      y: area.y + (area.h - height * k) / 2 - top * k,
+      k,
+    };
+  }, []);
+
   useLayoutEffect(() => {
     // Choose the overview's opening corner once per opening, after the map has
     // been fitted, so that it stays put while the map is panned. A saved
-    // position wins (#154).
+    // position wins (#154). When every corner overlaps cards (for example at
+    // 640×460), fit the cards into the free strip beside or above the overview.
     if (!atlasOpen) {
       setAtlasOpeningBox(null);
       return;
     }
     if (atlasBox || atlasOpeningBox || !size.width || !size.height) return;
     if (cards.length && camera === unfittedCamera.current) return;
-    setAtlasOpeningBox(
-      atlasOpening(
-        size.width,
-        size.height,
-        cardBounds().map(({ x, y, w, h, id }) => ({
-          x: camera.x + x * camera.k,
-          y: camera.y + y * camera.k,
-          w: w * camera.k,
-          h: h * camera.k,
-          selected: id === selected,
-        })),
-      ),
+    const bounds = cardBounds();
+    const attempt = atlasOpeningFit(
+      size.width,
+      size.height,
+      bounds.map(({ x, y, w, h, id }) => ({
+        x: camera.x + x * camera.k,
+        y: camera.y + y * camera.k,
+        w: w * camera.k,
+        h: h * camera.k,
+        selected: id === selected,
+      })),
     );
-  }, [atlasBox, atlasOpen, atlasOpeningBox, camera, cards.length, cardBounds, selected, size.height, size.width]);
+    if (attempt.overlaps && bounds.length && (!movedCamera.current || camera === cameraAtSelection.current)) {
+      const reserved = atlasReservedFit(size.width, size.height, bounds);
+      const fitted = fitInArea(reserved.area, bounds);
+      if (fitted) {
+        setCamera(fitted);
+        cameraAtSelection.current = fitted;
+        movedCamera.current = true;
+        setAtlasOpeningBox(reserved.box);
+        return;
+      }
+    }
+    setAtlasOpeningBox(attempt.box);
+  }, [
+    atlasBox,
+    atlasOpen,
+    atlasOpeningBox,
+    camera,
+    cards.length,
+    cardBounds,
+    fitInArea,
+    selected,
+    size.height,
+    size.width,
+  ]);
 
   useEffect(() => {
     if (!active) return;

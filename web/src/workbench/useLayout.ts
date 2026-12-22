@@ -64,6 +64,26 @@ function restoreCards(saved: unknown): CardLayouts {
   );
 }
 
+type DesktopAtlasWindow = Window & {
+  trellinAtlasBox?: unknown;
+  webkit?: { messageHandlers?: { trellinAtlasBox?: { postMessage: (box: AtlasBox | null) => void } } };
+};
+
+function validatedAtlasBox(value: unknown): AtlasBox | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidate = value as Partial<AtlasBox>;
+  if (
+    typeof candidate.x !== "number" ||
+    typeof candidate.y !== "number" ||
+    typeof candidate.w !== "number" ||
+    !Number.isFinite(candidate.x) ||
+    !Number.isFinite(candidate.y) ||
+    !Number.isFinite(candidate.w)
+  )
+    return null;
+  return { x: candidate.x, y: candidate.y, w: candidate.w };
+}
+
 function load(): Sizes {
   const sizes = { ...DEFAULT_SIZES };
   try {
@@ -73,14 +93,27 @@ function load(): Sizes {
     for (const key of ["chatOpen", "atlasOpen", "reviewOpen"] as const) {
       if (typeof saved[key] === "boolean") (sizes[key] as boolean) = saved[key] as boolean;
     }
-    const atlas = saved.atlas as Partial<AtlasBox> | null | undefined;
-    if (atlas && ["x", "y", "w"].every((key) => typeof atlas[key as keyof AtlasBox] === "number"))
-      sizes.atlas = atlas as AtlasBox;
+    sizes.atlas = validatedAtlasBox(saved.atlas);
     sizes.cards = restoreCards(saved.cards);
   } catch {
     // Defaults stay in place.
   }
+  const desktop = window as DesktopAtlasWindow;
+  if (desktop.webkit?.messageHandlers?.trellinAtlasBox) {
+    // Native WKWebView uses a non-persistent data store, so restore the
+    // project-scoped overview placement from the desktop host (#154).
+    const nativeAtlas = validatedAtlasBox(desktop.trellinAtlasBox);
+    if (nativeAtlas) sizes.atlas = nativeAtlas;
+  }
   return sizes;
+}
+
+function postNativeAtlasBox(box: AtlasBox | null): void {
+  const desktop = window as DesktopAtlasWindow;
+  const bridge = desktop.webkit?.messageHandlers?.trellinAtlasBox;
+  if (!bridge) return;
+  desktop.trellinAtlasBox = box;
+  bridge.postMessage(box ? { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w) } : null);
 }
 
 export function clampSize(key: SizeKey, value: number, windowHeight: number): number {
@@ -97,6 +130,7 @@ export function resetLayout(): void {
   } catch {
     // Nothing was stored.
   }
+  postNativeAtlasBox(null);
 }
 
 export function useLayout() {
@@ -118,7 +152,10 @@ export function useLayout() {
     (change: Partial<Sizes>, persist = true) => {
       setSizes((current) => {
         const next = { ...current, ...change };
-        if (persist) save(next);
+        if (persist) {
+          save(next);
+          if ("atlas" in change) postNativeAtlasBox(next.atlas);
+        }
         return next;
       });
     },

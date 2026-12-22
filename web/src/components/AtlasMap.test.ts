@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasOpening } from "./AtlasMap";
+import { atlasBoxHeight, atlasOpening, atlasOpeningFit, atlasReservedFit } from "./AtlasMap";
 
 const card = (x: number, y: number) => ({ x, y, w: 192, h: 80 });
 
@@ -22,17 +22,21 @@ describe("atlasOpening (#154)", () => {
     expect(atlasOpening(900, 600, [])).toMatchObject({ x: 18, y: 14, w: 186 });
   });
 
-  it("opens compact on narrow maps and avoids the selected claim", () => {
-    const box = atlasOpening(528, 321, [
-      { ...card(20, 75), selected: true },
-      card(369, 75),
-      card(20, 168),
-      card(194, 168),
-    ]);
+  it("uses the full interactive height and reports overlap when no corner fits", () => {
+    const cards = [{ ...card(20, 75), selected: true }, card(369, 75), card(20, 168), card(194, 168)];
+    const result = atlasOpeningFit(528, 321, cards);
+    expect(result.box.w).toBe(124);
+    expect(atlasBoxHeight(124, true)).toBe(169);
+    expect(result.overlaps).toBe(true);
+  });
+
+  it("reserves a non-overlapping strip for the overview on compact maps", () => {
+    const cards = [card(0, 0), card(220, 0), card(0, 100), card(220, 100)];
+    const { area, box } = atlasReservedFit(528, 321, cards);
+    const height = atlasBoxHeight(box.w, true);
+    const overlapsArea =
+      area.x < box.x + box.w && box.x < area.x + area.w && area.y < box.y + height && box.y < area.y + area.h;
+    expect(overlapsArea).toBe(false);
     expect(box.w).toBe(124);
-    // The compact overview draws about 3/4 of its width plus 30px of caption and padding.
-    const drawn = (box.w * 3) / 4 + 30;
-    const coversSelected = box.x < 20 + 192 && 20 < box.x + box.w && box.y < 75 + 80 && 75 < box.y + drawn;
-    expect(coversSelected).toBe(false);
   });
 });
