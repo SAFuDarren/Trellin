@@ -72,7 +72,6 @@ research_multiplier/storage/workspace_archive.py
 research_multiplier/workbench/desktop.py
 research_multiplier/workbench/errors.py
 research_multiplier/workbench/params.py
-research_multiplier/workbench/routes_api.py
 research_multiplier/workbench/routes_v1.py
 research_multiplier/workbench/runtime_updates.py
 research_multiplier/workbench/server.py

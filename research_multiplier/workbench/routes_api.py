@@ -1,7 +1,8 @@
-"""Private /api/* GET and POST route dispatch grouped by workbench resource domain."""
+"""Private /api/* GET and POST declarative route tables grouped by workbench resource domain."""
 
+from collections.abc import Callable
 from http import HTTPStatus
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs
 
 from research_multiplier.workflows import (
@@ -51,7 +52,6 @@ from .errors import (
     LEAN_SETUP_ROUTE,
     LEMMA_PLAN_ROUTE,
     MODEL_BUDGET_ROUTE,
-    PREMISE_WRITES,
     PROJECT_CANVAS_ACTIVE_AGENTS,
     PROJECT_CANVAS_CLAIMS,
     PROJECT_CANVAS_FOUNDATIONS,
@@ -86,26 +86,14 @@ class Attachment(NamedTuple):
     body: bytes
 
 
-# Parameterless workspace-wide read projections.
-_SECTIONS = {
-    "/api/inbox": workbench_sections.inbox,
-    "/api/decision-records": workbench_sections.decision_records,
-    "/api/library": workbench_sections.library,
-    "/api/team": workbench_sections.team,
-    "/api/progress": workbench_sections.progress,
-    "/api/threads": workbench_sections.threads,
-    "/api/project-intake": workbench_intake.recent,
-    "/api/theorems": workbench_theorems.recent,
-}
+class HttpOutcome(NamedTuple):
+    status: HTTPStatus
+    payload: Any
 
-_CONNECTION_WRITES = {
-    "/api/model-connections/add": "add",
-    "/api/model-connections/add-native": "add_native",
-    "/api/model-connections/remove": "remove",
-    "/api/model-connections/test": "test",
-}
-_TEAM_AGENTS_SAVE = "/api/team-agents/save"
-_INTAKE_GRANT_WRITES = {"/api/project-intake/grant": "grant", "/api/project-intake/revoke": "revoke"}
+
+class RouteSpec(NamedTuple):
+    handler: Callable[..., Any]
+    operation_id: str | None = None
 
 
 def _no_query(route, message="This endpoint does not take parameters."):
@@ -113,233 +101,260 @@ def _no_query(route, message="This endpoint does not take parameters."):
         raise BadRequest(message)
 
 
+def _read_no_query(module, attr, message="This endpoint does not take parameters."):
+    def _handle(handler, route):
+        _no_query(route, message)
+        return handler.server.read(getattr(module, attr))
+
+    return _handle
+
+
+def _read_uuids(module, attr, *names, extra=None):
+    def _handle(handler, route):
+        values = uuid_parameters(route.query, *names)
+        action = module if attr is None else getattr(module, attr)
+        if extra is not None:
+            return handler.server.read(action, *values, extra(handler))
+        return handler.server.read(action, *values)
+
+    return _handle
+
+
+def _read_page(module, attr, *, with_sources=False):
+    def _handle(handler, route):
+        limit, cursor = results_page_parameters(route.query)
+        action = getattr(module, attr)
+        if with_sources:
+            return handler.server.read(action, limit, cursor, handler.server.current_source_observations)
+        return handler.server.read(action, limit, cursor)
+
+    return _handle
+
+
+def _write_body(module, attr, limit=None):
+    def _handle(handler):
+        body = handler._body() if limit is None else handler._body(limit)
+        return handler.server.write(getattr(module, attr), body)
+
+    return _handle
+
+
+def _read_body(module, attr, limit=None):
+    def _handle(handler):
+        body = handler._body() if limit is None else handler._body(limit)
+        return handler.server.read(getattr(module, attr), body)
+
+    return _handle
+
+
 # ---- Domain GET handlers ----
 
-def _get_system_or_team(handler, route):
-    path = route.path
-    if path == "/api/source-observations":
-        observer = handler.server.source_observer
-        if route.query == "view=work-inputs":
-            return handler.server.read(workbench_research_issues.read_work_inputs, observer)
-        _no_query(route)
-        if observer is None:
-            return {"source_id": None, "revision": None, "status": "inactive", "files": [], "generation": 0}
-        return observer.snapshot()
-    if path == "/api/release-updates":
-        _no_query(route)
-        return handler.server.release_updates.snapshot()
-    if path == "/api/doctor":
-        if route.query not in ("", "fresh=1"):
-            raise BadRequest("Use fresh=1 to repeat the check.")
-        return handler.server.doctor(fresh=route.query == "fresh=1")
-    if path == LEAN_SETUP_ROUTE:
-        _no_query(route, "lean_setup.invalid")
-        return handler.server.lean_setup_status()
-    if path == "/api/model-connections":
-        if route.query not in {"", "scope=squad"}:
-            raise BadRequest("connection.invalid")
-        rows = handler.server.connections.list()
-        if not route.query:
-            # Existing selectors expect saved connections to be external.
-            rows = [row for row in rows if row["provider"] != "ollama-native"]
-        return {"connections": rows}
-    if path == "/api/model-connections/native":
-        _no_query(route, "connection.invalid")
-        return {"providers": handler.server.connections.native()}
-    if path == ROLE_MODELS_ROUTE:
-        _no_query(route, "role_models.invalid")
-        return handler.server.role_models.read(handler.server.connections)
-    if path == SQUAD_RUNS_ROUTE + "/source-mode":
-        _no_query(route)
-        return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
-    if path == SQUAD_RUNS_ROUTE + "/auto-claim":
-        if not route.query:
-            return handler.server.read(handler.server.auto_claims.read_pending)
-        offer_id, = uuid_parameters(route.query, "offer")
-        return handler.server.read(handler.server.auto_claims.read, offer_id)
-    if path == SQUAD_RUNS_ROUTE + "/source-workspace":
-        _no_query(route)
-        return handler.server.read(workbench_squad_runs.project_source_workspace, handler.server.source_observer)
-    if path == SOURCE_WRITEBACK_CONSENT_ROUTE:
-        _no_query(route)
-        return handler.server.read(workbench_squad_runs.read_writeback_consent, handler.server.workspace)
-    if path == SQUAD_RUNS_ROUTE + "/source-snapshot":
-        return handler.server.read(workbench_squad_runs.read_source_snapshot, *uuid_parameters(route.query, "run"))
-    if path == SQUAD_RUNS_ROUTE + "/reviewed-patch":
-        by_task = route.query.startswith("task=")
-        identifier, = uuid_parameters(route.query, "task" if by_task else "run")
-        return handler.server.read(handler.server.squad_runs.read_reviewed_patch, identifier, by_task)
-    if path == SQUAD_RUNS_ROUTE + "/reviewed-patch/download":
-        identifier, = uuid_parameters(route.query, "run")
-        body = handler.server.read(workbench_squad_runs.reviewed_patch_bytes, identifier)
-        return Attachment(f"reviewed-patch-{identifier}.patch", body)
-    if path == SQUAD_RUNS_ROUTE:
-        if route.query.startswith("run="):
-            return handler.server.read(workbench_squad_runs.read_run, *uuid_parameters(route.query, "run"))
-        offer = uuid_parameters(route.query, "offer")[0] if route.query else None
-        return handler.server.read(workbench_squad_runs.list_runs, offer)
-    if path == TEAM_SQUADS_ROUTE:
-        if not route.query:
-            return handler.server.team_squads.snapshot()
-        squad, offer = uuid_parameters(route.query, "squad", "offer")
-        return handler.server.read(
-            handler.server.team_squads.preview, squad, offer,
-            handler.server.team_agents, handler.server.connections,
-            handler.server.current_source_observations,
-        )
-    if path == TEAM_AGENTS_ROUTE:
-        _no_query(route, "team_agents.invalid")
-        return {"agents": handler.server.team_agents.list()}
-    if path == AGENT_WORK_ROUTE:
-        if route.query:
-            return handler.server.read(workbench_agent_work.private_task_detail, *uuid_parameters(route.query, "task"))
-        return handler.server.agent_work_tasks()
-    if path == "/api/conversations":
-        claim = uuid_parameters(route.query, "claim_id")[0] if route.query else None
-        return handler.server.read(workbench_conversations.threads, handler.server.team_agents, claim)
-    if path == "/api/conversations/thread":
-        return handler.server.read(
-            workbench_conversations.thread, handler.server.team_agents, *uuid_parameters(route.query, "thread_id"),
-        )
-    return _UNMATCHED
+
+def _get_source_observations(handler, route):
+    observer = handler.server.source_observer
+    if route.query == "view=work-inputs":
+        return handler.server.read(workbench_research_issues.read_work_inputs, observer)
+    _no_query(route)
+    if observer is None:
+        return {"source_id": None, "revision": None, "status": "inactive", "files": [], "generation": 0}
+    return observer.snapshot()
 
 
-def _get_research_or_review(handler, route):
-    path = route.path
-    if path == PROJECT_CANVAS_ROUTE:
-        _no_query(route, "project_canvas.invalid")
-        return handler.server.project_canvas.snapshot()
-    if path == PROJECT_CANVAS_IDEAS:
-        if route.query == "view=visibility":
-            return handler.server.read(workbench_project_canvas.idea_visibility, handler.server.project_canvas)
-        if route.query not in ("", "include_archived=1", "include_archived=0"):
-            raise BadRequest("project_canvas.invalid")
-        return handler.server.project_canvas.ideas(include_archived=route.query == "include_archived=1")
-    if path == PROJECT_CANVAS_ACTIVE_AGENTS:
-        _no_query(route, "project_canvas.invalid")
-        return handler.server.read(workbench_squad_runs.active_claim_agents)
-    if path == "/api/project-canvas/intake":
-        _no_query(route, "project_canvas.invalid")
-        return desktop_intake_confirm.map_input(handler.server.workspace)
-    if path == PROJECT_CANVAS_CLAIMS:
-        _no_query(route, "project_canvas.invalid")
-        return handler.server.read(proof_graph.canvas_claim_index)
-    if path == PROJECT_CANVAS_FOUNDATIONS:
-        _no_query(route, "project_canvas.invalid")
-        return handler.server.read(proof_graph.canvas_foundations)
-    if path == "/api/project-canvas/work-results":
-        limit, cursor = results_page_parameters(route.query)
-        return handler.server.read(
-            workbench_results.canvas_work_results, limit, cursor, handler.server.current_source_observations,
-        )
-    if path == "/api/project-intake/models":
-        _no_query(route)
-        return workbench_intake.models()
-    if path == INTAKE_GRANTS:
-        _no_query(route)
-        return handler.server.read(handler.server.public_intake.grants)
-    if path == "/api/claims":
-        _no_query(route)
-        return {**handler.server.read(proof_graph.claim_index), "claim_id": handler.server.claim_id}
-    if path == "/api/atlas":
-        _no_query(route)
-        return handler.server.read(proof_graph.atlas)
-    if path == "/api/work-results":
-        limit, cursor = results_page_parameters(route.query)
-        return handler.server.read(workbench_results.list_results, limit, cursor)
-    if path == "/api/work-results/detail":
-        return handler.server.read(workbench_results.result_detail, *uuid_parameters(route.query, "task"))
-    if path == "/api/work-results/squad-run":
-        return handler.server.read(workbench_results.squad_results, *uuid_parameters(route.query, "run"))
-    if path == "/api/work-results/evidence":
-        limit, cursor = results_page_parameters(route.query)
-        return handler.server.read(workbench_results.list_evidence, limit, cursor)
-    if path == "/api/work-results/evidence/detail":
-        return handler.server.read(workbench_results.evidence_detail, *uuid_parameters(route.query, "evidence"))
-    if path == "/api/work-results/placement-preview":
-        return handler.server.read(
-            workbench_results.placement_preview,
-            *uuid_parameters(route.query, "offer", "evidence"),
-            handler.server.current_source_observations,
-        )
-    if path == "/api/work-results/delivery-placement-preview":
-        return handler.server.read(
-            workbench_results.delivery_placement,
-            *uuid_parameters(route.query, "run"),
-            handler.server.current_source_observations,
-        )
-    if path == "/api/work-results/scope-premise-preview":
-        return handler.server.read(work_result_premise.preview, *uuid_parameters(route.query, "run"),
-                                   handler.server.current_source_observations)
-    if path == "/api/work-results/delivery-attachments":
-        limit, cursor, claim_id = results_page_parameters(route.query, reference="claim")
-        return handler.server.read(workbench_results.list_delivery_attachments, claim_id, limit, cursor)
-    if path in _SECTIONS:
-        _no_query(route)
-        return handler.server.read(_SECTIONS[path])
-    if path == "/api/graph":
-        return handler.server.read(workbench_premises.graph, *uuid_parameters(route.query, "claim"))
-    if path == "/api/library/item":
-        return handler.server.read(workbench_library.item, *uuid_parameters(route.query, "version"))
-    if path == "/api/impact":
-        return handler.server.read(proof_graph.impact, *uuid_parameters(route.query, "claim", "basis"))
-    if path == GOAL_REVIEW_ROUTE:
-        return handler.server.read(workbench_goal_review.detail, *uuid_parameters(route.query, "goal"))
-    if path == INTAKE_REVIEW_ROUTE:
-        return handler.server.read(workbench_intake.review_detail, *uuid_parameters(route.query, "intake"))
-    if path == PROOF_NOTE_PINS:
-        _no_query(route, "proof_note_pins.invalid")
-        return handler.server.read(workbench_proof_note_pins.snapshot)
-    if path == PROOF_NOTE_PINS + "/note":
-        try:
-            fields = parse_qs(route.query, strict_parsing=True, keep_blank_values=True, max_num_fields=3)
-        except ValueError:
-            raise BadRequest("proof_note_pins.invalid") from None
-        if any(len(values) != 1 for values in fields.values()):
-            raise BadRequest("proof_note_pins.invalid")
-        return handler.server.read(workbench_proof_note_pins.note, {key: values[0] for key, values in fields.items()})
-    if path == PROOF_DRAFT_ROUTE:
-        claim_id, node_id = proof_draft_query(route.query)
-        return handler.server.read(workbench_proof_drafts.read, claim_id, node_id)
-    if path == "/api/activity":
-        return handler.server.read(activity_snapshot, *uuid_parameters(route.query, "claim"))
-    if path == "/api/proof-task":
-        return handler.server.proof_task(*uuid_parameters(route.query, "claim"))
-    if path == AUTOMATION_ROUTE:
-        _no_query(route)
-        return handler.server.read(workbench_automation.templates)
-    if path == "/api/claim-code":
-        return handler.server.read(claim_references.resolve, reference_parameter(route.query))
-    return _UNMATCHED
+def _get_release_updates(handler, route):
+    _no_query(route)
+    return handler.server.release_updates.snapshot()
 
 
-_UNMATCHED = object()
+def _get_doctor(handler, route):
+    if route.query not in ("", "fresh=1"):
+        raise BadRequest("Use fresh=1 to repeat the check.")
+    return handler.server.doctor(fresh=route.query == "fresh=1")
 
 
-def dispatch_get(handler, route):
-    """Dispatch a private GET /api/* route, returning ``None`` when no route matched or record is absent."""
-    for group in (_get_system_or_team, _get_research_or_review):
-        result = group(handler, route)
-        if result is not _UNMATCHED:
-            return result
-    return None
+def _get_lean_setup(handler, route):
+    _no_query(route, "lean_setup.invalid")
+    return handler.server.lean_setup_status()
 
 
-# ---- Domain POST helpers & dispatch ----
-
-def _change_connection(handler, method):
-    document = handler._body()
-    registry = handler.server.connections
-    if method == "add":
-        return registry.add(document)
-    if method == "add_native":
-        return registry.add_native(document)
-    if not isinstance(document, dict) or document.keys() != {"id"}:
+def _get_model_connections(handler, route):
+    if route.query not in {"", "scope=squad"}:
         raise BadRequest("connection.invalid")
-    if method == "test":
-        return registry.test(document["id"])
-    registry.remove(document["id"])
-    return {"removed": True}
+    rows = handler.server.connections.list()
+    if not route.query:
+        # Existing selectors expect saved connections to be external.
+        rows = [row for row in rows if row["provider"] != "ollama-native"]
+    return {"connections": rows}
+
+
+def _get_native_model_connections(handler, route):
+    _no_query(route, "connection.invalid")
+    return {"providers": handler.server.connections.native()}
+
+
+def _get_role_models(handler, route):
+    _no_query(route, "role_models.invalid")
+    return handler.server.role_models.read(handler.server.connections)
+
+
+def _get_source_mode(handler, route):
+    _no_query(route)
+    return handler.server.read(workbench_squad_runs.project_source_mode, handler.server.source_observer)
+
+
+def _get_auto_claim(handler, route):
+    if not route.query:
+        return handler.server.read(handler.server.auto_claims.read_pending)
+    (offer_id,) = uuid_parameters(route.query, "offer")
+    return handler.server.read(handler.server.auto_claims.read, offer_id)
+
+
+def _get_source_workspace(handler, route):
+    _no_query(route)
+    return handler.server.read(workbench_squad_runs.project_source_workspace, handler.server.source_observer)
+
+
+def _get_writeback_consent(handler, route):
+    _no_query(route)
+    return handler.server.read(workbench_squad_runs.read_writeback_consent, handler.server.workspace)
+
+
+def _get_reviewed_patch(handler, route):
+    by_task = route.query.startswith("task=")
+    (identifier,) = uuid_parameters(route.query, "task" if by_task else "run")
+    return handler.server.read(handler.server.squad_runs.read_reviewed_patch, identifier, by_task)
+
+
+def _get_reviewed_patch_download(handler, route):
+    (identifier,) = uuid_parameters(route.query, "run")
+    body = handler.server.read(workbench_squad_runs.reviewed_patch_bytes, identifier)
+    return Attachment(f"reviewed-patch-{identifier}.patch", body)
+
+
+def _get_squad_runs(handler, route):
+    if route.query.startswith("run="):
+        return handler.server.read(workbench_squad_runs.read_run, *uuid_parameters(route.query, "run"))
+    offer = uuid_parameters(route.query, "offer")[0] if route.query else None
+    return handler.server.read(workbench_squad_runs.list_runs, offer)
+
+
+def _get_team_squads(handler, route):
+    if not route.query:
+        return handler.server.team_squads.snapshot()
+    squad, offer = uuid_parameters(route.query, "squad", "offer")
+    return handler.server.read(
+        handler.server.team_squads.preview,
+        squad,
+        offer,
+        handler.server.team_agents,
+        handler.server.connections,
+        handler.server.current_source_observations,
+    )
+
+
+def _get_team_agents(handler, route):
+    _no_query(route, "team_agents.invalid")
+    return {"agents": handler.server.team_agents.list()}
+
+
+def _get_agent_work(handler, route):
+    if route.query:
+        return handler.server.read(workbench_agent_work.private_task_detail, *uuid_parameters(route.query, "task"))
+    return handler.server.agent_work_tasks()
+
+
+def _get_conversations(handler, route):
+    claim = uuid_parameters(route.query, "claim_id")[0] if route.query else None
+    return handler.server.read(workbench_conversations.threads, handler.server.team_agents, claim)
+
+
+def _get_conversation_thread(handler, route):
+    return handler.server.read(
+        workbench_conversations.thread,
+        handler.server.team_agents,
+        *uuid_parameters(route.query, "thread_id"),
+    )
+
+
+def _get_project_canvas(handler, route):
+    _no_query(route, "project_canvas.invalid")
+    return handler.server.project_canvas.snapshot()
+
+
+def _get_project_canvas_ideas(handler, route):
+    if route.query == "view=visibility":
+        return handler.server.read(workbench_project_canvas.idea_visibility, handler.server.project_canvas)
+    if route.query not in ("", "include_archived=1", "include_archived=0"):
+        raise BadRequest("project_canvas.invalid")
+    return handler.server.project_canvas.ideas(include_archived=route.query == "include_archived=1")
+
+
+def _get_project_canvas_intake(handler, route):
+    _no_query(route, "project_canvas.invalid")
+    return desktop_intake_confirm.map_input(handler.server.workspace)
+
+
+def _get_project_intake_models(handler, route):
+    _no_query(route)
+    return workbench_intake.models()
+
+
+def _get_intake_grants(handler, route):
+    _no_query(route)
+    return handler.server.read(handler.server.public_intake.grants)
+
+
+def _get_claims(handler, route):
+    _no_query(route)
+    return {**handler.server.read(proof_graph.claim_index), "claim_id": handler.server.claim_id}
+
+
+def _get_delivery_attachments(handler, route):
+    limit, cursor, claim_id = results_page_parameters(route.query, reference="claim")
+    return handler.server.read(workbench_results.list_delivery_attachments, claim_id, limit, cursor)
+
+
+def _get_proof_note_pin(handler, route):
+    try:
+        fields = parse_qs(route.query, strict_parsing=True, keep_blank_values=True, max_num_fields=3)
+    except ValueError:
+        raise BadRequest("proof_note_pins.invalid") from None
+    if any(len(values) != 1 for values in fields.values()):
+        raise BadRequest("proof_note_pins.invalid")
+    return handler.server.read(workbench_proof_note_pins.note, {key: values[0] for key, values in fields.items()})
+
+
+def _get_proof_draft(handler, route):
+    claim_id, node_id = proof_draft_query(route.query)
+    return handler.server.read(workbench_proof_drafts.read, claim_id, node_id)
+
+
+def _get_proof_task(handler, route):
+    return handler.server.proof_task(*uuid_parameters(route.query, "claim"))
+
+
+def _get_claim_code(handler, route):
+    return handler.server.read(claim_references.resolve, reference_parameter(route.query))
+
+
+# ---- Domain POST helpers & handlers ----
+
+
+def _connection_handler(method):
+    def _handle(handler):
+        document = handler._body()
+        registry = handler.server.connections
+        if method == "add":
+            return registry.add(document)
+        if method == "add_native":
+            return registry.add_native(document)
+        if not isinstance(document, dict) or document.keys() != {"id"}:
+            raise BadRequest("connection.invalid")
+        if method == "test":
+            return registry.test(document["id"])
+        registry.remove(document["id"])
+        return {"removed": True}
+
+    return _handle
 
 
 def _proof_draft_write(handler):
@@ -350,178 +365,389 @@ def _proof_draft_write(handler):
     return handler.server.write(workbench_proof_drafts.save, *values, text)
 
 
-def _post_proof_or_review(handler):
-    path = handler.path
-    if path == "/api/work-results/scope-premise-decision":
-        return handler.server.write(work_result_premise.decide, handler._body(16_384),
-                                    handler.server.current_source_observations, handler.server._offer_source_inputs)
-    if path == "/api/work-results/delivery-placement-decision":
-        return handler.server.write(
-            workbench_results.decide_delivery_placement, handler._body(1024),
-            handler.server.current_source_observations, handler.server._offer_source_inputs,
-        )
-    if path == "/api/guidance":
-        return handler.server.add_guidance(*parse_guidance_body(handler._body()))
-    if path == PROOF_NOTE_PINS:
-        return handler.server.read(workbench_proof_note_pins.apply, handler._body(4096))
-    if path in {PROOF_DRAFT_ROUTE, PROOF_DRAFT_DISCARD}:
-        return _proof_draft_write(handler)
-    if path == "/api/library/preview":
-        return handler.server.read(workbench_library.preview, handler._body(MAX_PROJECT_BYTES))
-    if path == "/api/library/revise":
-        return handler.server.write(workbench_library.confirm, handler._body(MAX_PROJECT_BYTES))
-    if path == "/api/review":
-        return handler.server.write(workbench_sections.review, *parse_review_body(handler._body()))
-    if path == "/api/proof-task/start":
-        return handler.server.start_proof_task(handler._body())
-    if path == "/api/proof-task/stop":
-        return handler.server.write(workbench_proof_tasks.stop, handler._body())
-    if path == AUTOMATION_ROUTE + "/propose":
-        return handler.server.write(workbench_automation.propose, handler._body())
-    if path == AUTOMATION_ROUTE + "/approve":
-        return handler.server.approve_automation(handler._body())
-    if path == AUTOMATION_ROUTE + "/pause":
-        return handler.server.write(workbench_automation.set_paused, handler._body())
-    if path == AUTOMATION_ROUTE + "/stop":
-        return handler.server.write(workbench_automation.stop, handler._body())
-    if path == LEMMA_PLAN_ROUTE:
-        return handler.server.verify_lemma_plan(handler._body(workbench_lemma_plans.MAX_REQUEST_BYTES))
-    if path in PREMISE_WRITES:
-        return handler.server.write(PREMISE_WRITES[path], handler._body(MAX_PROJECT_BYTES))
-    if path == GOAL_SELECT_ROUTE:
-        return handler.server.write(workbench_goal_review.select, handler._body(12_000))
-    if path == GOAL_RELATED_ROUTE:
-        return handler.server.read(workbench_goal_review.related, handler._body(6000))
-    if path == INTAKE_REVIEW_CONFIRM_ROUTE:
-        return handler.server.write(workbench_intake.review_confirm, handler._body(MAX_PROJECT_BYTES))
-    if path == INTAKE_REVIEW_FIDELITY_ROUTE:
-        return handler.server.review_intake_fidelity(handler._body(intake_fidelity.MAX_REQUEST_BYTES))
-    if path == "/api/claim-code":
-        return handler.server.write(claim_references.rename, handler._body())
-    if path == PROJECT_CANVAS_ROUTE:
-        document = handler._body(workbench_project_canvas.MAX_REQUEST_BYTES)
-        return handler.server.read(workbench_project_canvas.apply, handler.server.project_canvas, document)
-    if path == PROJECT_CANVAS_IDEAS:
-        document = handler._body(workbench_project_canvas.MAX_IDEA_REQUEST_BYTES)
-        return handler.server.read(workbench_project_canvas.apply_idea, handler.server.project_canvas, document)
-    if path in _INTAKE_GRANT_WRITES:
-        action = getattr(handler.server.public_intake, _INTAKE_GRANT_WRITES[path])
+def _post_release_updates(handler):
+    document = handler._body(512)
+    try:
+        return HttpOutcome(HTTPStatus.OK, handler.server.release_updates.apply(document))
+    except release_updates.SettingsUnavailable as error:
+        return HttpOutcome(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)})
+    except ValueError as error:
+        raise BadRequest(str(error)) from None
+
+
+def _post_scope_premise_decision(handler):
+    return handler.server.write(
+        work_result_premise.decide,
+        handler._body(16_384),
+        handler.server.current_source_observations,
+        handler.server._offer_source_inputs,
+    )
+
+
+def _post_delivery_placement_decision(handler):
+    return handler.server.write(
+        workbench_results.decide_delivery_placement,
+        handler._body(1024),
+        handler.server.current_source_observations,
+        handler.server._offer_source_inputs,
+    )
+
+
+def _post_guidance(handler):
+    return handler.server.add_guidance(*parse_guidance_body(handler._body()))
+
+
+def _post_review(handler):
+    return handler.server.write(workbench_sections.review, *parse_review_body(handler._body()))
+
+
+def _post_proof_task_start(handler):
+    return handler.server.start_proof_task(handler._body())
+
+
+def _post_automation_approve(handler):
+    return handler.server.approve_automation(handler._body())
+
+
+def _post_lemma_plan(handler):
+    return handler.server.verify_lemma_plan(handler._body(workbench_lemma_plans.MAX_REQUEST_BYTES))
+
+
+def _post_intake_review_fidelity(handler):
+    return handler.server.review_intake_fidelity(handler._body(intake_fidelity.MAX_REQUEST_BYTES))
+
+
+def _post_project_canvas(handler):
+    document = handler._body(workbench_project_canvas.MAX_REQUEST_BYTES)
+    return handler.server.read(workbench_project_canvas.apply, handler.server.project_canvas, document)
+
+
+def _post_project_canvas_ideas(handler):
+    document = handler._body(workbench_project_canvas.MAX_IDEA_REQUEST_BYTES)
+    return handler.server.read(workbench_project_canvas.apply_idea, handler.server.project_canvas, document)
+
+
+def _intake_grant_handler(method):
+    def _handle(handler):
+        action = getattr(handler.server.public_intake, method)
         return handler.server.read(action, handler._body(MAX_PROJECT_BYTES))
-    if path == "/api/project-intake/public-draft":
-        return handler.server.write_project(handler.server.public_intake.draft, handler._body(MAX_PROJECT_BYTES))
-    if path in PROJECT_WRITES:
+
+    return _handle
+
+
+def _post_public_draft(handler):
+    return handler.server.write_project(handler.server.public_intake.draft, handler._body(MAX_PROJECT_BYTES))
+
+
+def _project_write_handler(path):
+    action = PROJECT_WRITES[path]
+
+    def _handle(handler):
         document = handler._body(MAX_PROJECT_BYTES)
         if not isinstance(document, dict):
             raise BadRequest("intake.invalid")
-        return handler.server.write_project(PROJECT_WRITES[path], document)
-    return _UNMATCHED
+        return handler.server.write_project(action, document)
+
+    return _handle
 
 
-def _post_team_or_system(handler):
-    path = handler.path
-    if path == CONVERSATION_CREATE:
-        return handler.server.write(workbench_conversations.create, handler.server.team_agents, handler._body())
-    if path == CONVERSATION_ARCHIVE:
-        return handler.server.write(workbench_conversations.archive, handler._body())
-    if path == "/api/conversations/preview":
-        return handler.server.read(handler.server.discussions.preview, handler._body(64_000))
-    if path == "/api/conversations/send":
-        return handler.server.send_conversation(handler._body(64_000))
-    if path == AGENT_WORK_ROUTE + "/preview":
-        return handler.server.read(
-            handler.server.agent_work.preview, handler._body(workbench_agent_work.MAX_REQUEST_BYTES),
+def _post_conversation_create(handler):
+    return handler.server.write(workbench_conversations.create, handler.server.team_agents, handler._body())
+
+
+def _post_conversation_preview(handler):
+    return handler.server.read(handler.server.discussions.preview, handler._body(64_000))
+
+
+def _post_conversation_send(handler):
+    return handler.server.send_conversation(handler._body(64_000))
+
+
+def _post_agent_work_preview(handler):
+    return handler.server.read(handler.server.agent_work.preview, handler._body(workbench_agent_work.MAX_REQUEST_BYTES))
+
+
+def _post_agent_work_start(handler):
+    return handler.server.dispatch_agent_work(
+        handler.server.agent_work.start, handler._body(workbench_agent_work.MAX_REQUEST_BYTES)
+    )
+
+
+def _post_agent_work_retry_preview(handler):
+    return handler.server.read(handler.server.agent_work.preview_retry, handler._body())
+
+
+def _post_agent_work_retry(handler):
+    return handler.server.dispatch_agent_work(handler.server.agent_work.retry, handler._body())
+
+
+def _post_lean_setup_prepare(handler):
+    document = handler._body(1024)
+    if not isinstance(document, dict) or document.keys() - {"fetch_mathlib"}:
+        raise BadRequest("lean_setup.invalid")
+    fetch_mathlib = document.get("fetch_mathlib", False)
+    if type(fetch_mathlib) is not bool:
+        raise BadRequest("lean_setup.invalid")
+    return handler.server.prepare_lean_setup(fetch_mathlib=fetch_mathlib)
+
+
+def _post_source_mode(handler):
+    return handler.server.write(
+        workbench_squad_runs.project_source_mode, handler.server.source_observer, handler._body(1024)
+    )
+
+
+def _post_writeback_consent(handler):
+    return handler.server.write(
+        workbench_squad_runs.update_writeback_consent, handler.server.workspace, handler._body(4096)
+    )
+
+
+def _post_apply_writeback(handler):
+    return handler.server.apply_reviewed_patch(handler._body(1024))
+
+
+def _retire_directory_handler(confirm):
+    def _handle(handler):
+        return handler.server.retire_run_directory(handler._body(1024), confirm=confirm)
+
+    return _handle
+
+
+def _post_auto_claim_preview(handler):
+    return handler.server.read(handler.server.auto_claims.preview, handler._body(4096))
+
+
+def _post_auto_claim_authorize(handler):
+    response = handler.server.write(handler.server.auto_claims.authorize, handler._body(4096))
+    handler.server._squad_wakeup.set()
+    return response
+
+
+def _post_auto_claim_revoke(handler):
+    return handler.server.write(handler.server.auto_claims.revoke, handler._body(1024))
+
+
+def _post_squad_runs_preview(handler):
+    return handler.server.read(handler.server.squad_runs.preview, handler._body())
+
+
+def _post_squad_runs_approve(handler):
+    response = handler.server.write(handler.server.squad_runs.approve, handler._body())
+    handler.server._squad_wakeup.set()
+    return response
+
+
+def _post_team_squads_save(handler):
+    document = handler._body(workbench_squads.MAX_REQUEST_BYTES)
+    return {"squad": handler.server.team_squads.save(document, handler.server.team_agents)}
+
+
+def _post_team_squads_preset_save(handler):
+    document = handler._body(workbench_squads.MAX_REQUEST_BYTES)
+    return {"preset": handler.server.team_squads.save_preset(document)}
+
+
+def _post_team_squads_preset_delete(handler):
+    return handler.server.team_squads.delete_preset(handler._body(1024))
+
+
+def _post_team_squads_propose(handler):
+    return handler.server.read(handler.server.squad_runs.propose_issue, handler._body(4096))
+
+
+def _post_team_agents_save(handler):
+    document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
+    return {"agent": handler.server.team_agents.save(document, handler.server.connections)}
+
+
+def _post_research_issue_eligibility(handler):
+    document = handler._body(workbench_agent_eligibility.MAX_REQUEST_BYTES)
+    return handler.server.read(
+        workbench_agent_eligibility.preview_offer_eligibility,
+        handler.server.team_agents,
+        handler.server.connections,
+        document,
+        handler.server.current_source_observations,
+    )
+
+
+def _post_role_models(handler):
+    document = handler._body(workbench_role_models.MAX_REQUEST_BYTES)
+    return handler.server.role_models.save(document, handler.server.connections)
+
+
+# ---- Declarative route tables: path -> (handler, OpenAPI operationId) ----
+
+GET_ROUTES = {
+    "/api/source-observations": RouteSpec(_get_source_observations),
+    "/api/release-updates": RouteSpec(_get_release_updates),
+    "/api/doctor": RouteSpec(_get_doctor, "getDoctorReport"),
+    LEAN_SETUP_ROUTE: RouteSpec(_get_lean_setup, "getLeanSetupStatus"),
+    "/api/model-connections": RouteSpec(_get_model_connections, "listModelConnections"),
+    "/api/model-connections/native": RouteSpec(_get_native_model_connections, "listNativeModelProviders"),
+    ROLE_MODELS_ROUTE: RouteSpec(_get_role_models, "getRoleModels"),
+    SQUAD_RUNS_ROUTE + "/source-mode": RouteSpec(_get_source_mode),
+    SQUAD_RUNS_ROUTE + "/auto-claim": RouteSpec(_get_auto_claim),
+    SQUAD_RUNS_ROUTE + "/source-workspace": RouteSpec(_get_source_workspace, "getSourceWorkspaceSummary"),
+    SOURCE_WRITEBACK_CONSENT_ROUTE: RouteSpec(_get_writeback_consent, "getSourceWritebackConsent"),
+    SQUAD_RUNS_ROUTE + "/source-snapshot": RouteSpec(_read_uuids(workbench_squad_runs, "read_source_snapshot", "run")),
+    SQUAD_RUNS_ROUTE + "/reviewed-patch": RouteSpec(_get_reviewed_patch),
+    SQUAD_RUNS_ROUTE + "/reviewed-patch/download": RouteSpec(_get_reviewed_patch_download),
+    SQUAD_RUNS_ROUTE: RouteSpec(_get_squad_runs, "listLegacySquadRuns"),
+    TEAM_SQUADS_ROUTE: RouteSpec(_get_team_squads, "getTeamSquadsSnapshot"),
+    TEAM_AGENTS_ROUTE: RouteSpec(_get_team_agents, "listTeamAgents"),
+    AGENT_WORK_ROUTE: RouteSpec(_get_agent_work, "listLegacyAgentWork"),
+    "/api/conversations": RouteSpec(_get_conversations, "listConversations"),
+    "/api/conversations/thread": RouteSpec(_get_conversation_thread),
+    PROJECT_CANVAS_ROUTE: RouteSpec(_get_project_canvas, "getProjectCanvasLayout"),
+    PROJECT_CANVAS_IDEAS: RouteSpec(_get_project_canvas_ideas, "listProjectCanvasIdeas"),
+    PROJECT_CANVAS_ACTIVE_AGENTS: RouteSpec(
+        _read_no_query(workbench_squad_runs, "active_claim_agents", "project_canvas.invalid"), "listActiveCanvasAgents"
+    ),
+    "/api/project-canvas/intake": RouteSpec(_get_project_canvas_intake, "getProjectCanvasIntake"),
+    PROJECT_CANVAS_CLAIMS: RouteSpec(
+        _read_no_query(proof_graph, "canvas_claim_index", "project_canvas.invalid"), "listProjectCanvasClaims"
+    ),
+    PROJECT_CANVAS_FOUNDATIONS: RouteSpec(
+        _read_no_query(proof_graph, "canvas_foundations", "project_canvas.invalid"), "getProjectCanvasFoundations"
+    ),
+    "/api/project-canvas/work-results": RouteSpec(
+        _read_page(workbench_results, "canvas_work_results", with_sources=True)
+    ),
+    "/api/project-intake/models": RouteSpec(_get_project_intake_models),
+    INTAKE_GRANTS: RouteSpec(_get_intake_grants, "listProjectIntakeGrants"),
+    "/api/claims": RouteSpec(_get_claims, "listLegacyClaims"),
+    "/api/atlas": RouteSpec(_read_no_query(proof_graph, "atlas"), "getAtlas"),
+    "/api/work-results": RouteSpec(_read_page(workbench_results, "list_results")),
+    "/api/work-results/detail": RouteSpec(_read_uuids(workbench_results, "result_detail", "task")),
+    "/api/work-results/squad-run": RouteSpec(_read_uuids(workbench_results, "squad_results", "run")),
+    "/api/work-results/evidence": RouteSpec(_read_page(workbench_results, "list_evidence")),
+    "/api/work-results/evidence/detail": RouteSpec(_read_uuids(workbench_results, "evidence_detail", "evidence")),
+    "/api/work-results/placement-preview": RouteSpec(
+        _read_uuids(
+            workbench_results,
+            "placement_preview",
+            "offer",
+            "evidence",
+            extra=lambda h: h.server.current_source_observations,
         )
-    if path == AGENT_WORK_ROUTE + "/start":
-        return handler.server.dispatch_agent_work(
-            handler.server.agent_work.start, handler._body(workbench_agent_work.MAX_REQUEST_BYTES),
+    ),
+    "/api/work-results/delivery-placement-preview": RouteSpec(
+        _read_uuids(
+            workbench_results, "delivery_placement", "run", extra=lambda h: h.server.current_source_observations
         )
-    if path == AGENT_WORK_ROUTE + "/retry-preview":
-        return handler.server.read(handler.server.agent_work.preview_retry, handler._body())
-    if path == AGENT_WORK_ROUTE + "/retry":
-        return handler.server.dispatch_agent_work(handler.server.agent_work.retry, handler._body())
-    if path == AGENT_WORK_ROUTE + "/review":
-        return handler.server.write(workbench_agent_work.record_review, handler._body())
-    if path in _CONNECTION_WRITES:
-        return _change_connection(handler, _CONNECTION_WRITES[path])
-    if path == LEAN_SETUP_PREPARE_ROUTE:
-        document = handler._body(1024)
-        if not isinstance(document, dict) or document.keys() - {"fetch_mathlib"}:
-            raise BadRequest("lean_setup.invalid")
-        fetch_mathlib = document.get("fetch_mathlib", False)
-        if type(fetch_mathlib) is not bool:
-            raise BadRequest("lean_setup.invalid")
-        return handler.server.prepare_lean_setup(fetch_mathlib=fetch_mathlib)
-    if path == SQUAD_RUNS_ROUTE + "/source-mode":
-        return handler.server.write(workbench_squad_runs.project_source_mode, handler.server.source_observer,
-                                    handler._body(1024))
-    if path == SOURCE_WRITEBACK_CONSENT_ROUTE:
-        return handler.server.write(
-            workbench_squad_runs.update_writeback_consent, handler.server.workspace, handler._body(4096),
-        )
-    if path == SQUAD_RUNS_ROUTE + "/apply-writeback":
-        return handler.server.apply_reviewed_patch(handler._body(1024))
-    if path in (SQUAD_RUNS_ROUTE + "/retire-directory/preview", SQUAD_RUNS_ROUTE + "/retire-directory"):
-        return handler.server.retire_run_directory(handler._body(1024), confirm=path.endswith("/retire-directory"))
-    if path == SQUAD_RUNS_ROUTE + "/auto-claim/preview":
-        return handler.server.read(handler.server.auto_claims.preview, handler._body(4096))
-    if path == SQUAD_RUNS_ROUTE + "/auto-claim/authorize":
-        response = handler.server.write(handler.server.auto_claims.authorize, handler._body(4096))
-        handler.server._squad_wakeup.set()
-        return response
-    if path == SQUAD_RUNS_ROUTE + "/auto-claim/revoke":
-        return handler.server.write(handler.server.auto_claims.revoke, handler._body(1024))
-    if path == SQUAD_RUNS_ROUTE + "/preview":
-        return handler.server.read(handler.server.squad_runs.preview, handler._body())
-    if path == SQUAD_RUNS_ROUTE + "/reconcile":
-        return handler.server.write(workbench_squad_runs.reconcile, handler._body())
-    if path == SQUAD_RUNS_ROUTE + "/approve":
-        response = handler.server.write(handler.server.squad_runs.approve, handler._body())
-        handler.server._squad_wakeup.set()
-        return response
-    if path == TEAM_SQUADS_ROUTE + "/save":
-        document = handler._body(workbench_squads.MAX_REQUEST_BYTES)
-        return {"squad": handler.server.team_squads.save(document, handler.server.team_agents)}
-    if path == TEAM_SQUADS_ROUTE + "/presets/save":
-        document = handler._body(workbench_squads.MAX_REQUEST_BYTES)
-        return {"preset": handler.server.team_squads.save_preset(document)}
-    if path == TEAM_SQUADS_ROUTE + "/presets/delete":
-        document = handler._body(1024)
-        return handler.server.team_squads.delete_preset(document)
-    if path == TEAM_SQUADS_ROUTE + "/propose":
-        document = handler._body(4096)
-        return handler.server.read(handler.server.squad_runs.propose_issue, document)
-    if path == _TEAM_AGENTS_SAVE:
-        document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
-        return {"agent": handler.server.team_agents.save(document, handler.server.connections)}
-    if path == RESEARCH_ISSUE_ELIGIBILITY_ROUTE:
-        document = handler._body(workbench_agent_eligibility.MAX_REQUEST_BYTES)
-        return handler.server.read(
-            workbench_agent_eligibility.preview_offer_eligibility,
-            handler.server.team_agents,
-            handler.server.connections,
-            document,
-            handler.server.current_source_observations,
-        )
-    if path == MODEL_BUDGET_ROUTE:
-        return handler.server.write(workbench_sections.set_monthly_limit, handler._body(2048))
-    if path == ROLE_MODELS_ROUTE:
-        document = handler._body(workbench_role_models.MAX_REQUEST_BYTES)
-        return handler.server.role_models.save(document, handler.server.connections)
-    return _UNMATCHED
+    ),
+    "/api/work-results/scope-premise-preview": RouteSpec(
+        _read_uuids(work_result_premise, "preview", "run", extra=lambda h: h.server.current_source_observations)
+    ),
+    "/api/work-results/delivery-attachments": RouteSpec(_get_delivery_attachments),
+    "/api/inbox": RouteSpec(_read_no_query(workbench_sections, "inbox"), "getInbox"),
+    "/api/decision-records": RouteSpec(_read_no_query(workbench_sections, "decision_records"), "getDecisionRecords"),
+    "/api/library": RouteSpec(_read_no_query(workbench_sections, "library"), "getLibrary"),
+    "/api/team": RouteSpec(_read_no_query(workbench_sections, "team"), "getTeamOverview"),
+    "/api/progress": RouteSpec(_read_no_query(workbench_sections, "progress"), "getProgressPolicies"),
+    "/api/threads": RouteSpec(_read_no_query(workbench_sections, "threads"), "getProofThreads"),
+    "/api/project-intake": RouteSpec(_read_no_query(workbench_intake, "recent")),
+    "/api/theorems": RouteSpec(_read_no_query(workbench_theorems, "recent")),
+    "/api/graph": RouteSpec(_read_uuids(workbench_premises, "graph", "claim"), "getLegacyClaimGraph"),
+    "/api/library/item": RouteSpec(_read_uuids(workbench_library, "item", "version")),
+    "/api/impact": RouteSpec(_read_uuids(proof_graph, "impact", "claim", "basis"), "getImpactPreview"),
+    GOAL_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_goal_review, "detail", "goal")),
+    INTAKE_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_intake, "review_detail", "intake")),
+    PROOF_NOTE_PINS: RouteSpec(_read_no_query(workbench_proof_note_pins, "snapshot", "proof_note_pins.invalid")),
+    PROOF_NOTE_PINS + "/note": RouteSpec(_get_proof_note_pin),
+    PROOF_DRAFT_ROUTE: RouteSpec(_get_proof_draft),
+    "/api/activity": RouteSpec(_read_uuids(activity_snapshot, None, "claim"), "getLegacyClaimActivity"),
+    "/api/proof-task": RouteSpec(_get_proof_task, "getProofTask"),
+    AUTOMATION_ROUTE: RouteSpec(_read_no_query(workbench_automation, "templates"), "getAutomationTemplates"),
+    "/api/claim-code": RouteSpec(_get_claim_code),
+}
+
+POST_ROUTES = {
+    "/api/release-updates": RouteSpec(_post_release_updates),
+    "/api/work-results/scope-premise-decision": RouteSpec(_post_scope_premise_decision),
+    "/api/work-results/delivery-placement-decision": RouteSpec(_post_delivery_placement_decision),
+    "/api/guidance": RouteSpec(_post_guidance),
+    PROOF_NOTE_PINS: RouteSpec(_read_body(workbench_proof_note_pins, "apply", 4096)),
+    PROOF_DRAFT_ROUTE: RouteSpec(_proof_draft_write),
+    PROOF_DRAFT_DISCARD: RouteSpec(_proof_draft_write),
+    "/api/library/preview": RouteSpec(_read_body(workbench_library, "preview", MAX_PROJECT_BYTES)),
+    "/api/library/revise": RouteSpec(_write_body(workbench_library, "confirm", MAX_PROJECT_BYTES)),
+    "/api/review": RouteSpec(_post_review),
+    "/api/proof-task/start": RouteSpec(_post_proof_task_start),
+    "/api/proof-task/stop": RouteSpec(_write_body(workbench_proof_tasks, "stop")),
+    AUTOMATION_ROUTE + "/propose": RouteSpec(_write_body(workbench_automation, "propose")),
+    AUTOMATION_ROUTE + "/approve": RouteSpec(_post_automation_approve),
+    AUTOMATION_ROUTE + "/pause": RouteSpec(_write_body(workbench_automation, "set_paused"), "setAutomationPaused"),
+    AUTOMATION_ROUTE + "/stop": RouteSpec(_write_body(workbench_automation, "stop")),
+    LEMMA_PLAN_ROUTE: RouteSpec(_post_lemma_plan),
+    "/api/premises/propose": RouteSpec(_write_body(workbench_premises, "propose", MAX_PROJECT_BYTES)),
+    "/api/premises/decide": RouteSpec(_write_body(workbench_premises, "decide", MAX_PROJECT_BYTES)),
+    GOAL_SELECT_ROUTE: RouteSpec(_write_body(workbench_goal_review, "select", 12_000)),
+    GOAL_RELATED_ROUTE: RouteSpec(_read_body(workbench_goal_review, "related", 6000)),
+    INTAKE_REVIEW_CONFIRM_ROUTE: RouteSpec(_write_body(workbench_intake, "review_confirm", MAX_PROJECT_BYTES)),
+    INTAKE_REVIEW_FIDELITY_ROUTE: RouteSpec(_post_intake_review_fidelity),
+    "/api/claim-code": RouteSpec(_write_body(claim_references, "rename")),
+    PROJECT_CANVAS_ROUTE: RouteSpec(_post_project_canvas),
+    PROJECT_CANVAS_IDEAS: RouteSpec(_post_project_canvas_ideas),
+    "/api/project-intake/grant": RouteSpec(_intake_grant_handler("grant")),
+    "/api/project-intake/revoke": RouteSpec(_intake_grant_handler("revoke")),
+    "/api/project-intake/public-draft": RouteSpec(_post_public_draft),
+    "/api/project-intake": RouteSpec(_project_write_handler("/api/project-intake")),
+    "/api/project-intake/confirm": RouteSpec(_project_write_handler("/api/project-intake/confirm")),
+    "/api/theorems": RouteSpec(_project_write_handler("/api/theorems")),
+    "/api/theorems/confirm": RouteSpec(_project_write_handler("/api/theorems/confirm")),
+    CONVERSATION_CREATE: RouteSpec(_post_conversation_create),
+    CONVERSATION_ARCHIVE: RouteSpec(_write_body(workbench_conversations, "archive")),
+    "/api/conversations/preview": RouteSpec(_post_conversation_preview),
+    "/api/conversations/send": RouteSpec(_post_conversation_send),
+    AGENT_WORK_ROUTE + "/preview": RouteSpec(_post_agent_work_preview),
+    AGENT_WORK_ROUTE + "/start": RouteSpec(_post_agent_work_start),
+    AGENT_WORK_ROUTE + "/retry-preview": RouteSpec(_post_agent_work_retry_preview),
+    AGENT_WORK_ROUTE + "/retry": RouteSpec(_post_agent_work_retry),
+    AGENT_WORK_ROUTE + "/review": RouteSpec(_write_body(workbench_agent_work, "record_review")),
+    "/api/model-connections/add": RouteSpec(_connection_handler("add")),
+    "/api/model-connections/add-native": RouteSpec(_connection_handler("add_native")),
+    "/api/model-connections/remove": RouteSpec(_connection_handler("remove")),
+    "/api/model-connections/test": RouteSpec(_connection_handler("test")),
+    LEAN_SETUP_PREPARE_ROUTE: RouteSpec(_post_lean_setup_prepare),
+    SQUAD_RUNS_ROUTE + "/source-mode": RouteSpec(_post_source_mode),
+    SOURCE_WRITEBACK_CONSENT_ROUTE: RouteSpec(_post_writeback_consent),
+    SQUAD_RUNS_ROUTE + "/apply-writeback": RouteSpec(_post_apply_writeback),
+    SQUAD_RUNS_ROUTE + "/retire-directory/preview": RouteSpec(_retire_directory_handler(confirm=False)),
+    SQUAD_RUNS_ROUTE + "/retire-directory": RouteSpec(_retire_directory_handler(confirm=True)),
+    SQUAD_RUNS_ROUTE + "/auto-claim/preview": RouteSpec(_post_auto_claim_preview),
+    SQUAD_RUNS_ROUTE + "/auto-claim/authorize": RouteSpec(_post_auto_claim_authorize),
+    SQUAD_RUNS_ROUTE + "/auto-claim/revoke": RouteSpec(_post_auto_claim_revoke),
+    SQUAD_RUNS_ROUTE + "/preview": RouteSpec(_post_squad_runs_preview),
+    SQUAD_RUNS_ROUTE + "/reconcile": RouteSpec(_write_body(workbench_squad_runs, "reconcile")),
+    SQUAD_RUNS_ROUTE + "/approve": RouteSpec(_post_squad_runs_approve),
+    TEAM_SQUADS_ROUTE + "/save": RouteSpec(_post_team_squads_save),
+    TEAM_SQUADS_ROUTE + "/presets/save": RouteSpec(_post_team_squads_preset_save),
+    TEAM_SQUADS_ROUTE + "/presets/delete": RouteSpec(_post_team_squads_preset_delete),
+    TEAM_SQUADS_ROUTE + "/propose": RouteSpec(_post_team_squads_propose),
+    "/api/team-agents/save": RouteSpec(_post_team_agents_save),
+    RESEARCH_ISSUE_ELIGIBILITY_ROUTE: RouteSpec(_post_research_issue_eligibility),
+    MODEL_BUDGET_ROUTE: RouteSpec(_write_body(workbench_sections, "set_monthly_limit", 2048)),
+    ROLE_MODELS_ROUTE: RouteSpec(_post_role_models),
+}
+
+
+def dispatch_get(handler, route):
+    """Dispatch a private GET /api/* route, returning ``None`` when no route matched or record is absent."""
+    spec = GET_ROUTES.get(route.path)
+    if spec is None:
+        return None
+    return spec.handler(handler, route)
 
 
 def dispatch_post(handler):
     """Dispatch a private POST /api/* route; returns ``(status, payload)`` or ``None`` if unmatched."""
-    if handler.path == "/api/release-updates":
-        document = handler._body(512)
-        try:
-            return HTTPStatus.OK, handler.server.release_updates.apply(document)
-        except release_updates.SettingsUnavailable as error:
-            return HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(error)}
-        except ValueError as error:
-            raise BadRequest(str(error)) from None
-    for group in (_post_proof_or_review, _post_team_or_system):
-        result = group(handler)
-        if result is not _UNMATCHED:
-            return HTTPStatus.OK, result
-    return None
+    spec = POST_ROUTES.get(handler.path)
+    if spec is None:
+        return None
+    result = spec.handler(handler)
+    if isinstance(result, HttpOutcome):
+        return result.status, result.payload
+    return HTTPStatus.OK, result

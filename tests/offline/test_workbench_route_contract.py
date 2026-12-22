@@ -121,3 +121,43 @@ def test_success_schema_references_must_resolve():
     operation["responses"]["201"] = {"content": {"application/json": {}}}
     assert not guard.success_schemas(operation, spec)
     assert not guard.success_schemas({"responses": {"400": response}}, spec)
+
+
+def test_declarative_route_tables_and_operation_id_checks(tmp_path):
+    collect(
+        tmp_path,
+        api='''
+        from .errors import BASE
+        raise AssertionError("must never execute application code")
+        GET_ROUTES = {
+            BASE + "/items": RouteSpec(list_items, "listItems"),
+            BASE + "/legacy": RouteSpec(legacy_items),
+        }
+        POST_ROUTES = {
+            BASE + "/items": RouteSpec(create_item, operation_id="createItem"),
+        }
+        ''',
+    )
+    assert guard.registered(tmp_path) == {
+        "GET /api/example/items",
+        "GET /api/example/legacy",
+        "POST /api/example/items",
+    }
+    operations = guard.table_operations(tmp_path)
+    assert operations == {
+        "GET /api/example/items": "listItems",
+        "GET /api/example/legacy": None,
+        "POST /api/example/items": "createItem",
+    }
+    spec = {
+        "paths": {
+            "/api/example/items": {
+                "get": {"operationId": "listItems"},
+                "post": {"operationId": "wrongId"},
+            }
+        }
+    }
+    mismatches = list(guard.operation_mismatches(operations, spec))
+    assert mismatches == [
+        "Route table operationId mismatch for POST /api/example/items: routes_api='createItem', OpenAPI='wrongId'."
+    ]

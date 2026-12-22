@@ -110,3 +110,25 @@ def test_project_canvas_foundations_schema_accepts_canonical_shape():
     jsonschema.Draft202012Validator(_deref(raw_schema)).validate(
         {"nodes": [{"id": "item:1", "kind": "definition", "title": "D", "status": "current"}], "edges": []}
     )
+
+
+def test_private_route_tables_match_openapi_operation_ids():
+    from research_multiplier.workbench import routes_api
+
+    expected = {}
+    for path, item in SPEC["paths"].items():
+        if path.startswith("/api/v1/"):
+            continue
+        for method in ("get", "post"):
+            if method in item:
+                expected[f"{method.upper()} {path}"] = item[method]["operationId"]
+
+    actual = {}
+    for path, spec in routes_api.GET_ROUTES.items():
+        if spec.operation_id is not None:
+            actual[f"GET {path}"] = spec.operation_id
+    for path, spec in routes_api.POST_ROUTES.items():
+        if spec.operation_id is not None:
+            actual[f"POST {path}"] = spec.operation_id
+
+    assert actual == expected

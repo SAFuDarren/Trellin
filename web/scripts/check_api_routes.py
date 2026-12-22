@@ -119,6 +119,44 @@ def workspace_paths(fn, method, names):
                     yield resource
 
 
+def table_entries(module, verb, names):
+    """Extract (route_key, operation_id) pairs from declarative GET_ROUTES / POST_ROUTES dicts."""
+    table_name = f"{verb.upper()}_ROUTES"
+    for stmt in module.body:
+        if not isinstance(stmt, ast.Assign) or not isinstance(stmt.value, ast.Dict):
+            continue
+        if not any(isinstance(t, ast.Name) and t.id == table_name for t in stmt.targets):
+            continue
+        for key_node, val_node in zip(stmt.value.keys, stmt.value.values, strict=True):
+            op_id = None
+            if (
+                isinstance(val_node, ast.Call)
+                and isinstance(val_node.func, ast.Name)
+                and val_node.func.id == "RouteSpec"
+            ):
+                if len(val_node.args) >= 2 and isinstance(val_node.args[1], ast.Constant):
+                    op_id = val_node.args[1].value
+                for kw in val_node.keywords:
+                    if kw.arg == "operation_id" and isinstance(kw.value, ast.Constant):
+                        op_id = kw.value.value
+            for path in strings(key_node, names):
+                yield f"{verb.upper()} {path}", op_id
+
+
+def table_operations(workbench):
+    def parse(name):
+        path = workbench / f"{name}.py"
+        return ast.parse(path.read_text(encoding="utf-8"), filename=path.name)
+
+    api = parse("routes_api")
+    names = constants(parse("errors"), api)
+    operations = {}
+    for verb in METHODS:
+        for key, op_id in table_entries(api, verb, names):
+            operations[key] = op_id
+    return operations
+
+
 def registered(workbench):
     def parse(name):
         path = workbench / f"{name}.py"
@@ -129,6 +167,8 @@ def registered(workbench):
     routes = set()
     for verb in METHODS:
         method = verb.upper()
+        for key, _ in table_entries(api, verb, names):
+            routes.add(key)
         for fn in handlers(api, "dispatch_" + verb):
             routes.update(f"{method} {path}" for path in direct_paths(fn, names))
         for fn in handlers(v1, "handle_" + verb + "_v1"):
@@ -178,12 +218,28 @@ def differences(routes, spec, legacy):
         yield f"Remove stale legacy entry: {key}"
 
 
+def operation_mismatches(operations, spec):
+    for key, declared in sorted(operations.items()):
+        method, path = key.split(" ", 1)
+        operation = spec.get("paths", {}).get(path, {}).get(method.lower())
+        expected = operation.get("operationId") if isinstance(operation, dict) else None
+        if declared != expected:
+            yield (
+                f"Route table operationId mismatch for {key}: "
+                f"routes_api={declared!r}, OpenAPI={expected!r}."
+            )
+
+
 def check(root=ROOT):
     package = root / "research_multiplier"
     spec = json.loads((package / "schemas/workbench.openapi.json").read_text(encoding="utf-8"))
     lines = (root / "web/scripts/legacy-api-routes.txt").read_text(encoding="utf-8").splitlines()
     legacy = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
-    return list(differences(registered(package / "workbench"), spec, legacy))
+    workbench = package / "workbench"
+    return [
+        *differences(registered(workbench), spec, legacy),
+        *operation_mismatches(table_operations(workbench), spec),
+    ]
 
 
 if __name__ == "__main__":
