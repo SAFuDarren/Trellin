@@ -15,6 +15,7 @@ struct WorkbenchProcessTests {
         try storageReplyBounds()
         try position()
         atlasBoxPreference()
+        workPinsPreference()
         try projectPositions()
         try legacyPreferencesMigration()
         environment()
@@ -787,6 +788,21 @@ struct WorkbenchProcessTests {
         precondition(AtlasBoxPreference.validated(["x": 18, "y": 14, "w": true]) == nil)
         precondition(AtlasBoxPreference.validated(["x": 18, "y": 14]) == nil)
         precondition(AtlasBoxPreference.validated(["x": Double.nan, "y": 14, "w": 186]) == nil)
+    }
+
+    private static func workPinsPreference() {
+        let valid = WorkPinsPreference.validated([
+            ["kind": "claim", "id": "c-1", "label": "Main claim"],
+            ["kind": "claim", "id": "c-1", "label": "Duplicate"],
+            ["kind": "task", "id": "t-1"],
+            ["kind": "other", "id": "x-1"],
+            ["kind": "task", "id": "   "],
+        ])
+        precondition(valid?.count == 2)
+        precondition(valid?[0] == ["kind": "claim", "id": "c-1", "label": "Main claim"])
+        precondition(valid?[1] == ["kind": "task", "id": "t-1"])
+        precondition(WorkPinsPreference.validated("bad") == nil)
+        precondition(WorkPinsPreference.validated([])?.isEmpty == true)
     }
 
     private static func environment() {

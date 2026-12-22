@@ -242,15 +242,77 @@
   text-decoration: none;
   cursor: pointer;
 }
+.work-pin-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 .work-pin {
+  flex: 1 1 auto;
+  min-width: 0;
   font: inherit;
   cursor: pointer;
+}
+.work-pin-row[data-open="true"] .work-pin {
+  background: var(--node);
+  color: var(--ink);
+}
+.work-pin-row:hover .work-pin-remove,
+.work-pin-row:focus-within .work-pin-remove,
+.work-pin-row[data-missing="true"] .work-pin-remove {
+  opacity: 1;
+}
+.work-pin-row:hover .nav-line,
+.work-pin-row:focus-within .nav-line,
+.work-pin-row[data-missing="true"] .nav-line {
+  padding-right: 22px;
+}
+.work-pin-mark {
+  flex: none;
 }
 .work-pin-code {
   flex: none;
   color: var(--sub);
   font-family: var(--mono);
   font-size: 11px;
+}
+.work-pin-flag {
+  flex: none;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+.work-pin-remove {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.work-pin-remove:hover,
+.work-pin-remove:focus-visible {
+  color: var(--ink);
+  background: var(--node);
+}
+.work-pin-missing {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.work-pin-missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* #345: the page and, while it is open, the window floating over it. */

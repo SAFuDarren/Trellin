@@ -24,6 +24,8 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private let chatSizeKey = "agentChatSizeV1"
     private let atlasBoxBridge = "trellinAtlasBox"
     private let atlasBoxKey = "atlasBoxV1"
+    private let workPinsBridge = "trellinWorkPins"
+    private let workPinsKey = "workPinsV1"
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1260, height: 820),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
@@ -543,6 +545,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         configuration.userContentController.add(self, name: upgradeBridge)
         configuration.userContentController.add(self, name: chatSizeBridge)
         configuration.userContentController.add(self, name: atlasBoxBridge)
+        configuration.userContentController.add(self, name: workPinsBridge)
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: projectsBridge)
         if let encoded = try? JSONEncoder().encode(projectName), let value = String(data: encoded, encoding: .utf8) {
             configuration.userContentController.addUserScript(WKUserScript(
@@ -561,6 +564,14 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
            let encoded = try? JSONEncoder().encode(box), let value = String(data: encoded, encoding: .utf8) {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.trellinAtlasBox = \(value);", injectionTime: .atDocumentStart, forMainFrameOnly: true
+            ))
+        }
+        if let projectKey = last?.projectId?.uuidString.lowercased(),
+           let stored = defaults.dictionary(forKey: workPinsKey),
+           let pins = WorkPinsPreference.validated(stored[projectKey]),
+           let encoded = try? JSONEncoder().encode(pins), let value = String(data: encoded, encoding: .utf8) {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.trellinWorkPins = \(value);", injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
         }
         if let position = last?.position {
@@ -644,6 +655,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: upgradeBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: chatSizeBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: atlasBoxBridge)
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: workPinsBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: projectsBridge, contentWorld: .page)
         webView?.stopLoading()
         webView = nil
@@ -748,6 +760,15 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                 return
             }
             defaults.set(boxes, forKey: atlasBoxKey)
+            return
+        }
+        if message.name == workPinsBridge {
+            guard let projectKey = last?.projectId?.uuidString.lowercased(),
+                  let pins = WorkPinsPreference.validated(message.body) else { return }
+            var stored = defaults.dictionary(forKey: workPinsKey) ?? [:]
+            if pins.isEmpty { stored.removeValue(forKey: projectKey) }
+            else { stored[projectKey] = pins }
+            defaults.set(stored, forKey: workPinsKey)
             return
         }
         guard message.name == bridge, let position = WorkbenchPosition(message: message.body),

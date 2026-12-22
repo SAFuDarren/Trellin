@@ -24,7 +24,8 @@ import { useRoute, workbenchSub } from "./shell/route";
 import { destinationHref, spaceOf } from "./shell/spaces";
 import {
   canNavigateWork,
-  usePinnedClaims,
+  pinKey,
+  usePinnedWork,
   shownWaiting,
   waitingItems,
   waitingReadStatus,
@@ -106,7 +107,8 @@ export function Shell({ session }: { session: string }) {
   );
   const atlas = useAtlas(session, showsClaims || inWork);
   const workClaims = useClaims(session, inWork);
-  const [pinnedIds, togglePin] = usePinnedClaims();
+  const pinScope = workWorkspace ?? session;
+  const [pinnedRecords, toggleRecordPin] = usePinnedWork(pinScope);
   const [peekState, setPeekState] = useState<{ session: string; target: PeekTarget; route: typeof route } | null>(null);
   const peekOrigin = useRef<HTMLElement | null>(null);
   const peek =
@@ -319,12 +321,58 @@ export function Shell({ session }: { session: string }) {
         }),
       ).length,
     })),
-    pinned: pinnedIds.flatMap((id) => {
-      const claim = readerClaims.get(id);
-      return claim ? [{ id, title: claim.title, code: claimCode(claim) }] : [];
+    pinned: pinnedRecords.map((entry) => {
+      if (entry.kind === "claim") {
+        const claim = readerClaims.get(entry.id);
+        const inWaiting = waiting.some((item) => item.claimId === entry.id);
+        if (!claim) {
+          return {
+            kind: "claim",
+            id: entry.id,
+            title: entry.label ?? null,
+            status: "unknown",
+            missing: true,
+            inWaiting: false,
+          };
+        }
+        return {
+          kind: "claim",
+          id: entry.id,
+          title: claim.title,
+          code: claimCode(claim),
+          status: claim.status,
+          missing: false,
+          inWaiting,
+        };
+      }
+      const task = agentWorkList.data?.tasks?.find((candidate) => candidate.id === entry.id);
+      const inWaiting = waiting.some((item) => item.row.source === "work" && item.row.task.id === entry.id);
+      const href = destinationHref("agent-work", entry.id);
+      if (!task) {
+        return {
+          kind: "task",
+          id: entry.id,
+          title: entry.label ?? null,
+          status: "unknown",
+          missing: true,
+          inWaiting: false,
+          href,
+        };
+      }
+      return {
+        kind: "task",
+        id: entry.id,
+        title: task.title,
+        status: task.status,
+        missing: false,
+        inWaiting,
+        href,
+      };
     }),
-    isPinned: (id) => pinnedIds.includes(id),
-    togglePin,
+    isPinned: (id) => pinnedRecords.some((entry) => pinKey(entry.kind, entry.id) === pinKey("claim", id)),
+    togglePin: (id, label) => toggleRecordPin("claim", id, label),
+    isRecordPinned: (kind, id) => pinnedRecords.some((entry) => pinKey(entry.kind, entry.id) === pinKey(kind, id)),
+    toggleRecordPin,
     peek,
     setPeek,
     renderPeek: () => (

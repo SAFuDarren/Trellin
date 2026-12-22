@@ -1,5 +1,32 @@
 import Foundation
 
+struct WorkPinsPreference: Codable, Equatable {
+    static let maxPins = 50
+
+    static func validated(_ value: Any?) -> [[String: String]]? {
+        guard let list = value as? [[String: Any]] else { return nil }
+        var seen = Set<String>()
+        var result: [[String: String]] = []
+        for entry in list {
+            guard let kind = entry["kind"] as? String, kind == "claim" || kind == "task",
+                  let rawId = entry["id"] as? String else { continue }
+            let id = rawId.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, id.utf8.count <= 128 else { continue }
+            let key = "\(kind):\(id)"
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            var record = ["kind": kind, "id": id]
+            if let rawLabel = entry["label"] as? String {
+                let label = String(rawLabel.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+                if !label.isEmpty { record["label"] = label }
+            }
+            result.append(record)
+            if result.count >= maxPins { break }
+        }
+        return result
+    }
+}
+
 struct AtlasBoxPreference: Codable, Equatable {
     let x: Int
     let y: Int

@@ -3,9 +3,11 @@ import type { AgentWorkSummary } from "../api/agentWork";
 import { reviewItemHref } from "./reviewItems";
 import type { ActivityRow } from "./workspaceActivity";
 import {
+  normalizePinnedRecords,
   resolveWaiting,
   shownWaiting,
   stepTarget,
+  togglePinnedRecordList,
   waitingItems,
   waitingKind,
   waitingKindCounts,
@@ -156,5 +158,33 @@ describe("the Needs you filter (#345)", () => {
   it("narrows the list to one kind and keeps every item when no kind is chosen", () => {
     expect(shownWaiting(items, "review").map((item) => item.id)).toEqual(["d", "a"]);
     expect(shownWaiting(items, null)).toBe(items);
+  });
+});
+
+describe("pinned Work records (#301)", () => {
+  it("normalizes and deduplicates claim and task pins and ignores invalid entries", () => {
+    expect(
+      normalizePinnedRecords([
+        { kind: "claim", id: "c-1", label: "First claim" },
+        { kind: "claim", id: "c-1", label: "Duplicate" },
+        { kind: "task", id: " t-1 ", label: "Check proof" },
+        { kind: "other", id: "x-1" },
+        { kind: "task", id: "" },
+        null,
+      ]),
+    ).toEqual([
+      { kind: "claim", id: "c-1", label: "First claim" },
+      { kind: "task", id: "t-1", label: "Check proof" },
+    ]);
+  });
+
+  it("toggles pins without duplicating and keeps stored labels for missing records", () => {
+    const withClaim = togglePinnedRecordList([], "claim", "c-1", "Lemma A");
+    const withTask = togglePinnedRecordList(withClaim, "task", "t-1", "Review A");
+    expect(withTask).toEqual([
+      { kind: "task", id: "t-1", label: "Review A" },
+      { kind: "claim", id: "c-1", label: "Lemma A" },
+    ]);
+    expect(togglePinnedRecordList(withTask, "claim", "c-1")).toEqual([{ kind: "task", id: "t-1", label: "Review A" }]);
   });
 });

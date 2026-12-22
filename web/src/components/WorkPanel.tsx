@@ -197,12 +197,20 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
   const currentIndex = records.findIndex((entry) => entry.key === current);
   const split = pageGroups && currentIndex >= 0 ? currentIndex + 1 : records.length;
 
+  const currentRouteState = currentRoute();
+  const activePinnedTask =
+    currentRouteState.section === "agent-work" &&
+    work.peek?.kind !== "waiting" &&
+    work.pinned.some((item) => item.kind === "task" && item.id === currentRouteState.sub);
+  const pinnedClaimIds = work.pinned.filter((item) => item.kind === "claim").map(({ id }) => id);
+
   const record = (entry: (typeof records)[number]) => {
     const count = spaceCounts[entry.key];
     const hasBranch = Boolean(pageGroups) && entry.key === current;
+    const isCurrentRecord = entry.key === current && !(entry.key === "agent-tasks" && activePinnedTask);
     return (
       <div key={entry.key} className="work-record">
-        <a className="nav-item" href={entryHref(entry)} aria-current={entry.key === current ? "page" : undefined}>
+        <a className="nav-item" href={entryHref(entry)} aria-current={isCurrentRecord ? "page" : undefined}>
           <span className="nav-line">
             <WorkbenchIcon name={RECORD_ICONS[entry.key] ?? "details"} />
             <span className="label">{t(entry.labelKey)}</span>
@@ -326,19 +334,75 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
           <SectionHead id="pins" label={t("workPanel.pinned")} open={open("pins")} onToggle={() => toggle("pins")} />
           {open("pins") && (
             <div id="work-section-pins">
-              {work.pinned.map((claim) => (
-                <button
-                  key={claim.id}
-                  type="button"
-                  className="nav-item work-pin"
-                  onClick={() => work.setPeek({ kind: "claim", id: claim.id, order: work.pinned.map(({ id }) => id) })}
-                >
-                  <span className="nav-line">
-                    <span className="work-pin-code">{claim.code}</span>
-                    <span className="label">{claim.title || t("sidebar.untitled")}</span>
-                  </span>
-                </button>
-              ))}
+              {work.pinned.map((item) => {
+                const label = item.title || (item.missing ? t("workPanel.unavailable") : t("sidebar.untitled"));
+                const isCurrent =
+                  item.kind === "claim"
+                    ? work.peek?.kind === "claim" && work.peek.id === item.id
+                    : route.section === "agent-work" && route.sub === item.id && work.peek?.kind !== "waiting";
+                const statusKind = item.missing ? "issue" : item.kind;
+                const statusValue = item.missing ? "unavailable" : item.status;
+                return (
+                  <div
+                    key={`${item.kind}:${item.id}`}
+                    className="work-pin-row"
+                    data-missing={item.missing ? "true" : undefined}
+                    data-open={isCurrent ? "true" : undefined}
+                  >
+                    {item.kind === "task" && item.href ? (
+                      <a
+                        className="nav-item work-pin"
+                        href={item.href}
+                        aria-current={isCurrent ? "page" : undefined}
+                        title={item.inWaiting ? `${label} · ${t("workPanel.inNeedsYou")}` : label}
+                      >
+                        <span className="nav-line">
+                          <StatusMark className="work-pin-mark" kind={statusKind} value={statusValue} />
+                          <span className="label">{label}</span>
+                          {item.missing && <span className="work-pin-flag">{t("workPanel.unavailableShort")}</span>}
+                          {!item.missing && item.inWaiting && (
+                            <span className="work-pin-flag" title={t("workPanel.inNeedsYou")}>
+                              {t("workPanel.inNeedsYou")}
+                            </span>
+                          )}
+                        </span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="nav-item work-pin"
+                        aria-current={isCurrent ? "true" : undefined}
+                        title={item.inWaiting ? `${label} · ${t("workPanel.inNeedsYou")}` : label}
+                        onClick={() => work.setPeek({ kind: "claim", id: item.id, order: pinnedClaimIds })}
+                      >
+                        <span className="nav-line">
+                          <StatusMark className="work-pin-mark" kind={statusKind} value={statusValue} />
+                          {item.code && <span className="work-pin-code">{item.code}</span>}
+                          <span className="label">{label}</span>
+                          {item.missing && <span className="work-pin-flag">{t("workPanel.unavailableShort")}</span>}
+                          {!item.missing && item.inWaiting && (
+                            <span className="work-pin-flag" title={t("workPanel.inNeedsYou")}>
+                              {t("workPanel.inNeedsYou")}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    )}
+                    {
+                      /* trellin-native: no shared IconButton primitive yet (#226); inline unpin action */
+                      <button
+                        type="button"
+                        className="work-pin-remove"
+                        aria-label={t("workPanel.unpinItem", { title: label })}
+                        title={t("workPeek.unpin")}
+                        onClick={() => work.toggleRecordPin(item.kind, item.id, item.title)}
+                      >
+                        {"×"}
+                      </button>
+                    }
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
