@@ -403,7 +403,7 @@
     "reportAttributeAccessIssue": 1
   },
   "research_multiplier/workbench/routes_api.py": {
-    "reportAssignmentType": 4
+    "reportAssignmentType": 2
   },
   "research_multiplier/workbench/routes_v1.py": {
     "reportIndexIssue": 2
