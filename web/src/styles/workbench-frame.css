@@ -1,4 +1,25 @@
 @layer components {
+  .icon-button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--sub);
+  }
+  .icon-button:hover {
+    background: var(--track);
+    color: var(--ink);
+  }
+  .icon-button svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.7;
+  }
+
   /* Frame */
   .shell {
     display: flex;

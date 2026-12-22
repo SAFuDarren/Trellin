@@ -1,4 +1,4 @@
-@layer pages {
+@layer components {
   /* Section pages */
   .section {
     flex: 1 1 auto;
@@ -774,6 +774,8 @@
     background: var(--canvas);
     font: 12px var(--mono);
   }
+}
+@layer pages {
   @media (max-width: 600px) {
     .section {
       flex-direction: column;
@@ -806,7 +808,8 @@
       align-self: stretch;
     }
   }
-
+}
+@layer components {
   .choices {
     display: flex;
     flex-wrap: wrap;
