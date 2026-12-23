@@ -2,7 +2,19 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WorkbenchIcon } from "../components/Icons";
-import { Badge, Button, EmptyState, Field, IconButton, PlaceholderBar, RelativeTime, StatusMark, Tabs } from "../ui";
+import {
+  AgentAvatar,
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  IconButton,
+  ListRow,
+  PlaceholderBar,
+  RelativeTime,
+  StatusMark,
+  Tabs,
+} from "../ui";
 import "../ui/primitives.css";
 
 const SAMPLE_NOW = Date.parse("2026-12-23T00:10:00Z");
@@ -118,6 +130,15 @@ export function GalleryPage() {
           title={t("gallery.empty.title")}
           reason={t("gallery.empty.reason")}
           action={{ label: t("gallery.empty.action"), href: "#claims" }}
+        />
+        <ListRow
+          statusKind="task"
+          statusValue="delivered"
+          title={t("gallery.fields.sample")}
+          detail={t("gallery.fields.hint")}
+          avatar={<AgentAvatar avatar="spark" name={t("gallery.fields.sample")} />}
+          at={SAMPLE_AGO}
+          now={SAMPLE_NOW}
         />
       </section>
     </main>

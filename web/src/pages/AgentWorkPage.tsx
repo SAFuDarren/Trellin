@@ -20,6 +20,7 @@ import { RunAssignments } from "../components/SquadRunTimeline";
 import { ApiError } from "../api/client";
 import { useTeamAgents } from "../api/teamAgents";
 import { EmptyState } from "../components/EmptyState";
+import { Button } from "../ui/Button";
 import { Chevron } from "../components/Icons";
 import { Picker } from "../components/FloatingControls";
 import { TeamAgentAvatar } from "../components/TeamAgentAvatar";
@@ -1091,15 +1092,9 @@ export function AgentWorkDetail({
           action={{ label: t("agentWork.showAll"), href: agentWorkHref() }}
         />
         {work && pinned && (
-          /* trellin-native: no shared Button primitive yet (#226); unpin a missing task */
-          <button
-            type="button"
-            className="button"
-            aria-keyshortcuts="p"
-            onClick={() => work.toggleRecordPin("task", id)}
-          >
+          <Button unstyled className="button" aria-keyshortcuts="p" onClick={() => work.toggleRecordPin("task", id)}>
             {t("workPeek.unpin")}
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -1157,16 +1152,15 @@ export function AgentWorkDetail({
           <AgentTaskStatus info={describeAgentTask(t, task)} />
         </p>
         {work && (
-          /* trellin-native: no shared Button primitive yet (#226); pin/unpin this task */
-          <button
-            type="button"
+          <Button
+            unstyled
             className="button"
             aria-pressed={pinned}
             aria-keyshortcuts="p"
             onClick={() => work.toggleRecordPin("task", task.id, task.title)}
           >
             {t(pinned ? "workPeek.unpin" : "workPeek.pin")}
-          </button>
+          </Button>
         )}
         {task.squad_run && (
           <a className="button" href={squadRunHref(task.squad_run.run_id)}>

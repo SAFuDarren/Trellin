@@ -10,6 +10,7 @@ import {
   type RefreshResult,
 } from "../../shell/workspaceEventQueries";
 import { normalizeReferenceCode } from "../../workbench/text";
+import { Button } from "../../ui/Button";
 import { Menu } from "../FloatingControls";
 import { RefreshRetryAlert } from "./RefreshRetryAlert";
 import { ReviewFields } from "./ReviewFields";
@@ -208,15 +209,15 @@ export function TheoremPane({
           <p className="project-entry-note">{t("projectEntry.theorem.libraryReview")}</p>
           <ReviewFields signer={signer} />
           <div className="project-entry-buttons">
-            <button className="button" type="button" disabled={confirm.isPending} onClick={() => setActive(null)}>
+            <Button unstyled className="button" disabled={confirm.isPending} onClick={() => setActive(null)}>
               {t("projectEntry.theorem.back")}
-            </button>
-            <button className="button primary" type="submit" disabled={confirm.isPending}>
+            </Button>
+            <Button unstyled className="button primary" type="submit" disabled={confirm.isPending}>
               {t(confirm.isPending ? "common.loading" : "projectEntry.theorem.confirm")}
               <kbd className="theorem-submit-hint" aria-hidden="true">
                 {submitHint}
               </kbd>
-            </button>
+            </Button>
           </div>
         </form>
       ) : reviewGoal ? (
@@ -231,15 +232,15 @@ export function TheoremPane({
           </label>
           <ReviewFields signer={signer} />
           <div className="project-entry-buttons">
-            <button className="button" type="button" disabled={add.isPending} onClick={() => setReviewGoal(null)}>
+            <Button unstyled className="button" disabled={add.isPending} onClick={() => setReviewGoal(null)}>
               {t("projectEntry.theorem.back")}
-            </button>
-            <button className="button primary" type="submit" disabled={add.isPending}>
+            </Button>
+            <Button unstyled className="button primary" type="submit" disabled={add.isPending}>
               {t(add.isPending ? "common.loading" : "projectEntry.theorem.saveGoal")}
               <kbd className="theorem-submit-hint" aria-hidden="true">
                 {submitHint}
               </kbd>
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
@@ -331,9 +332,8 @@ export function TheoremPane({
               ]}
             />
             {kind === "goal" && pending.data?.claim_codes && (
-              /* trellin-native: no shared Button primitive yet (#226); inline toggle chip for optional claim code */
-              <button
-                type="button"
+              <Button
+                unstyled
                 className="theorem-chip"
                 aria-expanded={codeOpen}
                 onClick={() => setCodeOpen((open) => !open)}
@@ -341,7 +341,7 @@ export function TheoremPane({
                 {code.trim()
                   ? t("projectEntry.theorem.codeChipValue", { code: code.trim() })
                   : t("projectEntry.theorem.codeChip")}
-              </button>
+              </Button>
             )}
             <span className="theorem-chip theorem-chip-static" title={t("projectEntry.theorem.separateProject")}>
               {destinationLabel}
@@ -352,21 +352,18 @@ export function TheoremPane({
               <input type="checkbox" checked={addAnother} onChange={(event) => setAddAnother(event.target.checked)} />
               {t("projectEntry.theorem.addAnother")}
             </label>
-            {
-              /* trellin-native: no shared Button primitive yet (#226); native form submit button with shortcut hint */
-              <button className="button primary" type="submit" disabled={add.isPending}>
-                {t(
-                  add.isPending
-                    ? "common.loading"
-                    : kind === "goal"
-                      ? "projectEntry.theorem.continueReview"
-                      : "projectEntry.theorem.saveDraft",
-                )}
-                <kbd className="theorem-submit-hint" aria-hidden="true">
-                  {submitHint}
-                </kbd>
-              </button>
-            }
+            <Button unstyled className="button primary" type="submit" disabled={add.isPending}>
+              {t(
+                add.isPending
+                  ? "common.loading"
+                  : kind === "goal"
+                    ? "projectEntry.theorem.continueReview"
+                    : "projectEntry.theorem.saveDraft",
+              )}
+              <kbd className="theorem-submit-hint" aria-hidden="true">
+                {submitHint}
+              </kbd>
+            </Button>
           </div>
         </form>
       )}

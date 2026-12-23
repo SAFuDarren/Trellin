@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  AgentAvatar,
   Badge,
   Button,
   EmptyState,
@@ -9,6 +10,7 @@ import {
   formatElapsedTime,
   formatRelativeTime,
   IconButton,
+  ListRow,
   RelativeTime,
   Tabs,
 } from "./index";
@@ -104,5 +106,27 @@ describe("web/src/ui primitives (#226)", () => {
     expect(screen.getByRole("link", { name: "Go" }).getAttribute("href")).toBe("#claims");
     expect(formatElapsedTime("2026-12-23T00:06:15Z", now)).toBe("3:45");
     expect(formatRelativeTime("en", at, now)).toContain("5");
+  });
+
+  it("renders ListRow with AgentAvatar and Button unstyled preserving caller classes", () => {
+    const now = Date.parse("2026-12-23T00:10:00Z");
+    const at = "2026-12-23T00:08:00Z";
+    render(
+      <Button unstyled className="custom-row">
+        <ListRow
+          statusKind="task"
+          statusValue="delivered"
+          title="Check lemma"
+          detail="Ready for review"
+          avatar={<AgentAvatar avatar="spark" name="Reviewer" />}
+          at={at}
+          now={now}
+        />
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: /Check lemma/ });
+    expect(button.className).toBe("custom-row");
+    expect(button.textContent).toContain("Ready for review");
+    expect(button.querySelector(".ui-list-row-time")?.getAttribute("dateTime")).toBe(at);
   });
 });

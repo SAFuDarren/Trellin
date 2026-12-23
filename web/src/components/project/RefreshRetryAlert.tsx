@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Button } from "../../ui/Button";
 
 export function RefreshRetryAlert({
   className = "project-entry-status",
@@ -13,10 +14,9 @@ export function RefreshRetryAlert({
 }) {
   const { t } = useTranslation();
   const retryButton = (
-    /* trellin-native: no shared Button primitive yet (#226); matches surrounding status alert styling */
-    <button type="button" className={buttonClassName} disabled={retrying} onClick={onRetry}>
+    <Button unstyled className={buttonClassName} disabled={retrying} onClick={onRetry}>
       {t(retrying ? "common.loading" : "common.retryRefresh")}
-    </button>
+    </Button>
   );
   return (
     <div className={className} role="alert">

@@ -228,6 +228,45 @@
     font-size: var(--type-meta-size);
   }
 
+  .ui-list-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: var(--radius-control);
+    color: var(--ink);
+  }
+  .ui-list-row[data-selected="true"] {
+    background: var(--pick);
+  }
+  .ui-list-row-mark,
+  .ui-list-row-avatar,
+  .ui-list-row-time {
+    flex: none;
+  }
+  .ui-list-row-text {
+    display: grid;
+    gap: 1px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ui-list-row-title {
+    font-size: var(--type-control-size);
+    font-weight: var(--type-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-list-row-detail {
+    font-size: var(--type-meta-size);
+    color: var(--sub);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .ui-gallery {
     display: grid;
     gap: 20px;
