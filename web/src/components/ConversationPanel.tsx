@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -235,7 +236,8 @@ export function ConversationPanel({
   }
   const avatar = agent && <TeamAgentAvatar avatar={agent.avatar} name={agent.name} />;
   const remove = (
-    <button
+    <Button
+      unstyled
       ref={archiveTrigger}
       type="button"
       className="conversation-text-action"
@@ -243,7 +245,7 @@ export function ConversationPanel({
       onClick={() => setRemoving(true)}
     >
       {t("conversations.remove")}
-    </button>
+    </Button>
   );
   return (
     <section className="conversation-panel" data-empty={empty || undefined} aria-label={thread.title}>
@@ -417,7 +419,8 @@ export function ConversationPanel({
               onManage={() => setManagingModels(true)}
             />
           )}
-          <button
+          <Button
+            unstyled
             type="submit"
             className="send"
             disabled={!canPrepare}
@@ -426,7 +429,7 @@ export function ConversationPanel({
             aria-describedby={formId + "-scope"}
           >
             {pending === "send" || running ? <Spin /> : <SendArrow />}
-          </button>
+          </Button>
         </div>
         {models.error && <p role="alert">{t("modelConnections.failed")}</p>}
         {employeeScoped &&
@@ -443,7 +446,8 @@ export function ConversationPanel({
           </p>
         )}
         {!disabled && !error && latestError && !text && latestMessage?.role === "user" && (
-          <button
+          <Button
+            unstyled
             type="button"
             className="conversation-text-action chat-reuse-draft"
             onClick={() => {
@@ -452,7 +456,7 @@ export function ConversationPanel({
             }}
           >
             {t("conversations.reuseDraft")}
-          </button>
+          </Button>
         )}
       </form>
       <div className="conversation-context">
@@ -483,9 +487,9 @@ export function ConversationPanel({
         ) : pending === "preview" ? (
           <p role="status">{t("common.loading")}</p>
         ) : canPrepare ? (
-          <button type="button" className="conversation-text-action" onClick={() => void prepare(false)}>
+          <Button unstyled type="button" className="conversation-text-action" onClick={() => void prepare(false)}>
             {t("conversations.previewRequest")}
-          </button>
+          </Button>
         ) : (
           <p>{t(employeeScoped ? "conversations.employeePreviewHint" : "conversations.previewHint")}</p>
         )}
@@ -587,12 +591,12 @@ function Confirmation({
       <h3 id={titleId}>{title}</h3>
       {children}
       <div className="choices">
-        <button type="button" className="button" disabled={pending} onClick={dismiss}>
+        <Button unstyled type="button" className="button" disabled={pending} onClick={dismiss}>
           {t("common.cancel")}
-        </button>
-        <button type="button" className="button primary" disabled={blocked || pending} onClick={onConfirm}>
+        </Button>
+        <Button unstyled type="button" className="button primary" disabled={blocked || pending} onClick={onConfirm}>
           {pending ? t("conversations.working") : confirmLabel}
-        </button>
+        </Button>
       </div>
     </dialog>
   );

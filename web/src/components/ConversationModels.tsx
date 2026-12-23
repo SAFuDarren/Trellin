@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import type { Ref, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { conversationRecipientLabel, type ConversationPreview } from "../api/conversations";
@@ -101,7 +102,8 @@ export function ConversationModelPicker({
       emptyLabel={t(models.pending ? "common.loading" : "picker.noMatches")}
       onSelect={onSelect}
       footer={(dismiss) => (
-        <button
+        <Button
+          unstyled
           type="button"
           className="composer-model-settings"
           onClick={() => {
@@ -110,7 +112,7 @@ export function ConversationModelPicker({
           }}
         >
           {t(options.length ? "conversations.manageModels" : "conversations.connect")}
-        </button>
+        </Button>
       )}
     />
   );

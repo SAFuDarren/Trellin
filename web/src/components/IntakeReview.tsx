@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -110,9 +111,9 @@ export function IntakeReview({ session, item, signer, onOpen, onDecided }: Intak
       note={`${reviewItemKindLabel(t, item)} · ${timeText(i18n.language, item.waiting_since, true)}`}
       actions={
         intake?.claim_id ? (
-          <button type="button" className="button" onClick={() => onOpen(intake.claim_id!)}>
+          <Button unstyled type="button" className="button" onClick={() => onOpen(intake.claim_id!)}>
             {openInDestinationLabel(t, "map")}
-          </button>
+          </Button>
         ) : undefined
       }
     />
@@ -390,14 +391,15 @@ function IntakeReviewBody({
               onChange={(event) => setReason(event.target.value)}
             />
             <div className="row">
-              <button
+              <Button
+                unstyled
                 type="submit"
                 className="button primary"
                 aria-keyshortcuts="Meta+Enter Control+Enter"
                 disabled={state.sending}
               >
                 {t("intakeReview.submit")}
-              </button>
+              </Button>
               <kbd>{formatShortcut("Primary+Enter")}</kbd>
               {state.message && (
                 <span className="status" role="status" data-error={String(Boolean(state.error))}>
@@ -525,9 +527,9 @@ function SourceFidelity({
         {expanded && !loadingChoices && !chosen && (
           <div className="intake-fidelity-controls">
             <p role="status">{t("intakeFidelity.noModels")}</p>
-            <button type="button" className="button" onClick={() => void models.refetch()}>
+            <Button unstyled type="button" className="button" onClick={() => void models.refetch()}>
               {t("intakeFidelity.refresh")}
-            </button>
+            </Button>
           </div>
         )}
         {chosen && (
@@ -578,9 +580,9 @@ function SourceFidelity({
                 })}
               </fieldset>
             )}
-            <button type="button" className="button" disabled={checking} onClick={() => void run()}>
+            <Button unstyled type="button" className="button" disabled={checking} onClick={() => void run()}>
               {t(chosen.kind === "cloud" ? "intakeFidelity.runCloud" : "intakeFidelity.run")}
-            </button>
+            </Button>
           </div>
         )}
         {checking && <p role="status">{t("intakeFidelity.running")}</p>}

@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -244,7 +245,8 @@ export function LibraryPage({
                               </span>
                               <LibraryItemState t={t} item={item} />
                             </div>
-                            <button
+                            <Button
+                              unstyled
                               type="button"
                               className="icon-button library-row-edit"
                               aria-label={t("libraryEdit.editItem", { name })}
@@ -257,7 +259,7 @@ export function LibraryPage({
                               <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <path d="M10.7 3.1 12.9 5.3M3 13l.6-3.2 7.1-7.1a1.6 1.6 0 0 1 2.3 2.3l-7.1 7.1L3 13Z" />
                               </svg>
-                            </button>
+                            </Button>
                           </div>
                         </td>
                         <td className="math">
@@ -303,9 +305,9 @@ export function LibraryPage({
               </span>
               <div className="title-row">
                 <h3 className={selected.declaration ? "mono" : undefined}>{selectedName}</h3>
-                <button className="button" type="button" onClick={() => edit(selected.id)}>
+                <Button unstyled className="button" type="button" onClick={() => edit(selected.id)}>
                   {t("libraryEdit.edit")}
-                </button>
+                </Button>
               </div>
               {selected.natural && selected.natural.trim() !== selectedName && <p>{selected.natural}</p>}
               {selected.formula && <p className="formula">{selected.formula}</p>}
@@ -327,9 +329,9 @@ export function LibraryPage({
                   {selected.used_by.length === 0
                     ? t("library.unused")
                     : selected.used_by.map((use) => (
-                        <button type="button" className="relation" key={use.id} onClick={() => onOpen(use.id)}>
+                        <Button unstyled type="button" className="relation" key={use.id} onClick={() => onOpen(use.id)}>
                           {use.title || t("sidebar.untitled")}
-                        </button>
+                        </Button>
                       ))}
                 </dd>
               </dl>

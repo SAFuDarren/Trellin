@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../api/client";
@@ -118,9 +119,9 @@ export function ProofActivity({
     const node = graph?.nodes.get(id);
     if (!node) return null;
     return (
-      <button type="button" className="relation node-link" onClick={() => onSelect(id)}>
+      <Button unstyled type="button" className="relation node-link" onClick={() => onSelect(id)}>
         {nodeTitle(t, node)}
-      </button>
+      </Button>
     );
   };
 
@@ -156,9 +157,9 @@ export function ProofActivity({
           {running > 0 && !activityError && <Spin />}
           {summary}
         </span>
-        <button type="button" className="chip" aria-pressed={allNodes} onClick={onAllNodes}>
+        <Button unstyled type="button" className="chip" aria-pressed={allNodes} onClick={onAllNodes}>
           {t("chat.allNodes")}
-        </button>
+        </Button>
       </header>
       <div className="chat-body">
         <ol ref={feed} className="chat-feed" aria-label={t("chat.feed")} onScroll={onScroll}>
@@ -525,7 +526,8 @@ function Composer({
               }}
             />
           </div>
-          <button
+          <Button
+            unstyled
             id="guidance-send"
             type="submit"
             className="button proof-queue-button"
@@ -533,7 +535,7 @@ function Composer({
             disabled={!canSend}
           >
             {t(draft?.sending ? "composer.sending" : draft?.error ? "composer.retry" : "composer.send")}
-          </button>
+          </Button>
         </div>
       )}
       {queueHint && (
@@ -551,40 +553,43 @@ function Composer({
       </p>
       {upgrade && (
         <div>
-          <button type="button" className="button" onClick={upgrade}>
+          <Button unstyled type="button" className="button" onClick={upgrade}>
             {t("composer.upgrade")}
-          </button>
+          </Button>
         </div>
       )}
       {draft && draftAvailable && (
         <div className="composer-row proof-draft-actions">
-          <button
+          <Button
+            unstyled
             type="button"
             className="button"
             disabled={!canWriteDraft || !draft.text.trim() || matchesSaved}
             onClick={() => void writeDraft("saving")}
           >
             {t("composer.draft.save")}
-          </button>
+          </Button>
           {draft.saved && (
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={!canWriteDraft}
               onClick={() => void writeDraft("discarding")}
             >
               {t("composer.draft.discard")}
-            </button>
+            </Button>
           )}
           {canReloadDraft && (
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={busy}
               onClick={() => void loadDraft(draft.draftError === "conflict")}
             >
               {t(draft.draftError === "conflict" ? "composer.draft.reload" : "composer.draft.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}

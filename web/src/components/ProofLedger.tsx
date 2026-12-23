@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { Graph } from "../workbench/graph";
@@ -84,9 +85,9 @@ export function ProofLedger({ graph, onSelect }: { graph: Graph; onSelect: (id: 
 
 function LedgerEntry({ onSelect, children }: { onSelect?: () => void; children: React.ReactNode }) {
   return onSelect ? (
-    <button type="button" className="proof-ledger-entry" onClick={onSelect}>
+    <Button unstyled type="button" className="proof-ledger-entry" onClick={onSelect}>
       {children}
-    </button>
+    </Button>
   ) : (
     <div className="proof-ledger-entry">{children}</div>
   );

@@ -1,7 +1,4 @@
 {
-  "src/components/AgentChatDock.tsx": {
-    "button": 5
-  },
   "src/components/AgentTemplates.tsx": {
     "button": 1
   },
@@ -17,9 +14,6 @@
   "src/components/CanvasZoom.tsx": {
     "button": 4
   },
-  "src/components/ChatPanel.tsx": {
-    "button": 7
-  },
   "src/components/ClaimResearchIssues.tsx": {
     "button": 1
   },
@@ -29,20 +23,8 @@
   "src/components/CommandPalette.tsx": {
     "button": 1
   },
-  "src/components/ConversationModels.tsx": {
-    "button": 1
-  },
-  "src/components/ConversationPanel.tsx": {
-    "button": 6
-  },
-  "src/components/ConversationRecipients.tsx": {
-    "button": 1
-  },
   "src/components/DecisionRecords.tsx": {
     "button": 2
-  },
-  "src/components/EmployeeChatHeader.tsx": {
-    "button": 3
   },
   "src/components/GoalReview.tsx": {
     "button": 4
@@ -52,11 +34,7 @@
     "wheel": 1,
     "button": 2
   },
-  "src/components/InspectorActions.tsx": {
-    "button": 2
-  },
   "src/components/IntakeReview.tsx": {
-    "button": 4,
     "select": 1
   },
   "src/components/LeanSetupCard.tsx": {
@@ -66,27 +44,14 @@
     "select": 2,
     "button": 13
   },
-  "src/components/NewConversation.tsx": {
-    "button": 2
-  },
   "src/components/ProjectCanvas.tsx": {
     "camera": 31,
     "button": 10,
     "wheel": 1,
     "select": 1
   },
-  "src/components/ProjectCanvasIntake.tsx": {
-    "button": 1
-  },
-  "src/components/ProofLedger.tsx": {
-    "button": 1
-  },
   "src/components/ProofNoteOffer.tsx": {
-    "button": 13,
     "select": 2
-  },
-  "src/components/ProofNotePins.tsx": {
-    "button": 6
   },
   "src/components/Rail.tsx": {
     "button": 1
@@ -107,9 +72,6 @@
     "select": 1,
     "button": 1
   },
-  "src/components/ScopePremiseReview.tsx": {
-    "button": 3
-  },
   "src/components/ShortcutSheet.tsx": {
     "button": 1
   },
@@ -123,15 +85,10 @@
   "src/components/SquadRunTimeline.tsx": {
     "button": 8
   },
-  "src/components/TeamAgentDetail.tsx": {
-    "button": 1
-  },
   "src/components/TeamAgentProfiles.tsx": {
-    "button": 11,
     "select": 1
   },
   "src/components/TeamSquads.tsx": {
-    "button": 13,
     "select": 5
   },
   "src/components/WorkAutoAssignment.tsx": {
@@ -146,12 +103,6 @@
   "src/components/agent-work/NewAgentWork.tsx": {
     "select": 1
   },
-  "src/components/library/LibraryRevisionDialog.tsx": {
-    "button": 4
-  },
-  "src/components/library/ProjectFoundationInspector.tsx": {
-    "button": 1
-  },
   "src/components/project/ClaimCodesPane.tsx": {
     "button": 2
   },
@@ -160,8 +111,7 @@
     "button": 3
   },
   "src/components/project/IntakePane.tsx": {
-    "select": 1,
-    "button": 11
+    "select": 1
   },
   "src/components/project/LemmaPlanPane.tsx": {
     "button": 3,
@@ -170,15 +120,11 @@
   "src/components/project/MapDrop.tsx": {
     "button": 2
   },
-  "src/components/project/PremisePane.tsx": {
-    "button": 8
-  },
   "src/components/project/ProjectActions.tsx": {
     "button": 1
   },
   "src/components/project/ProofTaskPane.tsx": {
-    "select": 3,
-    "button": 2
+    "select": 3
   },
   "src/components/source-workspace-bar.css": {
     "color: var(--bad, #b91c1c)": 1
@@ -186,17 +132,11 @@
   "src/components/workbench/ProofSurface.tsx": {
     "select": 1
   },
-  "src/pages/ConversationsPage.tsx": {
-    "button": 3
-  },
   "src/pages/HelpPage.tsx": {
     "button": 1
   },
   "src/pages/LearningPage.tsx": {
     "select": 1
-  },
-  "src/pages/LibraryPage.tsx": {
-    "button": 3
   },
   "src/pages/ProgressPage.tsx": {
     "button": 6
@@ -211,8 +151,7 @@
     "button": 6
   },
   "src/pages/TeamPage.tsx": {
-    "select": 1,
-    "button": 4
+    "select": 1
   },
   "src/pages/WorkResultsPage.tsx": {
     "select": 2,

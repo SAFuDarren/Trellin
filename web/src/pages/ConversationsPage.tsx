@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { AgentWorkSummary } from "../api/agentWork";
@@ -212,7 +213,8 @@ export function ConversationsPage({
   }
 
   const newConversation = (
-    <button
+    <Button
+      unstyled
       type="button"
       className="icon-button"
       disabled={creating}
@@ -225,7 +227,7 @@ export function ConversationsPage({
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M3.5 8h9 M8 3.5v9" />
       </svg>
-    </button>
+    </Button>
   );
   const narrowDetail = Boolean(sub);
   const search = employeeQuery.trim().toLocaleLowerCase(i18n.language);
@@ -706,19 +708,21 @@ function ProofHistory({
         actions={
           <>
             {back}
-            <button
+            <Button
+              unstyled
               type="button"
               className="conversation-text-action"
               onClick={() => onOpen(thread.claim_id, thread.node_id)}
             >
               {openInDestinationLabel(t, "map")}
-            </button>
+            </Button>
           </>
         }
       />
       <div className="thread-filters" role="group" aria-label={t("threads.filter")}>
         {["all", ...thread.models, "you"].map((value) => (
-          <button
+          <Button
+            unstyled
             key={value}
             type="button"
             className="chip"
@@ -726,7 +730,7 @@ function ProofHistory({
             onClick={() => setModel(value)}
           >
             {value === "all" ? t("threads.allModels") : value === "you" ? t("threads.yourNotes") : value}
-          </button>
+          </Button>
         ))}
       </div>
       <ol className="chat-feed thread-feed" tabIndex={0} aria-label={t("chat.feed")}>
