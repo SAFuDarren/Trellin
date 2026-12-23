@@ -75,3 +75,24 @@ Exact symmetric elimination checks PSD without floating-point tolerances.
 These adapters verify supplied witnesses using exact arithmetic. They
 accept integers, fractions and short decimal strings and can refute a frozen
 target when independently feasible primal and dual witnesses agree at another value.
+
+## Reproducible computation archives and Lean bridge
+
+Public solver runs and deterministic searches can be archived with
+`research_multiplier.domain_packages.reproducible_computation.run_computation`,
+capturing the adapter name, version, code revision digest, input hash,
+parameters, resource limits, precision or search coverage, seed, and pinned
+dependencies. `replay_computation` re-executes the archived scope independently
+and checks both digest reproduction and independent certificate verification.
+
+Exact certificate computations (`evidence_class = "exact_certificate"`, such as
+the built-in `chsh-rational-lp` CHSH classical-bound example) route through
+`computation_workflow.submit_exact_computation` into the existing registered
+checker, review packet, and approval/withdrawal workflow. Numeric observations
+(`numeric_observation`) and partial searches (`bounded_search`) record explicit
+precision or coverage metadata and cannot attach as exact evidence or Lean
+dependencies. When an exact computation informs a Lean claim,
+`lean_computation.verify_for_lean_claim` replays the archive and runs the
+native Lean verifier under the claim's confirmed basis before recording the
+link. Retiring a recorded input, verifier, environment, or basis version flags
+downstream computation records and review packets as `needs_recheck`.
