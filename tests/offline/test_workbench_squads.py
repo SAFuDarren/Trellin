@@ -151,7 +151,9 @@ def test_resolved_plan_pins_work_agents_connections_and_bounded_rework(team):
     assert plan["offer"] == {"id": str(store.row["id"]), "inputs": store.row["inputs"],
                              "fingerprint": fingerprint({key: store.row[key] for key in ("direction", "inputs")})}
     assert "private" not in str(plan)
-    template, = team.squads.snapshot()["templates"]
+    templates = team.squads.snapshot()["templates"]
+    assert [item["id"] for item in templates] == ["execute-and-review", "literature-research"]
+    template = templates[0]
     assert plan["template"] == template
     template["stages"][0]["after"] = "changed"
     assert plan["template"]["stages"][0]["after"] == "approval"
