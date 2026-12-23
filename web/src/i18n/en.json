@@ -1099,13 +1099,30 @@
   },
   "workDisplay": {
     "display": "Display",
+    "layout": "Layout",
     "board": "Board",
     "list": "List",
     "table": "Table",
     "claim": "Claim",
     "domain": "Domain",
     "progress": "Proof progress",
-    "status": "Status"
+    "status": "Status",
+    "groupBy": "Group by",
+    "groups": {
+      "none": "No grouping",
+      "status": "Status",
+      "agent": "Agent",
+      "mode": "Task type"
+    },
+    "sortBy": "Order by",
+    "sorts": {
+      "updated": "Last updated",
+      "created": "Created",
+      "title": "Title"
+    },
+    "agentFilter": "Agent",
+    "clearFilters": "Clear filters",
+    "noMatches": "No tasks match the current filters."
   },
   "workSelection": {
     "region": "Select items in {{label}}",
@@ -2876,11 +2893,24 @@
       "active": "Filter · {{count}}",
       "domain": "Domain",
       "anyDomain": "Any domain",
-      "status": "Status"
+      "status": "Status",
+      "review": "Review",
+      "reviews": {
+        "all": "All",
+        "waiting": "Needs review",
+        "none": "No pending review"
+      }
     },
     "display": {
       "label": "Display",
       "layout": "Layout",
+      "sort": "Order by",
+      "sorts": {
+        "default": "Default order",
+        "title": "Title",
+        "progress": "Proof progress",
+        "status": "Status"
+      },
       "layouts": {
         "lanes": "By domain",
         "board": "Status board",
@@ -2909,6 +2939,7 @@
       "search": "Search: {{text}}",
       "domain": "Domain: {{domain}}",
       "status": "Status: {{status}}",
+      "review": "Review: {{review}}",
       "remove": "Remove {{label}}",
       "clear": "Clear"
     },

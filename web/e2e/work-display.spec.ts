@@ -339,3 +339,33 @@ test("returning from a delivery restores the review queue, selection, scroll and
   await page.getByRole("navigation", { name: "Current location" }).getByRole("link", { name: "All tasks" }).click();
   await expect(page.getByRole("table", { name: "All tasks" }).getByText(queued.title, { exact: true })).toBeVisible();
 });
+
+test("Agent work supports grouping, ordering, and filter chips that narrow tasks cleanly (#247)", async ({ page }) => {
+  await page.route(/\/api\/agent-work(?:\?task=[^/]+)?$/, (route) => {
+    const task = new URL(route.request().url()).searchParams.get("task");
+    return route.fulfill({ json: task ? { task: delivered } : { tasks: [queued, delivered], available: true } });
+  });
+  await page.goto("/#session=fixture");
+  await section(page, "Agent work");
+
+  // Group by Agent and sort by Title; verify persistence across reload.
+  await display(page).click();
+  await page.getByRole("menuitemradio", { name: "Agent", exact: true }).click();
+  await display(page).click();
+  await page.getByRole("menuitemradio", { name: "Title", exact: true }).click();
+  await expect(page.locator(".work-display-group-heading")).toHaveCount(2);
+
+  await page.reload();
+  await expect(page.locator(".work-display-group-heading")).toHaveCount(2);
+
+  // Filter to one Agent, verify removable chip narrows the list, then clear it.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Proof writer", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Active filters" })).toContainText("Agent: Proof writer");
+  await expect(page.locator(".work-selection-row")).toHaveCount(1);
+  await expect(page.locator(".agent-work-scroll").getByText(queued.title, { exact: true })).toBeVisible();
+  await expect(page.locator(".agent-work-scroll").getByText(delivered.title, { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Remove Agent: Proof writer" }).click();
+  await expect(page.locator(".work-selection-row")).toHaveCount(2);
+});

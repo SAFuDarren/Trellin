@@ -42,6 +42,41 @@ export function segmentSummary(segments: readonly Segment[]): { done: number; to
 /** Columns always shown first; any other status a project uses follows in the order it first appears. */
 export const BOARD_STATUSES = ["open", "awaiting_interpretation_review", "needs_recheck", "proved", "refuted"] as const;
 
+export const CLAIM_SORTS = ["default", "title", "progress", "status"] as const;
+export type ClaimSort = (typeof CLAIM_SORTS)[number];
+
+export const REVIEW_FILTERS = ["all", "waiting", "none"] as const;
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
+function progressRatio(progress: { obligations?: { verified: number; total: number } } | undefined): number {
+  const counts = progress?.obligations;
+  if (!counts || counts.total <= 0) return -1;
+  return counts.verified / counts.total;
+}
+
+/** Sort claims according to the chosen display order without mutating the source array (#247). */
+export function sortClaims<T extends { id: string; title: string | null; status: string }>(
+  claims: readonly T[],
+  sort: ClaimSort,
+  progress: ReadonlyMap<string, { obligations?: { verified: number; total: number } }>,
+): T[] {
+  if (sort === "default") return [...claims];
+  const statusRank = (status: string) => {
+    const index = (BOARD_STATUSES as readonly string[]).indexOf(status);
+    return index >= 0 ? index : BOARD_STATUSES.length;
+  };
+  return [...claims].sort((a, b) => {
+    if (sort === "title") {
+      return (a.title ?? "").localeCompare(b.title ?? "", "en");
+    }
+    if (sort === "progress") {
+      return progressRatio(progress.get(b.id)) - progressRatio(progress.get(a.id));
+    }
+    const diff = statusRank(a.status) - statusRank(b.status);
+    return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "", "en");
+  });
+}
+
 export function boardColumns(statuses: readonly string[]): string[] {
   const extra = [...new Set(statuses.filter((status) => !(BOARD_STATUSES as readonly string[]).includes(status)))];
   const known = BOARD_STATUSES.filter((status) => status !== "refuted" || statuses.includes("refuted"));

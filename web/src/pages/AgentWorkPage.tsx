@@ -1,14 +1,18 @@
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { canManageAgentWork, useAgentWork, type AgentWorkSummary } from "../api/agentWork";
 import { Button } from "../ui/Button";
+import { Menu, type FloatingGroup } from "../ui";
 import { EmptyState } from "../components/EmptyState";
+import { WorkbenchIcon } from "../components/Icons";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import {
   WorkDisplayMenu,
   WorkStatusColumn,
   WorkTable,
+  useWorkDisplayOptions,
   useWorkLayout,
+  type WorkDisplayOptions,
   type WorkLayout,
 } from "../components/WorkDisplay";
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
@@ -73,6 +77,9 @@ function AgentTasksPage({
 }) {
   const { t } = useTranslation();
   const [layout, setLayout] = useWorkLayout("agent-work", "list");
+  const [displayOptions, setDisplayOptions] = useWorkDisplayOptions("agent-work");
+  const [statusFilters, setStatusFilters] = useState<ReadonlySet<string>>(new Set());
+  const [agentFilters, setAgentFilters] = useState<ReadonlySet<string>>(new Set());
   const work = useAgentWork(session);
   const tasks = work.data?.tasks ?? [];
   const [path, target, id] = sub.split("/");
@@ -87,7 +94,81 @@ function AgentTasksPage({
   const returnToWaiting = taskId !== null && target === "waiting";
   const listFilter = filtered || returnToWaiting ? "waiting" : "";
   const showingList = path === "" || filtered;
-  const visible = listFilter ? waiting : tasks;
+  const baseTasks = listFilter ? waiting : tasks;
+  const describedBase = useMemo(
+    () => baseTasks.map((task) => ({ task, info: describeAgentTask(t, task) })),
+    [baseTasks, t],
+  );
+  const allStatuses = useMemo(() => [...new Set(describedBase.map(({ info }) => info.displayStatus))], [describedBase]);
+  const statusLabels = useMemo(
+    () => new Map<string, string>(describedBase.map(({ info }) => [info.displayStatus, info.stateLabel])),
+    [describedBase],
+  );
+  const allAgents = useMemo(() => [...new Set(describedBase.map(({ info }) => info.actor))].sort(), [describedBase]);
+  const visible = useMemo(() => {
+    const matching = describedBase.filter(({ info }) => {
+      if (statusFilters.size && !statusFilters.has(info.displayStatus)) return false;
+      if (agentFilters.size && !agentFilters.has(info.actor)) return false;
+      return true;
+    });
+    const sorted = [...matching].sort((a, b) => {
+      if (displayOptions.sort === "title") return a.info.what.localeCompare(b.info.what, "en");
+      if (displayOptions.sort === "created") return b.task.created_at.localeCompare(a.task.created_at);
+      return b.task.updated_at.localeCompare(a.task.updated_at);
+    });
+    return sorted.map(({ task }) => task);
+  }, [describedBase, statusFilters, agentFilters, displayOptions.sort]);
+  const activeFilterCount = statusFilters.size + agentFilters.size;
+  const toggleStatusFilter = (status: string) => {
+    setStatusFilters((current) => {
+      const next = new Set(current);
+      if (next.has(status)) next.delete(status);
+      else next.add(status);
+      return next;
+    });
+  };
+  const toggleAgentFilter = (agent: string) => {
+    setAgentFilters((current) => {
+      const next = new Set(current);
+      if (next.has(agent)) next.delete(agent);
+      else next.add(agent);
+      return next;
+    });
+  };
+  const clearFilters = () => {
+    setStatusFilters(new Set());
+    setAgentFilters(new Set());
+  };
+  const filterGroups: FloatingGroup[] = [
+    ...(allStatuses.length
+      ? [
+          {
+            label: t("workDisplay.status"),
+            multiple: true,
+            options: allStatuses.map((status) => ({
+              id: `status:${status}`,
+              label: statusLabels.get(status) ?? status,
+              current: statusFilters.has(status),
+              onSelect: () => toggleStatusFilter(status),
+            })),
+          },
+        ]
+      : []),
+    ...(allAgents.length
+      ? [
+          {
+            label: t("workDisplay.agentFilter"),
+            multiple: true,
+            options: allAgents.map((agent) => ({
+              id: `agent:${agent}`,
+              label: agent,
+              current: agentFilters.has(agent),
+              onSelect: () => toggleAgentFilter(agent),
+            })),
+          },
+        ]
+      : []),
+  ];
   const scope = `${session}/${layout}/${showingList || taskId ? listFilter : sub}`;
   const selection = useWorkItemSelection(scope, layout === "board" ? [] : visible.map(({ id }) => id));
   const scroll = useRef<HTMLDivElement>(null);
@@ -176,7 +257,35 @@ function AgentTasksPage({
             work.data?.available &&
             !creating && (
               <>
-                {!taskId && !showingActivity && <WorkDisplayMenu layout={layout} onChange={setLayout} />}
+                {!taskId && !showingActivity && filterGroups.length > 0 && (
+                  <Menu
+                    label={
+                      activeFilterCount
+                        ? t("researchBoard.filter.active", { count: activeFilterCount })
+                        : t("researchBoard.filter.label")
+                    }
+                    triggerClassName="button board-control"
+                    dataCurrent={activeFilterCount > 0}
+                    placement="bottom-end"
+                    trigger={
+                      <>
+                        <WorkbenchIcon name="filter" />
+                        {activeFilterCount
+                          ? t("researchBoard.filter.active", { count: activeFilterCount })
+                          : t("researchBoard.filter.label")}
+                      </>
+                    }
+                    groups={filterGroups}
+                  />
+                )}
+                {!taskId && !showingActivity && (
+                  <WorkDisplayMenu
+                    layout={layout}
+                    onChange={setLayout}
+                    options={displayOptions}
+                    onOptionsChange={setDisplayOptions}
+                  />
+                )}
                 <a className="button primary" href={agentWorkHref("new")}>
                   {t("agentWork.newTask")}
                 </a>
@@ -184,6 +293,43 @@ function AgentTasksPage({
             )
           }
         />
+        {!taskId && !showingActivity && !creating && activeFilterCount > 0 && (
+          <div className="board-chips" role="group" aria-label={t("researchBoard.chips.label")}>
+            {[...statusFilters].map((status) => {
+              const label = t("researchBoard.chips.status", { status: statusLabels.get(status) ?? status });
+              return (
+                <span className="board-chip" key={`status:${status}`}>
+                  {label}
+                  <Button
+                    unstyled
+                    aria-label={t("researchBoard.chips.remove", { label })}
+                    onClick={() => toggleStatusFilter(status)}
+                  >
+                    <WorkbenchIcon name="cancel" />
+                  </Button>
+                </span>
+              );
+            })}
+            {[...agentFilters].map((agent) => {
+              const label = `${t("workDisplay.agentFilter")}: ${agent}`;
+              return (
+                <span className="board-chip" key={`agent:${agent}`}>
+                  {label}
+                  <Button
+                    unstyled
+                    aria-label={t("researchBoard.chips.remove", { label })}
+                    onClick={() => toggleAgentFilter(agent)}
+                  >
+                    <WorkbenchIcon name="cancel" />
+                  </Button>
+                </span>
+              );
+            })}
+            <Button unstyled className="link-button" onClick={clearFilters}>
+              {t("workDisplay.clearFilters")}
+            </Button>
+          </div>
+        )}
         <div className="agent-work-scroll" key={sub} ref={scroll} tabIndex={-1}>
           {showingActivity ? (
             activity
@@ -234,9 +380,16 @@ function AgentTasksPage({
               key={`${session}/${layout}`}
               tasks={visible}
               layout={layout}
+              group={displayOptions.group}
               selection={selection}
               taskLink={taskLink}
               label={t(filtered ? "agentWork.waiting" : "agentWork.all")}
+            />
+          ) : activeFilterCount > 0 ? (
+            <EmptyState
+              title={t("workDisplay.noMatches")}
+              reason=""
+              action={{ label: t("workDisplay.clearFilters"), onClick: clearFilters }}
             />
           ) : filtered ? (
             <EmptyState
@@ -280,12 +433,14 @@ function AgentTasksPage({
 function AgentWorkRows({
   tasks,
   layout,
+  group,
   label,
   selection,
   taskLink,
 }: {
   tasks: AgentWorkSummary[];
   layout: WorkLayout;
+  group: WorkDisplayOptions["group"];
   label: string;
   selection: ReturnType<typeof useWorkItemSelection>;
   taskLink: (id: string) => {
@@ -338,7 +493,39 @@ function AgentWorkRows({
     );
   }
 
+  const grouped = (() => {
+    if (group === "none") return null;
+    const buckets = new Map<string, { label: string; rows: typeof described }>();
+    for (const item of described) {
+      const key =
+        group === "status" ? item.info.displayStatus : group === "agent" ? item.info.actor : item.info.kindLabel;
+      const bucketLabel =
+        group === "status" ? item.info.stateLabel : group === "agent" ? item.info.actor : item.info.kindLabel;
+      const existing = buckets.get(key);
+      if (existing) existing.rows.push(item);
+      else buckets.set(key, { label: bucketLabel, rows: [item] });
+    }
+    return [...buckets.entries()];
+  })();
+
   if (layout === "table") {
+    const renderRows = (rows: typeof described) =>
+      rows.map(({ task, info }) => (
+        <tr key={task.id} data-work-selected={selection.contains(task.id)}>
+          <td className="work-selection-cell">{checkbox(task)}</td>
+          <th scope="row">
+            <a className="work-display-name" {...taskLink(task.id)}>
+              {info.what}
+            </a>
+          </th>
+          <td>
+            <AgentTaskStatus info={info} />
+          </td>
+          <td>{info.actor}</td>
+          <td>{info.kindLabel}</td>
+          <td>{taskDate(task)}</td>
+        </tr>
+      ));
     return (
       <WorkSelectionArea label={label} selection={selection}>
         <WorkTable
@@ -352,45 +539,56 @@ function AgentWorkRows({
             t("agentWork.updated"),
           ]}
         >
-          {described.map(({ task, info }) => (
-            <tr key={task.id} data-work-selected={selection.contains(task.id)}>
-              <td className="work-selection-cell">{checkbox(task)}</td>
-              <th scope="row">
-                <a className="work-display-name" {...taskLink(task.id)}>
-                  {info.what}
-                </a>
-              </th>
-              <td>
-                <AgentTaskStatus info={info} />
-              </td>
-              <td>{info.actor}</td>
-              <td>{info.kindLabel}</td>
-              <td>{taskDate(task)}</td>
-            </tr>
-          ))}
+          {grouped
+            ? grouped
+                .map(([key, bucket]) => (
+                  <tr key={`group:${key}`} className="work-display-group-row">
+                    <th colSpan={6} scope="colgroup">
+                      {bucket.label} ({bucket.rows.length})
+                    </th>
+                  </tr>
+                ))
+                .flatMap((header, index) => [header, ...renderRows(grouped[index]![1].rows)])
+            : renderRows(described)}
         </WorkTable>
       </WorkSelectionArea>
     );
   }
 
+  const renderListItems = (rows: typeof described) =>
+    rows.map(({ task, info }) => (
+      <li className="work-selection-row" key={task.id} data-work-selected={selection.contains(task.id)}>
+        {checkbox(task)}
+        <a className="work-selection-row-content" {...taskLink(task.id)}>
+          <strong>{info.what}</strong>
+          <AgentTaskStatus info={info} />
+          <span className="agent-work-secondary">
+            {info.actor} · {info.kindLabel}
+          </span>
+          {taskDate(task)}
+        </a>
+      </li>
+    ));
+
   return (
     <WorkSelectionArea label={label} selection={selection}>
       <div className="page-body">
-        <ul className="agent-work-list" role="list" aria-label={label}>
-          {described.map(({ task, info }) => (
-            <li className="work-selection-row" key={task.id} data-work-selected={selection.contains(task.id)}>
-              {checkbox(task)}
-              <a className="work-selection-row-content" {...taskLink(task.id)}>
-                <strong>{info.what}</strong>
-                <AgentTaskStatus info={info} />
-                <span className="agent-work-secondary">
-                  {info.actor} · {info.kindLabel}
-                </span>
-                {taskDate(task)}
-              </a>
-            </li>
-          ))}
-        </ul>
+        {grouped ? (
+          grouped.map(([key, bucket]) => (
+            <section key={key} aria-label={bucket.label}>
+              <h2 className="work-display-group-heading">
+                {bucket.label} <span>({bucket.rows.length})</span>
+              </h2>
+              <ul className="agent-work-list" role="list" aria-label={bucket.label}>
+                {renderListItems(bucket.rows)}
+              </ul>
+            </section>
+          ))
+        ) : (
+          <ul className="agent-work-list" role="list" aria-label={label}>
+            {renderListItems(described)}
+          </ul>
+        )}
       </div>
     </WorkSelectionArea>
   );

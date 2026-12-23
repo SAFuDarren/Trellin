@@ -1099,13 +1099,30 @@
   },
   "workDisplay": {
     "display": "显示方式",
+    "layout": "排列",
     "board": "看板",
     "list": "列表",
     "table": "表格",
     "claim": "课题",
     "domain": "领域",
     "progress": "证明进展",
-    "status": "状态"
+    "status": "状态",
+    "groupBy": "分组方式",
+    "groups": {
+      "none": "不分组",
+      "status": "状态",
+      "agent": "Agent",
+      "mode": "任务类型"
+    },
+    "sortBy": "排序方式",
+    "sorts": {
+      "updated": "最近更新",
+      "created": "创建时间",
+      "title": "标题"
+    },
+    "agentFilter": "Agent",
+    "clearFilters": "清除筛选",
+    "noMatches": "没有符合当前筛选条件的任务。"
   },
   "workSelection": {
     "region": "在{{label}}中选择条目",
@@ -2876,11 +2893,24 @@
       "active": "筛选 · {{count}}",
       "domain": "领域",
       "anyDomain": "全部领域",
-      "status": "状态"
+      "status": "状态",
+      "review": "审阅",
+      "reviews": {
+        "all": "全部",
+        "waiting": "待审阅",
+        "none": "无待审阅"
+      }
     },
     "display": {
       "label": "显示",
       "layout": "排列",
+      "sort": "排序方式",
+      "sorts": {
+        "default": "默认顺序",
+        "title": "标题",
+        "progress": "证明进展",
+        "status": "状态"
+      },
       "layouts": {
         "lanes": "按领域分行",
         "board": "状态看板",
@@ -2909,6 +2939,7 @@
       "search": "搜索：{{text}}",
       "domain": "领域：{{domain}}",
       "status": "状态：{{status}}",
+      "review": "审阅：{{review}}",
       "remove": "移除{{label}}",
       "clear": "清除"
     },

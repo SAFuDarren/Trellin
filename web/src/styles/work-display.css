@@ -211,3 +211,23 @@
 .work-selection-area [data-work-selected="true"] {
   background: var(--accent-wash);
 }
+
+.work-display-group-heading {
+  margin: 14px 0 4px;
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-semibold);
+  color: var(--sub);
+}
+
+.work-display-group-heading span {
+  font-weight: normal;
+}
+
+.work-display-group-row th {
+  padding-block: 8px;
+  background: var(--track);
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-semibold);
+  text-align: start;
+}

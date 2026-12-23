@@ -270,3 +270,24 @@ test("a wide window shows every column without scrolling sideways", async ({ pag
   await expect(page.locator(".lanes-column")).toHaveCount(4);
   expect(await lanes.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test("Claims supports ordering by title and filtering by review state with removable chips (#247)", async ({
+  page,
+}) => {
+  await board(page);
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "List", exact: true }).click();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Title", exact: true }).click();
+
+  const listTitles = () => page.locator(".work-display-list .board-card-toggle .title").allTextContents();
+  await expect.poll(async () => (await listTitles())[0]).toContain("Addition is commutative");
+
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Needs review", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Active filters" })).toContainText("Review: Needs review");
+
+  await page.getByRole("button", { name: "Remove Review: Needs review" }).click();
+  await expect(page.getByRole("group", { name: "Active filters" })).toHaveCount(0);
+  await expect(page.locator(".work-display-list .board-card")).toHaveCount(10);
+});
