@@ -10,6 +10,7 @@ import {
   type DesktopProjectAction,
   type DesktopProjectLibrary,
 } from "../workbench/desktop";
+import { Button } from "../ui/Button";
 import { Popover } from "./FloatingControls";
 import "../styles/sidebar-projects.css";
 
@@ -123,8 +124,8 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
 
   if (!open) {
     return (
-      <button
-        type="button"
+      <Button
+        unstyled
         className="menu-item"
         aria-label={t("projects.title")}
         title={t("projects.title")}
@@ -134,7 +135,7 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
         }}
       >
         <Folder />
-      </button>
+      </Button>
     );
   }
 
@@ -144,8 +145,8 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
         <h2 id={titleId} ref={heading} tabIndex={-1}>
           {t("projects.title")}
         </h2>
-        <button
-          type="button"
+        <Button
+          unstyled
           className="icon-button"
           aria-label={t("projects.new")}
           title={t("projects.new")}
@@ -155,15 +156,15 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
-        </button>
+        </Button>
       </header>
       {list.isPending && <p role="status">{t("common.loading")}</p>}
       {list.isError && (
         <div className="sidebar-projects-status">
           <p role="alert">{t("projects.listFailed")}</p>
-          <button className="button" type="button" disabled={list.isFetching} onClick={() => void list.refetch()}>
+          <Button unstyled className="button" disabled={list.isFetching} onClick={() => void list.refetch()}>
             {t("projects.retry")}
-          </button>
+          </Button>
         </div>
       )}
       {list.isSuccess && list.data.projects.length === 0 && <p>{t("projects.empty")}</p>}
@@ -177,8 +178,8 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
             return (
               <li key={project.id}>
                 <div className="sidebar-projects-item">
-                  <button
-                    type="button"
+                  <Button
+                    unstyled
                     className="sidebar-projects-row"
                     aria-current={current ? "page" : undefined}
                     aria-disabled={opening || undefined}
@@ -190,9 +191,9 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
                     {!project.available && (
                       <span className="sidebar-projects-unavailable">{t("projects.unavailable")}</span>
                     )}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    unstyled
                     className="icon-button sidebar-projects-more"
                     aria-label={t("projects.manage", { name: label })}
                     title={t("projects.manage", { name: label })}
@@ -206,7 +207,7 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M6 12h.01M12 12h.01M18 12h.01" />
                     </svg>
-                  </button>
+                  </Button>
                 </div>
                 {mode && (
                   <ProjectManagement
@@ -238,14 +239,14 @@ function RegisteredProjects({ library, open, onExpand }: SidebarProjectsProps & 
         <p role="alert">{t(actionError === "manage" ? "projects.manageFailed" : "projects.actionFailed")}</p>
       )}
       {list.isSuccess && list.data.projects.some((project) => !project.available) && (
-        <button
+        <Button
+          unstyled
           className="sidebar-projects-reload conversation-text-action"
-          type="button"
           disabled={opening || list.isFetching}
           onClick={() => void list.refetch()}
         >
           {t("projects.retry")}
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -315,12 +316,12 @@ function ProjectManagement({
           }}
         />
         <div className="sidebar-projects-manage-actions">
-          <button type="submit" className="button primary" disabled={unchanged || busy}>
+          <Button unstyled type="submit" className="button primary" disabled={unchanged || busy}>
             {t("projects.save")}
-          </button>
-          <button type="button" className="button" onClick={onCancel}>
+          </Button>
+          <Button unstyled className="button" onClick={onCancel}>
             {t("projects.cancel")}
-          </button>
+          </Button>
         </div>
       </form>
     );
@@ -330,12 +331,12 @@ function ProjectManagement({
       <div id={id} className="sidebar-projects-manage" role="group" aria-label={t("projects.remove")}>
         <p>{t("projects.removeConfirm", { name: label })}</p>
         <div className="sidebar-projects-manage-actions">
-          <button type="button" className="button danger" disabled={busy} onClick={onRemove}>
+          <Button unstyled className="button danger" disabled={busy} onClick={onRemove}>
             {t("projects.remove")}
-          </button>
-          <button type="button" className="button" onClick={onCancel}>
+          </Button>
+          <Button unstyled className="button" onClick={onCancel}>
             {t("projects.cancel")}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -343,13 +344,13 @@ function ProjectManagement({
   return (
     <div id={id} className="sidebar-projects-manage" role="group" aria-label={t("projects.manage", { name: label })}>
       <div className="sidebar-projects-manage-actions">
-        <button type="button" className="button" onClick={() => onMode("rename")}>
+        <Button unstyled className="button" onClick={() => onMode("rename")}>
           {t("projects.rename")}
-        </button>
+        </Button>
         {removable && (
-          <button type="button" className="button" disabled={current} onClick={() => onMode("remove")}>
+          <Button unstyled className="button" disabled={current} onClick={() => onMode("remove")}>
             {t("projects.remove")}
-          </button>
+          </Button>
         )}
       </div>
       {removable && current && <p>{t("projects.removeCurrent")}</p>}

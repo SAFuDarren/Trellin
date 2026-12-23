@@ -69,8 +69,13 @@ async function readyProof(page: Page) {
   return proof;
 }
 
-// The primitive gallery joins this matrix once #226 supplies its route.
 const SCREENS: Record<string, (page: Page) => Promise<void>> = {
+  gallery: async (page) => {
+    await page.evaluate(() => {
+      location.hash = "#gallery";
+    });
+    await expect(page.getByRole("heading", { level: 1, name: "UI primitives" })).toBeVisible();
+  },
   "project-map": async (page) => {
     await expect(mapClaim(page, FIXTURE_CLAIM_TITLE)).toBeVisible();
     await expect(page.locator(".project-canvas-plot .project-canvas-node")).toHaveCount(5);

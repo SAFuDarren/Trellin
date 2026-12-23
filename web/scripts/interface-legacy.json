@@ -124,9 +124,6 @@
   "src/components/ShortcutSheet.tsx": {
     "button": 1
   },
-  "src/components/SidebarProjects.tsx": {
-    "button": 12
-  },
   "src/components/SourceWorkspaceBar.tsx": {
     "button": 1
   },
@@ -195,11 +192,7 @@
     "color: var(--bad, #b91c1c)": 1
   },
   "src/pages/AgentWorkPage.tsx": {
-    "button": 8,
     "select": 1
-  },
-  "src/pages/ClaimsPage.tsx": {
-    "button": 3
   },
   "src/pages/ConversationsPage.tsx": {
     "button": 3

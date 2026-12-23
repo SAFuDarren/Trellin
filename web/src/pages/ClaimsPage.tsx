@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "../ui/Button";
 import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { StatusMark } from "../ui/StatusMark";
 import type { ClaimsResponse } from "../api/client";
@@ -76,9 +77,9 @@ function ClaimPreview({
       ) : (
         <p>{t("claimsPage.noStatement")}</p>
       )}
-      <button type="button" className="button" onClick={onOpen}>
+      <Button unstyled className="button" onClick={onOpen}>
         {openInDestinationLabel(t, "map")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -238,15 +239,15 @@ export function ClaimsPage({
           <tr data-expanded={expanded} data-work-selected={selected}>
             <td className="work-selection-cell">{checkbox}</td>
             <th scope="row">
-              <button
-                type="button"
+              <Button
+                unstyled
                 className="work-display-name"
                 aria-description={statusText(t, claim.status)}
                 {...toggleProps}
               >
                 {primary}
                 {name}
-              </button>
+              </Button>
             </th>
             <td className="muted">{claimDomain}</td>
             <td>
@@ -267,12 +268,7 @@ export function ClaimsPage({
 
     const content = (
       <>
-        <button
-          type="button"
-          className="board-card-toggle"
-          aria-description={statusText(t, claim.status)}
-          {...toggleProps}
-        >
+        <Button unstyled className="board-card-toggle" aria-description={statusText(t, claim.status)} {...toggleProps}>
           <span className="title">
             {primary}
             {name}
@@ -280,7 +276,7 @@ export function ClaimsPage({
           {bar}
           {progressSummary}
           <span className="meta">{claimDomain}</span>
-        </button>
+        </Button>
         {tags}
         {preview}
       </>
