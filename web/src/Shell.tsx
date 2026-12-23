@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAgentWork } from "./api/agentWork";
@@ -51,6 +51,7 @@ const ClaimsPage = lazy(() => import("./pages/ClaimsPage").then((m) => ({ defaul
 const ConversationsPage = lazy(() =>
   import("./pages/ConversationsPage").then((m) => ({ default: m.ConversationsPage })),
 );
+const GalleryPage = lazy(() => import("./pages/GalleryPage").then((m) => ({ default: m.GalleryPage })));
 const HelpPage = lazy(() => import("./pages/HelpPage").then((m) => ({ default: m.HelpPage })));
 const LearningPage = lazy(() => import("./pages/LearningPage").then((m) => ({ default: m.LearningPage })));
 const LibraryPage = lazy(() => import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })));
@@ -60,10 +61,21 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ de
 const TeamPage = lazy(() => import("./pages/TeamPage").then((m) => ({ default: m.TeamPage })));
 const WorkPeek = lazy(() => import("./components/WorkPeek").then((m) => ({ default: m.WorkPeek })));
 
+function subscribeHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
+function readIsGallery() {
+  const hash = window.location.hash;
+  return hash === "#gallery" || hash.startsWith("#gallery/");
+}
+
 /** The function rail on the left and the page it selects. */
 export function Shell({ session }: { session: string }) {
   const { t } = useTranslation();
   const [route, go, setWorkbenchAddress] = useRoute();
+  const isGallery = useSyncExternalStore(subscribeHash, readIsGallery, () => false);
   const { section, sub } = route;
   const showsClaims = section === "claims";
   const showsActivity = section === "agent-work" && sub === "activity";
@@ -430,7 +442,9 @@ export function Shell({ session }: { session: string }) {
                     </div>
                   }
                 >
-                  {section === "review" ? (
+                  {isGallery ? (
+                    <GalleryPage />
+                  ) : section === "review" ? (
                     <ReviewPage session={session} sub={sub} onOpen={open} />
                   ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
                     <WorkResultsPage session={session} sub={sub} workspace={workWorkspace} />
