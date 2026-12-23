@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TeamAgent } from "../api/teamAgents";
 import { currentEntry, currentRoute, entryHref, SPACES } from "../shell/spaces";
 import { useWork, waitingKindCounts, type WaitingItem } from "../shell/workContext";
+import { Button } from "../ui/Button";
 import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
 import { Chevron, WorkbenchIcon } from "./Icons";
@@ -29,10 +30,9 @@ export function WaitingStatus() {
           : [...messages].map((message) => <p key={message}>{message}</p>)}
       </div>
       {messages.size > 0 && (
-        /* trellin-native: Retry is a single keyboard action with native disabled behaviour during a read. */
-        <button type="button" className="button" disabled={status.retrying} onClick={status.retry}>
+        <Button unstyled className="button" disabled={status.retrying} onClick={status.retry}>
           {t("workPanel.reads.retry")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -71,7 +71,7 @@ function WaitingRow({
   };
   return (
     <li className="waiting-row" data-open={open}>
-      <button type="button" className="waiting-main" aria-haspopup={opensPage ? undefined : "dialog"} onClick={handle}>
+      <Button unstyled className="waiting-main" aria-haspopup={opensPage ? undefined : "dialog"} onClick={handle}>
         <StatusMark
           className="waiting-mark"
           kind="waiting"
@@ -90,11 +90,11 @@ function WaitingRow({
             )}
           </span>
         </span>
-      </button>
+      </Button>
       <span className="waiting-actions">
-        <button type="button" className="waiting-action primary" onClick={handle}>
+        <Button unstyled className="waiting-action primary" onClick={handle}>
           {t("workPanel.handle")}
-        </button>
+        </Button>
         <a className="waiting-action" href={url}>
           {t("workPanel.openPage")}
         </a>
@@ -144,8 +144,8 @@ function SectionHead({
 }) {
   return (
     <div className="work-section-head">
-      <button
-        type="button"
+      <Button
+        unstyled
         className="work-section-toggle"
         aria-expanded={open}
         aria-controls={`work-section-${id}`}
@@ -153,7 +153,7 @@ function SectionHead({
       >
         <Chevron />
         <span id={`work-section-${id}-title`}>{label}</span>
-      </button>
+      </Button>
       {open && action}
     </div>
   );
@@ -218,8 +218,8 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
           </span>
         </a>
         {hasBranch && (
-          <button
-            type="button"
+          <Button
+            unstyled
             className="work-branch-toggle"
             aria-expanded={open(branchKey)}
             aria-label={t(open(branchKey) ? "workPanel.foldGroups" : "workPanel.unfoldGroups", {
@@ -228,7 +228,7 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
             onClick={() => toggle(branchKey)}
           >
             <Chevron />
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -250,13 +250,13 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
           onToggle={() => toggle("waiting")}
           action={
             work.shown.length > 0 && (
-              <button
-                type="button"
+              <Button
+                unstyled
                 className="work-section-link"
                 onClick={() => work.setPeek({ kind: "waiting", id: work.shown[0]!.id, index: 0 })}
               >
                 {t("workPanel.handleAll")}
-              </button>
+              </Button>
             )
           }
         />
@@ -265,22 +265,18 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
             <WaitingStatus />
             {kinds.length > 1 && (
               <div className="work-waiting-filter" role="group" aria-label={t("workPanel.filterLabel")}>
-                <button
-                  type="button"
-                  aria-pressed={work.waitingFilter === null}
-                  onClick={() => work.setWaitingFilter(null)}
-                >
+                <Button unstyled aria-pressed={work.waitingFilter === null} onClick={() => work.setWaitingFilter(null)}>
                   {t("workPanel.filterAll", { count: work.waiting.length })}
-                </button>
+                </Button>
                 {kinds.map(({ kind, count }) => (
-                  <button
+                  <Button
                     key={kind}
-                    type="button"
+                    unstyled
                     aria-pressed={work.waitingFilter === kind}
                     onClick={() => work.setWaitingFilter(work.waitingFilter === kind ? null : kind)}
                   >
                     {t(`workPanel.filterKinds.${kind}`, { count })}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -295,13 +291,13 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
             )}
             {work.shown.length > WAITING_ROWS && (
               // #345: the rest open in the floating window, from the first one not listed.
-              <button
-                type="button"
+              <Button
+                unstyled
                 className="work-more"
                 onClick={() => work.setPeek({ kind: "waiting", id: work.shown[WAITING_ROWS]!.id, index: WAITING_ROWS })}
               >
                 {t("workPanel.more", { count: work.shown.length - WAITING_ROWS })}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -368,8 +364,8 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
                         </span>
                       </a>
                     ) : (
-                      <button
-                        type="button"
+                      <Button
+                        unstyled
                         className="nav-item work-pin"
                         aria-current={isCurrent ? "true" : undefined}
                         title={item.inWaiting ? `${label} · ${t("workPanel.inNeedsYou")}` : label}
@@ -386,20 +382,17 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
                             </span>
                           )}
                         </span>
-                      </button>
+                      </Button>
                     )}
-                    {
-                      /* trellin-native: no shared IconButton primitive yet (#226); inline unpin action */
-                      <button
-                        type="button"
-                        className="work-pin-remove"
-                        aria-label={t("workPanel.unpinItem", { title: label })}
-                        title={t("workPeek.unpin")}
-                        onClick={() => work.toggleRecordPin(item.kind, item.id, item.title)}
-                      >
-                        {"×"}
-                      </button>
-                    }
+                    <Button
+                      unstyled
+                      className="work-pin-remove"
+                      aria-label={t("workPanel.unpinItem", { title: label })}
+                      title={t("workPeek.unpin")}
+                      onClick={() => work.toggleRecordPin(item.kind, item.id, item.title)}
+                    >
+                      {"×"}
+                    </Button>
                   </div>
                 );
               })}

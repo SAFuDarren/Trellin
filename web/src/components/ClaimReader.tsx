@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "../ui/Button";
 import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { StatusMark } from "../ui/StatusMark";
 import { api, type Claim } from "../api/client";
@@ -96,9 +97,9 @@ export function ClaimReader({
       <div className="claim-reader-panes">
         <nav className="claim-reader-list" aria-label={t("workPeek.claims")} ref={list} style={{ width }}>
           <header>
-            <button type="button" className="button" aria-keyshortcuts="Escape" onClick={() => work.setPeek(null)}>
+            <Button unstyled className="button" aria-keyshortcuts="Escape" onClick={() => work.setPeek(null)}>
               {t("claimReader.board")}
-            </button>
+            </Button>
             {claim && (
               <span>
                 {t("workPeek.position", { index: target.order.indexOf(target.id) + 1, count: target.order.length })}
@@ -118,9 +119,9 @@ export function ClaimReader({
                   const done = count?.verified ?? obligations.filter((node) => node.status === "verified").length;
                   const total = count?.total ?? obligations.length;
                   return (
-                    <button
+                    <Button
                       key={entry.id}
-                      type="button"
+                      unstyled
                       aria-current={entry.id === target.id ? "true" : undefined}
                       data-status={entry.status}
                       onClick={() => work.setPeek({ ...target, id: entry.id })}
@@ -134,7 +135,7 @@ export function ClaimReader({
                           {t("researchBoard.progress", { done, total })}
                         </small>
                       )}
-                    </button>
+                    </Button>
                   );
                 })}
               </section>
@@ -169,15 +170,9 @@ export function ClaimReader({
               <p>{t("workPeek.gone")}</p>
               <div className="work-pin-missing-actions">
                 {pinned && (
-                  /* trellin-native: no shared Button primitive yet (#226); unpin a missing claim */
-                  <button
-                    type="button"
-                    className="button"
-                    aria-keyshortcuts="p"
-                    onClick={() => work.togglePin(target.id)}
-                  >
+                  <Button unstyled className="button" aria-keyshortcuts="p" onClick={() => work.togglePin(target.id)}>
                     {t("workPeek.unpin")}
-                  </button>
+                  </Button>
                 )}
                 <a className="button" href="#claims" onClick={() => work.setPeek(null)}>
                   {t("workPanel.backToWork")}
@@ -187,17 +182,17 @@ export function ClaimReader({
           ) : (
             <>
               <header>
-                <button
-                  type="button"
+                <Button
+                  unstyled
                   className="button"
                   aria-pressed={pinned}
                   aria-keyshortcuts="p"
                   onClick={() => work.togglePin(claim.id, claim.title)}
                 >
                   {t(pinned ? "workPeek.unpin" : "workPeek.pin")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  unstyled
                   className="button"
                   onClick={() =>
                     data.onAsk({
@@ -208,13 +203,13 @@ export function ClaimReader({
                   }
                 >
                   {t("projectCanvas.askAgent")}
-                </button>
-                <button type="button" className="button" onClick={() => data.onNewProof(claim.id)}>
+                </Button>
+                <Button unstyled className="button" onClick={() => data.onNewProof(claim.id)}>
                   {t("claimReader.newProof")}
-                </button>
-                <button type="button" className="button" onClick={() => data.onOpen(claim.id)}>
+                </Button>
+                <Button unstyled className="button" onClick={() => data.onOpen(claim.id)}>
                   {t("claimReader.proof")}
-                </button>
+                </Button>
               </header>
               <div className="claim-reader-columns" key={claim.id}>
                 <div className="claim-reader-main">
@@ -251,9 +246,9 @@ export function ClaimReader({
                   <section aria-label={t("claimReader.trust")}>
                     <h3>{t("claimReader.trust")}</h3>
                     {trustMark(claim.status, data.progress.get(claim.id)?.assurance) ? (
-                      <button type="button" className="claim-reader-evidence" onClick={() => data.onOpen(claim.id)}>
+                      <Button unstyled className="claim-reader-evidence" onClick={() => data.onOpen(claim.id)}>
                         <TrustBadge status={claim.status} progress={data.progress.get(claim.id)} />
-                      </button>
+                      </Button>
                     ) : (
                       <p>{t("claimReader.noProof")}</p>
                     )}
@@ -370,9 +365,9 @@ function ClaimNow({ claim, data, graph }: Reading) {
         <h3>{t("claimReader.now")}</h3>
         <p>{step.text}</p>
       </div>
-      <button className="button primary" type="button" onClick={step.act}>
+      <Button unstyled className="button primary" onClick={step.act}>
         {step.label}
-      </button>
+      </Button>
     </section>
   );
 }
@@ -389,7 +384,7 @@ function Obligations({ claim, data, graph }: Reading) {
       {count && count.total > 0 && <p>{t("claimProgress.obligations", count)}</p>}
       {count?.total === 0 && !nodes.length && <p>{t("claimProgress.noObligations")}</p>}
       {nodes.map((node) => (
-        <button key={node.id} type="button" onClick={() => data.onOpen(claim.id, node.id)}>
+        <Button key={node.id} unstyled onClick={() => data.onOpen(claim.id, node.id)}>
           <span>
             {nodeTitle(t, node, { full: true })}
             {node.proposition && <span className="math">{node.proposition}</span>}
@@ -398,7 +393,7 @@ function Obligations({ claim, data, graph }: Reading) {
             <StatusMark kind="node" value={nodeStatusValue(node, false)} />
             {nodeStatus(t, node) || t("status.open")}
           </small>
-        </button>
+        </Button>
       ))}
     </section>
   );
@@ -435,9 +430,9 @@ function RecentActivity({ claim, data, graph }: Reading) {
       {recent.map((item) => {
         const { label, state, detail } = activityText(t, item);
         return (
-          <button
+          <Button
             key={item.id}
-            type="button"
+            unstyled
             onClick={() =>
               data.onOpen(claim.id, graph ? (activityNode(buildGraph(graph), item) ?? undefined) : undefined)
             }
@@ -447,7 +442,7 @@ function RecentActivity({ claim, data, graph }: Reading) {
               {[state, timeText(i18n.language, item.at || item.created_at, true)].filter(Boolean).join(" · ")}
             </small>
             {detail && <span>{summarize(detail, 120)}</span>}
-          </button>
+          </Button>
         );
       })}
     </section>
@@ -476,13 +471,13 @@ function ClaimRelations({ claim, data }: { claim: Claim; data: WorkPeekData }) {
               if (!related) return null;
               return (
                 <li key={id}>
-                  <button type="button" onClick={() => work.setPeek({ kind: "claim", id, order })}>
+                  <Button unstyled onClick={() => work.setPeek({ kind: "claim", id, order })}>
                     <span className="lane-code">{claimCode(related)}</span>
                     <span className="work-peek-relation-title">{related.title || t("sidebar.untitled")}</span>
                     <span className="work-peek-relation-status" data-status={related.status}>
                       <StatusMark kind="claim" value={related.status} /> {statusText(t, related.status)}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}

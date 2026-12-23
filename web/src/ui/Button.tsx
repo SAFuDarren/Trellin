@@ -9,6 +9,8 @@ type SharedButtonProps = {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  /** Keep only the caller's `className` so domain-styled rows/chips migrate without visual drift. */
+  unstyled?: boolean;
   /** Visual state preview hook (used by the #gallery route to show hover/focus/pressed without interaction). */
   "data-state"?: string;
   children?: ReactNode;
@@ -29,7 +31,8 @@ type ButtonAsLink = SharedButtonProps &
 
 export type ButtonProps = ButtonAsButton | ButtonAsLink;
 
-function buttonClasses(variant: ButtonVariant, size: ButtonSize, className?: string): string {
+function buttonClasses(variant: ButtonVariant, size: ButtonSize, unstyled: boolean, className?: string): string {
+  if (unstyled) return className ?? "";
   return [
     "button",
     "ui-button",
@@ -50,8 +53,16 @@ function buttonClasses(variant: ButtonVariant, size: ButtonSize, className?: str
  * `aria-disabled` and blocks clicks. `loading` sets `aria-busy` and blocks repeated activation.
  */
 export function Button(props: ButtonProps) {
-  const { variant = "default", size = "default", loading = false, className, children, ...rest } = props;
-  const classes = buttonClasses(variant, size, className);
+  const {
+    variant = "default",
+    size = "default",
+    loading = false,
+    unstyled = false,
+    className,
+    children,
+    ...rest
+  } = props;
+  const classes = buttonClasses(variant, size, unstyled, className);
 
   if (typeof props.href === "string") {
     const { href, disabled, onClick, tabIndex, ref, ...linkProps } = rest as ButtonAsLink;

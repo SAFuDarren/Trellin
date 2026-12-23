@@ -9,6 +9,7 @@ import { AgentWorkDetail } from "../pages/AgentWorkPage";
 import { ClaimReader } from "./ClaimReader";
 import { EvidenceReview, OtherItem } from "../pages/ReviewPage";
 import { canNavigateWork, resolveWaiting, stepTarget, useWork, type PeekTarget } from "../shell/workContext";
+import { Button } from "../ui/Button";
 import { laneGroups } from "../workbench/claimBoard";
 import type { ClaimProgress } from "../workbench/claimProgress";
 import type { AtlasClaim } from "../workbench/types";
@@ -78,8 +79,8 @@ export function WorkPeek(data: WorkPeekData) {
 
   const navigation = (
     <>
-      <button
-        type="button"
+      <Button
+        unstyled
         className="icon-button"
         aria-label={t("workPeek.previous")}
         title={t("workPeek.previous")}
@@ -90,9 +91,9 @@ export function WorkPeek(data: WorkPeekData) {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m18 15-6-6-6 6" />
         </svg>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        unstyled
         className="icon-button"
         aria-label={t("workPeek.next")}
         title={t("workPeek.next")}
@@ -103,7 +104,7 @@ export function WorkPeek(data: WorkPeekData) {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
-      </button>
+      </Button>
     </>
   );
   if (target.kind === "claim") return <ClaimReader data={data} target={target} lanes={lanes} navigation={navigation} />;
@@ -167,13 +168,13 @@ export function WorkPeek(data: WorkPeekData) {
           <p className="work-peek-status">{[display.status, ...display.details].filter(Boolean).join(" · ")}</p>
           <div className="work-peek-actions">
             {row.claimId && (
-              <button
-                type="button"
+              <Button
+                unstyled
                 className="button primary"
                 onClick={() => data.onOpen(row.claimId!, row.nodeId ?? undefined)}
               >
                 {t("projectCanvas.openProof")}
-              </button>
+              </Button>
             )}
             <a className="button" href={display.url}>
               {t("workPanel.openPage")}
@@ -192,8 +193,8 @@ export function WorkPeek(data: WorkPeekData) {
           {waiting && <small>{t("workPeek.position", { index: waiting.index + 1, count: work.shown.length })}</small>}
         </span>
         {navigation}
-        <button
-          type="button"
+        <Button
+          unstyled
           className="icon-button"
           aria-label={t("workPeek.close")}
           title={t("workPeek.close")}
@@ -201,7 +202,7 @@ export function WorkPeek(data: WorkPeekData) {
           onClick={close}
         >
           <WorkbenchIcon name="cancel" />
-        </button>
+        </Button>
       </header>
       {notice && (
         <p className="work-peek-notice" role="status">

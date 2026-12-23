@@ -27,9 +27,6 @@
   "src/components/ChatPanel.tsx": {
     "button": 7
   },
-  "src/components/ClaimReader.tsx": {
-    "button": 11
-  },
   "src/components/ClaimResearchIssues.tsx": {
     "button": 1
   },
@@ -157,12 +154,6 @@
   "src/components/WorkItemSelection.tsx": {
     "button": 2
   },
-  "src/components/WorkPanel.tsx": {
-    "button": 9
-  },
-  "src/components/WorkPeek.tsx": {
-    "button": 4
-  },
   "src/components/WorkspaceActivity.tsx": {
     "button": 3
   },
@@ -199,9 +190,6 @@
   "src/components/project/ProofTaskPane.tsx": {
     "select": 3,
     "button": 2
-  },
-  "src/components/project/TheoremPane.tsx": {
-    "button": 4
   },
   "src/components/source-workspace-bar.css": {
     "color: var(--bad, #b91c1c)": 1

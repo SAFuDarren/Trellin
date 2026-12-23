@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "../ui/Button";
 import { formatLeanStatement } from "../workbench/leanStatement";
 
 /**
@@ -51,10 +52,9 @@ export function LeanStatementBlock({ text, className = "code-block" }: { text: s
         : t("detail.copyExactText");
 
   const copyButton = (
-    /* trellin-native: no shared Button primitive yet (#226); inline copy action for byte-exact Lean statement text */
-    <button type="button" className="lean-statement-copy" onClick={() => void copyExact()}>
+    <Button unstyled className="lean-statement-copy" onClick={() => void copyExact()}>
       {copyLabel}
-    </button>
+    </Button>
   );
 
   return (
