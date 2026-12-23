@@ -20,12 +20,14 @@ from research_multiplier.workflows import (
     workbench_premises,
     workbench_proof_drafts,
     workbench_research_issues,
+    workbench_results,
     workbench_review,
+    workbench_squad_runs,
     workspace_events,
 )
 
 from .errors import BadRequest, MissingWorkspace, V1_ERRORS
-from .params import MAX_CLARIFICATION_BYTES
+from .params import MAX_CLARIFICATION_BYTES, results_page_parameters
 
 
 _LOG = logging.getLogger(__name__)
@@ -64,6 +66,23 @@ def _agent_work_snapshot(store):
     return {"items": snapshot["tasks"], "next_cursor": None, "available": snapshot["available"]}
 
 
+def _work_results_snapshot(store, limit=None, cursor=None):
+    page_limit = workbench_results.DEFAULT_PAGE_SIZE if limit is None else limit
+    return workbench_results.list_results(store, page_limit, cursor)
+
+
+def _work_result_detail_snapshot(store, task_id):
+    detail = workbench_results.result_detail(store, task_id)
+    if detail is None:
+        raise workbench_agent_work.AgentWorkError("missing")
+    return detail
+
+
+def _squad_runs_snapshot(store):
+    snapshot = workbench_squad_runs.list_runs(store)
+    return {"items": snapshot["runs"], "next_cursor": None, "available": snapshot["available"]}
+
+
 def _v1_logged_reply(handler, route, start, code, payload, *, success=HTTPStatus.OK):
     status = V1_ERRORS[code][0] if code else success
     entry = {
@@ -83,7 +102,7 @@ def _v1_logged_reply(handler, route, start, code, payload, *, success=HTTPStatus
         pass
 
 
-def _workspace_read_reply(handler, workspace, resource, snapshot, *values, record_id=None):
+def _workspace_read_reply(handler, workspace, resource, snapshot, *values, record_id=None, allow_query=False):
     if not handler._trusted():
         return "request.forbidden", None
     if not handler._authorized():
@@ -100,7 +119,7 @@ def _workspace_read_reply(handler, workspace, resource, snapshot, *values, recor
             values = (record, *values)
     except ValueError:
         return f"{prefix}.not_found", None
-    if "?" in handler.path or "#" in handler.path:
+    if "#" in handler.path or (not allow_query and "?" in handler.path):
         return f"{prefix}.invalid_query", None
     try:
         return None, handler.server.read(_workspace_snapshot, workspace_id, snapshot, *values)
@@ -108,12 +127,17 @@ def _workspace_read_reply(handler, workspace, resource, snapshot, *values, recor
         return f"{prefix}.not_found", None
     except workbench_research_issues.ResearchIssuePreviewError as error:
         return str(error), None
+    except workbench_results.ResultsError as error:
+        code = str(error)
+        if code in {"results.invalid_limit", "results.invalid_cursor"}:
+            return f"work_results.{code.removeprefix('results.')}", None
+        return "work_results.invalid_query", None
     except workbench_agent_work.AgentWorkError as error:
         code = {
-            "agentWork.identity": "agent_work.identity_required",
-            "agentWork.missing": "agent_work.not_found",
-            "agentWork.upgrade": "agent_work.upgrade_required",
-            "agentWork.deliveryUnavailable": "agent_work.delivery_unavailable",
+            "agentWork.identity": f"{prefix}.identity_required",
+            "agentWork.missing": f"{prefix}.not_found",
+            "agentWork.upgrade": f"{prefix}.upgrade_required",
+            "agentWork.deliveryUnavailable": f"{prefix}.delivery_unavailable",
             "agentWork.unavailable": "database.unavailable",
         }.get(error.code, "request.failed")
         return code, None
@@ -124,9 +148,11 @@ def _workspace_read_reply(handler, workspace, resource, snapshot, *values, recor
         return "request.failed", None
 
 
-def _get_workspace_read(handler, workspace, resource, snapshot, *values, record_id=None, route_path=None):
+def _get_workspace_read(handler, workspace, resource, snapshot, *values, record_id=None, route_path=None, allow_query=False):
     start = time.monotonic()
-    code, payload = _workspace_read_reply(handler, workspace, resource, snapshot, *values, record_id=record_id)
+    code, payload = _workspace_read_reply(
+        handler, workspace, resource, snapshot, *values, record_id=record_id, allow_query=allow_query
+    )
     route = f"/api/v1/workspaces/{{workspace_id}}/{route_path or resource}"
     _v1_logged_reply(handler, route, start, code, payload)
 
@@ -255,6 +281,47 @@ def handle_get_v1(handler):
                 )
             else:
                 _get_workspace_read(handler, workspace, resource, _agent_work_snapshot)
+            return
+        if resource == "work-results":
+            if references:
+                _get_workspace_read(
+                    handler, workspace, resource, _work_result_detail_snapshot,
+                    record_id=references[0], route_path="work-results/{task_id}",
+                )
+            else:
+                start = time.monotonic()
+                if not handler._trusted():
+                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, "request.forbidden", None)
+                    return
+                if not handler._authorized():
+                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, "request.unauthenticated", None)
+                    return
+                if "#" in handler.path:
+                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, "work_results.invalid_query", None)
+                    return
+                raw_query = handler.path.split("?", 1)[1] if "?" in handler.path else ""
+                try:
+                    page_params = results_page_parameters(raw_query)
+                    limit, cursor = page_params[0], page_params[1]
+                except BadRequest as error:
+                    key = str(error)
+                    mapped = f"work_results.{key.removeprefix('results.')}" if key in {
+                        "results.invalid_limit", "results.invalid_cursor"
+                    } else "work_results.invalid_query"
+                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, mapped, None)
+                    return
+                _get_workspace_read(
+                    handler, workspace, resource, _work_results_snapshot, limit, cursor, allow_query=True
+                )
+            return
+        if resource == "squad-runs":
+            if references:
+                _get_workspace_read(
+                    handler, workspace, resource, workbench_squad_runs.read_run,
+                    record_id=references[0], route_path="squad-runs/{run_id}",
+                )
+            else:
+                _get_workspace_read(handler, workspace, resource, _squad_runs_snapshot)
             return
     if len(read_path) == 8 and read_path[3] == "workspaces" and read_path[5] == "claims":
         workspace, claim_id, view = read_path[4], read_path[6], read_path[7]
