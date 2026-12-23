@@ -310,4 +310,10 @@
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 12px;
   }
+  .ui-gallery-popover-body {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: var(--type-meta-size);
+    color: var(--ink);
+  }
 }

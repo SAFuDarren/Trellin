@@ -3385,6 +3385,19 @@
       "title": "暂无记录",
       "reason": "添加课题或启动任务后，记录会显示在此处。",
       "action": "打开工作台"
+    },
+    "floating": {
+      "menu": "打开菜单",
+      "open": "打开",
+      "duplicate": "创建副本",
+      "popover": "打开浮层",
+      "popoverBody": "锚定在触发按钮上的浮动面板。"
+    },
+    "toast": {
+      "info": "已移除关联。",
+      "success": "已保存更改。",
+      "error": "无法保存布局。",
+      "retry": "重试"
     }
   }
 }

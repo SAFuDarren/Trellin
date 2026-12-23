@@ -3,9 +3,6 @@
     "button": 5,
     "select": 1
   },
-  "src/components/ActionFeedback.tsx": {
-    "button": 2
-  },
   "src/components/AgentChatDock.tsx": {
     "button": 5
   },
@@ -50,10 +47,6 @@
   },
   "src/components/EmployeeChatHeader.tsx": {
     "button": 3
-  },
-  "src/components/FloatingControls.tsx": {
-    "button": 3,
-    "popover": 2
   },
   "src/components/GoalReview.tsx": {
     "button": 4
