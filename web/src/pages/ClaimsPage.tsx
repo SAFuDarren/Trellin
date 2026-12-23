@@ -24,8 +24,10 @@ import {
   laneColumns,
   laneGroups,
   matchesSearch,
+  sortClaims,
   trustMark,
   type ClaimView,
+  type ReviewFilter,
 } from "../workbench/claimBoard";
 import { claimCode, statusText } from "../workbench/text";
 import { domainFilter, domainName } from "../workbench/domains";
@@ -110,6 +112,7 @@ export function ClaimsPage({
   const [collapsed, toggleLane] = useCollapsedLanes();
   const [search, setSearch] = useState("");
   const [statuses, setStatuses] = useState<ReadonlySet<string>>(new Set());
+  const [review, setReview] = useState<ReviewFilter>("all");
   const layout = display.layout;
   const claims = useClaims(session);
   const counts = new Map((atlasClaims ?? []).map((claim) => [claim.id, claim]));
@@ -120,12 +123,16 @@ export function ClaimsPage({
   const filter: ClaimView = domain !== null ? "all" : (CLAIM_VIEWS.find((view) => view === sub) ?? "all");
   const blocked = new Map([...counts].map(([id, record]) => [id, record.blocked ?? 0]));
   const codes = new Map(list.map((claim) => [claim.id, claimCode(claim)]));
-  const shown = list.filter((claim) => {
+  const filtered = list.filter((claim) => {
     if (domain !== null && (claim.domain ?? "") !== domain) return false;
     if (statuses.size && !statuses.has(claim.status)) return false;
+    const hasReview = (claimReviews.get(claim.id)?.length ?? 0) > 0;
+    if (review === "waiting" && !hasReview) return false;
+    if (review === "none" && hasReview) return false;
     if (search && !matchesSearch(claim, claimCode(claim), search, domainName(t, claim.domain))) return false;
     return inClaimView(filter, claim.id, { blocked, running, progress: claimProgress });
   });
+  const shown = sortClaims(filtered, display.sort, claimProgress);
   const columns = boardColumns(list.map((claim) => claim.status));
   const work = useWork();
   // Highlight the claim belonging to the open waiting item.
@@ -150,6 +157,7 @@ export function ClaimsPage({
     domains,
     statuses,
     allStatuses: columns,
+    review,
     search,
   };
   const filterActions = {
@@ -162,10 +170,12 @@ export function ClaimsPage({
       else next.add(status);
       setStatuses(next);
     },
+    onReview: setReview,
     onSearch: setSearch,
     onClear: () => {
       setSearch("");
       setStatuses(new Set());
+      setReview("all");
       if (domain !== null) window.location.hash = routeFor(null);
     },
   };

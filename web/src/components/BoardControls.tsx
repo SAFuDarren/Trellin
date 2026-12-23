@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "../ui/Button";
 import { Menu, type FloatingGroup } from "./FloatingControls";
 import { WorkbenchIcon } from "./Icons";
+import { CLAIM_SORTS, REVIEW_FILTERS, type ClaimSort, type ReviewFilter } from "../workbench/claimBoard";
 import { statusText } from "../workbench/text";
 import { domainName } from "../workbench/domains";
 import "../styles/research-board.css";
@@ -19,9 +21,16 @@ export type BoardDisplay = {
   density: (typeof DENSITIES)[number];
   proved: (typeof PROVED)[number];
   perCell: (typeof PER_CELL)[number];
+  sort: ClaimSort;
 };
 
-export const DEFAULT_DISPLAY: BoardDisplay = { layout: "lanes", density: "compact", proved: "rows", perCell: 3 };
+export const DEFAULT_DISPLAY: BoardDisplay = {
+  layout: "lanes",
+  density: "compact",
+  proved: "rows",
+  perCell: 3,
+  sort: "default",
+};
 const DISPLAY_KEY = "trellin.claims.display";
 
 function readDisplay(): BoardDisplay {
@@ -32,6 +41,7 @@ function readDisplay(): BoardDisplay {
       density: DENSITIES.find((value) => value === saved.density) ?? DEFAULT_DISPLAY.density,
       proved: PROVED.find((value) => value === saved.proved) ?? DEFAULT_DISPLAY.proved,
       perCell: PER_CELL.find((value) => value === saved.perCell) ?? DEFAULT_DISPLAY.perCell,
+      sort: CLAIM_SORTS.find((value) => value === saved.sort) ?? DEFAULT_DISPLAY.sort,
     };
   } catch {
     return DEFAULT_DISPLAY;
@@ -81,6 +91,7 @@ export type BoardFilters = {
   domains: string[];
   statuses: ReadonlySet<string>;
   allStatuses: string[];
+  review: ReviewFilter;
   search: string;
 };
 
@@ -89,6 +100,7 @@ export function BoardControls({
   display,
   onDomain,
   onToggleStatus,
+  onReview,
   onSearch,
   onDisplay,
   onNew,
@@ -97,13 +109,14 @@ export function BoardControls({
   display: BoardDisplay;
   onDomain: (domain: string | null) => void;
   onToggleStatus: (status: string) => void;
+  onReview: (review: ReviewFilter) => void;
   onSearch: (text: string) => void;
   onDisplay: (display: BoardDisplay) => void;
   onNew?: () => void;
 }) {
   const { t } = useTranslation();
   const [searching, setSearching] = useState(Boolean(filters.search));
-  const active = Number(filters.domain !== null) + filters.statuses.size;
+  const active = Number(filters.domain !== null) + filters.statuses.size + Number(filters.review !== "all");
 
   const filterGroups: FloatingGroup[] = [
     {
@@ -133,6 +146,15 @@ export function BoardControls({
         onSelect: () => onToggleStatus(status),
       })),
     },
+    {
+      label: t("researchBoard.filter.review"),
+      options: REVIEW_FILTERS.map((value) => ({
+        id: "review:" + value,
+        label: t(`researchBoard.filter.reviews.${value}`),
+        current: filters.review === value,
+        onSelect: () => onReview(value),
+      })),
+    },
   ];
 
   const displayGroups: FloatingGroup[] = [
@@ -143,6 +165,15 @@ export function BoardControls({
         label: t(`researchBoard.display.layouts.${layout}`),
         current: display.layout === layout,
         onSelect: () => onDisplay({ ...display, layout }),
+      })),
+    },
+    {
+      label: t("researchBoard.display.sort"),
+      options: CLAIM_SORTS.map((sort) => ({
+        id: "sort:" + sort,
+        label: t(`researchBoard.display.sorts.${sort}`),
+        current: display.sort === sort,
+        onSelect: () => onDisplay({ ...display, sort }),
       })),
     },
     {
@@ -200,15 +231,15 @@ export function BoardControls({
           />
         </label>
       ) : (
-        <button
-          type="button"
+        <Button
+          unstyled
           className="icon-button"
           aria-label={t("researchBoard.search")}
           title={t("researchBoard.search")}
           onClick={() => setSearching(true)}
         >
           <WorkbenchIcon name="search" />
-        </button>
+        </Button>
       )}
       <Menu
         label={active ? t("researchBoard.filter.active", { count: active }) : t("researchBoard.filter.label")}
@@ -236,10 +267,10 @@ export function BoardControls({
         groups={displayGroups}
       />
       {onNew && (
-        <button type="button" className="button primary" onClick={onNew}>
+        <Button unstyled className="button primary" onClick={onNew}>
           <WorkbenchIcon name="add" />
           {t("researchBoard.newClaim")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -250,12 +281,14 @@ export function BoardFilterChips({
   filters,
   onDomain,
   onToggleStatus,
+  onReview,
   onSearch,
   onClear,
 }: {
   filters: BoardFilters;
   onDomain: (domain: string | null) => void;
   onToggleStatus: (status: string) => void;
+  onReview: (review: ReviewFilter) => void;
   onSearch: (text: string) => void;
   onClear: () => void;
 }) {
@@ -284,6 +317,15 @@ export function BoardFilterChips({
       label: t("researchBoard.chips.status", { status: statusText(t, status) }),
       remove: () => onToggleStatus(status),
     })),
+    ...(filters.review !== "all"
+      ? [
+          {
+            id: "review",
+            label: t("researchBoard.chips.review", { review: t(`researchBoard.filter.reviews.${filters.review}`) }),
+            remove: () => onReview("all"),
+          },
+        ]
+      : []),
   ];
   if (!chips.length) return null;
   return (
@@ -291,18 +333,14 @@ export function BoardFilterChips({
       {chips.map((chip) => (
         <span className="board-chip" key={chip.id}>
           {chip.label}
-          <button
-            type="button"
-            aria-label={t("researchBoard.chips.remove", { label: chip.label })}
-            onClick={chip.remove}
-          >
+          <Button unstyled aria-label={t("researchBoard.chips.remove", { label: chip.label })} onClick={chip.remove}>
             <WorkbenchIcon name="cancel" />
-          </button>
+          </Button>
         </span>
       ))}
-      <button type="button" className="link-button" onClick={onClear}>
+      <Button unstyled className="link-button" onClick={onClear}>
         {t("researchBoard.chips.clear")}
-      </button>
+      </Button>
     </div>
   );
 }

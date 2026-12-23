@@ -7,6 +7,7 @@ import {
   matchesSearch,
   obligationSegments,
   segmentSummary,
+  sortClaims,
   trustMark,
   visibleCards,
 } from "./claimBoard";
@@ -127,5 +128,23 @@ describe("assurance and views (#342)", () => {
     expect(inClaimView("advance", "waiting", context)).toBe(false);
     expect(inClaimView("advance", "unknown", context)).toBe(false);
     expect(inClaimView("all", "unknown", context)).toBe(true);
+  });
+
+  it("sorts claims by title, progress, and status without mutating input (#247)", () => {
+    const claims = [
+      { id: "c1", title: "Zeta", status: "proved" },
+      { id: "c2", title: "Alpha", status: "open" },
+      { id: "c3", title: "Beta", status: "needs_recheck" },
+    ];
+    const progress = new Map([
+      ["c1", { obligations: { verified: 2, total: 2 } }],
+      ["c2", { obligations: { verified: 1, total: 4 } }],
+      ["c3", { obligations: { verified: 1, total: 2 } }],
+    ]);
+    expect(sortClaims(claims, "default", progress).map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(sortClaims(claims, "title", progress).map((c) => c.id)).toEqual(["c2", "c3", "c1"]);
+    expect(sortClaims(claims, "progress", progress).map((c) => c.id)).toEqual(["c1", "c3", "c2"]);
+    expect(sortClaims(claims, "status", progress).map((c) => c.id)).toEqual(["c2", "c3", "c1"]);
+    expect(claims.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
   });
 });

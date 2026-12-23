@@ -8,9 +8,6 @@
   "src/components/AutomationDialog.tsx": {
     "button": 7
   },
-  "src/components/BoardControls.tsx": {
-    "button": 4
-  },
   "src/components/CanvasZoom.tsx": {
     "button": 4
   },
