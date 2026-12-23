@@ -227,9 +227,9 @@ function AgentTasksPage({
                 {t("agentWork.errors.load")}
               </p>
               <div className="project-entry-buttons">
-                <button type="button" className="button" onClick={() => void work.refetch()}>
+                <Button unstyled className="button" onClick={() => void work.refetch()}>
                   {t("agentWork.retry")}
-                </button>
+                </Button>
               </div>
             </div>
           ) : !work.data?.available ? (
@@ -560,9 +560,9 @@ function NewAgentWork({
           {t("teamAgents.listFailed")}
         </p>
         <div className="project-entry-buttons">
-          <button type="button" className="button" onClick={() => void agents.refetch()}>
+          <Button unstyled className="button" onClick={() => void agents.refetch()}>
             {t("agentWork.retry")}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -740,9 +740,9 @@ function NewAgentWork({
             </>
           )}
           <div className="project-entry-buttons">
-            <button type="submit" className="button primary" disabled={pending || selectionIncomplete}>
+            <Button unstyled type="submit" className="button primary" disabled={pending || selectionIncomplete}>
               {t(pending ? "common.loading" : "agentWork.preview")}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -999,12 +999,12 @@ function AgentWorkApproval({
         {t(approval.external ? "agentWork.authorizeExternal" : "agentWork.authorizeLocal")}
       </label>
       <div className="project-entry-buttons">
-        <button type="button" className="button" disabled={pending} onClick={onBack}>
+        <Button unstyled className="button" disabled={pending} onClick={onBack}>
           {t(generation ? "common.cancel" : "agentWork.back")}
-        </button>
-        <button type="submit" className="button primary" disabled={pending || !approved}>
+        </Button>
+        <Button unstyled type="submit" className="button primary" disabled={pending || !approved}>
           {t(pending ? "common.loading" : generation ? "agentWork.startRetry" : "agentWork.start")}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -1321,9 +1321,9 @@ function AgentWorkRetry({ session, task }: { session: string; task: AgentWorkTas
         />
       ) : (
         <div className="project-entry-buttons">
-          <button type="button" className="button" disabled={pending} onClick={() => void advance()}>
+          <Button unstyled className="button" disabled={pending} onClick={() => void advance()}>
             {t(pending ? "common.loading" : "agentWork.retryTask")}
-          </button>
+          </Button>
         </div>
       )}
     </section>
@@ -1378,22 +1378,17 @@ function AgentWorkReview({ session, task, digest }: { session: string; task: Age
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="project-entry-buttons">
-        <button
-          type="button"
+        <Button
+          unstyled
           className="button primary"
           disabled={pending || !reason.trim()}
           onClick={() => void decide("accept")}
         >
           {t("agentWork.accept")}
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={pending || !reason.trim()}
-          onClick={() => void decide("return")}
-        >
+        </Button>
+        <Button unstyled className="button" disabled={pending || !reason.trim()} onClick={() => void decide("return")}>
           {t("agentWork.return")}
-        </button>
+        </Button>
       </div>
     </section>
   );
