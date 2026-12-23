@@ -11,19 +11,13 @@ import {
   type ActivityState,
   type WorkspaceActivity,
 } from "../shell/workspaceActivity";
+import { formatRelativeTime } from "../ui/RelativeTime";
 import { StatusMark } from "../ui/StatusMark";
 import { timeText } from "../workbench/text";
 
 const FILTERS = ["all", ...ACTIVITY_STATES] as const;
 
-export function relativeTime(language: string, at: string, now: number) {
-  const seconds = Math.round((Date.parse(at) - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
-  if (Math.abs(seconds) < 60) return format.format(seconds, "second");
-  if (Math.abs(seconds) < 3600) return format.format(Math.round(seconds / 60), "minute");
-  if (Math.abs(seconds) < 86400) return format.format(Math.round(seconds / 3600), "hour");
-  return format.format(Math.round(seconds / 86400), "day");
-}
+export const relativeTime = formatRelativeTime;
 
 export function workspaceActivityDisplay(t: TFunction, agents: ReadonlyMap<string, TeamAgent>, row: ActivityRow) {
   // The Completed filter also contains cancelled jobs and returned tasks. Keep their original status.

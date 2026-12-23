@@ -3334,5 +3334,57 @@
     "sourceQuote": "Quotation",
     "sourcePage": "Page",
     "sourceFile": "File"
+  },
+  "gallery": {
+    "title": "UI primitives",
+    "subtitle": "Hidden reference route rendering shared controls and states from web/src/ui/.",
+    "sections": {
+      "buttons": "Buttons and icon buttons",
+      "badges": "Badges, status marks, and relative time",
+      "fields": "Fields",
+      "tabs": "Tabs",
+      "feedback": "Loading and empty states"
+    },
+    "states": {
+      "default": "Default",
+      "hover": "Hover",
+      "focus": "Focus",
+      "pressed": "Pressed",
+      "disabled": "Disabled",
+      "loading": "Loading"
+    },
+    "variants": {
+      "primary": "Primary",
+      "danger": "Danger",
+      "ghost": "Ghost",
+      "compact": "Compact",
+      "link": "Link button"
+    },
+    "tones": {
+      "neutral": "Neutral",
+      "accent": "Accent",
+      "ok": "Verified",
+      "review": "Review",
+      "bad": "Blocked"
+    },
+    "fields": {
+      "normal": "Title",
+      "hint": "Displayed in lists and headers.",
+      "sample": "Main theorem",
+      "error": "Code",
+      "invalid": "???",
+      "errorMessage": "Use letters, numbers, or hyphens."
+    },
+    "tabs": {
+      "overview": "Overview",
+      "states": "States",
+      "overviewBody": "Use arrow keys, Home, and End to move between tabs.",
+      "statesBody": "The selected tab keeps focus and exposes aria-selected."
+    },
+    "empty": {
+      "title": "Nothing recorded yet",
+      "reason": "Records appear here after you add a claim or start a task.",
+      "action": "Open Work"
+    }
   }
 }

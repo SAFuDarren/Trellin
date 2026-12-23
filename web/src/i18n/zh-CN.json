@@ -3334,5 +3334,57 @@
     "sourceQuote": "引文",
     "sourcePage": "页码",
     "sourceFile": "文件"
+  },
+  "gallery": {
+    "title": "基础 UI 组件",
+    "subtitle": "隐藏参考路由，展示 web/src/ui/ 中的共享控件与状态。",
+    "sections": {
+      "buttons": "按钮与图标按钮",
+      "badges": "徽章、状态标记与相对时间",
+      "fields": "表单字段",
+      "tabs": "选项卡",
+      "feedback": "加载与空状态"
+    },
+    "states": {
+      "default": "默认",
+      "hover": "悬停",
+      "focus": "聚焦",
+      "pressed": "按下",
+      "disabled": "禁用",
+      "loading": "加载中"
+    },
+    "variants": {
+      "primary": "主按钮",
+      "danger": "危险",
+      "ghost": "幽灵",
+      "compact": "紧凑",
+      "link": "链接按钮"
+    },
+    "tones": {
+      "neutral": "中性",
+      "accent": "强调",
+      "ok": "已验证",
+      "review": "待审阅",
+      "bad": "阻塞"
+    },
+    "fields": {
+      "normal": "标题",
+      "hint": "显示在列表与页头中。",
+      "sample": "主定理",
+      "error": "编号",
+      "invalid": "???",
+      "errorMessage": "请使用字母、数字或连字符。"
+    },
+    "tabs": {
+      "overview": "概览",
+      "states": "状态",
+      "overviewBody": "可使用方向键、Home 与 End 切换选项卡。",
+      "statesBody": "当前选项卡保持焦点并设置 aria-selected。"
+    },
+    "empty": {
+      "title": "暂无记录",
+      "reason": "添加课题或启动任务后，记录会显示在此处。",
+      "action": "打开工作台"
+    }
   }
 }
