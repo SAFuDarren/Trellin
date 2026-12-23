@@ -7,21 +7,11 @@ import { api, ApiError } from "./api/client";
 import type { ConversationAnchor } from "./api/conversations";
 import { useFallbackInterval } from "./api/liveUpdates";
 import { proofNotePinsKey, useProofNotePins, type ProofNotePinRef } from "./api/proofNotePins";
-import {
-  sameResearchLink,
-  useProjectCanvas,
-  useProjectCanvasIdeas,
-  useIdeaVisibility,
-  type CanvasIdea,
-  type ProjectCanvasOperation,
-  type ResearchLink,
-} from "./api/projectCanvas";
-import { ActionFeedback } from "./components/ActionFeedback";
+import { useProjectCanvas, useProjectCanvasIdeas, useIdeaVisibility, type CanvasIdea } from "./api/projectCanvas";
 import { useAtlas, useClaimGraph, useClaims, useLibrary } from "./api/sections";
 import { ProofActivity } from "./components/ChatPanel";
 import type { ConversationStarterScope } from "./components/ConversationRecipients";
-import { GraphView } from "./components/GraphView";
-import { Chevron, WorkbenchIcon } from "./components/Icons";
+import { Chevron } from "./components/Icons";
 import type { FloatingGroup, FloatingOption } from "./components/FloatingControls";
 import { ProjectCanvas } from "./components/ProjectCanvas";
 import { ProofNotePins } from "./components/ProofNotePins";
@@ -33,7 +23,10 @@ import { ClaimResearchIssues } from "./components/ClaimResearchIssues";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { PageHead } from "./components/SectionLayout";
 import { Splitter } from "./components/Splitter";
-import { LoadError, LoadingRegion, PlaceholderBar } from "./ui/LoadingState";
+import { ProofHeading } from "./components/workbench/ProofHeading";
+import { ProofSurface } from "./components/workbench/ProofSurface";
+import { WorkbenchFeedbackStack } from "./components/workbench/WorkbenchFeedbackStack";
+import { Button } from "./ui/Button";
 import {
   useMapIdea,
   parseWorkbenchAddress,
@@ -63,9 +56,9 @@ import { buildGraph, liveWork, type Graph, type View } from "./workbench/graph";
 import { nodeTitle } from "./workbench/text";
 import type { ActivitySnapshot, GraphNode, GraphSnapshot, ImpactPreview } from "./workbench/types";
 import { clampSize, useLayout } from "./workbench/useLayout";
+import { useWorkbenchFeedback } from "./workbench/useWorkbenchFeedback";
 
 const ACTIVITY_MS = 4000;
-const NO_CARD_SIZES = {};
 
 function chatStarterScope(graph: Graph | null, node?: GraphNode): ConversationStarterScope {
   if (!node || node.kind === "goal") return "claim";
@@ -161,15 +154,9 @@ export function Workbench({
   const [importFile, setImportFile] = useState<File | null>(null);
   const [droppingFile, setDroppingFile] = useState(false);
   const [contextClaim, setContextClaim] = useState<string | null>(null);
-  const [copyNotice, setCopyNotice] = useState<{ id: number; copied: boolean }>();
-  const [linkFeedback, setLinkFeedback] = useState<{ session: string; removed: ResearchLink | null }>();
-  const [layoutFeedback, setLayoutFeedback] = useState<{
-    session: string;
-    positions: Record<string, { x: number; y: number }> | null;
-  }>();
-  const copySequence = useRef(0);
   const [liveRight, setLiveRight] = useState<number>();
   const canvas = useProjectCanvas(session, true);
+  const feedback = useWorkbenchFeedback(session, canvas);
   const canvasIdeas = useProjectCanvasIdeas(session, true);
   const ideaLayer = useIdeaVisibility(session, workspace);
   const mapIdeas = useMemo(
@@ -354,72 +341,6 @@ export function Workbench({
     () => liveWork(t, graph, activity.data, activity.isError),
     [t, graph, activity.data, activity.isError],
   );
-
-  useEffect(() => {
-    if (!copyNotice) return;
-    const timer = window.setTimeout(() => setCopyNotice(undefined), 4200);
-    return () => window.clearTimeout(timer);
-  }, [copyNotice]);
-  useEffect(() => {
-    if (!linkFeedback || canvas.saving) return;
-    const timer = window.setTimeout(() => setLinkFeedback(undefined), linkFeedback.removed ? 6500 : 4200);
-    return () => window.clearTimeout(timer);
-  }, [linkFeedback, canvas.saving]);
-  useEffect(() => {
-    if (!layoutFeedback || canvas.saving) return;
-    const timer = window.setTimeout(() => setLayoutFeedback(undefined), layoutFeedback.positions ? 6500 : 4200);
-    return () => window.clearTimeout(timer);
-  }, [layoutFeedback, canvas.saving]);
-
-  const removedLink = linkFeedback?.session === session ? linkFeedback.removed : null;
-  const resetPositions = layoutFeedback?.session === session ? layoutFeedback.positions : null;
-  const canRestorePositions = Boolean(
-    resetPositions && !canvas.saving && !canvas.loading && !canvas.loadError && Object.keys(resetPositions).length > 0,
-  );
-  const canRestoreLink =
-    removedLink &&
-    !canvas.saving &&
-    !canvas.loading &&
-    !canvas.loadError &&
-    [removedLink.source, removedLink.target].every((id) => canvas.claims?.some((claim) => claim.id === id)) &&
-    !canvas.layout.links.some((link) => sameResearchLink(link, removedLink));
-
-  const applyCanvas = (operation: ProjectCanvasOperation) => {
-    if (operation.action === "move") return canvas.apply(operation);
-    if (operation.action === "reset-layout") {
-      const previous = { ...canvas.layout.positions };
-      return canvas.apply(operation, (layout) => {
-        if (Object.keys(previous).length > 0 && Object.keys(layout.positions).length === 0) {
-          setLayoutFeedback({ session, positions: previous });
-        }
-      });
-    }
-    canvas.apply(operation, (layout) => {
-      const exists = layout.links.some((link) => sameResearchLink(link, operation));
-      if (operation.action === "unlink" && !exists) setLinkFeedback({ session, removed: operation });
-      if (operation.action === "link" && exists) {
-        setLinkFeedback((current) =>
-          current?.session === session && sameResearchLink(current.removed, operation) ? undefined : current,
-        );
-      }
-    });
-  };
-
-  const restoreLayout = () => {
-    if (!resetPositions || !canRestorePositions) return;
-    canvas.restorePositions(resetPositions, () => {
-      setLayoutFeedback({ session, positions: null });
-    });
-  };
-
-  const restoreLink = () => {
-    if (!removedLink || !canRestoreLink) return;
-    canvas.apply({ ...removedLink, action: "link" }, (layout) => {
-      if (layout.links.some((link) => sameResearchLink(link, removedLink))) {
-        setLinkFeedback({ session, removed: null });
-      }
-    });
-  };
 
   const inspectClaim = (id: string, openDetails = true) => {
     if (claimId !== id) {
@@ -607,20 +528,9 @@ export function Workbench({
     setDetailsOpen(true);
     window.requestAnimationFrame(() => document.getElementById("node-detail")?.focus());
   };
-  const copy = async (text: string) => {
-    const id = ++copySequence.current;
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = true;
-    } catch {
-      // Keep the menu action local and report browsers' clipboard denials.
-    }
-    if (id === copySequence.current) setCopyNotice({ id, copied });
-  };
   const copyActions = (target?: GraphNode, unavailable?: string) =>
     graphCopyActions(t, { reference: target?.code, lean: target?.formalization, unavailable }, (text) => {
-      void copy(text);
+      void feedback.copy(text);
     });
 
   /** #353: claim-scoped research work, moved here from the map header's former Research actions menu. */
@@ -773,39 +683,14 @@ export function Workbench({
       : null;
   const right = liveRight ?? clamped.right;
   const proofHeading = (
-    <nav className="resource-path proof-path" aria-label={t("navigation.resourcePath")}>
-      <button
-        ref={proofReturn}
-        aria-label={t("canvasShell.map")}
-        title={t("canvasShell.map")}
-        type="button"
-        className="conversation-text-action proof-return"
-        onClick={() => closeProof()}
-      >
-        <span aria-hidden="true">‹</span> <span className="proof-return-label">{t("canvasShell.map")}</span>
-      </button>
-      <h1 title={graph?.claim.title ?? undefined} aria-current={proofPathNode ? undefined : "page"}>
-        {proofPathNode && goal ? (
-          <button type="button" className="resource-path-hop" onClick={() => selectNode(goal.id)}>
-            {graph?.claim.title || t("graph.label")}
-          </button>
-        ) : (
-          graph?.claim.title || t("graph.label")
-        )}
-      </h1>
-      {proofPathNode && (
-        <>
-          <Chevron />
-          <span
-            className="resource-path-current"
-            aria-current="page"
-            title={nodeTitle(t, proofPathNode, { full: true })}
-          >
-            {nodeTitle(t, proofPathNode)}
-          </span>
-        </>
-      )}
-    </nav>
+    <ProofHeading
+      proofReturnRef={proofReturn}
+      graph={graph}
+      goal={goal}
+      proofPathNode={proofPathNode}
+      onCloseProof={() => closeProof()}
+      onSelectNode={selectNode}
+    />
   );
 
   return (
@@ -874,9 +759,9 @@ export function Workbench({
                 {canvas.indexError
                   ? t("canvasShell.claimsUnavailable")
                   : errorText(t, canvas.loadError || canvas.saveError, "errors.project_canvas.unavailable")}
-                <button type="button" className="conversation-text-action" onClick={canvas.reload}>
+                <Button unstyled className="conversation-text-action" onClick={canvas.reload}>
                   {t("canvasShell.reload")}
-                </button>
+                </Button>
               </div>
             )}
             <div className="workbench-surfaces" data-proof-open={proofOpen}>
@@ -939,7 +824,7 @@ export function Workbench({
                   onToggleAtlas={() => setMapAtlasOpen((open) => !open)}
                   onAtlasBox={(box, persist) => layout.update({ atlas: box }, persist)}
                   layout={canvas.layout}
-                  onLayout={applyCanvas}
+                  onLayout={feedback.applyCanvas}
                   ideas={mapIdeas}
                   onMoveIdea={(id, x, y) => {
                     void canvasIdeas.apply({ action: "move", id, x, y });
@@ -951,217 +836,60 @@ export function Workbench({
                 />
               </section>
               {proofOpen && (
-                <div className="proof-surface">
-                  {graph && claimId ? (
-                    <>
-                      <div className="proof-tools">
-                        <div
-                          className="segmented proof-lenses"
-                          role="group"
-                          aria-label={t("views.label")}
-                          aria-describedby={view === "references" ? "proof-references-description" : undefined}
-                        >
-                          {(["proof", "references", "impact"] as const).map((lens) => (
-                            <button
-                              key={lens}
-                              type="button"
-                              aria-pressed={view === lens}
-                              onClick={() => changeView(lens)}
-                            >
-                              {t(`views.${lens}`)}
-                            </button>
-                          ))}
-                        </div>
-                        <button
-                          id="proof-details-toggle"
-                          type="button"
-                          className="button"
-                          aria-label={t("canvasShell.details")}
-                          title={t("canvasShell.details")}
-                          aria-expanded={showReview}
-                          aria-controls="review"
-                          onClick={() => setDetailsOpen(!showReview)}
-                        >
-                          <WorkbenchIcon name="details" />
-                          <span>{t("canvasShell.details")}</span>
-                        </button>
-                      </div>
-                      {view === "references" && (
-                        <p id="proof-references-description" className="proof-view-description">
-                          {t("views.referencesDescription")}
-                        </p>
-                      )}
-                      {view === "impact" && (
-                        <div
-                          className="impact-bar"
-                          data-error={impact.isError && !impact.isFetching ? "true" : undefined}
-                        >
-                          {graph.hypotheses.length > 0 && (
-                            <>
-                              <label htmlFor="premise-select">{t("impact.preview")}</label>
-                              <select
-                                id="premise-select"
-                                value={assumption?.id ?? ""}
-                                onChange={(event) => selectNode(event.target.value)}
-                              >
-                                {graph.hypotheses.map((premise) => (
-                                  <option key={premise.id} value={premise.id}>
-                                    {nodeTitle(t, premise)}
-                                  </option>
-                                ))}
-                              </select>
-                            </>
-                          )}
-                          <span role="status">
-                            {impact.isFetching
-                              ? t("impact.loading")
-                              : impact.isError
-                                ? errorText(t, impact.error, "requestErrors.impact")
-                                : graph.hypotheses.length
-                                  ? t("impact.readOnly")
-                                  : t("impact.noPremise")}
-                          </span>
-                        </div>
-                      )}
-                      {graph.order.length === 1 && goal && view === "proof" && (
-                        <p className="main-proof-empty">{t("projectCanvas.proofEmpty")}</p>
-                      )}
-                      {graph.order.length > 0 && (
-                        <section className="graph-area main-proof-graph" aria-label={t("graph.label")}>
-                          <GraphView
-                            key={claimId}
-                            graph={graph}
-                            view={view}
-                            selected={selected}
-                            assumption={assumption?.id ?? null}
-                            impact={impactPreview}
-                            work={work.byNode}
-                            running={work.running}
-                            queued={work.queued}
-                            cardSizes={sizes.cards[`${claimId}:${view}`] ?? NO_CARD_SIZES}
-                            onResizeCard={(id, size) => layout.resizeCard(`${claimId}:${view}`, id, size)}
-                            onSelect={selectNode}
-                            nodeActions={nodeActions}
-                          />
-                        </section>
-                      )}
-                    </>
-                  ) : snapshot.isError ? (
-                    <LoadError
-                      fill
-                      message={errorText(t, snapshot.error, "graphActions.claimUnavailable")}
-                      onRetry={() => void snapshot.refetch()}
-                      retrying={snapshot.isFetching}
-                      announce={!showReview}
-                    />
-                  ) : (
-                    <LoadingRegion
-                      className="proof-surface-placeholder"
-                      label={t("notice.loadingClaim")}
-                      announce={!showReview}
-                    >
-                      <div className="proof-surface-placeholder-bar" aria-hidden="true">
-                        <PlaceholderBar variant="button" width="210px" />
-                        <PlaceholderBar variant="button" width="88px" />
-                      </div>
-                      <div className="proof-surface-placeholder-canvas" aria-hidden="true">
-                        <div className="proof-surface-placeholder-card">
-                          <PlaceholderBar variant="title" width="70%" />
-                          <PlaceholderBar width="92%" />
-                          <PlaceholderBar width="54%" />
-                        </div>
-                        <div className="proof-surface-placeholder-row">
-                          <div className="proof-surface-placeholder-card">
-                            <PlaceholderBar variant="title" width="65%" />
-                            <PlaceholderBar width="88%" />
-                          </div>
-                          <div className="proof-surface-placeholder-card">
-                            <PlaceholderBar variant="title" width="75%" />
-                            <PlaceholderBar width="80%" />
-                          </div>
-                        </div>
-                      </div>
-                    </LoadingRegion>
-                  )}
-                </div>
+                <ProofSurface
+                  graph={graph}
+                  claimId={claimId}
+                  goal={goal}
+                  view={view}
+                  onChangeView={changeView}
+                  showReview={showReview}
+                  onToggleDetails={() => setDetailsOpen(!showReview)}
+                  assumption={assumption}
+                  impactPreview={impactPreview}
+                  impactFetching={impact.isFetching}
+                  impactError={impact.isError ? impact.error : undefined}
+                  selected={selected}
+                  workByNode={work.byNode}
+                  running={work.running}
+                  queued={work.queued}
+                  cardSizes={sizes.cards[`${claimId}:${view}`]}
+                  onResizeCard={(id, size) => layout.resizeCard(`${claimId}:${view}`, id, size)}
+                  onSelectNode={selectNode}
+                  nodeActions={nodeActions}
+                  snapshotError={snapshot.isError ? snapshot.error : undefined}
+                  snapshotFetching={snapshot.isFetching}
+                  onRetrySnapshot={() => void snapshot.refetch()}
+                />
               )}
             </div>
           </>
         )}
-        <div className="workbench-action-feedback" aria-live="polite">
-          <div className="workbench-action-feedback-stack">
-            {recordedGoal && (
-              <ActionFeedback
-                tone="success"
-                message={t("canvasShell.goalAdded")}
-                action={
-                  claimId !== recordedGoal
-                    ? {
-                        label: t("canvasShell.viewOnMap"),
-                        disabled: false,
-                        run: () => {
-                          inspectClaim(recordedGoal);
-                          setRecordedGoal(null);
-                        },
-                      }
-                    : undefined
-                }
-                onDismiss={() => setRecordedGoal(null)}
-              />
-            )}
-            {Boolean(canvas.saveError) && (
-              <ActionFeedback
-                tone="error"
-                message={errorText(t, canvas.saveError, "errors.project_canvas.unavailable")}
-                action={
-                  canvas.canRetry
-                    ? { label: t("common.retry"), disabled: canvas.saving, run: canvas.retryLast }
-                    : undefined
-                }
-                onDismiss={canvas.dismissError}
-              />
-            )}
-            {addressNotice && (
-              <ActionFeedback
-                tone="info"
-                message={t(`workbenchAddress.${addressNotice}`)}
-                onDismiss={() => setAddressNotice(null)}
-              />
-            )}
-            {copyNotice && (
-              <ActionFeedback
-                key={copyNotice.id}
-                tone={copyNotice.copied ? "success" : "error"}
-                message={t(copyNotice.copied ? "graphActions.copied" : "graphActions.copyFailed")}
-                onDismiss={() => setCopyNotice(undefined)}
-              />
-            )}
-            {linkFeedback?.session === session && (
-              <ActionFeedback
-                tone={removedLink ? "info" : "success"}
-                message={t(removedLink ? "projectCanvas.linkRemoved" : "projectCanvas.linkRestored")}
-                action={
-                  removedLink
-                    ? { label: t("projectCanvas.undo"), disabled: !canRestoreLink, run: restoreLink }
-                    : undefined
-                }
-                onDismiss={() => setLinkFeedback(undefined)}
-              />
-            )}
-            {layoutFeedback?.session === session && (
-              <ActionFeedback
-                tone={resetPositions ? "info" : "success"}
-                message={t(resetPositions ? "projectCanvas.layoutReset" : "projectCanvas.layoutRestored")}
-                action={
-                  resetPositions
-                    ? { label: t("projectCanvas.undo"), disabled: !canRestorePositions, run: restoreLayout }
-                    : undefined
-                }
-                onDismiss={() => setLayoutFeedback(undefined)}
-              />
-            )}
-          </div>
-        </div>
+        <WorkbenchFeedbackStack
+          session={session}
+          claimId={claimId}
+          recordedGoal={recordedGoal}
+          onDismissRecordedGoal={() => setRecordedGoal(null)}
+          onInspectClaim={inspectClaim}
+          saveError={canvas.saveError}
+          saving={canvas.saving}
+          canRetrySave={canvas.canRetry}
+          onRetrySave={canvas.retryLast}
+          onDismissSaveError={canvas.dismissError}
+          addressNotice={addressNotice}
+          onDismissAddressNotice={() => setAddressNotice(null)}
+          copyNotice={feedback.copyNotice}
+          onDismissCopyNotice={() => feedback.setCopyNotice(undefined)}
+          linkFeedback={feedback.linkFeedback}
+          removedLink={feedback.removedLink}
+          canRestoreLink={feedback.canRestoreLink}
+          onRestoreLink={feedback.restoreLink}
+          onDismissLinkFeedback={() => feedback.setLinkFeedback(undefined)}
+          layoutFeedback={feedback.layoutFeedback}
+          resetPositions={feedback.resetPositions}
+          canRestorePositions={feedback.canRestorePositions}
+          onRestoreLayout={feedback.restoreLayout}
+          onDismissLayoutFeedback={() => feedback.setLayoutFeedback(undefined)}
+        />
       </main>
       {showReview && (
         <>

@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConversationAnchor } from "../api/conversations";
@@ -91,9 +92,15 @@ export function ConversationStarters({
       {prompts.map((suggestion) => {
         const text = t(`agentDock.prompts.${level}.${suggestion}`);
         return (
-          <button type="button" className="conversation-starter" key={suggestion} onClick={() => onSelect(text)}>
+          <Button
+            unstyled
+            type="button"
+            className="conversation-starter"
+            key={suggestion}
+            onClick={() => onSelect(text)}
+          >
             {text}
-          </button>
+          </Button>
         );
       })}
     </div>

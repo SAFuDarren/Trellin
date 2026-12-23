@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -272,13 +273,19 @@ export function IntakePane({
           )}
           {active.items.length > 0 && <ReviewFields signer={signer} />}
           <div className="project-entry-buttons">
-            <button className="button" type="button" disabled={confirm.isPending} onClick={() => setActive(null)}>
+            <Button
+              unstyled
+              className="button"
+              type="button"
+              disabled={confirm.isPending}
+              onClick={() => setActive(null)}
+            >
               {t("projectEntry.intake.back")}
-            </button>
+            </Button>
             {active.items.length > 0 && (
-              <button className="button primary" type="submit" disabled={confirm.isPending}>
+              <Button unstyled className="button primary" type="submit" disabled={confirm.isPending}>
                 {t(confirm.isPending ? "common.loading" : "projectEntry.intake.confirm")}
-              </button>
+              </Button>
             )}
           </div>
         </form>
@@ -311,26 +318,27 @@ export function IntakePane({
             <section className="import-drop" aria-label={t("projectEntry.intake.dropTitle")}>
               <p className="import-drop-title">{t("projectEntry.intake.dropTitle")}</p>
               <div className="import-drop-actions">
-                <button type="button" className="button" onClick={() => chooser.current?.click()}>
+                <Button unstyled type="button" className="button" onClick={() => chooser.current?.click()}>
                   {t("projectEntry.intake.choose")}
-                </button>
-                <button type="button" className="conversation-text-action" onClick={() => setPasting(true)}>
+                </Button>
+                <Button unstyled type="button" className="conversation-text-action" onClick={() => setPasting(true)}>
                   {t("projectEntry.intake.paste")}
-                </button>
+                </Button>
               </div>
             </section>
           ) : source ? (
             <div className="import-source">
               <span className="import-source-name">{source.name}</span>
               <span className="import-source-size">{formatSize(source.size)}</span>
-              <button
+              <Button
+                unstyled
                 type="button"
                 className="conversation-text-action"
                 disabled={working}
                 onClick={() => chooser.current?.click()}
               >
                 {t("projectEntry.intake.replace")}
-              </button>
+              </Button>
             </div>
           ) : (
             <label>
@@ -354,13 +362,14 @@ export function IntakePane({
               <a className="conversation-text-action" href={destinationHref("team", "models")}>
                 {t("projectEntry.intake.connectModel")}
               </a>
-              <button
+              <Button
+                unstyled
                 className="conversation-text-action"
                 type="button"
                 onClick={() => void Promise.all([models.refetch(), connections.refetch()])}
               >
                 {t("projectEntry.intake.refreshModels")}
-              </button>
+              </Button>
             </div>
           ) : (
             selectionValid && <p className="import-model">{t("projectEntry.intake.readBy", { model: modelName })}</p>
@@ -376,15 +385,17 @@ export function IntakePane({
                 })}
               </p>
               <div className="project-entry-buttons">
-                <button
+                <Button
+                  unstyled
                   type="button"
                   className="button primary"
                   disabled={working}
                   onClick={() => void allowAndOrganize()}
                 >
                   {t("projectEntry.intake.allow")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  unstyled
                   type="button"
                   className="button"
                   disabled={working}
@@ -394,19 +405,20 @@ export function IntakePane({
                   }}
                 >
                   {t("projectEntry.intake.otherModel")}
-                </button>
+                </Button>
               </div>
             </div>
           )}
           {hasMaterial && !askGrant && (
             <div className="project-entry-buttons">
-              <button
+              <Button
+                unstyled
                 className="button primary"
                 type="submit"
                 disabled={working || tooLarge || !notes.trim() || !selectionValid}
               >
                 {t(draft.isPending ? "projectEntry.intake.analyzing" : "projectEntry.intake.analyze")}
-              </button>
+              </Button>
             </div>
           )}
           {working && (
@@ -414,7 +426,8 @@ export function IntakePane({
               {t("projectEntry.intake.running")}
             </p>
           )}
-          <button
+          <Button
+            unstyled
             type="button"
             className="conversation-text-action import-advanced-toggle"
             aria-expanded={advanced}
@@ -422,7 +435,7 @@ export function IntakePane({
             onClick={() => setAdvanced(!advanced)}
           >
             {t("projectEntry.intake.advanced")}
-          </button>
+          </Button>
           {advanced && (
             <section id="import-advanced" className="import-advanced" aria-label={t("projectEntry.intake.advanced")}>
               <p className="project-entry-note">{t("modelConnections.intakeHelp")}</p>
@@ -503,7 +516,8 @@ export function IntakePane({
           <ul>
             {pending.map((item) => (
               <li key={item.id}>
-                <button
+                <Button
+                  unstyled
                   className="button"
                   type="button"
                   onClick={() => {
@@ -513,7 +527,7 @@ export function IntakePane({
                   }}
                 >
                   {item.title}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

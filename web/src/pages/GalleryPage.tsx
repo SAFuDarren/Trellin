@@ -10,10 +10,13 @@ import {
   Field,
   IconButton,
   ListRow,
+  Menu,
   PlaceholderBar,
+  Popover,
   RelativeTime,
   StatusMark,
   Tabs,
+  Toast,
 } from "../ui";
 import "../ui/primitives.css";
 
@@ -140,6 +143,43 @@ export function GalleryPage() {
           at={SAMPLE_AGO}
           now={SAMPLE_NOW}
         />
+        <div className="ui-gallery-row">
+          <Menu
+            label={t("gallery.floating.menu")}
+            groups={[
+              {
+                options: [
+                  { id: "open", label: t("gallery.floating.open") },
+                  { id: "duplicate", label: t("gallery.floating.duplicate") },
+                ],
+              },
+            ]}
+          />
+          <Popover label={t("gallery.floating.popover")} panelId="gallery-popover" popup="dialog">
+            {() => <p className="ui-gallery-popover-body">{t("gallery.floating.popoverBody")}</p>}
+          </Popover>
+        </div>
+        <div className="ui-gallery-row">
+          <Toast
+            tone="info"
+            message={t("gallery.toast.info")}
+            dismissLabel={t("graphActions.dismiss")}
+            onDismiss={() => {}}
+          />
+          <Toast
+            tone="success"
+            message={t("gallery.toast.success")}
+            dismissLabel={t("graphActions.dismiss")}
+            onDismiss={() => {}}
+          />
+          <Toast
+            tone="error"
+            message={t("gallery.toast.error")}
+            action={{ label: t("gallery.toast.retry"), onAction: () => {} }}
+            dismissLabel={t("graphActions.dismiss")}
+            onDismiss={() => {}}
+          />
+        </div>
       </section>
     </main>
   );

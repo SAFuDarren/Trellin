@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -62,14 +63,15 @@ export function TeamAgentProfiles({ session }: { session: string }) {
     <section className="page-body team-body team-agent-profiles" aria-labelledby={heading}>
       <header className="team-heading">
         <h3 id={heading}>{t("teamAgents.title")}</h3>
-        <button
+        <Button
+          unstyled
           type="button"
           className="button primary"
           disabled={profiles.isError}
           onClick={(event) => addAgent(event.currentTarget)}
         >
           {t("teamAgents.add")}
-        </button>
+        </Button>
       </header>
       <p role={notice ? "status" : undefined} aria-live="polite" className="team-agent-feedback">
         {profiles.isPending
@@ -80,9 +82,9 @@ export function TeamAgentProfiles({ session }: { session: string }) {
       </p>
       {profiles.isError && (
         <div className="choices">
-          <button type="button" className="button" onClick={() => void profiles.refetch()}>
+          <Button unstyled type="button" className="button" onClick={() => void profiles.refetch()}>
             {t("teamAgents.retry")}
-          </button>
+          </Button>
         </div>
       )}
       {agents.length > 0 && (
@@ -142,7 +144,8 @@ export function TeamAgentProfiles({ session }: { session: string }) {
                         >
                           {t("agentWork.assign")}
                         </a>
-                        <button
+                        <Button
+                          unstyled
                           type="button"
                           className="button"
                           aria-label={t("teamAgents.editNamed", { name: agent.name })}
@@ -153,7 +156,7 @@ export function TeamAgentProfiles({ session }: { session: string }) {
                           }}
                         >
                           {t("teamAgents.edit")}
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -314,9 +317,9 @@ export function TeamAgentWizard({
               <p className="project-entry-note">{t("agentTemplates.intro")}</p>
               <AgentTemplateList onChoose={chooseTemplate} />
               <div className="choices">
-                <button type="button" className="button" onClick={() => chooseTemplate()}>
+                <Button unstyled type="button" className="button" onClick={() => chooseTemplate()}>
                   {t("agentTemplates.blank")}
-                </button>
+                </Button>
               </div>
             </>
           ) : step === "runtime" ? (
@@ -346,13 +349,19 @@ export function TeamAgentWizard({
                 </fieldset>
               )}
               <div className="choices">
-                <button type="button" ref={runtimeManagement} className="button" onClick={() => setManaging(true)}>
+                <Button
+                  unstyled
+                  type="button"
+                  ref={runtimeManagement}
+                  className="button"
+                  onClick={() => setManaging(true)}
+                >
                   {t("teamAgents.manageRuntimes")}
-                </button>
+                </Button>
                 {connections.isError && (
-                  <button type="button" className="button" onClick={() => void connections.refetch()}>
+                  <Button unstyled type="button" className="button" onClick={() => void connections.refetch()}>
                     {t("teamAgents.retry")}
-                  </button>
+                  </Button>
                 )}
               </div>
             </>
@@ -446,17 +455,18 @@ export function TeamAgentWizard({
           )}
           <footer className="team-agent-footer">
             {step === "details" && (
-              <button className="button" type="button" disabled={busy} onClick={() => changeStep("runtime")}>
+              <Button unstyled className="button" type="button" disabled={busy} onClick={() => changeStep("runtime")}>
                 {t("teamAgents.back")}
-              </button>
+              </Button>
             )}
             {step === "runtime" && !initial.revision && (
-              <button className="button" type="button" onClick={() => changeStep("role")}>
+              <Button unstyled className="button" type="button" onClick={() => changeStep("role")}>
                 {t("teamAgents.back")}
-              </button>
+              </Button>
             )}
             <span className="team-agent-footer-spacer" />
-            <button
+            <Button
+              unstyled
               className="button"
               type="button"
               disabled={busy}
@@ -465,9 +475,10 @@ export function TeamAgentWizard({
               }}
             >
               {t("common.cancel")}
-            </button>
+            </Button>
             {step === "role" ? null : step === "runtime" ? (
-              <button
+              <Button
+                unstyled
                 className="button primary"
                 type="button"
                 disabled={!ready}
@@ -477,11 +488,11 @@ export function TeamAgentWizard({
                 }}
               >
                 {t("teamAgents.next")}
-              </button>
+              </Button>
             ) : (
-              <button className="button primary" type="submit" disabled={busy || !ready || !validName}>
+              <Button unstyled className="button primary" type="submit" disabled={busy || !ready || !validName}>
                 {t(busy ? "teamAgents.saving" : initial.revision ? "teamAgents.save" : "teamAgents.create")}
-              </button>
+              </Button>
             )}
           </footer>
         </form>

@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { StatusMark } from "../ui/StatusMark";
@@ -267,7 +268,8 @@ export function AgentChatDock({
           <>
             {threadPicker}
             <div className="agent-dock-heading-actions">
-              <button
+              <Button
+                unstyled
                 className="icon-button"
                 type="button"
                 aria-label={t("agentDock.newConversation")}
@@ -277,7 +279,7 @@ export function AgentChatDock({
                 <svg viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3.5 8h9 M8 3.5v9" />
                 </svg>
-              </button>
+              </Button>
               {thread && (
                 <a className="conversation-text-action" href={destinationHref("chat", thread.id)}>
                   {t("agentDock.openChats")}
@@ -301,7 +303,8 @@ export function AgentChatDock({
           </div>
         )}
         {view === "chat" && (
-          <button
+          <Button
+            unstyled
             className="icon-button"
             type="button"
             aria-label={t(maximized ? "agentDock.restoreSize" : "agentDock.maximize")}
@@ -311,9 +314,10 @@ export function AgentChatDock({
             <svg className="workbench-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d={maximized ? "M4 9h5V4m11 11h-5v5M9 9 4 4m11 11 5 5" : "M9 4H4v5m11 11h5v-5M4 4l5 5m11 11-5-5"} />
             </svg>
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          unstyled
           className="icon-button"
           ref={closeControl}
           type="button"
@@ -324,7 +328,7 @@ export function AgentChatDock({
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M3.5 8h9" />
           </svg>
-        </button>
+        </Button>
       </header>
       {view === "activity" ? (
         <WorkspaceActivityList
@@ -382,7 +386,8 @@ export function AgentChatDock({
 
   return (
     <footer ref={footer} className="agent-dock" aria-label={t("agentDock.title")}>
-      <button
+      <Button
+        unstyled
         ref={activityLauncher}
         type="button"
         className="agent-dock-status"
@@ -403,8 +408,9 @@ export function AgentChatDock({
             {t("agentDock.queued", { count: queued })}
           </span>
         )}
-      </button>
-      <button
+      </Button>
+      <Button
+        unstyled
         ref={launcher}
         className="agent-dock-launcher"
         type="button"
@@ -416,7 +422,7 @@ export function AgentChatDock({
           <path d="M3 3.5h12v8H8l-3.5 3v-3H3z M6 7.5h6" />
         </svg>
         <span>{t("agentDock.title")}</span>
-      </button>
+      </Button>
       {panel}
     </footer>
   );

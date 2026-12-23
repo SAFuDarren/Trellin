@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Menu, type FloatingOption } from "./FloatingControls";
@@ -63,14 +64,14 @@ export function InspectorActions({
           groups={[{ options: primaryOptions }]}
         />
       ) : (
-        <button type="button" className="button primary" onClick={primary.onSelect}>
+        <Button unstyled type="button" className="button primary" onClick={primary.onSelect}>
           {primary.label}
-        </button>
+        </Button>
       )}
       {secondary.slice(0, visible).map((action) => (
-        <button key={action.id} type="button" className="button" onClick={action.onSelect}>
+        <Button unstyled key={action.id} type="button" className="button" onClick={action.onSelect}>
           {action.label}
-        </button>
+        </Button>
       ))}
       {visible < secondary.length && (
         <Menu

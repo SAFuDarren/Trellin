@@ -3385,6 +3385,19 @@
       "title": "Nothing recorded yet",
       "reason": "Records appear here after you add a claim or start a task.",
       "action": "Open Work"
+    },
+    "floating": {
+      "menu": "Open menu",
+      "open": "Open",
+      "duplicate": "Duplicate",
+      "popover": "Open popover",
+      "popoverBody": "Floating panel anchored to its trigger."
+    },
+    "toast": {
+      "info": "Link removed.",
+      "success": "Changes saved.",
+      "error": "Could not save layout.",
+      "retry": "Retry"
     }
   }
 }

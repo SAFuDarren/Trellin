@@ -11,8 +11,11 @@ import {
   formatRelativeTime,
   IconButton,
   ListRow,
+  Menu,
+  Popover,
   RelativeTime,
   Tabs,
+  Toast,
 } from "./index";
 
 describe("web/src/ui primitives (#226)", () => {
@@ -128,5 +131,43 @@ describe("web/src/ui primitives (#226)", () => {
     expect(button.className).toBe("custom-row");
     expect(button.textContent).toContain("Ready for review");
     expect(button.querySelector(".ui-list-row-time")?.getAttribute("dateTime")).toBe(at);
+  });
+
+  it("renders Toast tones, action, and dismiss controls", () => {
+    const onAction = vi.fn();
+    const onDismiss = vi.fn();
+    render(
+      <Toast
+        tone="error"
+        message="Save failed."
+        action={{ label: "Retry", onAction }}
+        dismissLabel="Dismiss"
+        onDismiss={onDismiss}
+      />,
+    );
+    const toast = screen.getByRole("status");
+    expect(toast.getAttribute("data-tone")).toBe("error");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Menu and Popover from web/src/ui and selects a menu item", () => {
+    const onSelect = vi.fn();
+    render(
+      <>
+        <Menu label="Actions" onSelect={onSelect} groups={[{ options: [{ id: "dup", label: "Duplicate" }] }]} />
+        <Popover label="Details" panelId="test-pop" popup="dialog">
+          {() => <p>Popover body</p>}
+        </Popover>
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+    expect(onSelect).toHaveBeenCalledWith("dup");
+
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog", { name: "Details" }).textContent).toBe("Popover body");
   });
 });

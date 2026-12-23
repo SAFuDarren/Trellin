@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -119,11 +120,12 @@ function RevisionEditor({
         </>
       )}
       <div className="project-entry-buttons">
-        <button className="button" type="button" disabled={confirm.isPending} onClick={onCancel}>
+        <Button unstyled className="button" type="button" disabled={confirm.isPending} onClick={onCancel}>
           {t("libraryEdit.discard")}
-        </button>
+        </Button>
         {comparison && (
-          <button
+          <Button
+            unstyled
             className="button"
             type="button"
             disabled={confirm.isPending}
@@ -133,15 +135,16 @@ function RevisionEditor({
             }}
           >
             {t("libraryEdit.back")}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          unstyled
           className="button primary-button"
           type="submit"
           disabled={!changed || review.isPending || confirm.isPending}
         >
           {t(comparison ? "libraryEdit.confirm" : "libraryEdit.review")}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -185,9 +188,9 @@ export function LibraryRevisionDialog({
     >
       <header className="project-entry-head">
         <h2 id={title}>{t("libraryEdit.title")}</h2>
-        <button className="button" type="button" disabled={pending} onClick={cancel}>
+        <Button unstyled className="button" type="button" disabled={pending} onClick={cancel}>
           {t("libraryEdit.close")}
-        </button>
+        </Button>
       </header>
       <div className="project-entry-body">
         {item.isPending ? (

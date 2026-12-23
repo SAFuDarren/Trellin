@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -212,14 +213,15 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
           <section className="team-environment" aria-labelledby={checkHeading}>
             <header className="team-heading">
               <h3 id={checkHeading}>{t("team.check.title")}</h3>
-              <button
+              <Button
+                unstyled
                 type="button"
                 className="button"
                 disabled={doctor.isFetching}
                 onClick={() => setFresh((value) => value + 1)}
               >
                 {doctor.data ? t("team.check.again") : t("team.check.run")}
-              </button>
+              </Button>
             </header>
             <p className="team-check-summary" role="status">
               {doctor.isFetching
@@ -443,18 +445,19 @@ function Usage({ session, data }: { session: string; data: Team }) {
           </label>
         </div>
         <div className="team-budget-actions">
-          <button type="submit" className="button primary" disabled={!amount.trim() || updateBudget.isPending}>
+          <Button unstyled type="submit" className="button primary" disabled={!amount.trim() || updateBudget.isPending}>
             {updateBudget.isPending ? t("team.usage.saving") : t("team.usage.save")}
-          </button>
+          </Button>
           {limit !== null && (
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={updateBudget.isPending}
               onClick={() => updateBudget.mutate({ unlimited: true, reason: reason.trim() || undefined })}
             >
               {t("team.usage.remove")}
-            </button>
+            </Button>
           )}
         </div>
         {notice && (
@@ -527,13 +530,14 @@ function Jobs({ data, onOpen }: { data: Team; onOpen: (claimId: string, nodeId?:
                     <td>{described.actorDisplay}</td>
                     <td>
                       {claimId ? (
-                        <button
+                        <Button
+                          unstyled
                           type="button"
                           className="relation team-relation"
                           onClick={() => onOpen(claimId, job.node_id ?? undefined)}
                         >
                           {claim}
-                        </button>
+                        </Button>
                       ) : (
                         claim
                       )}

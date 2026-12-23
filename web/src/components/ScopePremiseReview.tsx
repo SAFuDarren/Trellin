@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -20,9 +21,9 @@ export function WorkResultFault({ error, retry, fallback }: { error: unknown; re
     <div className="work-results-fault">
       <p role="alert">{code ? t(`workResults.errors.${code}`, { defaultValue: t(fallbackKey) }) : t(fallbackKey)}</p>
       {retry && (
-        <button type="button" className="button" onClick={retry}>
+        <Button unstyled type="button" className="button" onClick={retry}>
           {t("workResults.retry")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -136,22 +137,24 @@ export function ScopePremiseReview({
             />
           </label>
           <div className="work-results-placement-actions">
-            <button
+            <Button
+              unstyled
               type="button"
               className="button primary-button"
               disabled={!fresh || !reason.trim()}
               onClick={() => review("revise")}
             >
               {t("workResults.premise.revise")}
-            </button>
-            <button
+            </Button>
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={!fresh || !reason.trim()}
               onClick={() => review("reject")}
             >
               {t("workResults.premise.dismiss")}
-            </button>
+            </Button>
           </div>
         </>
       )}

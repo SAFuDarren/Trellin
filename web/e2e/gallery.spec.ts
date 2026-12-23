@@ -24,6 +24,16 @@ test("hidden #gallery renders shared UI primitives in light and dark without app
   await expect(page.getByRole("tab", { name: "States", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("alert")).toHaveText("Use letters, numbers, or hyphens.");
 
+  await page.getByRole("button", { name: "Open menu", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Duplicate", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Open popover", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Open popover" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(page.getByRole("status").filter({ hasText: "Could not save layout." })).toBeVisible();
+
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.getByRole("heading", { level: 1, name: "UI primitives" })).toBeVisible();
   expect(errors).toEqual([]);
