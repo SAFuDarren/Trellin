@@ -14,6 +14,7 @@ from ..policy import scope_review
 from ..storage.artifacts import Artifacts
 from ..models.model_http import NoRedirect
 from research_multiplier.protocol.serialization import terminal_line
+from . import computation_workflow
 
 MAX_PDF_BYTES = 32 * 1024**2
 DOWNLOAD_SECONDS = 30
@@ -200,7 +201,9 @@ def evidence_packet(store, evidence_id, run_directory=None):
         }}
         if row["result"].get("refutation_mode") == "logical_negation":
             refutation["refutation"].update(negated_type=row["result"]["negated_type"], witness=None)
-    return {
+    computation = computation_workflow.evidence_computation(store, evidence_id)
+    needs_recheck = bool(row["needs_recheck"] or (computation and computation["needs_recheck"]))
+    packet = {
         "claim_id": row["claim_id"],
         **refutation,
         "title": row["title"],
@@ -218,7 +221,7 @@ def evidence_packet(store, evidence_id, run_directory=None):
         },
         "verification": {
             "grade": row["kind"], "verdict": row["verdict"], "review_status": row["review_status"],
-            "needs_recheck": row["needs_recheck"], "verifier": row["verifier_name"],
+            "needs_recheck": needs_recheck, "verifier": row["verifier_name"],
             "verifier_version": row["verifier_version"], "checker_revision": row["code_revision"],
             "effective_checker_revision": scoped_revision or row["code_revision"],
             "environment_sha256": row["environment_sha256"],
@@ -241,6 +244,9 @@ def evidence_packet(store, evidence_id, run_directory=None):
             WHERE evidence_id = %s ORDER BY recorded_at, id
         """, evidence_id),
     }
+    if computation is not None:
+        packet["computation"] = computation
+    return packet
 
 def explain_evidence(store, evidence_id, run_directory=None):
     """Summarize only checked scope and audited dependencies for researcher review."""
@@ -255,6 +261,14 @@ def explain_evidence(store, evidence_id, run_directory=None):
     ]
     if verification["needs_recheck"]:
         lines.append("Recorded evidence requires recheck before reuse or adoption.")
+    if packet.get("computation"):
+        comp_rec = packet["computation"]
+        lines.append(
+            f"Computation: {terminal_line(comp_rec['tool_name'])} v{terminal_line(comp_rec['tool_version'])} "
+            f"({terminal_line(comp_rec['evidence_class'])}, reproducible={comp_rec['reproducible']})"
+        )
+        if comp_rec.get("stale_reasons"):
+            lines.append(f"Computation stale reasons: {', '.join(comp_rec['stale_reasons'])}")
     if "refutation" in packet:
         lines.append(f"Refutation mode: {terminal_line(packet['refutation']['mode'])}")
     if steps.get("actual_type"):

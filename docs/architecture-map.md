@@ -18,7 +18,7 @@ flowchart TD
         workbench["workbench (9 modules)"]
     end
     subgraph layer_workflows["Workflows (A2)"]
-        workflows["workflows (86 modules)"]
+        workflows["workflows (87 modules)"]
     end
     subgraph layer_kernel["Kernel foundation (A1, A3)"]
         models["models (7 modules)"]
@@ -28,10 +28,10 @@ flowchart TD
         storage["storage (12 modules)"]
     end
     subgraph layer_plugin["Plugins and evaluations (A1, A3, C1)"]
-        domain_packages["domain_packages (3 modules)"]
+        domain_packages["domain_packages (4 modules)"]
         evaluations["evaluations (10 modules)"]
         lean_support["lean_support (0 modules)"]
-        proof["proof (15 modules)"]
+        proof["proof (16 modules)"]
     end
     cli --> domain_packages
     cli --> evaluations
@@ -59,6 +59,7 @@ flowchart TD
     policy --> protocol
     policy --> storage
     policy --> workflows
+    proof --> domain_packages
     proof --> evaluations
     proof --> policy
     proof --> protocol
@@ -85,17 +86,17 @@ flowchart TD
 | Package | Layer | Modules | Imports | Imported by |
 | --- | --- | ---: | --- | --- |
 | `cli` | entry | 19 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | — |
-| `domain_packages` | plugin | 3 | `protocol` | `cli`, `evaluations`, `workflows` |
+| `domain_packages` | plugin | 4 | `protocol` | `cli`, `evaluations`, `proof`, `workflows` |
 | `evaluations` | plugin | 10 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `proof` |
 | `lean_support` | plugin | 0 | — | — |
 | `models` | kernel | 7 | `protocol`, `storage` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
 | `policy` | kernel | 9 | `evaluations`, `models`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `proof`, `storage`, `workflows` |
-| `proof` | plugin | 15 | `evaluations`, `policy`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
+| `proof` | plugin | 16 | `domain_packages`, `evaluations`, `policy`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
 | `protocol` | kernel | 3 | — | `cli`, `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `storage`, `workbench`, `workflows` |
 | `sources` | kernel | 3 | — | `cli`, `workflows` |
 | `storage` | kernel | 12 | `policy`, `protocol` | `cli`, `evaluations`, `models`, `policy`, `proof`, `workbench`, `workflows` |
 | `workbench` | entry | 9 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
-| `workflows` | workflows | 86 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
+| `workflows` | workflows | 87 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
 
 ## Enforced layering boundaries
 

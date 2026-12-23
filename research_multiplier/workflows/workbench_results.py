@@ -8,7 +8,14 @@ import re
 import secrets
 from uuid import UUID
 
-from . import proof_graph, work_result_relation, workbench_agent_work, workbench_research_issues, workbench_squad_runs
+from . import (
+    computation_workflow,
+    proof_graph,
+    work_result_relation,
+    workbench_agent_work,
+    workbench_research_issues,
+    workbench_squad_runs,
+)
 from .workbench_agent_work import AgentWorkError, read_task_rows
 
 
@@ -651,8 +658,15 @@ def evidence_detail(store, evidence_id):
     scope = scopes[0] if scopes else None
     checked = scope.pop("checked") if scope else None
     literature = _result_literature(store, receipt["claim_id"], evidence_id) if scope else None
-    return {"available": True, "receipt": receipt, "frozen_scope": scope, "check": checked,
-            "source_fidelity": {"status": "not_recorded"}, "literature": literature}
+    detail = {"available": True, "receipt": receipt, "frozen_scope": scope, "check": checked,
+              "source_fidelity": {"status": "not_recorded"}, "literature": literature}
+    computation = computation_workflow.evidence_computation(store, evidence_id)
+    if computation is not None:
+        if computation["needs_recheck"]:
+            receipt = {**receipt, "needs_recheck": True}
+            detail["receipt"] = receipt
+        detail["computation"] = computation
+    return detail
 
 
 def _placement_pin_problem(input_status, proof_note_status):
