@@ -134,15 +134,10 @@
   "src/components/SquadRunTimeline.tsx": {
     "button": 8
   },
-  "src/components/TeamAgentDetail.tsx": {
-    "button": 1
-  },
   "src/components/TeamAgentProfiles.tsx": {
-    "button": 11,
     "select": 1
   },
   "src/components/TeamSquads.tsx": {
-    "button": 13,
     "select": 5
   },
   "src/components/WorkAutoAssignment.tsx": {
@@ -153,12 +148,6 @@
   },
   "src/components/WorkspaceActivity.tsx": {
     "button": 3
-  },
-  "src/components/library/LibraryRevisionDialog.tsx": {
-    "button": 4
-  },
-  "src/components/library/ProjectFoundationInspector.tsx": {
-    "button": 1
   },
   "src/components/project/ClaimCodesPane.tsx": {
     "button": 2
@@ -203,9 +192,6 @@
   "src/pages/LearningPage.tsx": {
     "select": 1
   },
-  "src/pages/LibraryPage.tsx": {
-    "button": 3
-  },
   "src/pages/ProgressPage.tsx": {
     "button": 6
   },
@@ -219,8 +205,7 @@
     "button": 6
   },
   "src/pages/TeamPage.tsx": {
-    "select": 1,
-    "button": 4
+    "select": 1
   },
   "src/pages/WorkResultsPage.tsx": {
     "select": 2,

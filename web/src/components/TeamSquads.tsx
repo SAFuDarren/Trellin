@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
@@ -144,7 +145,8 @@ export function TeamSquads({ session }: { session: string }) {
   return (
     <div className="page-body team-body">
       <div className="team-heading">
-        <button
+        <Button
+          unstyled
           type="button"
           className="button primary"
           disabled={!supported || snapshot.isError}
@@ -165,7 +167,7 @@ export function TeamSquads({ session }: { session: string }) {
           }}
         >
           {t("teamSquads.add")}
-        </button>
+        </Button>
       </div>
       {notice && <p role="status">{notice}</p>}
       {snapshot.isPending && <p role="status">{t("common.loading")}</p>}
@@ -174,9 +176,9 @@ export function TeamSquads({ session }: { session: string }) {
           <p role="alert">
             {t(unauthorized(snapshot.error) ? "teamSquads.errors.not_authorized" : "teamSquads.listFailed")}
           </p>
-          <button type="button" className="button" onClick={() => void snapshot.refetch()}>
+          <Button unstyled type="button" className="button" onClick={() => void snapshot.refetch()}>
             {t("teamAgents.retry")}
-          </button>
+          </Button>
         </div>
       )}
       {snapshot.isSuccess && !supported && <p role="alert">{t("teamSquads.errors.template_unavailable")}</p>}
@@ -218,14 +220,15 @@ export function TeamSquads({ session }: { session: string }) {
                     <td>{agentName(squad.executor_id)}</td>
                     <td>{agentName(squad.reviewer_id)}</td>
                     <td>
-                      <button
+                      <Button
+                        unstyled
                         type="button"
                         className="button"
                         aria-label={t("teamSquads.editNamed", { name: squad.name })}
                         onClick={(event) => openEditor(squad, event.currentTarget)}
                       >
                         {t("teamAgents.edit")}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );
@@ -238,7 +241,8 @@ export function TeamSquads({ session }: { session: string }) {
         <section className="squad-presets-section" aria-label={t("teamSquads.presets.title")}>
           <div className="team-heading">
             <h3>{t("teamSquads.presets.title")}</h3>
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               onClick={(event) =>
@@ -257,7 +261,7 @@ export function TeamSquads({ session }: { session: string }) {
               }
             >
               {t("teamSquads.presets.add")}
-            </button>
+            </Button>
           </div>
           <p className="inline-note">{t("teamSquads.presets.description")}</p>
           <div className="table-wrap">
@@ -288,7 +292,8 @@ export function TeamSquads({ session }: { session: string }) {
                       <td>{summary || "—"}</td>
                       <td>
                         {preset.builtin ? (
-                          <button
+                          <Button
+                            unstyled
                             type="button"
                             className="button"
                             onClick={(event) =>
@@ -307,10 +312,11 @@ export function TeamSquads({ session }: { session: string }) {
                             }
                           >
                             {t("teamSquads.presets.customize")}
-                          </button>
+                          </Button>
                         ) : (
                           <div className="project-entry-buttons">
-                            <button
+                            <Button
+                              unstyled
                               type="button"
                               className="button"
                               aria-label={t("teamSquads.presets.editNamed", { name: preset.name })}
@@ -330,8 +336,9 @@ export function TeamSquads({ session }: { session: string }) {
                               }
                             >
                               {t("teamAgents.edit")}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              unstyled
                               type="button"
                               className="button"
                               disabled={deletePreset.isPending}
@@ -343,7 +350,7 @@ export function TeamSquads({ session }: { session: string }) {
                               }}
                             >
                               {t("teamSquads.presets.delete")}
-                            </button>
+                            </Button>
                           </div>
                         )}
                       </td>
@@ -685,7 +692,8 @@ function SquadEditor({
         {rosterFailed && (
           <div className="project-entry-buttons">
             <p role="alert">{t("teamSquads.errors.roster_unavailable")}</p>
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={busy}
@@ -696,7 +704,7 @@ function SquadEditor({
               }}
             >
               {t("teamAgents.retry")}
-            </button>
+            </Button>
           </div>
         )}
         {notice && !(rosterFailed && notice === "roster_unavailable") && (
@@ -706,20 +714,20 @@ function SquadEditor({
         )}
         {conflict && (
           <div className="project-entry-buttons">
-            <button type="button" className="button" disabled={busy} onClick={() => void reload()}>
+            <Button unstyled type="button" className="button" disabled={busy} onClick={() => void reload()}>
               {t("teamSquads.loadLatest")}
-            </button>
+            </Button>
             {reloadFailed && <p role="alert">{t("teamSquads.reloadFailed")}</p>}
           </div>
         )}
         <footer className="team-agent-footer">
           <span className="team-agent-footer-spacer" />
-          <button className="button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>
+          <Button unstyled className="button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>
             {t("common.cancel")}
-          </button>
-          <button className="button primary" type="submit" disabled={busy || conflict || !roster || !template}>
+          </Button>
+          <Button unstyled className="button primary" type="submit" disabled={busy || conflict || !roster || !template}>
             {t(submitting.current ? "teamSquads.saving" : "teamSquads.save")}
-          </button>
+          </Button>
         </footer>
       </form>
     </dialog>
@@ -835,12 +843,18 @@ function MethodologyPresetEditor({
         )}
         <footer className="team-agent-footer">
           <span className="team-agent-footer-spacer" />
-          <button className="button" type="button" disabled={save.isPending} onClick={() => dialog.current?.close()}>
+          <Button
+            unstyled
+            className="button"
+            type="button"
+            disabled={save.isPending}
+            onClick={() => dialog.current?.close()}
+          >
             {t("common.cancel")}
-          </button>
-          <button className="button primary" type="submit" disabled={save.isPending}>
+          </Button>
+          <Button unstyled className="button primary" type="submit" disabled={save.isPending}>
             {t(save.isPending ? "teamSquads.saving" : "teamSquads.presets.save")}
-          </button>
+          </Button>
         </footer>
       </form>
     </dialog>

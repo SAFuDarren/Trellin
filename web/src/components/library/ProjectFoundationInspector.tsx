@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useTranslation } from "react-i18next";
 import { useProjectCanvasClaims, useProjectCanvasFoundations } from "../../api/projectCanvas";
 import { useLibraryVersion } from "../../api/sections";
@@ -73,9 +74,9 @@ export function ProjectFoundationInspector({
         <dt>{t("library.usedBy")}</dt>
         <dd>
           {usedBy.map((target) => (
-            <button type="button" className="relation" key={target} onClick={() => onOpen(target)}>
+            <Button unstyled type="button" className="relation" key={target} onClick={() => onOpen(target)}>
               {titles.get(target) || t("sidebar.untitled")}
-            </button>
+            </Button>
           ))}
         </dd>
       </dl>

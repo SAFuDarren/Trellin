@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWork } from "../api/agentWork";
@@ -109,9 +110,9 @@ function AgentProfile({
           <section aria-labelledby="agent-detail-instructions">
             <header className="team-heading">
               <h3 id="agent-detail-instructions">{t("teamAgents.instructions")}</h3>
-              <button type="button" className="button" ref={editTrigger} onClick={() => setEditing(true)}>
+              <Button unstyled type="button" className="button" ref={editTrigger} onClick={() => setEditing(true)}>
                 {t("teamAgents.edit")}
-              </button>
+              </Button>
             </header>
             <p className="agent-instructions-text">{agent.instructions || t("teamAgents.instructionsEmpty")}</p>
             {notice && (
