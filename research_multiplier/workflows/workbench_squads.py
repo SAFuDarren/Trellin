@@ -134,16 +134,30 @@ class SquadError(ValueError):
 
 def _templates():
     """Build fresh descriptors for the exact template versions shipped by this installation."""
-    return [{
-        "id": "execute-and-review", "version": 1, "max_rework": 1,
-        "stages": [
-            {"id": "execute", "role": "executor", "after": "approval"},
-            {"id": "review", "role": "reviewer", "after": "delivery"},
-            {"id": "rework", "role": "executor", "after": "return"},
-            {"id": "review-rework", "role": "reviewer", "after": "revised_delivery"},
-            {"id": "report", "after": "terminal_outcome"},
-        ],
-    }]
+    return [
+        {
+            "id": "execute-and-review", "version": 1, "max_rework": 1,
+            "stages": [
+                {"id": "execute", "role": "executor", "after": "approval"},
+                {"id": "review", "role": "reviewer", "after": "delivery"},
+                {"id": "rework", "role": "executor", "after": "return"},
+                {"id": "review-rework", "role": "reviewer", "after": "revised_delivery"},
+                {"id": "report", "after": "terminal_outcome"},
+            ],
+        },
+        {
+            "id": "literature-research", "version": 1, "max_rework": 1,
+            "max_concurrency": 2, "partial_policy": "require_all",
+            "stages": [
+                {"id": "gather", "role": "executor", "after": "approval"},
+                {"id": "join", "role": "executor", "after": "branches"},
+                {"id": "review", "role": "reviewer", "after": "delivery"},
+                {"id": "rework", "role": "executor", "after": "return"},
+                {"id": "review-rework", "role": "reviewer", "after": "revised_delivery"},
+                {"id": "report", "after": "terminal_outcome"},
+            ],
+        },
+    ]
 
 
 def builtin_presets():

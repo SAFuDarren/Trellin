@@ -41,6 +41,7 @@ SUPPORTING_RELATIONS = {
     "research_plan_dependencies": "written with the captured plan",
     "restored_workspace_history": "database identity initialization during checked restore, before subscriptions",
     "route_condition_disposition_fences": "concurrency fence alongside a condition resolution",
+    "squad_run_branches": "branch receipt written with the captured Squad run update",
     "squad_run_steps": "stage receipt written with the captured run transition or Agent Work submission",
     "workspace_event_heads": "event sequence state",
     "workspace_events": "event log itself",

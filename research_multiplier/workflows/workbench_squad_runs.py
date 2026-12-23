@@ -1,11 +1,13 @@
 """Authorize and resume bounded research Work on its original Squad and offer."""
 
-from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from hashlib import sha256
 import os
 from shutil import which
 from time import time
-from uuid import UUID
+from typing import cast
+from uuid import UUID, uuid4
 
 from research_multiplier.model_adapters import PROVIDERS, complete_structured
 from research_multiplier.models import local_ollama
@@ -17,12 +19,18 @@ from research_multiplier.storage.postgres import DatabaseOperationError
 
 from . import source_writeback, workbench_agent_work as work
 from . import workbench_premises as premises, workbench_research_issues as issues
-from .agent_work_handoffs import publish_delivery
+from .agent_work_handoffs import WorkAttempt, publish_delivery
 from .agent_work_runner import build_delivery, build_source_patch, replay_source_patch, validate_source_patch_base
 from .desktop_source import MAX_FILE_CHECKS
 from .intake import MAX_MODEL_NOTES_BYTES
 from .source_run_directory import delivery_file_versions
 from .workbench_agents import AgentProfileError
+from .workbench_literature_squad import (
+    LITERATURE_TEMPLATE_ID,
+    branch_tokens,
+    build_literature_delivery,
+    merge_literature_branches,
+)
 from .workbench_squads import SquadError, require_template_capabilities
 
 
@@ -510,7 +518,7 @@ def stage_payload(plan, stage, direction, instructions, previous):
 
 class SquadRuns:
     def __init__(self, squads, agents, verified_inputs, capture_inputs=None, check_source=None,
-                 describe_directory=None, use_directory=None):
+                 describe_directory=None, use_directory=None, branch_executor=None):
         self.squads = squads
         self.agents = agents
         self.verified_inputs = verified_inputs
@@ -518,6 +526,7 @@ class SquadRuns:
         self.check_source = check_source
         self.describe_directory = describe_directory
         self.use_directory = use_directory
+        self.branch_executor = branch_executor
 
     def _capture(self, store, request, pins):
         if self.capture_inputs is None:
@@ -619,6 +628,12 @@ class SquadRuns:
                 raise work.AgentWorkError("stale" if approved_plan is not None else "capabilityUnavailable")
             plan = {key: value for key, value in plan.items() if key != "id"}
             plan.update(output=premises.SCOPE_PREMISE_OUTPUT, **scope_context)
+            plan["id"] = fingerprint(plan)
+        if approved_plan is not None and plan["template"]["id"] == LITERATURE_TEMPLATE_ID:
+            plan = {key: value for key, value in plan.items() if key != "id"}
+            plan["template"] = approved_plan["template"]
+            if "branches" in approved_plan:
+                plan["branches"] = approved_plan["branches"]
             plan["id"] = fingerprint(plan)
         for role, scope in scopes.items():
             scope["request_sha256"] = fingerprint({"run_id": request["run_id"], "plan_id": plan["id"], "role": role})
@@ -939,7 +954,181 @@ class SquadRuns:
         payload = stage_payload(run["plan"], run["stage"], direction, instructions, previous)
         return payload, previous[-1]["receipt_sha256"] if previous else None
 
+    def _observe_literature_sources(self, pins):
+        if not pins or self.verified_inputs is None:
+            return None
+        try:
+            report = self.verified_inputs([pin["reference_id"] for pin in pins])
+        except Exception:
+            return [{"reference_id": pin["reference_id"], "sha256": None, "status": "unavailable"} for pin in pins]
+        if not isinstance(report, dict) or not isinstance(report.get("files"), list):
+            return None
+        return [
+            {
+                "reference_id": entry.get("reference_id"),
+                "sha256": entry.get("sha256"),
+                "status": entry.get("status", "available"),
+            }
+            for entry in report["files"]
+            if isinstance(entry, dict) and entry.get("reference_id")
+        ]
+
+    def _run_literature_branch(self, run, branch):
+        if self.branch_executor is not None:
+            output, usage = self.branch_executor(run, branch)
+            digest = fingerprint(output)
+            return digest, output, None, usage or _usage({})
+        profile = self.agents._agent(branch["agent_id"])
+        config, _ = self.agents.registry.resolve(profile["connection_id"])
+        limits = _limits(config)
+        system = (
+            "You are researching one approved subquestion in a bounded parallel literature Squad. "
+            'Return JSON with "citations" (list of {reference_id, sha256, passage}) and '
+            '"findings" (list of {topic, stance, claim, citations}).'
+        )
+        outgoing = {
+            "stage": "gather",
+            "branch_key": branch["branch_key"],
+            "subquestion": branch["subquestion"],
+            "input_pins": run["plan"]["offer"]["inputs"],
+        }
+        with self.agents.registry.use(profile["connection_id"]) as (live_config, _):
+            response = complete_structured(
+                live_config, "agent_work", system, outgoing, limits["max_output_tokens"], limits["wall_seconds"],
+            )
+        output = response.output
+        usage = _usage(response.metadata)
+        return fingerprint(output), output, None, usage
+
+    def _advance_literature(self, store, worker, run):
+        identifier = UUID(run["id"])
+        plan = run["plan"]
+        template = plan["template"]
+        branches = run.get("branches") or []
+        token_budget = template.get("token_budget")
+        if token_budget is not None and sum(branch_tokens(branch) for branch in branches) > token_budget:
+            _block(store, run, "budget_exceeded", worker)
+            return
+        max_concurrency = int(template.get("max_concurrency", 2))
+        now = datetime.now(timezone.utc)
+
+        def is_expired(branch):
+            raw = branch.get("expires_at")
+            if not raw:
+                return True
+            return datetime.fromisoformat(raw) <= now
+
+        runnable = [
+            branch for branch in branches
+            if branch["state"] == "pending" or (branch["state"] == "running" and is_expired(branch))
+        ]
+        active_running = [
+            branch for branch in branches
+            if branch["state"] == "running" and not is_expired(branch)
+        ]
+        slots = max(0, max_concurrency - len(active_running))
+        batch = runnable[:slots]
+
+        if batch:
+            claimed_batch = []
+            for branch in batch:
+                claimed = work._query(
+                    store, "scheduler",
+                    "SELECT rm.begin_squad_branch(%s,%s,%s,%s) AS result",
+                    identifier, branch["branch_key"], worker, work._LEASE_SECONDS,
+                )
+                if claimed is not None:
+                    claimed_batch.append(claimed)
+
+            def execute_one(claimed):
+                try:
+                    digest, output, err, usage = self._run_literature_branch(run, claimed)
+                except _AUTH_ERRORS as error:
+                    digest, output, err, usage = None, None, getattr(error, "code", str(error)), _usage({})
+                except ModelFailure as error:
+                    meta = getattr(error, "metadata", {})
+                    digest, output, err, usage = None, None, error.code, _usage(meta)
+                except (OSError, KeyError, ValueError, TypeError) as error:
+                    digest, output, err, usage = None, None, str(error) or "branch_failed", _usage({})
+                return claimed["branch_key"], digest, output, err, usage
+
+            if len(claimed_batch) > 1:
+                with ThreadPoolExecutor(max_workers=len(claimed_batch)) as pool:
+                    outcomes = list(pool.map(execute_one, claimed_batch))
+            else:
+                outcomes = [execute_one(item) for item in claimed_batch]
+
+            for branch_key, digest, output, err, usage in outcomes:
+                updated = work._query(
+                    store, "scheduler",
+                    "SELECT rm.finish_squad_branch(%s,%s,%s,%s,%s,%s,%s) AS result",
+                    identifier,
+                    branch_key,
+                    worker,
+                    digest,
+                    store.json(output) if output is not None else None,
+                    err,
+                    store.json(usage),
+                )
+                if updated is not None:
+                    run = updated
+
+        branches = run.get("branches") or []
+        if any(branch["state"] in ("pending", "running") for branch in branches):
+            return
+
+        source_pins = plan["offer"]["inputs"]
+        current_sources = self._observe_literature_sources(source_pins)
+        merged = merge_literature_branches(
+            branches,
+            source_pins=source_pins,
+            current_sources=current_sources,
+            partial_policy=template.get("partial_policy", "require_all"),
+            token_budget=token_budget,
+        )
+        if merged["budget_exceeded"]:
+            _block(store, run, "budget_exceeded", worker)
+            return
+        if merged["join_decision"] == "blocked_incomplete_branches":
+            _block(store, run, "branch_failed", worker)
+            return
+        if merged["join_decision"] == "blocked_no_completed_branches":
+            _block(store, run, "all_branches_failed", worker)
+            return
+
+        join_task_id = uuid4()
+        context_payload = {
+            "stage": "execute",
+            "template_id": LITERATURE_TEMPLATE_ID,
+            "branches": [
+                {"branch_key": branch["branch_key"], "state": branch["state"], "result_sha256": branch.get("result_sha256")}
+                for branch in branches
+            ],
+            "merged_sha256": merged["merged_sha256"],
+        }
+        artifacts = work._artifacts()
+        context_ref = artifacts.put(context_payload)
+        delivery = build_literature_delivery(merged)
+        attempt = cast(
+            WorkAttempt,
+            {
+                "workspace_id": run["workspace_id"],
+                "task_id": str(join_task_id),
+                "generation": 1,
+                "context": work._ref(context_ref["sha256"]),
+            },
+        )
+        receipt = publish_delivery(artifacts, attempt, artifacts.put(delivery))
+        work._query(
+            store, "scheduler",
+            "SELECT rm.join_squad_branches(%s,%s,%s,%s,%s,%s) AS result",
+            identifier, join_task_id, merged["merged_sha256"], receipt["sha256"], context_ref["sha256"], worker,
+        )
+
     def _advance(self, store, worker, run):
+        if run["plan"]["template"]["id"] == LITERATURE_TEMPLATE_ID and run["stage"] == "execute":
+            self._advance_literature(store, worker, run)
+            return
         stage = run["stage"]
         if run["state"] == "running" and run["steps"][-1].get("submitted_at"):
             _block(store, run, "submission_unknown")
