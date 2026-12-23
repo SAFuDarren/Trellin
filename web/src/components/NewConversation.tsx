@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
@@ -281,7 +282,8 @@ export function NewConversation({
               onManage={() => setManagingModels(true)}
             />
           )}
-          <button
+          <Button
+            unstyled
             type="submit"
             className="send"
             disabled={!canSend}
@@ -289,7 +291,7 @@ export function NewConversation({
             aria-describedby={contentId + "-scope"}
           >
             {pending ? <Spin /> : <SendArrow />}
-          </button>
+          </Button>
         </div>
         {agentsError && (
           <p className="composer-status" role="alert">
@@ -318,9 +320,15 @@ export function NewConversation({
       <div className="conversation-context">
         <p id={contentId + "-scope"}>{[destination, context].filter(Boolean).join(" · ")}</p>
         {anchor && onDetach && (
-          <button className="conversation-text-action" type="button" disabled={Boolean(pending)} onClick={detach}>
+          <Button
+            unstyled
+            className="conversation-text-action"
+            type="button"
+            disabled={Boolean(pending)}
+            onClick={detach}
+          >
             {t("agentDock.detach")}
-          </button>
+          </Button>
         )}
       </div>
       {managingModels && (

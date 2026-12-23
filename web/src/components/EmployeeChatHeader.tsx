@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "../api/conversations";
@@ -161,7 +162,8 @@ export function EmployeeChatHeader({
         }
         actions={
           <>
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={creating || listUnavailable}
@@ -172,7 +174,7 @@ export function EmployeeChatHeader({
               }}
             >
               {t("employeeChats.newTask")}
-            </button>
+            </Button>
             {actions}
           </>
         }
@@ -219,12 +221,18 @@ export function EmployeeChatHeader({
             </p>
           )}
           <div className="project-entry-buttons">
-            <button type="button" className="button" disabled={creating} onClick={() => dialog.current?.close()}>
+            <Button
+              unstyled
+              type="button"
+              className="button"
+              disabled={creating}
+              onClick={() => dialog.current?.close()}
+            >
               {t("common.cancel")}
-            </button>
-            <button type="submit" className="button primary" disabled={!title.trim() || creating}>
+            </Button>
+            <Button unstyled type="submit" className="button primary" disabled={!title.trim() || creating}>
               {t(creating ? "employeeChats.creatingTask" : "employeeChats.createTask")}
-            </button>
+            </Button>
           </div>
         </form>
       </dialog>

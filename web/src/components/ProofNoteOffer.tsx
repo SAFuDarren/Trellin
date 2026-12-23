@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import type { TFunction } from "i18next";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -204,9 +205,9 @@ export function OfferRecovery({ session, workspace }: { session: string; workspa
   return (
     <section className="workbench-map-status" aria-label={t("proofOffer.recovery.title")}>
       {rows.length > 0 && (
-        <button type="button" className="button" disabled={busy} onClick={() => void check()}>
+        <Button unstyled type="button" className="button" disabled={busy} onClick={() => void check()}>
           {t("proofOffer.recovery.check")}
-        </button>
+        </Button>
       )}
       {found.map(({ id, direction }) => (
         <OfferReceipt key={id} id={id} title={direction?.title} />
@@ -451,9 +452,9 @@ export function ResearchIssueOfferForm({
 
   if (!open) {
     return (
-      <button type="button" className="button" onClick={() => setOpen(true)}>
+      <Button unstyled type="button" className="button" onClick={() => setOpen(true)}>
         {t("proofOffer.open")}
-      </button>
+      </Button>
     );
   }
 
@@ -462,7 +463,8 @@ export function ResearchIssueOfferForm({
     return (
       <div className="stack">
         <OfferReceipt id={receipt} title={preview?.direction.title} />
-        <button
+        <Button
+          unstyled
           type="button"
           className="button"
           onClick={() => {
@@ -474,7 +476,7 @@ export function ResearchIssueOfferForm({
           }}
         >
           {t("proofOffer.another")}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -556,14 +558,15 @@ export function ResearchIssueOfferForm({
                 />
               </label>
               <div className="project-entry-buttons">
-                <button
+                <Button
+                  unstyled
                   type="button"
                   className="button"
                   disabled={proposing || busy || !proposerPrompt.trim()}
                   onClick={() => void draftWithProposer()}
                 >
                   {t(proposing ? "researchIssueCreate.proposer.drafting" : "researchIssueCreate.proposer.draft")}
-                </button>
+                </Button>
               </div>
               {proposalError && (
                 <p role="alert">
@@ -645,9 +648,15 @@ export function ResearchIssueOfferForm({
       </fieldset>
       {!preview && !stale && (
         <fieldset className="stack" aria-label={t("proofOffer.files.label")} disabled={busy || needsReselection}>
-          <button type="button" className="button" aria-expanded={filesOpen} onClick={() => setFilesOpen(!filesOpen)}>
+          <Button
+            unstyled
+            type="button"
+            className="button"
+            aria-expanded={filesOpen}
+            onClick={() => setFilesOpen(!filesOpen)}
+          >
             {t(filesOpen ? "proofOffer.files.hide" : "proofOffer.files.open")}
-          </button>
+          </Button>
           {filesOpen && (
             <>
               <p className="inline-note">{t("proofOffer.files.hint")}</p>
@@ -689,7 +698,8 @@ export function ResearchIssueOfferForm({
                   {selectedFiles.map(({ reference_id, path }) => (
                     <li key={reference_id} className="row">
                       <span>{path}</span>
-                      <button
+                      <Button
+                        unstyled
                         type="button"
                         className="button"
                         aria-label={t("proofOffer.files.removeFile", { path })}
@@ -698,15 +708,15 @@ export function ResearchIssueOfferForm({
                         }
                       >
                         {t("proofOffer.files.remove")}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
               )}
               {observations !== undefined && (
-                <button type="button" className="button" onClick={() => setFilesRefresh((count) => count + 1)}>
+                <Button unstyled type="button" className="button" onClick={() => setFilesRefresh((count) => count + 1)}>
                   {t("proofOffer.files.refresh")}
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -760,22 +770,27 @@ export function ResearchIssueOfferForm({
       {unavailableClaim && <p role="alert">{t("researchIssueCreate.reselectClaim")}</p>}
       <div className="row">
         {stale && source.kind === "note" && (
-          <button type="button" className="button" onClick={source.onReload}>
+          <Button unstyled type="button" className="button" onClick={source.onReload}>
             {t("proofOffer.reload")}
-          </button>
+          </Button>
         )}
         {needsReselection && (
-          <button type="button" className="button" disabled={busy} onClick={reselectFiles}>
+          <Button unstyled type="button" className="button" disabled={busy} onClick={reselectFiles}>
             {t("proofOffer.files.reselect")}
-          </button>
+          </Button>
         )}
         {!preview && !stale && !needsReselection && (
-          <button type="submit" className="button primary" disabled={busy || waitingForSelection || unavailableClaim}>
+          <Button
+            unstyled
+            type="submit"
+            className="button primary"
+            disabled={busy || waitingForSelection || unavailableClaim}
+          >
             {t("proofOffer.preview")}
-          </button>
+          </Button>
         )}
         {preview && !unavailableClaim && failure !== "reload" && !needsReselection && failure !== "conflict" && (
-          <button type="button" className="button primary" disabled={busy} onClick={() => void offer()}>
+          <Button unstyled type="button" className="button primary" disabled={busy} onClick={() => void offer()}>
             {t(
               uncertain
                 ? "proofOffer.retry"
@@ -785,10 +800,11 @@ export function ResearchIssueOfferForm({
                     ? "researchIssueCreate.save"
                     : "proofOffer.offer",
             )}
-          </button>
+          </Button>
         )}
         {preview && !stale && !uncertain && !needsReselection && (
-          <button
+          <Button
+            unstyled
             type="button"
             className="button"
             disabled={busy}
@@ -798,12 +814,12 @@ export function ResearchIssueOfferForm({
             }}
           >
             {t("proofOffer.edit")}
-          </button>
+          </Button>
         )}
         {!uncertain && (
-          <button type="button" className="button" disabled={busy} onClick={reset}>
+          <Button unstyled type="button" className="button" disabled={busy} onClick={reset}>
             {t("common.cancel")}
-          </button>
+          </Button>
         )}
       </div>
     </form>

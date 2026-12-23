@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -169,9 +170,14 @@ export function PremisePane({
                   <p>{entry.wording}</p>
                   <span className="project-entry-note">{t(`premise.states.${entry.state}`)}</span>
                   <div className="project-entry-buttons">
-                    <button className="button" type="button" onClick={() => show({ kind: "review", id: entry.id })}>
+                    <Button
+                      unstyled
+                      className="button"
+                      type="button"
+                      onClick={() => show({ kind: "review", id: entry.id })}
+                    >
                       {t(entry.state === "pending" ? "premise.review" : "premise.details")}
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -179,9 +185,9 @@ export function PremisePane({
           )}
           {active && (
             <div className="project-entry-buttons">
-              <button className="button" type="button" onClick={() => show({ kind: "compose" })}>
+              <Button unstyled className="button" type="button" onClick={() => show({ kind: "compose" })}>
                 {t("premise.propose")}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -216,12 +222,12 @@ export function PremisePane({
             <textarea name="impact" rows={2} maxLength={2000} disabled={pending || !active} required />
           </label>
           <div className="project-entry-buttons">
-            <button className="button" type="button" disabled={pending} onClick={() => show({ kind: "list" })}>
+            <Button unstyled className="button" type="button" disabled={pending} onClick={() => show({ kind: "list" })}>
               {t("premise.back")}
-            </button>
-            <button className="button primary" type="submit" disabled={pending || !active}>
+            </Button>
+            <Button unstyled className="button primary" type="submit" disabled={pending || !active}>
               {t(pending ? "common.loading" : "premise.save")}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
@@ -276,12 +282,12 @@ export function PremisePane({
                     <textarea name="reason" rows={2} maxLength={2000} disabled={pending} required />
                   </label>
                   <div className="project-entry-buttons">
-                    <button className="button" type="submit" value="reject" disabled={pending}>
+                    <Button unstyled className="button" type="submit" value="reject" disabled={pending}>
                       {t("premise.reject")}
-                    </button>
-                    <button className="button" type="submit" value="revise" disabled={pending}>
+                    </Button>
+                    <Button unstyled className="button" type="submit" value="revise" disabled={pending}>
                       {t("premise.revise")}
-                    </button>
+                    </Button>
                   </div>
                   {pending && (
                     <p className="project-entry-note" role="status">
@@ -294,13 +300,13 @@ export function PremisePane({
           )}
           {!proposal && <p className="project-entry-note">{t("premise.stale")}</p>}
           <div className="project-entry-buttons">
-            <button className="button" type="button" disabled={pending} onClick={() => show({ kind: "list" })}>
+            <Button unstyled className="button" type="button" disabled={pending} onClick={() => show({ kind: "list" })}>
               {t("premise.back")}
-            </button>
+            </Button>
             {revisedClaim && (
-              <button className="button" type="button" onClick={() => onOpenClaim(revisedClaim)}>
+              <Button unstyled className="button" type="button" onClick={() => onOpenClaim(revisedClaim)}>
                 {t("premise.openRevised")}
-              </button>
+              </Button>
             )}
           </div>
         </>

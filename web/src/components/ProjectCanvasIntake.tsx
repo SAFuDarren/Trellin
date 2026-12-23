@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectCanvasIntake, ProjectIntakeItem } from "../api/projectCanvas";
@@ -80,9 +81,9 @@ export function ProjectCanvasIntakeCard({
           <>
             <header>
               <p className="project-intake-kind">{kind}</p>
-              <button className="button" type="button" onClick={() => dismiss()}>
+              <Button unstyled className="button" type="button" onClick={() => dismiss()}>
                 {t("projectCanvas.intake.close")}
-              </button>
+              </Button>
             </header>
             <h3>{node.label}</h3>
             {node.source && (

@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -279,9 +280,9 @@ function StartTaskForm({
         {t(model ? "proofTask.externalAuthorize" : "proofTask.authorize", { model, count: rounds })}
       </label>
       <div className="project-entry-buttons">
-        <button className="button primary" type="submit" disabled={pending || !approved || blockedSelection}>
+        <Button unstyled className="button primary" type="submit" disabled={pending || !approved || blockedSelection}>
           {t(pending ? "common.loading" : policy ? "proofTask.resume" : "proofTask.start")}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -516,9 +517,9 @@ export function ProofTaskPane({ session, claimId }: { session: string; claimId: 
             <input name="reason" maxLength={500} required />
           </label>
           <div className="project-entry-buttons">
-            <button className="button" type="submit" disabled={action.isPending}>
+            <Button unstyled className="button" type="submit" disabled={action.isPending}>
               {t("proofTask.stop")}
-            </button>
+            </Button>
           </div>
         </form>
       )}

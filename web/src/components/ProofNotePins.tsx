@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
@@ -47,7 +48,8 @@ export function PinProofNote({
           {t("proofNotePins.pinned")}
         </p>
       ) : error === "stale" ? (
-        <button
+        <Button
+          unstyled
           type="button"
           className="button"
           onClick={() => {
@@ -56,11 +58,11 @@ export function PinProofNote({
           }}
         >
           {t("proofOffer.reload")}
-        </button>
+        </Button>
       ) : (
-        <button type="button" className="button" disabled={controls.busy} onClick={() => void save()}>
+        <Button unstyled type="button" className="button" disabled={controls.busy} onClick={() => void save()}>
           {t("proofNotePins.pin")}
-        </button>
+        </Button>
       )}
       {error && (
         <p className="inline-note" role="alert">
@@ -155,9 +157,9 @@ function PinnedNotePanel({
     >
       <header className="project-entry-head">
         <h2 id={title}>{t("proofNotePins.note")}</h2>
-        <button type="button" className="button" onClick={() => onClose(true)}>
+        <Button unstyled type="button" className="button" onClick={() => onClose(true)}>
           {t("proofNotePins.close")}
-        </button>
+        </Button>
       </header>
       <div className="project-entry-body stack">
         <p>
@@ -177,12 +179,18 @@ function PinnedNotePanel({
         )}
         {actionError && <p role="alert">{t(`proofNotePins.${actionError}`)}</p>}
         <div className="project-entry-buttons">
-          <button type="button" className="button" disabled={checkingNode || busy} onClick={() => void view()}>
+          <Button unstyled type="button" className="button" disabled={checkingNode || busy} onClick={() => void view()}>
             {t("proofNotePins.viewNode")}
-          </button>
-          <button type="button" className="button" disabled={busy || checkingNode} onClick={() => void remove()}>
+          </Button>
+          <Button
+            unstyled
+            type="button"
+            className="button"
+            disabled={busy || checkingNode}
+            onClick={() => void remove()}
+          >
             {t("proofNotePins.remove")}
-          </button>
+          </Button>
         </div>
       </div>
     </dialog>
@@ -227,9 +235,9 @@ export function ProofNotePins({
   return (
     <section className="workbench-map-status" aria-label={t("proofNotePins.layer")}>
       <span>{t("proofNotePins.layer")}</span>
-      <button type="button" className="button" ref={visibility} disabled={busy} onClick={() => void toggle()}>
+      <Button unstyled type="button" className="button" ref={visibility} disabled={busy} onClick={() => void toggle()}>
         {t(snapshot.visible ? "proofNotePins.hide" : "proofNotePins.show")}
-      </button>
+      </Button>
       {snapshot.visible && (
         <Picker
           label={t("proofNotePins.browse")}
