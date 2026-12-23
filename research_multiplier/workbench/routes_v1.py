@@ -83,6 +83,18 @@ def _squad_runs_snapshot(store):
     return {"items": snapshot["runs"], "next_cursor": None, "available": snapshot["available"]}
 
 
+def _evidence_snapshot(store, limit=None, cursor=None):
+    page_limit = workbench_results.DEFAULT_PAGE_SIZE if limit is None else limit
+    return workbench_results.list_evidence(store, page_limit, cursor)
+
+
+def _evidence_detail_snapshot(store, evidence_id):
+    detail = workbench_results.evidence_detail(store, evidence_id)
+    if detail is None:
+        raise workbench_agent_work.AgentWorkError("missing")
+    return detail
+
+
 def _v1_logged_reply(handler, route, start, code, payload, *, success=HTTPStatus.OK):
     status = V1_ERRORS[code][0] if code else success
     entry = {
@@ -130,8 +142,8 @@ def _workspace_read_reply(handler, workspace, resource, snapshot, *values, recor
     except workbench_results.ResultsError as error:
         code = str(error)
         if code in {"results.invalid_limit", "results.invalid_cursor"}:
-            return f"work_results.{code.removeprefix('results.')}", None
-        return "work_results.invalid_query", None
+            return f"{prefix}.{code.removeprefix('results.')}", None
+        return f"{prefix}.invalid_query", None
     except workbench_agent_work.AgentWorkError as error:
         code = {
             "agentWork.identity": f"{prefix}.identity_required",
@@ -155,6 +167,35 @@ def _get_workspace_read(handler, workspace, resource, snapshot, *values, record_
     )
     route = f"/api/v1/workspaces/{{workspace_id}}/{route_path or resource}"
     _v1_logged_reply(handler, route, start, code, payload)
+
+
+def _get_paginated_workspace_read(handler, workspace, resource, snapshot):
+    route = f"/api/v1/workspaces/{{workspace_id}}/{resource}"
+    prefix = resource.replace("-", "_")
+    start = time.monotonic()
+    if not handler._trusted():
+        _v1_logged_reply(handler, route, start, "request.forbidden", None)
+        return
+    if not handler._authorized():
+        _v1_logged_reply(handler, route, start, "request.unauthenticated", None)
+        return
+    if "#" in handler.path:
+        _v1_logged_reply(handler, route, start, f"{prefix}.invalid_query", None)
+        return
+    raw_query = handler.path.split("?", 1)[1] if "?" in handler.path else ""
+    try:
+        page_params = results_page_parameters(raw_query)
+        limit, cursor = page_params[0], page_params[1]
+    except BadRequest as error:
+        key = str(error)
+        mapped = (
+            f"{prefix}.{key.removeprefix('results.')}"
+            if key in {"results.invalid_limit", "results.invalid_cursor"}
+            else f"{prefix}.invalid_query"
+        )
+        _v1_logged_reply(handler, route, start, mapped, None)
+        return
+    _get_workspace_read(handler, workspace, resource, snapshot, limit, cursor, allow_query=True)
 
 
 def _v1_clarification(handler, path):
@@ -289,30 +330,16 @@ def handle_get_v1(handler):
                     record_id=references[0], route_path="work-results/{task_id}",
                 )
             else:
-                start = time.monotonic()
-                if not handler._trusted():
-                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, "request.forbidden", None)
-                    return
-                if not handler._authorized():
-                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, "request.unauthenticated", None)
-                    return
-                if "#" in handler.path:
-                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, "work_results.invalid_query", None)
-                    return
-                raw_query = handler.path.split("?", 1)[1] if "?" in handler.path else ""
-                try:
-                    page_params = results_page_parameters(raw_query)
-                    limit, cursor = page_params[0], page_params[1]
-                except BadRequest as error:
-                    key = str(error)
-                    mapped = f"work_results.{key.removeprefix('results.')}" if key in {
-                        "results.invalid_limit", "results.invalid_cursor"
-                    } else "work_results.invalid_query"
-                    _v1_logged_reply(handler, "/api/v1/workspaces/{workspace_id}/work-results", start, mapped, None)
-                    return
+                _get_paginated_workspace_read(handler, workspace, resource, _work_results_snapshot)
+            return
+        if resource == "evidence":
+            if references:
                 _get_workspace_read(
-                    handler, workspace, resource, _work_results_snapshot, limit, cursor, allow_query=True
+                    handler, workspace, resource, _evidence_detail_snapshot,
+                    record_id=references[0], route_path="evidence/{evidence_id}",
                 )
+            else:
+                _get_paginated_workspace_read(handler, workspace, resource, _evidence_snapshot)
             return
         if resource == "squad-runs":
             if references:

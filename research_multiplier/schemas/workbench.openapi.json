@@ -3044,6 +3044,245 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspace_id}/evidence": {
+      "get": {
+        "operationId": "listEvidence",
+        "summary": "List bounded recorded evidence receipts for the selected workspace",
+        "description": "Returns the same authorized workspace-scoped evidence versions and counts as GET /api/work-results/evidence with bounded limit (1-100) and opaque cursor pagination. Older databases without evidence support return available=false with an empty page.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded page of authorized evidence receipts.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "items",
+                    "counts",
+                    "page"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "page": {
+                      "type": "object",
+                      "required": [
+                        "limit",
+                        "has_more",
+                        "next_cursor"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        },
+                        "next_cursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EvidenceInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/EvidenceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/EvidenceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvidenceConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "getEvidenceDetail",
+        "summary": "Read one recorded evidence receipt and frozen scope for the selected workspace",
+        "description": "Returns the same authorized receipt detail as GET /api/work-results/evidence/detail?evidence={evidence_id}, including frozen_scope, check, source_fidelity, and literature. Older databases return available=false and receipt=null.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized evidence receipt detail.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "receipt"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "receipt": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "frozen_scope": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "check": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "source_fidelity": {
+                      "type": "object"
+                    },
+                    "literature": {
+                      "type": [
+                        "object",
+                        "array",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EvidenceInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/EvidenceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/EvidenceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/EvidenceConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3457,6 +3696,66 @@
       },
       "SquadRunsConflict": {
         "description": "Squad runs require a database upgrade (squad_runs.upgrade_required) or a recorded delivery is unavailable (squad_runs.delivery_unavailable).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "EvidenceInvalidQuery": {
+        "description": "Invalid pagination query or cursor (evidence.invalid_query, evidence.invalid_limit, evidence.invalid_cursor).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "EvidenceForbidden": {
+        "description": "Workspace is not bound to a local researcher (evidence.identity_required) or untrusted origin (request.forbidden).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "EvidenceNotFound": {
+        "description": "Malformed or inaccessible workspace or evidence reference (evidence.not_found).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "EvidenceConflict": {
+        "description": "Evidence reads require a database upgrade (evidence.upgrade_required) or the receipt is unavailable (evidence.delivery_unavailable).",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId"
