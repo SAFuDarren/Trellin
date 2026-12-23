@@ -2661,6 +2661,389 @@
           }
         ]
       }
+    },
+    "/api/v1/workspaces/{workspace_id}/work-results": {
+      "get": {
+        "operationId": "listWorkResults",
+        "summary": "List bounded Agent work results for the selected workspace",
+        "description": "Returns the same authorized workspace-scoped delivery history as GET /api/work-results with bounded limit (1-100) and opaque cursor pagination. Older databases without work-result support return available=false with an empty page.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded page of authorized work results.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "items",
+                    "counts",
+                    "page"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "page": {
+                      "type": "object",
+                      "required": [
+                        "limit",
+                        "has_more",
+                        "next_cursor"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        },
+                        "next_cursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/WorkResultsInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkResultsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkResultsNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkResultsConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/work-results/{task_id}": {
+      "get": {
+        "operationId": "getWorkResultDetail",
+        "summary": "Read one delivered Agent work result for the selected workspace",
+        "description": "Returns the same authorized result detail as GET /api/work-results/detail?task={task_id}, including placement, Squad origin receipt when available, and original_available status. Older databases return available=false and item=null.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized work result detail.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "item"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "item": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "original_available": {
+                      "type": "boolean"
+                    },
+                    "awaiting_human_review": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/WorkResultsInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkResultsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkResultsNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkResultsConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/squad-runs": {
+      "get": {
+        "operationId": "listSquadRuns",
+        "summary": "List Squad runs for the selected workspace",
+        "description": "Returns the same authorized Squad runs as GET /api/squad-runs wrapped in a v1 list envelope. Older databases without Squad run support return available=false and an empty list. Takes no query parameters.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Squad run list snapshot.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SquadRunsInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/SquadRunsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/SquadRunsNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/SquadRunsConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/squad-runs/{run_id}": {
+      "get": {
+        "operationId": "getSquadRun",
+        "summary": "Read one Squad run and its receipt summary for the selected workspace",
+        "description": "Returns the same authorized Squad run detail as GET /api/squad-runs?run={run_id}, including projected progress and report receipts. Takes no query parameters.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized Squad run detail.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "run"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "run": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/SquadRunsInvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/SquadRunsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/SquadRunsNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/SquadRunsConflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2954,6 +3337,126 @@
       },
       "Unavailable": {
         "description": "The selected database is unavailable (database.unavailable).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "WorkResultsInvalidQuery": {
+        "description": "Invalid pagination query or cursor (work_results.invalid_query, work_results.invalid_limit, work_results.invalid_cursor).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "WorkResultsForbidden": {
+        "description": "Workspace is not bound to a local researcher (work_results.identity_required) or untrusted origin (request.forbidden).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "WorkResultsNotFound": {
+        "description": "Malformed or inaccessible workspace or work result reference (work_results.not_found).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "WorkResultsConflict": {
+        "description": "Work results require a database upgrade (work_results.upgrade_required) or the recorded delivery is unavailable (work_results.delivery_unavailable).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "SquadRunsInvalidQuery": {
+        "description": "Squad run reads do not accept query parameters (squad_runs.invalid_query).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "SquadRunsForbidden": {
+        "description": "Workspace is not bound to a local researcher (squad_runs.identity_required) or untrusted origin (request.forbidden).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "SquadRunsNotFound": {
+        "description": "Malformed or inaccessible workspace or Squad run reference (squad_runs.not_found).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./error.schema.json"
+            }
+          }
+        }
+      },
+      "SquadRunsConflict": {
+        "description": "Squad runs require a database upgrade (squad_runs.upgrade_required) or a recorded delivery is unavailable (squad_runs.delivery_unavailable).",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId"

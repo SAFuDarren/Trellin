@@ -265,6 +265,18 @@ V1_ERRORS = {
     "agent_work.identity_required": (HTTPStatus.FORBIDDEN, "Bind the workspace to resolve a local researcher."),
     "agent_work.upgrade_required": (HTTPStatus.CONFLICT, "Agent work requires an upgraded workspace database."),
     "agent_work.delivery_unavailable": (HTTPStatus.CONFLICT, "The recorded Agent delivery is unavailable."),
+    "work_results.invalid_query": (HTTPStatus.BAD_REQUEST, "Supply valid pagination parameters for work results."),
+    "work_results.invalid_limit": (HTTPStatus.BAD_REQUEST, "Choose a page limit from 1 to 100."),
+    "work_results.invalid_cursor": (HTTPStatus.BAD_REQUEST, "The pagination cursor is invalid for this workspace."),
+    "work_results.not_found": (HTTPStatus.NOT_FOUND, "The requested work result is unavailable in this workspace."),
+    "work_results.identity_required": (HTTPStatus.FORBIDDEN, "Bind the workspace to resolve a local researcher."),
+    "work_results.upgrade_required": (HTTPStatus.CONFLICT, "Work results require an upgraded workspace database."),
+    "work_results.delivery_unavailable": (HTTPStatus.CONFLICT, "The recorded delivery is unavailable."),
+    "squad_runs.invalid_query": (HTTPStatus.BAD_REQUEST, "Squad run reads do not take query parameters."),
+    "squad_runs.not_found": (HTTPStatus.NOT_FOUND, "The requested Squad run is unavailable in this workspace."),
+    "squad_runs.identity_required": (HTTPStatus.FORBIDDEN, "Bind the workspace to resolve a local researcher."),
+    "squad_runs.upgrade_required": (HTTPStatus.CONFLICT, "Squad runs require an upgraded workspace database."),
+    "squad_runs.delivery_unavailable": (HTTPStatus.CONFLICT, "The recorded Squad run delivery is unavailable."),
 }
 
 

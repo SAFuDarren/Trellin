@@ -2021,3 +2021,196 @@ def test_store_pool_evicts_expired_idle_and_wakes_waiters_on_close(tmp_path, mon
         holder2.join(timeout=2.0)
 
     assert all(store.closed for store in created)
+
+
+def test_versioned_work_results_pagination_isolation_and_logging(agent_work_polling, monkeypatch, capsys):
+    from research_multiplier.workflows import workbench_results
+
+    server, store = agent_work_polling
+    store.workspace_id = uuid4()
+    other_workspace = uuid4()
+    first_task, second_task = str(uuid4()), str(uuid4())
+    secret_title = "CONFIDENTIAL_RESULT_TITLE"
+    items = [
+        {"task_id": first_task, "title": secret_title, "delivered_at": "2026-12-23T01:00:00+00:00"},
+        {"task_id": second_task, "title": "Second result", "delivered_at": "2026-12-23T00:00:00+00:00"},
+    ]
+    cursor_token = "cursor-page-2"
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        return action()
+
+    def list_results(given_store, limit=None, cursor=None):
+        assert given_store is store
+        resolved_limit = 50 if limit is None else limit
+        if cursor is None:
+            page_items = items[:resolved_limit]
+            has_more = len(items) > resolved_limit
+            return {
+                "available": True,
+                "items": page_items,
+                "counts": {"unplaced": 2, "supporting": 0},
+                "page": {
+                    "limit": resolved_limit,
+                    "has_more": has_more,
+                    "next_cursor": cursor_token if has_more else None,
+                },
+            }
+        if cursor == cursor_token:
+            return {
+                "available": True,
+                "items": items[1:],
+                "counts": {"unplaced": 2, "supporting": 0},
+                "page": {"limit": resolved_limit, "has_more": False, "next_cursor": None},
+            }
+        raise workbench_results.ResultsError("results.invalid_cursor")
+
+    def result_detail(given_store, task_id):
+        assert given_store is store
+        if str(task_id) == first_task:
+            return {"available": True, "item": items[0], "original_available": True}
+        if str(task_id) == second_task:
+            raise workbench_server.workbench_agent_work.AgentWorkError("deliveryUnavailable")
+        return None
+
+    store.transaction = transaction
+    monkeypatch.setattr(workbench_results, "list_results", list_results)
+    monkeypatch.setattr(workbench_results, "result_detail", result_detail)
+
+    list_route = "/api/v1/workspaces/{workspace_id}/work-results"
+    detail_route = "/api/v1/workspaces/{workspace_id}/work-results/{task_id}"
+    base = list_route.format(workspace_id=store.workspace_id)
+
+    response, payload = request(server, "GET", f"{base}?limit=1")
+    assert response.status == 200
+    req_id = response.getheader("X-Request-Id")
+    assert UUID(req_id) and response.getheader("Cache-Control") == "no-store"
+    page1 = json.loads(payload)
+    assert page1["items"] == [items[0]]
+    assert page1["page"] == {"limit": 1, "has_more": True, "next_cursor": cursor_token}
+    err_log = capsys.readouterr().err
+    assert secret_title not in err_log
+    entry = json.loads(err_log)
+    assert entry.pop("duration_ms") >= 0
+    assert entry == {"route": list_route, "status": 200, "request_id": req_id}
+
+    # Reconnect continuation using the opaque cursor.
+    response2, payload2 = request(server, "GET", f"{base}?limit=1&cursor={cursor_token}")
+    assert response2.status == 200
+    page2 = json.loads(payload2)
+    assert page2["items"] == [items[1]]
+    assert page2["page"] == {"limit": 1, "has_more": False, "next_cursor": None}
+
+    # Invalid pagination parameters and bad cursor return structured 400 errors.
+    for bad_query, code in [
+        ("?limit=0", "work_results.invalid_limit"),
+        ("?limit=101", "work_results.invalid_limit"),
+        ("?extra=1", "work_results.invalid_limit"),
+        ("?cursor=wrong-cursor", "work_results.invalid_cursor"),
+    ]:
+        bad_resp, bad_body = request(server, "GET", base + bad_query)
+        assert bad_resp.status == 400
+        assert UUID(bad_resp.getheader("X-Request-Id"))
+        assert json.loads(bad_body)["error"]["code"] == code
+
+    # Wrong workspace and unauthenticated checks.
+    wrong_resp, wrong_body = request(server, "GET", list_route.format(workspace_id=other_workspace))
+    assert wrong_resp.status == 404
+    assert json.loads(wrong_body)["error"]["code"] == "work_results.not_found"
+    unauth_resp, unauth_body = request(server, "GET", base, session=False)
+    assert unauth_resp.status == 401
+    assert json.loads(unauth_body)["error"]["code"] == "request.unauthenticated"
+
+    # Detail route matches private detail, maps missing -> 404 and unavailable delivery -> 409.
+    detail_resp, detail_body = request(server, "GET", f"{base}/{first_task}")
+    assert detail_resp.status == 200
+    assert json.loads(detail_body) == {"available": True, "item": items[0], "original_available": True}
+    private_resp, private_body = request(server, "GET", f"/api/work-results/detail?task={first_task}")
+    assert private_resp.status == 200 and json.loads(private_body) == json.loads(detail_body)
+
+    missing_resp, missing_body = request(server, "GET", f"{base}/{uuid4()}")
+    assert missing_resp.status == 404
+    assert json.loads(missing_body)["error"]["code"] == "work_results.not_found"
+
+    conflict_resp, conflict_body = request(server, "GET", f"{base}/{second_task}")
+    assert conflict_resp.status == 409
+    assert json.loads(conflict_body)["error"]["code"] == "work_results.delivery_unavailable"
+
+    detail_entry = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert detail_entry["route"] == detail_route and detail_entry["status"] == 409
+
+    # Older database schema returns available=false cleanly.
+    monkeypatch.setattr(
+        workbench_results,
+        "list_results",
+        lambda _store, limit=None, cursor=None: {
+            "available": False,
+            "items": [],
+            "counts": {"unplaced": 0, "supporting": 0},
+            "page": {"limit": limit or 50, "has_more": False, "next_cursor": None},
+        },
+    )
+    old_resp, old_body = request(server, "GET", base)
+    assert old_resp.status == 200 and json.loads(old_body)["available"] is False
+
+
+def test_versioned_squad_runs_read_contract_and_isolation(agent_work_polling, monkeypatch, capsys):
+    server, store = agent_work_polling
+    store.workspace_id = uuid4()
+    other_workspace = uuid4()
+    run_id = str(uuid4())
+    run_payload = {"id": run_id, "state": "completed", "stage": "report", "outcome": "accepted"}
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        return action()
+
+    def list_runs(given_store, offer=None):
+        assert given_store is store and offer is None
+        return {"available": True, "runs": [run_payload]}
+
+    def read_run(given_store, identifier):
+        assert given_store is store
+        if str(identifier) == run_id:
+            return {"run": run_payload}
+        raise workbench_server.workbench_agent_work.AgentWorkError("missing")
+
+    store.transaction = transaction
+    monkeypatch.setattr(workbench_server.workbench_squad_runs, "list_runs", list_runs)
+    monkeypatch.setattr(workbench_server.workbench_squad_runs, "read_run", read_run)
+
+    list_route = "/api/v1/workspaces/{workspace_id}/squad-runs"
+    base = list_route.format(workspace_id=store.workspace_id)
+
+    resp, body = request(server, "GET", base)
+    assert resp.status == 200
+    assert UUID(resp.getheader("X-Request-Id"))
+    assert json.loads(body) == {"available": True, "items": [run_payload], "next_cursor": None}
+
+    detail_resp, detail_body = request(server, "GET", f"{base}/{run_id}")
+    assert detail_resp.status == 200
+    assert json.loads(detail_body) == {"run": run_payload}
+
+    query_resp, query_body = request(server, "GET", f"{base}?offer={uuid4()}")
+    assert query_resp.status == 400
+    assert json.loads(query_body)["error"]["code"] == "squad_runs.invalid_query"
+
+    wrong_resp, wrong_body = request(server, "GET", list_route.format(workspace_id=other_workspace))
+    assert wrong_resp.status == 404
+    assert json.loads(wrong_body)["error"]["code"] == "squad_runs.not_found"
+
+    missing_resp, missing_body = request(server, "GET", f"{base}/{uuid4()}")
+    assert missing_resp.status == 404
+    assert json.loads(missing_body)["error"]["code"] == "squad_runs.not_found"
+
+    # Older database schema returns available=false with empty list.
+    monkeypatch.setattr(
+        workbench_server.workbench_squad_runs,
+        "list_runs",
+        lambda _store, offer=None: {"available": False, "runs": []},
+    )
+    old_resp, old_body = request(server, "GET", base)
+    assert old_resp.status == 200
+    assert json.loads(old_body) == {"available": False, "items": [], "next_cursor": None}
+    assert capsys.readouterr().err.strip()
