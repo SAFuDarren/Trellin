@@ -163,6 +163,9 @@
   "src/components/project/ClaimCodesPane.tsx": {
     "button": 2
   },
+  "src/components/agent-work/NewAgentWork.tsx": {
+    "select": 1
+  },
   "src/components/project/IdeaPane.tsx": {
     "select": 2,
     "button": 3
@@ -190,9 +193,6 @@
   },
   "src/components/source-workspace-bar.css": {
     "color: var(--bad, #b91c1c)": 1
-  },
-  "src/pages/AgentWorkPage.tsx": {
-    "select": 1
   },
   "src/pages/ConversationsPage.tsx": {
     "button": 3
