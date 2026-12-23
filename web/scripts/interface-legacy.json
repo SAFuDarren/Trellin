@@ -1,8 +1,4 @@
 {
-  "src/Workbench.tsx": {
-    "button": 5,
-    "select": 1
-  },
   "src/components/ActionFeedback.tsx": {
     "button": 2
   },
@@ -190,6 +186,9 @@
   },
   "src/components/source-workspace-bar.css": {
     "color: var(--bad, #b91c1c)": 1
+  },
+  "src/components/workbench/ProofSurface.tsx": {
+    "select": 1
   },
   "src/pages/AgentWorkPage.tsx": {
     "select": 1
