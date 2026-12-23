@@ -2214,3 +2214,130 @@ def test_versioned_squad_runs_read_contract_and_isolation(agent_work_polling, mo
     assert old_resp.status == 200
     assert json.loads(old_body) == {"available": False, "items": [], "next_cursor": None}
     assert capsys.readouterr().err.strip()
+
+
+def test_versioned_evidence_pagination_isolation_and_logging(agent_work_polling, monkeypatch, capsys):
+    from research_multiplier.workflows import workbench_results
+
+    server, store = agent_work_polling
+    store.workspace_id = uuid4()
+    other_workspace = uuid4()
+    first_id, second_id = str(uuid4()), str(uuid4())
+    secret_statement = "CONFIDENTIAL_PROOF_STATEMENT"
+    items = [
+        {"evidence_id": first_id, "statement": secret_statement, "issued_at": "2026-12-23T01:00:00+00:00"},
+        {"evidence_id": second_id, "statement": "Second receipt", "issued_at": "2026-12-23T00:00:00+00:00"},
+    ]
+    cursor_token = "ev-cursor-page-2"
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        return action()
+
+    def list_evidence(given_store, limit=None, cursor=None):
+        assert given_store is store
+        resolved_limit = 50 if limit is None else limit
+        if cursor is None:
+            page_items = items[:resolved_limit]
+            has_more = len(items) > resolved_limit
+            return {
+                "available": True,
+                "items": page_items,
+                "counts": {"attached": 1, "historical": 0, "unplaced": 1},
+                "page": {
+                    "limit": resolved_limit,
+                    "has_more": has_more,
+                    "next_cursor": cursor_token if has_more else None,
+                },
+            }
+        if cursor == cursor_token:
+            return {
+                "available": True,
+                "items": items[1:],
+                "counts": {"attached": 1, "historical": 0, "unplaced": 1},
+                "page": {"limit": resolved_limit, "has_more": False, "next_cursor": None},
+            }
+        raise workbench_results.ResultsError("results.invalid_cursor")
+
+    def evidence_detail(given_store, evidence_id):
+        assert given_store is store
+        if str(evidence_id) == first_id:
+            return {
+                "available": True,
+                "receipt": items[0],
+                "frozen_scope": {"claim_id": first_id},
+                "check": {"status": "verified"},
+                "source_fidelity": {"status": "not_recorded"},
+                "literature": None,
+            }
+        return None
+
+    store.transaction = transaction
+    monkeypatch.setattr(workbench_results, "list_evidence", list_evidence)
+    monkeypatch.setattr(workbench_results, "evidence_detail", evidence_detail)
+
+    list_route = "/api/v1/workspaces/{workspace_id}/evidence"
+    detail_route = "/api/v1/workspaces/{workspace_id}/evidence/{evidence_id}"
+    base = list_route.format(workspace_id=store.workspace_id)
+
+    response, payload = request(server, "GET", f"{base}?limit=1")
+    assert response.status == 200
+    req_id = response.getheader("X-Request-Id")
+    assert UUID(req_id) and response.getheader("Cache-Control") == "no-store"
+    page1 = json.loads(payload)
+    assert page1["items"] == [items[0]]
+    assert page1["page"] == {"limit": 1, "has_more": True, "next_cursor": cursor_token}
+    err_log = capsys.readouterr().err
+    assert secret_statement not in err_log
+    entry = json.loads(err_log)
+    assert entry.pop("duration_ms") >= 0
+    assert entry == {"route": list_route, "status": 200, "request_id": req_id}
+
+    # Reconnect continuation using opaque cursor.
+    response2, payload2 = request(server, "GET", f"{base}?limit=1&cursor={cursor_token}")
+    assert response2.status == 200
+    page2 = json.loads(payload2)
+    assert page2["items"] == [items[1]]
+    assert page2["page"] == {"limit": 1, "has_more": False, "next_cursor": None}
+
+    for bad_query, code in [
+        ("?limit=0", "evidence.invalid_limit"),
+        ("?limit=101", "evidence.invalid_limit"),
+        ("?extra=1", "evidence.invalid_limit"),
+        ("?cursor=wrong-cursor", "evidence.invalid_cursor"),
+    ]:
+        bad_resp, bad_body = request(server, "GET", base + bad_query)
+        assert bad_resp.status == 400
+        assert UUID(bad_resp.getheader("X-Request-Id"))
+        assert json.loads(bad_body)["error"]["code"] == code
+
+    wrong_resp, wrong_body = request(server, "GET", list_route.format(workspace_id=other_workspace))
+    assert wrong_resp.status == 404
+    assert json.loads(wrong_body)["error"]["code"] == "evidence.not_found"
+    unauth_resp, unauth_body = request(server, "GET", base, session=False)
+    assert unauth_resp.status == 401
+    assert json.loads(unauth_body)["error"]["code"] == "request.unauthenticated"
+
+    detail_resp, detail_body = request(server, "GET", f"{base}/{first_id}")
+    assert detail_resp.status == 200
+    private_resp, private_body = request(server, "GET", f"/api/work-results/evidence/detail?evidence={first_id}")
+    assert private_resp.status == 200 and json.loads(private_body) == json.loads(detail_body)
+
+    missing_resp, missing_body = request(server, "GET", f"{base}/{uuid4()}")
+    assert missing_resp.status == 404
+    assert json.loads(missing_body)["error"]["code"] == "evidence.not_found"
+    detail_entry = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert detail_entry["route"] == detail_route and detail_entry["status"] == 404
+
+    monkeypatch.setattr(
+        workbench_results,
+        "list_evidence",
+        lambda _store, limit=None, cursor=None: {
+            "available": False,
+            "items": [],
+            "counts": {"attached": 0, "historical": 0, "unplaced": 0},
+            "page": {"limit": limit or 50, "has_more": False, "next_cursor": None},
+        },
+    )
+    old_resp, old_body = request(server, "GET", base)
+    assert old_resp.status == 200 and json.loads(old_body)["available"] is False

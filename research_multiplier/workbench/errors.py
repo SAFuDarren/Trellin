@@ -277,6 +277,13 @@ V1_ERRORS = {
     "squad_runs.identity_required": (HTTPStatus.FORBIDDEN, "Bind the workspace to resolve a local researcher."),
     "squad_runs.upgrade_required": (HTTPStatus.CONFLICT, "Squad runs require an upgraded workspace database."),
     "squad_runs.delivery_unavailable": (HTTPStatus.CONFLICT, "The recorded Squad run delivery is unavailable."),
+    "evidence.invalid_query": (HTTPStatus.BAD_REQUEST, "Supply valid pagination parameters for evidence."),
+    "evidence.invalid_limit": (HTTPStatus.BAD_REQUEST, "Choose a page limit from 1 to 100."),
+    "evidence.invalid_cursor": (HTTPStatus.BAD_REQUEST, "The pagination cursor is invalid for this workspace."),
+    "evidence.not_found": (HTTPStatus.NOT_FOUND, "The requested evidence receipt is unavailable in this workspace."),
+    "evidence.identity_required": (HTTPStatus.FORBIDDEN, "Bind the workspace to resolve a local researcher."),
+    "evidence.upgrade_required": (HTTPStatus.CONFLICT, "Evidence reads require an upgraded workspace database."),
+    "evidence.delivery_unavailable": (HTTPStatus.CONFLICT, "The recorded evidence receipt is unavailable."),
 }
 
 
