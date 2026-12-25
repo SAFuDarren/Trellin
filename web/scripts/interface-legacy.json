@@ -8,9 +8,6 @@
   "src/components/AutomationDialog.tsx": {
     "button": 7
   },
-  "src/components/CanvasZoom.tsx": {
-    "button": 4
-  },
   "src/components/ClaimResearchIssues.tsx": {
     "button": 1
   },
@@ -27,8 +24,6 @@
     "button": 4
   },
   "src/components/GraphView.tsx": {
-    "camera": 6,
-    "wheel": 1,
     "button": 2
   },
   "src/components/IntakeReview.tsx": {
@@ -42,9 +37,7 @@
     "button": 13
   },
   "src/components/ProjectCanvas.tsx": {
-    "camera": 31,
     "button": 10,
-    "wheel": 1,
     "select": 1
   },
   "src/components/ProofNoteOffer.tsx": {
