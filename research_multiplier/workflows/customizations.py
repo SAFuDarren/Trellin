@@ -35,8 +35,6 @@ import re
 from typing import Any
 from uuid import UUID
 
-import jsonschema
-
 from research_multiplier.protocol.serialization import fingerprint, json_text
 from research_multiplier.storage import local_settings, paths
 
@@ -52,6 +50,10 @@ KIND_DIRS = {
     "prompt": "prompts",
 }
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
+_PLUGIN_NAME_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)+$")
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_VAR_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_SAFE_REL_JSON_RE = re.compile(r"^(?!/)(?!.*\.\./).+\.json$")
 _SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "customization.schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
 
@@ -173,6 +175,205 @@ def _validate_scope(value: str, *, writable: bool = False) -> str:
     return value
 
 
+def _nonempty_str(value: Any, max_len: int) -> bool:
+    return isinstance(value, str) and 1 <= len(value) <= max_len
+
+
+def _pos_int(value: Any) -> bool:
+    return type(value) is int and value >= 1
+
+
+def _validate_stdlib_document(document: dict[str, Any], kind: str) -> list[str]:
+    errors: list[str] = []
+    if document.get("format_version") != 1 or type(document.get("format_version")) is not int:
+        errors.append("format_version: expected integer 1.")
+    if not isinstance(document.get("id"), str) or not _ID_RE.fullmatch(document["id"]):
+        errors.append("id: must match ^[a-z0-9][a-z0-9._-]{0,79}$.")
+    if not _pos_int(document.get("schema_version")):
+        errors.append("schema_version: must be an integer >= 1.")
+    if document.get("sensitivity") not in SENSITIVITIES:
+        errors.append("sensitivity: must be 'public' or 'restricted'.")
+    if "source_builtin_id" in document and (
+        not isinstance(document["source_builtin_id"], str) or not _ID_RE.fullmatch(document["source_builtin_id"])
+    ):
+        errors.append("source_builtin_id: invalid identifier.")
+
+    if kind == "workflow_template":
+        allowed = {
+            "format_version",
+            "kind",
+            "id",
+            "schema_version",
+            "name",
+            "summary",
+            "stages",
+            "roles",
+            "advancement_policy",
+            "promotion_policy",
+            "source_builtin_id",
+            "sensitivity",
+        }
+        extra = set(document) - allowed
+        if extra:
+            errors.append(f"<root>: unexpected properties {', '.join(sorted(extra))}.")
+        if not _nonempty_str(document.get("name"), 160):
+            errors.append("name: must be a non-empty string up to 160 chars.")
+        if not _nonempty_str(document.get("summary"), 1000):
+            errors.append("summary: must be a non-empty string up to 1000 chars.")
+        stages = document.get("stages")
+        if not isinstance(stages, list) or not 1 <= len(stages) <= 32:
+            errors.append("stages: must be a list of 1 to 32 stage objects.")
+        else:
+            for idx, stage in enumerate(stages):
+                if not isinstance(stage, dict) or set(stage) - {"key", "role", "parallel", "instructions"}:
+                    errors.append(f"stages.{idx}: invalid stage object.")
+                    continue
+                if not isinstance(stage.get("key"), str) or not _ID_RE.fullmatch(stage["key"]):
+                    errors.append(f"stages.{idx}.key: invalid identifier.")
+                if not _nonempty_str(stage.get("role"), 80):
+                    errors.append(f"stages.{idx}.role: must be a non-empty string.")
+                if "parallel" in stage and type(stage["parallel"]) is not bool:
+                    errors.append(f"stages.{idx}.parallel: must be boolean.")
+                if "instructions" in stage and (
+                    not isinstance(stage["instructions"], str) or len(stage["instructions"]) > 4000
+                ):
+                    errors.append(f"stages.{idx}.instructions: must be string <= 4000 chars.")
+        if "roles" in document and (
+            not isinstance(document["roles"], dict)
+            or any(
+                not isinstance(k, str) or not isinstance(v, str) or len(v) > 4000 for k, v in document["roles"].items()
+            )
+        ):
+            errors.append("roles: must map role names to strings <= 4000 chars.")
+        if "advancement_policy" in document and document["advancement_policy"] not in {
+            "human_gate",
+            "ready_to_approve",
+        }:
+            errors.append("advancement_policy: invalid policy.")
+        if "promotion_policy" in document and document["promotion_policy"] not in {
+            "report_only",
+            "promote_to_library",
+            "apply_to_folder",
+        }:
+            errors.append("promotion_policy: invalid policy.")
+    elif kind == "plugin_config":
+        allowed = {
+            "format_version",
+            "kind",
+            "id",
+            "schema_version",
+            "plugin_name",
+            "target_plugin_version",
+            "settings",
+            "permissions_override",
+            "source_builtin_id",
+            "sensitivity",
+        }
+        extra = set(document) - allowed
+        if extra:
+            errors.append(f"<root>: unexpected properties {', '.join(sorted(extra))}.")
+        pname = document.get("plugin_name")
+        if not isinstance(pname, str) or len(pname) > 120 or not _PLUGIN_NAME_RE.fullmatch(pname):
+            errors.append("plugin_name: must be a lowercase dotted plugin name.")
+        if not isinstance(document.get("settings"), dict):
+            errors.append("settings: must be a JSON object.")
+        if "target_plugin_version" in document and (
+            not isinstance(document["target_plugin_version"], str) or len(document["target_plugin_version"]) > 64
+        ):
+            errors.append("target_plugin_version: must be a string <= 64 chars.")
+        if "permissions_override" in document:
+            po = document["permissions_override"]
+            if (
+                not isinstance(po, dict)
+                or set(po) - {"network", "external_models"}
+                or any(type(v) is not bool for v in po.values())
+            ):
+                errors.append("permissions_override: only boolean network/external_models allowed.")
+    elif kind == "skill":
+        allowed = {
+            "format_version",
+            "kind",
+            "id",
+            "schema_version",
+            "name",
+            "description",
+            "triggers",
+            "instructions",
+            "tools",
+            "source_builtin_id",
+            "sensitivity",
+        }
+        extra = set(document) - allowed
+        if extra:
+            errors.append(f"<root>: unexpected properties {', '.join(sorted(extra))}.")
+        if not _nonempty_str(document.get("name"), 160):
+            errors.append("name: must be a non-empty string up to 160 chars.")
+        if not _nonempty_str(document.get("description"), 1000):
+            errors.append("description: must be a non-empty string up to 1000 chars.")
+        triggers = document.get("triggers")
+        if (
+            not isinstance(triggers, list)
+            or not 1 <= len(triggers) <= 32
+            or any(not _nonempty_str(t, 120) for t in triggers)
+        ):
+            errors.append("triggers: must be 1 to 32 non-empty strings.")
+        if not _nonempty_str(document.get("instructions"), 16000):
+            errors.append("instructions: must be a non-empty string up to 16000 chars.")
+        if "tools" in document and (
+            not isinstance(document["tools"], list)
+            or len(document["tools"]) > 32
+            or any(not _nonempty_str(t, 120) for t in document["tools"])
+        ):
+            errors.append("tools: must be a list of up to 32 non-empty strings.")
+    elif kind == "prompt":
+        allowed = {
+            "format_version",
+            "kind",
+            "id",
+            "schema_version",
+            "name",
+            "role",
+            "template",
+            "variables",
+            "source_builtin_id",
+            "sensitivity",
+        }
+        extra = set(document) - allowed
+        if extra:
+            errors.append(f"<root>: unexpected properties {', '.join(sorted(extra))}.")
+        if not _nonempty_str(document.get("name"), 160):
+            errors.append("name: must be a non-empty string up to 160 chars.")
+        if not _nonempty_str(document.get("role"), 80):
+            errors.append("role: must be a non-empty string up to 80 chars.")
+        if not _nonempty_str(document.get("template"), 16000):
+            errors.append("template: must be a non-empty string up to 16000 chars.")
+        if "variables" in document and (
+            not isinstance(document["variables"], list)
+            or len(document["variables"]) > 32
+            or any(not isinstance(v, str) or not _VAR_RE.fullmatch(v) for v in document["variables"])
+        ):
+            errors.append("variables: must be a list of snake_case variable names.")
+    return errors
+
+
+def _validate_with_jsonschema_if_available(document: Any, ref_name: str) -> list[str]:
+    try:
+        import jsonschema
+    except ImportError:
+        return []
+    schema = _schema()
+    subschema = {
+        "$schema": schema["$schema"],
+        "$defs": schema["$defs"],
+        "$ref": f"#/$defs/{ref_name}",
+    }
+    validator = jsonschema.Draft202012Validator(subschema)
+    return [
+        f"{'.'.join(str(part) for part in err.absolute_path) or '<root>'}: {err.message}"
+        for err in sorted(validator.iter_errors(document), key=lambda item: list(item.absolute_path))
+    ]
+
+
 def validate_document(document: Any, *, expected_kind: str | None = None, expected_id: str | None = None) -> list[str]:
     """Validate a customization JSON document against customization.schema.json, returning error messages."""
     errors: list[str] = []
@@ -187,16 +388,11 @@ def validate_document(document: Any, *, expected_kind: str | None = None, expect
         errors.append(f"Unsupported customization kind {kind!r}.")
         return errors
 
-    schema = _schema()
-    subschema = {
-        "$schema": schema["$schema"],
-        "$defs": schema["$defs"],
-        "$ref": f"#/$defs/{kind}",
-    }
-    validator = jsonschema.Draft202012Validator(subschema)
-    for err in sorted(validator.iter_errors(document), key=lambda item: list(item.absolute_path)):
-        location = ".".join(str(part) for part in err.absolute_path) or "<root>"
-        errors.append(f"{location}: {err.message}")
+    schema_errors = _validate_with_jsonschema_if_available(document, kind)
+    if schema_errors:
+        errors.extend(schema_errors)
+    else:
+        errors.extend(_validate_stdlib_document(document, kind))
     return errors
 
 
@@ -204,17 +400,37 @@ def validate_manifest(document: Any) -> list[str]:
     """Validate a scope's manifest.json index against customization.schema.json#/$defs/manifest."""
     if not isinstance(document, dict):
         return ["Manifest must contain a JSON object."]
-    schema = _schema()
-    subschema = {
-        "$schema": schema["$schema"],
-        "$defs": schema["$defs"],
-        "$ref": "#/$defs/manifest",
-    }
-    validator = jsonschema.Draft202012Validator(subschema)
-    return [
-        f"{'.'.join(str(p) for p in err.absolute_path) or '<root>'}: {err.message}"
-        for err in sorted(validator.iter_errors(document), key=lambda item: list(item.absolute_path))
-    ]
+    schema_errors = _validate_with_jsonschema_if_available(document, "manifest")
+    if schema_errors:
+        return schema_errors
+    errors: list[str] = []
+    if set(document) != {"format_version", "entries"} or document.get("format_version") != 1:
+        errors.append("<root>: manifest requires format_version=1 and entries list.")
+        return errors
+    entries = document.get("entries")
+    if not isinstance(entries, list):
+        return ["entries: must be a list."]
+    required_entry = {"kind", "id", "path", "enabled", "sensitivity", "schema_version", "content_sha256"}
+    allowed_entry = required_entry | {"updated_at"}
+    for idx, entry in enumerate(entries):
+        if not isinstance(entry, dict) or not required_entry <= set(entry) or set(entry) - allowed_entry:
+            errors.append(f"entries.{idx}: invalid manifest entry fields.")
+            continue
+        if entry["kind"] not in KINDS:
+            errors.append(f"entries.{idx}.kind: unsupported kind.")
+        if not isinstance(entry["id"], str) or not _ID_RE.fullmatch(entry["id"]):
+            errors.append(f"entries.{idx}.id: invalid identifier.")
+        if not isinstance(entry["path"], str) or not _SAFE_REL_JSON_RE.fullmatch(entry["path"]):
+            errors.append(f"entries.{idx}.path: invalid relative JSON path.")
+        if type(entry["enabled"]) is not bool:
+            errors.append(f"entries.{idx}.enabled: must be boolean.")
+        if entry["sensitivity"] not in SENSITIVITIES:
+            errors.append(f"entries.{idx}.sensitivity: invalid sensitivity.")
+        if not _pos_int(entry["schema_version"]):
+            errors.append(f"entries.{idx}.schema_version: must be integer >= 1.")
+        if not isinstance(entry["content_sha256"], str) or not _SHA256_RE.fullmatch(entry["content_sha256"]):
+            errors.append(f"entries.{idx}.content_sha256: invalid SHA-256 hex digest.")
+    return errors
 
 
 def user_customizations_dir(user_dir: str | Path | None = None) -> Path:
