@@ -29,7 +29,7 @@ flowchart TD
     end
     subgraph layer_plugin["Plugins and evaluations (A1, A3, C1)"]
         domain_packages["domain_packages (4 modules)"]
-        evaluations["evaluations (10 modules)"]
+        evaluations["evaluations (11 modules)"]
         lean_support["lean_support (0 modules)"]
         proof["proof (16 modules)"]
     end
@@ -87,7 +87,7 @@ flowchart TD
 | --- | --- | ---: | --- | --- |
 | `cli` | entry | 19 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | — |
 | `domain_packages` | plugin | 4 | `protocol` | `cli`, `evaluations`, `proof`, `workflows` |
-| `evaluations` | plugin | 10 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `proof` |
+| `evaluations` | plugin | 11 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `proof` |
 | `lean_support` | plugin | 0 | — | — |
 | `models` | kernel | 7 | `protocol`, `storage` | `cli`, `evaluations`, `policy`, `workbench`, `workflows` |
 | `policy` | kernel | 9 | `evaluations`, `models`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `evaluations`, `proof`, `storage`, `workflows` |
