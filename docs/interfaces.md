@@ -301,6 +301,15 @@ The plugin writes `response.json` and exits `0`. Standard output and standard er
 - A plugin never sets an assurance level. The kernel derives it from the verdict and the plugin's registration (B2).
 - Responses use the `jcs` canonical form for any hash over JSON.
 
+### Staged workflow and writing plugins
+
+Tool plugins that produce staged deliverables (such as evidence maps, outlines, section drafts, or rebuttal audits) extend Plugin protocol v1 additively:
+
+- **Manifest (`rm-plugin.json`)**: `capabilities.workflow_stages` declares each supported stage (`key`, `title`, `input_bundle_kinds`, `deliverable_kinds`, `supports_reverse_proposals`, optional `config_schema_version`), and `capabilities.ui_slot` declares an optional Workbench slot (`surface`, `label`).
+- **Request**: includes `stage`, `workspace_bundle` (`bundle_sha256`, `workspace_id`, `sensitivity`, `bundle_path` pointing to the JCS-hashed export of selected claims, verified evidence with kernel-derived assurance levels, literature citations, and decisions), and optional `#464` `customization` metadata and settings.
+- **Response**: includes `deliverables` (`kind`, `title`, `artifact_path`, `summary`, `evidence_refs` pointing back to source claim/evidence IDs) and optional `reverse_proposals` (follow-up Research Issue proposals routed through `rm.offer_research_issue` only after explicit human approval).
+- **Approval, isolation & pinning**: every plugin stage runs in an isolated empty temporary workdir without database credentials, enforces `D4` workspace permissions (blocking `restricted` bundles from networked or external-model plugins), pins plugin version, source SHA-256, input bundle SHA-256, and customization SHA-256 (`B7`), and records deliverables in `rm.plugin_workflow_runs` as `pending_review` items surfaced in the unified Review Inbox. Historical runs stay readable after plugin uninstall or upgrade.
+
 ---
 
 ## 7. MCP tools

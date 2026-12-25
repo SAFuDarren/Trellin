@@ -165,6 +165,73 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_.-]*$"
           }
+        },
+        "workflow_stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "title",
+              "deliverable_kinds"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "input_bundle_kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_.-]*$"
+                }
+              },
+              "deliverable_kinds": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_.-]*$"
+                }
+              },
+              "supports_reverse_proposals": {
+                "type": "boolean"
+              },
+              "config_schema_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "ui_slot": {
+          "type": "object",
+          "required": [
+            "surface",
+            "label"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "surface": {
+              "enum": [
+                "workbench_panel",
+                "claim_drawer",
+                "review_inbox"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
         }
       }
     },
