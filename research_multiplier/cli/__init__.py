@@ -105,13 +105,15 @@ def build_parser():
     promote.add_argument("evidence_id")
     promote.add_argument("--reason", required=True)
     from . import (
-        advance_cli, agent_cli, customize_cli, doctor_cli, eval_cli, formalization_cli, goal_cli, intake_cli, lean_cli,
-        literature_cli, plan_cli, plugin_cli, research_cli, review_cli, scope_cli, setup_cli, trust_cli, workbench_cli,
+        advance_cli, agent_cli, customize_cli, dispatch_cli, doctor_cli, eval_cli, formalization_cli, goal_cli,
+        intake_cli, lean_cli, literature_cli, plan_cli, plugin_cli, research_cli, review_cli, scope_cli, setup_cli,
+        trust_cli, workbench_cli,
     )
 
     advance_cli.add_commands(commands)
     agent_cli.add_commands(commands)
     customize_cli.add_commands(commands)
+    dispatch_cli.add_commands(commands)
     doctor_cli.add_commands(commands)
     eval_cli.add_commands(commands)
     formalization_cli.add_commands(commands)

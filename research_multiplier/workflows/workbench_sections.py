@@ -5,9 +5,9 @@ import platform
 import shutil
 
 from research_multiplier.policy import project_budget
-from research_multiplier.workflows import (plugin_workflow, proof_graph, research_review, workbench_activity,
-                                          workbench_clarification, workbench_goal_review, workbench_guidance,
-                                          workbench_review, workbench_squad_runs, workspace_events)
+from research_multiplier.workflows import (plugin_workflow, proof_graph, research_dispatch, research_review,
+                                          workbench_activity, workbench_clarification, workbench_goal_review,
+                                          workbench_guidance, workbench_review, workbench_squad_runs, workspace_events)
 
 _MAX_THREAD_CLAIMS = 30
 _MAX_THREAD_EVENTS = 40
@@ -35,7 +35,7 @@ def inbox(store):
     """Review items with their claim and, when recorded, the checked declaration."""
     items = research_review.inbox(store, None, 200)
     identity = workbench_review.capability(store)
-    extra = list(plugin_workflow.pending_inbox_items(store))
+    extra = [*plugin_workflow.pending_inbox_items(store), *research_dispatch.pending_inbox_items(store)]
     if identity.get("review_identity", {}).get("display_name"):
         extra.extend(workbench_squad_runs.decision_items(store))
     if extra:

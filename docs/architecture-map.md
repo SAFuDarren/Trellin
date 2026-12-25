@@ -14,11 +14,11 @@ Decisions: **A1** (five-layer structure), **A2** (workflow business logic), **A3
 ```mermaid
 flowchart TD
     subgraph layer_entry["Entry points (A1)"]
-        cli["cli (21 modules)"]
+        cli["cli (22 modules)"]
         workbench["workbench (9 modules)"]
     end
     subgraph layer_workflows["Workflows (A2)"]
-        workflows["workflows (90 modules)"]
+        workflows["workflows (91 modules)"]
     end
     subgraph layer_kernel["Kernel foundation (A1, A3)"]
         models["models (7 modules)"]
@@ -85,7 +85,7 @@ flowchart TD
 
 | Package | Layer | Modules | Imports | Imported by |
 | --- | --- | ---: | --- | --- |
-| `cli` | entry | 21 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | — |
+| `cli` | entry | 22 | `domain_packages`, `evaluations`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage`, `workbench`, `workflows` | — |
 | `domain_packages` | plugin | 4 | `protocol` | `cli`, `evaluations`, `proof`, `workflows` |
 | `evaluations` | plugin | 11 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `storage`, `workflows` | `cli`, `policy`, `proof` |
 | `lean_support` | plugin | 0 | — | — |
@@ -96,7 +96,7 @@ flowchart TD
 | `sources` | kernel | 3 | — | `cli`, `workflows` |
 | `storage` | kernel | 12 | `policy`, `protocol` | `cli`, `evaluations`, `models`, `policy`, `proof`, `workbench`, `workflows` |
 | `workbench` | entry | 9 | `models`, `proof`, `protocol`, `storage`, `workflows` | `cli` |
-| `workflows` | workflows | 90 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
+| `workflows` | workflows | 91 | `domain_packages`, `models`, `policy`, `proof`, `protocol`, `sources`, `storage` | `cli`, `evaluations`, `policy`, `proof`, `workbench` |
 
 ## Enforced layering boundaries
 
