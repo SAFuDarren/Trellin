@@ -142,6 +142,270 @@ def _screen_conjecture(formal, basis_items):
     }
 
 
+def _verify_dispatch_delivery(
+    store,
+    snapshot,
+    task,
+    attempt,
+    delivery,
+    *,
+    fidelity_check,
+    canonical_sha256,
+    lean=None,
+    mathlib_project=None,
+    output=None,
+):
+    from importlib import import_module
+    import json
+    import re
+
+    from research_multiplier.storage import paths
+    from research_multiplier.storage.artifacts import Artifacts
+    from research_multiplier.storage.postgres import DatabaseOperationError
+
+    final_lean_local = import_module("research_multiplier.final_lean_local")
+    local_lemma_kernel = import_module("research_multiplier.local_lemma_kernel")
+    local_lemmas = import_module("research_multiplier.local_lemmas")
+    lean_reductions = import_module("research_multiplier.proof.lean_reductions")
+    lean_workflow = import_module("research_multiplier.workflows.lean_workflow")
+
+    run = snapshot["run"]
+    statement_id = run.get("statement_id")
+    if not statement_id:
+        return {
+            "verdict": "rejected",
+            "reason": "Lean verification requires a confirmed Lean statement bound to the dispatch run.",
+        }
+
+    statement = lean_workflow._statement(store, "verifier", statement_id)
+    if not statement["check_ready"] or statement["statement_sha256"] != run.get("statement_sha256"):
+        return {
+            "verdict": "rejected",
+            "reason": "Frozen Lean statement changed or is no longer check-ready.",
+        }
+
+    retired_rows = store.query("verifier", "SELECT version_id::text AS id FROM rm.formal_item_retirements")
+    retired_ids = {row["id"] for row in retired_rows}
+    trusted_sha = (statement["body"].get("trusted_source") or {}).get("sha256")
+    fidelity_error = fidelity_check(
+        run,
+        task,
+        delivery,
+        expected_trusted_source_sha256=trusted_sha,
+        retired_basis_ids=retired_ids,
+    )
+    if fidelity_error is not None:
+        return {"verdict": "rejected", "reason": fidelity_error, "retryable": False}
+
+    retracted_lemmas = {s["lemma_id"] for s in snapshot["shared_results"] if s["retracted"] and s.get("lemma_id")}
+    proof_payload = delivery.get("proof")
+    if isinstance(proof_payload, dict) and retracted_lemmas:
+        serialized = json.dumps(proof_payload, sort_keys=True)
+        for bad_lemma in sorted(retracted_lemmas):
+            if bad_lemma in serialized:
+                return {
+                    "verdict": "rejected",
+                    "reason": f"Rejected stale reuse of retracted dependency lemma {bad_lemma}.",
+                    "retryable": False,
+                }
+
+    frozen = store.frozen(run["claim_id"])
+    if frozen is None:
+        return {"verdict": "rejected", "reason": "Frozen claim contract is unavailable.", "retryable": False}
+
+    artifacts = Artifacts(paths.object_store(), workspace=False)
+    subject = {"claim_id": str(statement["claim_id"]), "contract_sha256": frozen["contract_sha256"]}
+    contract = artifacts.put(frozen["contract_bytes"], raw=True)
+    known = {str(row["id"]): row for row in local_lemmas._rows(store, statement["id"])}
+    checked_runtime = local_lemma_kernel.verify_environment(statement, lean=lean, mathlib_project=mathlib_project)
+    used_basis = tuple(
+        dict.fromkeys(str(x) for x in (delivery.get("basis_version_ids") or run.get("basis_version_ids") or []))
+    )
+
+    if attempt.get("outcome") == "candidate_refutation" or task["target_kind"] == "counterexample":
+        neg_proof = delivery.get("proof")
+        if not isinstance(neg_proof, dict):
+            return {
+                "verdict": "rejected",
+                "reason": "Counterexample refutation requires a structured Lean proof of the obligation negation.",
+            }
+        negated_prop = lean_reductions.refutation(statement, task["target_proposition"])
+        node = {"name": "DispatchRouteCounterexample", "proposition": negated_prop, "proof": neg_proof}
+        try:
+            lemma = local_lemmas._derive(
+                store,
+                artifacts,
+                statement,
+                subject,
+                contract,
+                known,
+                node,
+                {},
+                checked_runtime=checked_runtime,
+                retry=True,
+            )
+        except (ValueError, OSError) as error:
+            if isinstance(error, DatabaseOperationError) and error.retryable:
+                raise
+            return {
+                "verdict": "rejected",
+                "reason": f"Lean rejected counterexample refutation: {str(error)[:500]}",
+                "retryable": False,
+            }
+        receipt_id = str(lemma["verification_attempt_id"])
+        return {
+            "verdict": "refuted",
+            "reason": f"Independently Lean-checked counterexample refuted {task['target_proposition']!r}.",
+            "receipt_id": receipt_id,
+            "receipt_sha256": canonical_sha256(
+                {
+                    "kind": "lean_route_refutation",
+                    "statement_sha256": statement["statement_sha256"],
+                    "proposition": task["target_proposition"],
+                    "lemma_id": str(lemma["id"]),
+                    "verification_attempt_id": receipt_id,
+                }
+            ),
+            "lemma_id": str(lemma["id"]),
+            "used_basis_ids": used_basis,
+            "summary": f"Refuted candidate on route {task['route_key']}: {task['target_proposition']}",
+        }
+
+    if task["target_kind"] == "reduction":
+        reduction_doc = delivery.get("reduction")
+        if not isinstance(reduction_doc, dict):
+            return {
+                "verdict": "rejected",
+                "reason": "Reduction delivery must include a version-1 reduction document with obligations and proof.",
+            }
+        try:
+            implication = lean_reductions.register_checked(
+                store,
+                artifacts,
+                statement,
+                subject,
+                contract,
+                known,
+                reduction_doc,
+                checked_runtime=checked_runtime,
+                retry=True,
+            )
+        except (ValueError, OSError) as error:
+            if isinstance(error, DatabaseOperationError) and error.retryable:
+                raise
+            return {
+                "verdict": "rejected",
+                "reason": f"Lean rejected reduction implication: {str(error)[:500]}",
+                "retryable": False,
+            }
+        receipt_id = str(implication["verification_attempt_id"])
+        return {
+            "verdict": "admitted",
+            "reason": "Checked reduction implication admitted; root claim remains open until obligations verify.",
+            "receipt_id": receipt_id,
+            "receipt_sha256": canonical_sha256(
+                {
+                    "kind": "lean_reduction",
+                    "statement_sha256": statement["statement_sha256"],
+                    "implication_id": str(implication["id"]),
+                    "obligations": reduction_doc.get("obligations", []),
+                    "verification_attempt_id": receipt_id,
+                }
+            ),
+            "lemma_id": str(implication["id"]),
+            "used_basis_ids": used_basis,
+            "summary": f"Checked reduction implication ({len(reduction_doc.get('obligations', []))} obligations).",
+        }
+
+    if task["target_kind"] == "goal":
+        proof = delivery.get("proof")
+        if not isinstance(proof, dict):
+            return {
+                "verdict": "rejected",
+                "reason": "Goal delivery must supply a structured Lean proof for the frozen goal.",
+            }
+        try:
+            goal_report = final_lean_local.check(
+                statement["id"],
+                {"format_version": 1, "proof": proof},
+                output or paths.runs() / "lean",
+                lean,
+                retry=True,
+                mathlib_project=mathlib_project,
+                checked_runtime=checked_runtime,
+            )
+        except (ValueError, OSError) as error:
+            if isinstance(error, DatabaseOperationError) and error.retryable:
+                raise
+            return {
+                "verdict": "rejected",
+                "reason": f"Lean rejected root goal proof: {str(error)[:500]}",
+                "retryable": False,
+            }
+        receipt_id = str(goal_report["evidence_id"])
+        return {
+            "verdict": "admitted",
+            "reason": "Lean kernel verified exact frozen goal; awaiting researcher review before adoption.",
+            "receipt_id": receipt_id,
+            "receipt_sha256": canonical_sha256(
+                {
+                    "kind": "lean_goal_evidence",
+                    "statement_sha256": statement["statement_sha256"],
+                    "evidence_id": receipt_id,
+                    "attempt_id": str(goal_report["attempt_id"]),
+                }
+            ),
+            "used_basis_ids": used_basis,
+            "summary": "Verified exact frozen goal evidence.",
+        }
+
+    proof = delivery.get("proof")
+    if not isinstance(proof, dict):
+        return {"verdict": "rejected", "reason": "Lemma delivery must include a structured Lean proof."}
+    node_name = re.sub(r"[^A-Za-z0-9_]", "_", f"Dispatch_{task['task_key']}")[:48]
+    node = {"name": node_name, "proposition": task["target_proposition"], "proof": proof}
+    try:
+        lemma = local_lemmas._derive(
+            store,
+            artifacts,
+            statement,
+            subject,
+            contract,
+            known,
+            node,
+            {},
+            checked_runtime=checked_runtime,
+            retry=True,
+        )
+    except (ValueError, OSError) as error:
+        if isinstance(error, DatabaseOperationError) and error.retryable:
+            raise
+        return {
+            "verdict": "rejected",
+            "reason": f"Lean rejected lemma candidate: {str(error)[:500]}",
+            "retryable": False,
+        }
+
+    receipt_id = str(lemma["verification_attempt_id"])
+    return {
+        "verdict": "admitted",
+        "reason": f"Lean kernel verified lemma {task['target_proposition']!r}.",
+        "receipt_id": receipt_id,
+        "receipt_sha256": canonical_sha256(
+            {
+                "kind": "lean_local_lemma",
+                "statement_sha256": statement["statement_sha256"],
+                "proposition": task["target_proposition"],
+                "lemma_id": str(lemma["id"]),
+                "verification_attempt_id": receipt_id,
+            }
+        ),
+        "lemma_id": str(lemma["id"]),
+        "used_basis_ids": used_basis,
+        "summary": f"Verified lemma ({task['task_key']}): {task['target_proposition']}",
+    }
+
+
 def build_plugin() -> VerificationPlugin:
     from research_multiplier import general_lean
     from research_multiplier.storage.lean_progress import ACTIVE_LEAN_POLICY_SQL
@@ -165,4 +429,5 @@ def build_plugin() -> VerificationPlugin:
         run_search=_run_search,
         derive_lemma_plan=_derive_lemma_plan,
         screen_conjecture=_screen_conjecture,
+        verify_dispatch_delivery=_verify_dispatch_delivery,
     )

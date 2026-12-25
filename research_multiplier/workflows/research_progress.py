@@ -6,7 +6,7 @@ from contextvars import copy_context
 from time import monotonic_ns
 from uuid import UUID
 
-from research_multiplier.workflows import research_plans
+from research_multiplier.workflows import research_dispatch, research_plans
 from research_multiplier.workflows.runtime import BeforeDispatchUnavailable, VerificationQueueError
 from research_multiplier.storage.postgres import DatabaseOperationError, Store
 from research_multiplier.protocol import verification_plugins
@@ -305,7 +305,7 @@ def _run_lean_policy(item, *, lean, mathlib_project, lean_search_strategy=None, 
 
 
 def advance_cycle(stage, limit, policy_ids=None, parallel=2, *, lean=None, mathlib_project=None, lake_watch=None,
-                  lean_search_strategy=None, public_model_policies=False):
+                  lean_search_strategy=None, public_model_policies=False, dispatch_worker=None, dispatch_verifier=None):
     if stage not in ("combined", "scheduler", "verifier"):
         raise ValueError("Choose combined, scheduler or verifier work.")
     if type(limit) is not int or not 1 <= limit <= 64:
@@ -319,6 +319,7 @@ def advance_cycle(stage, limit, policy_ids=None, parallel=2, *, lean=None, mathl
     plans = []
     errors = []
     lean_runs = []
+    dispatch_runs = []
     review_paused = False
     with Store() as store:
         if stage in ("combined", "scheduler"):
@@ -373,6 +374,21 @@ def advance_cycle(stage, limit, policy_ids=None, parallel=2, *, lean=None, mathl
                                 if result is not None:
                                     lean_runs.append(result)
                                     started += 1
+            if stage == "combined" and (dispatch_worker is not None or started < work_limit):
+                dispatched = research_dispatch.step_cycle(
+                    store,
+                    limit=max(1, work_limit - started) if work_limit > started else limit,
+                    parallel=parallel,
+                    policy_ids=scope,
+                    worker=dispatch_worker,
+                    verifier=dispatch_verifier,
+                    lean=lean,
+                    mathlib_project=mathlib_project,
+                )
+                for item in dispatched:
+                    dispatch_runs.append(item)
+                    started += len(item.get("processed", ()))
+                    errors.extend(item.get("errors", ()))
         if stage in ("combined", "verifier"):
             ready = store.query("verifier", "SELECT * FROM rm.progress_verification_queue(%s,%s::uuid[])", limit, scope)
             for item in ready:
@@ -383,4 +399,5 @@ def advance_cycle(stage, limit, policy_ids=None, parallel=2, *, lean=None, mathl
                 else:
                     observations += row["observations"]
     return {"plans_visited": len(plans), "attempts_started": started, "observations": observations,
-            "review_paused": review_paused, "errors": errors, "lean_runs": lean_runs}
+            "review_paused": review_paused, "errors": errors, "lean_runs": lean_runs,
+            "dispatch_runs": dispatch_runs}
