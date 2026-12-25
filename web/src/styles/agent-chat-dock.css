@@ -306,6 +306,92 @@
   text-underline-offset: 0.13em;
 }
 
+.activity-triage-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.activity-triage-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-triage-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--track);
+  color: var(--ink);
+  font-size: var(--type-meta-size);
+}
+
+.activity-triage-sources {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.activity-row-triage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 2px 4px;
+}
+
+.activity-row-triage > :is(a, button) {
+  display: grid;
+  flex: 1 1 240px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 8px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.activity-row-triage > :is(a, button):hover {
+  background: var(--track);
+}
+
+.activity-row-triage strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--type-medium);
+}
+
+.activity-unread-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.activity-row-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .agent-dock-panel[data-view="chat"] {
   position: fixed;
   /* Keep the resize targets in place while the panel fades in. */

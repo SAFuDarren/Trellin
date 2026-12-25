@@ -94,9 +94,6 @@
   "src/components/WorkItemSelection.tsx": {
     "button": 2
   },
-  "src/components/WorkspaceActivity.tsx": {
-    "button": 3
-  },
   "src/components/agent-work/NewAgentWork.tsx": {
     "select": 1
   },

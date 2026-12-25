@@ -157,6 +157,50 @@
       "waiting": "{{time}}起等待处理",
       "updated": "{{time}}更新",
       "finished": "{{time}}结束"
+    },
+    "source": {
+      "label": "按来源筛选",
+      "all": "全部来源",
+      "job": "证明作业",
+      "work": "Agent 任务",
+      "chat": "对话",
+      "review": "待审阅"
+    },
+    "triage": {
+      "views": "活动视图",
+      "view": {
+        "active": "当前",
+        "unread": "未读",
+        "snoozed": "稍后提醒",
+        "archived": "已归档"
+      },
+      "empty": {
+        "active": "暂无当前项。",
+        "unread": "暂无未读项。",
+        "snoozed": "暂无稍后提醒项。",
+        "archived": "暂无已归档项。"
+      },
+      "bulkActions": "批量操作",
+      "markAllRead": "全部标为已读",
+      "archiveRead": "归档已读",
+      "archiveCompleted": "归档已结束",
+      "markRead": "标为已读",
+      "markUnread": "标为未读",
+      "snooze": "稍后",
+      "snoozeHour": "1 小时后",
+      "snoozeDay": "1 天后",
+      "wakeUp": "立即唤醒",
+      "snoozedUntil": "提醒时间 {{time}}",
+      "archive": "归档",
+      "restore": "恢复",
+      "undo": "撤销",
+      "archivedNotice": "已归档。",
+      "restored": "已恢复。",
+      "snoozedNotice": "已设为稍后提醒。",
+      "wokeNotice": "已唤醒。",
+      "markedAllRead": "已将当前活动标为已读。",
+      "archivedRead": "已归档已读项。",
+      "archivedCompleted": "已归档已结束项。"
     }
   },
   "workbenchAddress": {
