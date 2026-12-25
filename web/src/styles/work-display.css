@@ -231,3 +231,135 @@
   font-weight: var(--type-semibold);
   text-align: start;
 }
+
+.work-resizable-th {
+  position: relative;
+}
+
+.work-col-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.work-col-resizer:hover,
+.work-col-resizer:focus-visible {
+  background: var(--accent-wash);
+  outline: none;
+}
+
+.saved-views-popover {
+  min-width: 280px;
+  max-width: min(360px, calc(100vw - 24px));
+}
+
+.saved-views-body {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+
+.saved-views-create {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.saved-views-create > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.saved-views-empty {
+  margin: 0;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.saved-views-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-view-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: var(--radius-control);
+}
+
+.saved-view-row:hover {
+  background: var(--track);
+}
+
+.saved-view-apply {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--type-control-size);
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.saved-view-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.saved-view-action {
+  padding: 2px 5px;
+  border: 0;
+  border-radius: var(--radius-inline);
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+}
+
+.saved-view-action:hover:not(:disabled),
+.saved-view-action[aria-pressed="true"] {
+  background: var(--pick);
+  color: var(--ink);
+}
+
+.saved-view-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.saved-view-rename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.saved-view-rename input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0 6px;
+  border: 1px solid var(--composer-line);
+  border-radius: var(--radius-control);
+  background: var(--composer);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--type-control-size);
+}
