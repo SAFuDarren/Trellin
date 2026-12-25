@@ -1,5 +1,31 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
+import {
+  INITIAL_CANVAS_INTERACTION,
+  KEYBOARD_ZOOM_STEP,
+  anchorCamera,
+  cameraTransform,
+  canvasInteractionReducer,
+  clampCardInViewport,
+  dragWorldPoint,
+  isCanvasPanning,
+  panCamera,
+  panCameraFromOrigin,
+  panDeltaForArrowKey,
+  useCanvasWheel,
+  zoomCameraAt,
+  type Camera,
+} from "../canvas";
 import { CanvasZoom } from "./CanvasZoom";
 import { formatShortcut } from "../shortcuts";
 import { PROOF_LEGEND_ORDER } from "../ui/status";
@@ -26,7 +52,6 @@ import type { CardSizes } from "../workbench/useLayout";
 import { ContextMenu, contextMenuProps, Popover, type ContextMenuAnchor, type FloatingGroup } from "./FloatingControls";
 import { Chevron } from "./Icons";
 
-type Camera = { x: number; y: number; k: number };
 type CameraMode = "readable" | "fit" | "manual";
 const READABLE_SCALE = 0.8;
 const OVERVIEW_SCALE = 0.62;
@@ -38,18 +63,17 @@ type NodeMenu = { id: string; claimId: string; view: View; anchor: ContextMenuAn
 function anchoredCamera(camera: Camera, layout: Layout, id: string, anchor: Point): Camera {
   const point = layout.points.get(id);
   if (!point) return camera;
-  return {
-    ...camera,
-    x: camera.x + (anchor.x - point.x) * camera.k,
-    y: camera.y + (anchor.y - point.y) * camera.k,
-  };
+  return anchorCamera(camera, anchor, point);
 }
 
 function dragSize(drag: ResizeDrag, event: React.PointerEvent): CardSize {
-  return clampCardSize({
-    width: drag.size.width + (event.clientX - drag.x) / drag.zoom,
-    height: drag.size.height + (event.clientY - drag.y) / drag.zoom,
-  });
+  const next = dragWorldPoint(
+    { x: drag.size.width, y: drag.size.height },
+    { x: drag.x, y: drag.y },
+    { x: event.clientX, y: event.clientY },
+    { x: 0, y: 0, k: drag.zoom },
+  );
+  return clampCardSize({ width: next.x, height: next.y });
 }
 
 type Props = {
@@ -85,7 +109,8 @@ export function GraphView(props: Props) {
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const cameraMode = useRef<CameraMode>("readable");
   const initialNode = useRef(selected ?? graph.focusId ?? graph.order[0]);
-  const [panning, setPanning] = useState(false);
+  const [interaction, dispatchInteraction] = useReducer(canvasInteractionReducer, INITIAL_CANVAS_INTERACTION);
+  const panning = isCanvasPanning(interaction);
   const [nodeMenu, setNodeMenu] = useState<NodeMenu | null>(null);
   const currentMenu =
     nodeMenu?.claimId === graph.claim.id && nodeMenu.view === view && nodeMenu.id === selected ? nodeMenu : null;
@@ -202,56 +227,31 @@ export function GraphView(props: Props) {
 
   const zoomAt = (factor: number) => {
     cameraMode.current = "manual";
-    setCamera(({ x, y, k }) => {
-      const next = Math.max(minimumScale, Math.min(2.5, k * factor));
+    setCamera((current) => {
+      const center = { x: stageSize.width / 2, y: stageSize.height / 2 };
+      const zoomed = zoomCameraAt(current, factor, center, minimumScale);
       const point = selected ? layout.points.get(selected) : undefined;
       const card = selected ? sizes.get(selected) : undefined;
-      const cx = stageSize.width / 2;
-      const cy = stageSize.height / 2;
-      let left = cx - ((cx - x) * next) / k;
-      let top = cy - ((cy - y) * next) / k;
-      if (point && card) {
-        const cardX = Math.max(0, stageSize.width - card.width * next);
-        const cardY = Math.max(0, stageSize.height - card.height * next);
-        left = Math.max(0, Math.min(cardX, left + point.x * next)) - point.x * next;
-        top = Math.max(0, Math.min(cardY, top + point.y * next)) - point.y * next;
-      }
-      return { k: next, x: left, y: top };
+      return point && card ? clampCardInViewport(zoomed, point, card, stageSize) : zoomed;
     });
   };
   const panBy = (dx: number, dy: number) => {
     cameraMode.current = "manual";
-    setCamera((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+    setCamera((current) => panCamera(current, dx, dy));
   };
 
-  // Wheel events must be non-passive to stop the page from scrolling.
-  useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      const zooming = event.ctrlKey || event.metaKey;
-      // Vertical scrolling on the proof graph should still reach the rest of the inspector.
-      if (!zooming && !event.shiftKey && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) return;
-      event.preventDefault();
-      if (drag.current) return;
-      if (zooming) {
-        const bounds = element.getBoundingClientRect();
-        const factor = Math.exp(-event.deltaY * 0.01);
-        const cx = event.clientX - bounds.left;
-        const cy = event.clientY - bounds.top;
-        cameraMode.current = "manual";
-        setCamera(({ x, y, k }) => {
-          const next = Math.max(minimumScale, Math.min(2.5, k * factor));
-          return { k: next, x: cx - ((cx - x) * next) / k, y: cy - ((cy - y) * next) / k };
-        });
-      } else {
-        cameraMode.current = "manual";
-        setCamera((current) => ({ ...current, x: current.x - event.deltaX, y: current.y - event.deltaY }));
-      }
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [minimumScale]);
+  useCanvasWheel(stage, {
+    captureVerticalPan: false,
+    shouldIgnore: () => Boolean(drag.current),
+    onZoom: (factor, center) => {
+      cameraMode.current = "manual";
+      setCamera((current) => zoomCameraAt(current, factor, center, minimumScale));
+    },
+    onPan: (dx, dy) => {
+      cameraMode.current = "manual";
+      setCamera((current) => panCamera(current, dx, dy));
+    },
+  });
 
   const revealCard = useCallback(
     (id: string) => {
@@ -339,22 +339,23 @@ export function GraphView(props: Props) {
     if (event.button !== 0 || (event.target as Element).closest("button, a, select, input, textarea, figure, .zoom"))
       return;
     const element = event.currentTarget;
-    const start = { x: event.clientX, y: event.clientY, camera };
-    element.setPointerCapture(event.pointerId);
-    setPanning(true);
+    const start = { x: event.clientX, y: event.clientY };
+    const origin = camera;
+    const pointerId = event.pointerId;
+    element.setPointerCapture(pointerId);
+    dispatchInteraction({ type: "POINTER_PAN_START", pointerId, start, origin });
     const move = (moveEvent: PointerEvent) => {
       cameraMode.current = "manual";
-      setCamera({
-        ...start.camera,
-        x: start.camera.x + moveEvent.clientX - start.x,
-        y: start.camera.y + moveEvent.clientY - start.y,
-      });
+      setCamera(panCameraFromOrigin(origin, start.x, start.y, moveEvent.clientX, moveEvent.clientY));
     };
-    const stop = () => {
+    const stop = (stopEvent: PointerEvent) => {
       element.removeEventListener("pointermove", move);
       element.removeEventListener("pointerup", stop);
       element.removeEventListener("pointercancel", stop);
-      setPanning(false);
+      dispatchInteraction({
+        type: stopEvent.type === "pointercancel" ? "POINTER_CANCEL" : "POINTER_UP",
+        pointerId,
+      });
     };
     element.addEventListener("pointermove", move);
     element.addEventListener("pointerup", stop);
@@ -362,15 +363,10 @@ export function GraphView(props: Props) {
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== stage.current) return;
-    const pan = (
-      { ArrowLeft: [48, 0], ArrowRight: [-48, 0], ArrowUp: [0, 48], ArrowDown: [0, -48] } as Record<
-        string,
-        [number, number]
-      >
-    )[event.key];
+    const pan = panDeltaForArrowKey(event.key);
     if (pan) panBy(...pan);
-    else if (event.key === "+" || event.key === "=") zoomAt(1.2);
-    else if (event.key === "-") zoomAt(1 / 1.2);
+    else if (event.key === "+" || event.key === "=") zoomAt(KEYBOARD_ZOOM_STEP);
+    else if (event.key === "-") zoomAt(1 / KEYBOARD_ZOOM_STEP);
     else if (event.key === "0") {
       cameraMode.current = "fit";
       fit("fit");
@@ -399,7 +395,7 @@ export function GraphView(props: Props) {
           style={{
             width: canvasWidth,
             height: canvasHeight,
-            transform: `translate(${positioned.x}px, ${positioned.y}px) scale(${positioned.k})`,
+            transform: cameraTransform(positioned),
           }}
         >
           <svg className="graph-edges" aria-hidden="true" viewBox={`0 0 ${canvasWidth} ${canvasHeight}`}>

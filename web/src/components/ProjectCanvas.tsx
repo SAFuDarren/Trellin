@@ -1,5 +1,19 @@
 import { CanvasWorkResults } from "../pages/WorkResultsPage";
 import { peekResultsReturn } from "../shell/resultsReturn";
+import {
+  DEFAULT_MIN_SCALE,
+  cameraTransform,
+  dragWorldPoint,
+  inverseScale,
+  panCamera,
+  scaledDimension,
+  screenToWorld,
+  useCanvasWheel,
+  visibleOffset,
+  worldRectToScreen,
+  worldToScreen,
+  zoomCameraAt,
+} from "../canvas";
 import { CanvasZoom } from "./CanvasZoom";
 import {
   useCallback,
@@ -135,23 +149,17 @@ function placeLinkDetail(
   const height = LINK_DETAIL_HEIGHT;
   const bottom = viewport.height - gap;
   if (width < 222 || bottom < height + gap * 2) return null;
-  const x = camera.x + point.x * camera.k;
-  const y = camera.y + point.y * camera.k;
-  const halfCard = (HEIGHT * camera.k) / 2;
+  const anchor = worldToScreen(camera, point);
+  const halfCard = scaledDimension(camera, HEIGHT) / 2;
   const candidates = [
-    { left: x - width / 2, top: y - height - gap },
-    { left: x - width / 2, top: y + gap },
-    { left: x - width / 2, top: y - halfCard - height - gap },
-    { left: x - width / 2, top: y + halfCard + gap },
-    { left: x + gap, top: y - height / 2 },
-    { left: x - width - gap, top: y - height / 2 },
+    { left: anchor.x - width / 2, top: anchor.y - height - gap },
+    { left: anchor.x - width / 2, top: anchor.y + gap },
+    { left: anchor.x - width / 2, top: anchor.y - halfCard - height - gap },
+    { left: anchor.x - width / 2, top: anchor.y + halfCard + gap },
+    { left: anchor.x + gap, top: anchor.y - height / 2 },
+    { left: anchor.x - width - gap, top: anchor.y - height / 2 },
   ];
-  const cardBounds = cardPositions.map(({ x, y }) => ({
-    left: camera.x + x * camera.k,
-    right: camera.x + (x + WIDTH) * camera.k,
-    top: camera.y + y * camera.k,
-    bottom: camera.y + (y + HEIGHT) * camera.k,
-  }));
+  const cardBounds = cardPositions.map(({ x, y }) => worldRectToScreen(camera, { x, y, width: WIDTH, height: HEIGHT }));
   for (const candidate of candidates) {
     const left = Math.max(gap, Math.min(viewport.width - width - gap, candidate.left));
     const top = Math.max(gap, Math.min(bottom - height, candidate.top));
@@ -171,17 +179,7 @@ function edgeScroll(value: number, extent: number) {
 }
 
 function zoomCamera(camera: Camera, factor: number, center: Point) {
-  const k = Math.max(Math.min(0.25, camera.k), Math.min(2.5, camera.k * factor));
-  return {
-    x: center.x - ((center.x - camera.x) * k) / camera.k,
-    y: center.y - ((center.y - camera.y) * k) / camera.k,
-    k,
-  };
-}
-
-function visibleOffset(offset: number, start: number, extent: number, available: number) {
-  if (extent > available) return (available - extent) / 2 - start;
-  return Math.max(-start, Math.min(offset, available - start - extent));
+  return zoomCameraAt(camera, factor, center, Math.min(DEFAULT_MIN_SCALE, camera.k));
 }
 
 function revealCamera(point: Point, baseScale: number, width: number, height: number): Camera {
@@ -571,13 +569,10 @@ export function ProjectCanvas({
     const attempt = atlasOpeningFit(
       size.width,
       size.height,
-      bounds.map(({ x, y, w, h, id }) => ({
-        x: camera.x + x * camera.k,
-        y: camera.y + y * camera.k,
-        w: w * camera.k,
-        h: h * camera.k,
-        selected: id === selected,
-      })),
+      bounds.map(({ x, y, w, h, id }) => {
+        const rect = worldRectToScreen(camera, { x, y, width: w, height: h });
+        return { x: rect.x, y: rect.y, w: rect.w, h: rect.h, selected: id === selected };
+      }),
     );
     if (attempt.overlaps && bounds.length && (!movedCamera.current || camera === cameraAtSelection.current)) {
       const reserved = atlasReservedFit(size.width, size.height, bounds);
@@ -663,26 +658,20 @@ export function ProjectCanvas({
     });
   }, [active, byId, cards, detailsOpen, selected, size, contextTarget?.id]);
 
-  useEffect(() => {
-    const target = stage.current;
-    if (!target) return;
-    const wheel = (event: WheelEvent) => {
-      if ((event.target as Element).closest(".atlas")) return;
-      event.preventDefault();
-      if (gesture.current) return;
+  useCanvasWheel(stage, {
+    captureVerticalPan: true,
+    shouldIgnore: (event) => Boolean((event.target as Element).closest(".atlas")) || Boolean(gesture.current),
+    onZoom: (factor, at) => {
       pendingReveal.current = null;
       movedCamera.current = true;
-      const rect = target.getBoundingClientRect();
-      if (event.ctrlKey || event.metaKey) {
-        const at = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-        setCamera((current) => zoomCamera(current, Math.exp(-event.deltaY * 0.01), at));
-      } else {
-        setCamera((current) => ({ ...current, x: current.x - event.deltaX, y: current.y - event.deltaY }));
-      }
-    };
-    target.addEventListener("wheel", wheel, { passive: false });
-    return () => target.removeEventListener("wheel", wheel);
-  }, []);
+      setCamera((current) => zoomCamera(current, factor, at));
+    },
+    onPan: (dx, dy) => {
+      pendingReveal.current = null;
+      movedCamera.current = true;
+      setCamera((current) => panCamera(current, dx, dy));
+    },
+  });
 
   function zoom(factor: number) {
     pendingReveal.current = null;
@@ -949,10 +938,8 @@ export function ProjectCanvas({
   }
 
   function draggedPoint(current: Gesture, x: number, y: number): Point {
-    return {
-      x: coordinate(current.origin.x + (x - current.start.x) / camera.k),
-      y: coordinate(current.origin.y + (y - current.start.y) / camera.k),
-    };
+    const next = dragWorldPoint(current.origin, current.start, { x, y }, camera);
+    return { x: coordinate(next.x), y: coordinate(next.y) };
   }
 
   function moveGesture(event: PointerEvent<HTMLDivElement>) {
@@ -1235,11 +1222,10 @@ export function ProjectCanvas({
       ? linkTarget
       : null;
   const canvasBounds = linkClient && stage.current?.getBoundingClientRect();
-  const linkEnd = linkClient &&
-    canvasBounds && {
-      x: (linkClient.x - canvasBounds.left - camera.x) / camera.k,
-      y: (linkClient.y - canvasBounds.top - camera.y) / camera.k,
-    };
+  const linkEnd =
+    linkClient && canvasBounds
+      ? screenToWorld(camera, { x: linkClient.x - canvasBounds.left, y: linkClient.y - canvasBounds.top })
+      : null;
 
   const snappedLink: ResearchLink | null =
     activeSource && validTarget ? { source: activeSource.id, target: validTarget, directed: true } : null;
@@ -1458,8 +1444,8 @@ export function ProjectCanvas({
           className="plot project-canvas-plot"
           style={
             {
-              transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.k})`,
-              "--map-inverse-scale": 1 / camera.k,
+              transform: cameraTransform(camera),
+              "--map-inverse-scale": inverseScale(camera),
             } as React.CSSProperties
           }
         >

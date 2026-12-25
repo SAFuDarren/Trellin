@@ -95,7 +95,7 @@
 | 反复出现的问题 | 改动规则 | 验证方法 |
 | --- | --- | --- |
 | 控件和层级不一致（[#225](https://github.com/SAFuDarren/Trellin/issues/225)、[#226](https://github.com/SAFuDarren/Trellin/issues/226)） | 颜色、字号、圆角和层级只用设计变量。复用已有的共享控件。基础组件迁入 `ui/` 后统一从该目录引用。避免在单个页面另写一套变体。 | 在两种主题下检查改动涉及的状态。选中、聚焦、运行中和禁用状态除了颜色，还要有其他可见区别。 |
-| 手势冲突（[#223](https://github.com/SAFuDarren/Trellin/issues/223)） | 平移、缩放、适配视口和拖动只由画布模块处理。整合项目地图和证明图的处理逻辑期间，两处行为保持一致。每种交互都要有键盘操作方式，并明确 Escape 的作用。 | 分别用指针和键盘触发操作，检查取消操作后焦点回到哪里。 |
+| 手势冲突（[#223](https://github.com/SAFuDarren/Trellin/issues/223)） | 相机计算、滚轮/捏合监听与共享交互状态机（`idle`、`panning`、`dragging`、`linking`、`linkSelected`）统一收口到 [`web/src/canvas/`](../web/src/canvas/)，由 `interface-eslint.mjs` 强制约束。整合项目地图和证明图的处理逻辑期间，两处行为保持一致。每种交互都要有键盘操作方式，并明确 Escape 的作用。 | 分别用指针和键盘触发操作，检查取消操作后焦点回到哪里。 |
 | 切换语言后卡片移位（[#224](https://github.com/SAFuDarren/Trellin/issues/224)） | 以记录顺序、代码和稳定 ID 确定排序和布局。排序和定位的依据中排除翻译后的标签。 | 用同一组样例对比中英文界面。 |
 | 计数不一致、入口重复（[#282](https://github.com/SAFuDarren/Trellin/issues/282)、[#271](https://github.com/SAFuDarren/Trellin/issues/271)） | 在 [`shell/`](../web/src/shell/) 中，入口统一取自 `spaces.ts`，工作计数取自 `workspaceActivity.ts`，任务说明取自 `workDescriptions.ts`。每种状态共用一套图形、颜色和翻译标签。替换入口或区块时一并移除旧版。 | 用同一批记录对照导航、搜索和目标页。在 PR 中写明移除了哪个入口。 |
 | 提前显示成功（[#229](https://github.com/SAFuDarren/Trellin/issues/229)） | 只有本地可撤销的编辑可做乐观更新。提供撤销，失败时回滚并报错，请求结束后刷新。审批、退回和确认会留下正式记录，须等服务器响应后再显示回执（B4、B7）。 | 分别验证成功、失败和撤销。已记录的决定只提供查看操作。 |
