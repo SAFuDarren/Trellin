@@ -2341,3 +2341,56 @@ def test_versioned_evidence_pagination_isolation_and_logging(agent_work_polling,
     )
     old_resp, old_body = request(server, "GET", base)
     assert old_resp.status == 200 and json.loads(old_body)["available"] is False
+
+
+def test_versioned_section_reads_parity_isolation_and_logging(agent_work_polling, monkeypatch, capsys):
+    from research_multiplier.workflows import workbench_sections
+
+    server, store = agent_work_polling
+    store.workspace_id = uuid4()
+    other_workspace = uuid4()
+    secret = "CONFIDENTIAL_SECTION_PAYLOAD"
+    payloads = {
+        "inbox": ("inbox", {"items": [{"question": secret}]}),
+        "library": ("library", {"items": [], "note": secret}),
+        "progress": ("progress", {"policies": [], "note": secret}),
+        "team": ("team", {"jobs": [], "note": secret}),
+        "decision-records": ("decision_records", {"records": [], "note": secret}),
+    }
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        return action()
+
+    store.transaction = transaction
+    for resource, (fn_name, body) in payloads.items():
+        monkeypatch.setattr(workbench_sections, fn_name, lambda _store, _body=body: _body)
+        capsys.readouterr()
+        route = f"/api/v1/workspaces/{{workspace_id}}/{resource}"
+        url = route.format(workspace_id=store.workspace_id)
+        prefix = resource.replace("-", "_")
+
+        v1_resp, v1_raw = request(server, "GET", url)
+        legacy_resp, legacy_raw = request(server, "GET", f"/api/{resource}")
+        assert v1_resp.status == 200 and legacy_resp.status == 200
+        assert json.loads(v1_raw) == json.loads(legacy_raw) == body
+        req_id = v1_resp.getheader("X-Request-Id")
+        assert UUID(req_id) and v1_resp.getheader("Cache-Control") == "no-store"
+
+        stderr = capsys.readouterr().err
+        assert secret not in stderr
+        entry = json.loads(stderr.strip().splitlines()[0])
+        assert entry.pop("duration_ms") >= 0
+        assert entry == {"route": route, "status": 200, "request_id": req_id}
+
+        bad_resp, bad_raw = request(server, "GET", f"{url}?extra=1")
+        assert bad_resp.status == 400
+        assert json.loads(bad_raw)["error"]["code"] == f"{prefix}.invalid_query"
+
+        wrong_resp, wrong_raw = request(server, "GET", route.format(workspace_id=other_workspace))
+        assert wrong_resp.status == 404
+        assert json.loads(wrong_raw)["error"]["code"] == f"{prefix}.not_found"
+
+        unauth_resp, unauth_raw = request(server, "GET", url, session=False)
+        assert unauth_resp.status == 401
+        assert json.loads(unauth_raw)["error"]["code"] == "request.unauthenticated"

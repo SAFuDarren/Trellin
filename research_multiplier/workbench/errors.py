@@ -284,6 +284,16 @@ V1_ERRORS = {
     "evidence.identity_required": (HTTPStatus.FORBIDDEN, "Bind the workspace to resolve a local researcher."),
     "evidence.upgrade_required": (HTTPStatus.CONFLICT, "Evidence reads require an upgraded workspace database."),
     "evidence.delivery_unavailable": (HTTPStatus.CONFLICT, "The recorded evidence receipt is unavailable."),
+    "inbox.invalid_query": (HTTPStatus.BAD_REQUEST, "The inbox snapshot does not take query parameters."),
+    "inbox.not_found": (HTTPStatus.NOT_FOUND, "The requested workspace inbox is unavailable."),
+    "library.invalid_query": (HTTPStatus.BAD_REQUEST, "The library snapshot does not take query parameters."),
+    "library.not_found": (HTTPStatus.NOT_FOUND, "The requested workspace library is unavailable."),
+    "progress.invalid_query": (HTTPStatus.BAD_REQUEST, "The progress snapshot does not take query parameters."),
+    "progress.not_found": (HTTPStatus.NOT_FOUND, "The requested workspace progress policies are unavailable."),
+    "team.invalid_query": (HTTPStatus.BAD_REQUEST, "The team snapshot does not take query parameters."),
+    "team.not_found": (HTTPStatus.NOT_FOUND, "The requested workspace team overview is unavailable."),
+    "decision_records.invalid_query": (HTTPStatus.BAD_REQUEST, "The decision records snapshot does not take query parameters."),
+    "decision_records.not_found": (HTTPStatus.NOT_FOUND, "The requested workspace decision records are unavailable."),
 }
 
 
