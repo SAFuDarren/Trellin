@@ -465,6 +465,7 @@ export function Shell({ session }: { session: string }) {
                             unavailable={activityUnavailable}
                             onOpenProof={(id, nodeId) => open(id, nodeId, true)}
                             onOpenThread={(thread) => go("chat", thread.id)}
+                            triageWorkspace={pinScope}
                           />
                         )
                       }

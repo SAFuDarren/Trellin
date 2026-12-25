@@ -157,6 +157,50 @@
       "waiting": "Waiting · {{time}}",
       "updated": "Updated {{time}}",
       "finished": "Finished {{time}}"
+    },
+    "source": {
+      "label": "Filter by source",
+      "all": "All sources",
+      "job": "Proof jobs",
+      "work": "Agent tasks",
+      "chat": "Conversations",
+      "review": "Reviews"
+    },
+    "triage": {
+      "views": "Activity views",
+      "view": {
+        "active": "Active",
+        "unread": "Unread",
+        "snoozed": "Snoozed",
+        "archived": "Archived"
+      },
+      "empty": {
+        "active": "No active items.",
+        "unread": "No unread items.",
+        "snoozed": "No snoozed items.",
+        "archived": "No archived items."
+      },
+      "bulkActions": "Bulk actions",
+      "markAllRead": "Mark all read",
+      "archiveRead": "Archive read",
+      "archiveCompleted": "Archive completed",
+      "markRead": "Mark read",
+      "markUnread": "Mark unread",
+      "snooze": "Snooze",
+      "snoozeHour": "For 1 hour",
+      "snoozeDay": "For 1 day",
+      "wakeUp": "Wake up",
+      "snoozedUntil": "Snoozed until {{time}}",
+      "archive": "Archive",
+      "restore": "Restore",
+      "undo": "Undo",
+      "archivedNotice": "Item archived.",
+      "restored": "Item restored.",
+      "snoozedNotice": "Item snoozed.",
+      "wokeNotice": "Item woken.",
+      "markedAllRead": "Marked active items as read.",
+      "archivedRead": "Archived read items.",
+      "archivedCompleted": "Archived completed items."
     }
   },
   "workbenchAddress": {

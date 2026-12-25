@@ -197,3 +197,130 @@ test("Agent activity groups consecutive running jobs for the same claim (#327)",
   await expect(rows.nth(1)).toHaveAttribute("data-grouped-claim", "true");
   await expect(rows.nth(1).locator("strong")).not.toHaveText(CLAIM_TITLE);
 });
+
+test("full Activity page supports durable triage, keyboard E/H/Z, source filters, and bulk actions (#249)", async ({
+  page,
+  request,
+}) => {
+  await request.post("/__reset", { data: {} });
+  await page.route("**/api/inbox", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        workspace_events: { workspace_id: WORKSPACE, cursor: "1", coverage: "workspace-writes-v1" },
+      },
+    });
+  });
+  await page.goto("/#session=fixture");
+  await page.evaluate(() => window.localStorage.clear());
+  await page.goto("/#agent-work/activity");
+
+  const main = page.getByRole("main");
+  const triage = main.locator('.agent-dock-activity[data-triage="true"]');
+  await expect(triage).toBeVisible();
+  const activeRows = triage.locator("li[data-activity-id]");
+  const initialCount = await activeRows.count();
+  expect(initialCount).toBeGreaterThanOrEqual(3);
+
+  // Source filter narrows to Proof jobs only.
+  await triage.getByRole("button", { name: "Proof jobs", exact: true }).click();
+  await expect(triage.locator('li[data-activity-source="job"]')).toHaveCount(await activeRows.count());
+  await triage.getByRole("button", { name: "All sources", exact: true }).click();
+  await expect(activeRows).toHaveCount(initialCount);
+
+  // Keyboard E archives the first row; Z undoes it.
+  const firstId = await activeRows.first().getAttribute("data-activity-id");
+  expect(firstId).toBeTruthy();
+  await page.keyboard.press("e");
+  await expect(triage.locator(`li[data-activity-id="${firstId}"]`)).toHaveCount(0);
+  await expect(triage.getByRole("status")).toContainText("Item archived.");
+  await page.keyboard.press("z");
+  await expect(triage.locator(`li[data-activity-id="${firstId}"]`)).toHaveCount(1);
+
+  // Archive again via button, reload, and verify persistence scoped to workspace ID.
+  await triage
+    .locator(`li[data-activity-id="${firstId}"]`)
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  await expect(triage.locator(`li[data-activity-id="${firstId}"]`)).toHaveCount(0);
+  const storedKeys = await page.evaluate(() => Object.keys(window.localStorage));
+  expect(storedKeys).toContain(`trellin.activity.triage.v1.${WORKSPACE}`);
+
+  await page.reload();
+  const reloadedTriage = page.getByRole("main").locator('.agent-dock-activity[data-triage="true"]');
+  await expect(reloadedTriage).toBeVisible();
+  await expect(reloadedTriage.locator(`li[data-activity-id="${firstId}"]`)).toHaveCount(0);
+  await reloadedTriage.getByRole("tab", { name: /^Archived/ }).click();
+  await expect(reloadedTriage.locator(`li[data-activity-id="${firstId}"]`)).toHaveCount(1);
+
+  // Bulk actions: restore first row, mark all read, then archive read.
+  await reloadedTriage
+    .locator(`li[data-activity-id="${firstId}"]`)
+    .getByRole("button", { name: "Restore", exact: true })
+    .click();
+  await reloadedTriage.getByRole("tab", { name: /^Active/ }).click();
+  await reloadedTriage.getByRole("button", { name: "Bulk actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mark all read", exact: true }).click();
+  await expect(reloadedTriage.getByRole("tab", { name: /^Unread \(0\)/ })).toBeVisible();
+
+  await reloadedTriage.getByRole("button", { name: "Bulk actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Archive read", exact: true }).click();
+  await expect(reloadedTriage.getByRole("tab", { name: /^Active \(0\)/ })).toBeVisible();
+  await expect(reloadedTriage.getByText("No active items.", { exact: true })).toBeVisible();
+});
+
+test("snoozed activity row wakes early when its state changes (#249)", async ({ page, request }) => {
+  await request.post("/__reset", { data: {} });
+  const emitEvent = await mockWorkspaceEvents(page, WORKSPACE);
+  let finished = false;
+  await page.route("**/api/inbox", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        workspace_events: { workspace_id: WORKSPACE, cursor: finished ? "2" : "1", coverage: "workspace-writes-v1" },
+      },
+    });
+  });
+  await page.route("**/api/team", async (route) => {
+    const response = await route.fetch();
+    const team = (await response.json()) as Team;
+    if (finished) team.jobs = team.jobs.map((job) => (job.id === "j2" ? { ...job, state: "succeeded" } : job));
+    await route.fulfill({ response, json: team });
+  });
+
+  await page.goto("/#session=fixture");
+  await page.evaluate(() => window.localStorage.clear());
+  await page.goto("/#agent-work/activity");
+
+  const triage = page.getByRole("main").locator('.agent-dock-activity[data-triage="true"]');
+  const j2Row = triage.locator('li[data-activity-id="job:j2"]');
+  await expect(j2Row).toHaveAttribute("data-activity-state", "running");
+
+  // Hover j2 to make it the active shortcut target and press H to snooze for 1h.
+  await j2Row.hover();
+  await page.keyboard.press("h");
+  await expect(j2Row).toHaveCount(0);
+  await triage.getByRole("tab", { name: /^Snoozed \(1\)/ }).click();
+  await expect(triage.locator('li[data-activity-id="job:j2"]')).toBeVisible();
+
+  // State change (running -> succeeded) wakes j2 early into Active.
+  finished = true;
+  await emitEvent({
+    id: "2",
+    type: "workspace.changed",
+    workspace_id: WORKSPACE,
+    schema_version: 1,
+    occurred_at: new Date().toISOString(),
+    actor: { kind: "system", id: null },
+    subject: { kind: "workspace", id: WORKSPACE },
+    data: { area: "proof", claim_id: CLAIM_ID },
+  });
+
+  await expect(triage.getByRole("tab", { name: /^Snoozed \(0\)/ })).toBeVisible();
+  await triage.getByRole("tab", { name: /^Active/ }).click();
+  await expect(triage.locator('li[data-activity-id="job:j2"]')).toHaveAttribute("data-activity-state", "completed");
+});
