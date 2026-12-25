@@ -55,7 +55,7 @@ def _project_files(root):
         file = root / marker
         if file.is_file():
             files[f"project/{marker}"] = file
-    for name in ("inputs", "runs", "lean-project", "evaluation", "exports"):
+    for name in ("inputs", "runs", "lean-project", "evaluation", "exports", "customizations"):
         files.update(_tree(root / name, f"project/{name}"))
     files.update(_tree(paths.object_store(), "project/objects"))
     return files
@@ -134,7 +134,7 @@ def backup(destination=None, *, pg_bin=None):
     target = paths.external_destination(destination if destination is not None else root / "backups" / name, "backups")
     if any(target.is_relative_to(parent) for parent in (
         root / "runs", root / "inputs", root / "lean-project", root / "evaluation", root / "exports",
-        paths.object_store()
+        root / "customizations", paths.object_store()
     )):
         raise ValueError("Store a project backup outside the directories being archived.")
     if target.exists():
