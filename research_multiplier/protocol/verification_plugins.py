@@ -30,6 +30,7 @@ class VerificationPlugin:
     select_search_strategy: Callable[..., tuple[str, Any, Any]]
     run_search: Callable[..., dict[str, Any]]
     derive_lemma_plan: Callable[..., dict[str, Any]]
+    screen_conjecture: Callable[[dict[str, Any], list[dict[str, Any]]], dict[str, Any]] | None = None
 
 
 _BUILTIN_PROVIDERS: dict[str, tuple[str, str]] = {

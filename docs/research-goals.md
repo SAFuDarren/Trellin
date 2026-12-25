@@ -74,7 +74,22 @@ research-multiplier goal select CONJECTURE_ID --hash CONJECTURE_SHA \
 
 ## Find related work in the project
 
-Open **Review** and choose an approved Lean frame under **Open research goals** before preparing candidates, or open a frame under **Conjectures to compare** to continue review. Use **Related work** to search for a term, a title or an exact identifier in the current project. Results show the kind, recorded status and identifier for matching sources, claims, admitted basis versions and past attempts. Use each match as a lead and review it through the existing basis approval process before using it in a conjecture.
+Open **Review** and choose an approved Lean frame under **Open research goals** before preparing candidates, or open a frame under **Conjectures to compare** to continue review. Use **Related work** to search for a term, a title or an exact identifier in the current project. Results show the kind, recorded status and identifier for matching sources, claims, admitted basis versions and past attempts. When `RM_FORMALPEDIA_SNAPSHOT` points to a local Formalpedia export (or `--formalpedia-snapshot` is passed), offline Formalpedia leads are included alongside local matches. Use each match as a lead and review it through the existing basis approval process before using it in a conjecture.
+
+```sh
+research-multiplier goal explore GOAL_ID --formalpedia-snapshot /path/to/formalpedia
+research-multiplier goal compare GOAL_ID --formalpedia-snapshot /path/to/formalpedia
+research-multiplier goal reject-conjecture CONJECTURE_ID --hash CONJECTURE_SHA \
+  --actor Researcher --reason "Counterexample found by low-cost screening"
+research-multiplier goal refine-conjecture CONJECTURE_ID refined.json --hash CONJECTURE_SHA \
+  --actor Researcher --reason "Tighten statement under the exact approved basis"
+research-multiplier goal side-result GOAL_ID --title "Related auxiliary lemma" \
+  --objective "Investigate a promising side consequence independently" \
+  --source-conjecture CONJECTURE_ID --actor Researcher --reason "Keep main goal focused"
+research-multiplier goal side-results GOAL_ID
+```
+
+`goal compare` presents each candidate's formalization draft, exact approved premises, nearby known results (marked as leads), source references, remaining unknowns, and low-cost deterministic discriminating check (such as finite counterexample or boolean screening). Rejecting a candidate blocks accidental selection; refining creates a revised unselected candidate under the unchanged approved basis without adopting unapproved convenience hypotheses. Forking a side result creates an independent unconfirmed draft goal linked to the motivating question while leaving the original goal intact and surfacing stale or withdrawn basis items before the draft can advance.
 
 ## Reopen a prepared conjecture in Workbench
 

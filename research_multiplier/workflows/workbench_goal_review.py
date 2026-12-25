@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from research_multiplier.storage.postgres import DatabaseOperationError
-from research_multiplier.workflows import goal_suggestions, literature
+from research_multiplier.workflows import conjecture_exploration, goal_suggestions, literature
 
 
 class GoalReviewError(ValueError):
@@ -69,7 +69,24 @@ def related(store, document):
         raise GoalReviewError("goalReview.invalid") from None
     _researcher(store)
     _frame(store, goal_id)
-    return {"matches": literature.find(store, query.strip(), limit=12)}
+    matches = literature.find(store, query.strip(), limit=12)
+    fp = conjecture_exploration.search_formalpedia_leads(query.strip(), limit=6)
+    if fp["configured"] and fp["matches"]:
+        matches = [
+            *matches,
+            *[
+                {
+                    "kind": "formalpedia",
+                    "id": item["id"],
+                    "claim_id": None,
+                    "exact_key": item["exact_key"],
+                    "title": item["title"],
+                    "state": item["state"],
+                }
+                for item in fp["matches"]
+            ],
+        ]
+    return {"matches": matches}
 
 
 def _basis(store, frame):

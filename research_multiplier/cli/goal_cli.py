@@ -75,6 +75,34 @@ def add_commands(commands):
                      help="Discharge a route condition with a checked local Lean lemma.")
     local.add_argument("request_id", type=UUID)
     local.add_argument("lemma_id", type=UUID)
+    explore = register(actions, "explore", help="Search local records and Formalpedia, and optionally suggest scoped conjectures.")
+    explore.add_argument("goal_id", type=UUID)
+    explore.add_argument("--query")
+    explore.add_argument("--intuition")
+    explore.add_argument("--formalpedia-snapshot", type=Path)
+    explore.add_argument("--use-model", action="store_true")
+    explore.add_argument("--confirm-local", action="store_true")
+    compare = register(actions, "compare", help="Compare prepared conjectures with premises, leads, unknowns and screening checks.")
+    compare.add_argument("goal_id", type=UUID)
+    compare.add_argument("--formalpedia-snapshot", type=Path)
+    reject_c = register(actions, "reject-conjecture", help="Explicitly reject a prepared conjecture candidate.")
+    reject_c.add_argument("conjecture_id", type=UUID)
+    reject_c.add_argument("--hash", dest="checksum", required=True)
+    _review(reject_c)
+    refine_c = register(actions, "refine-conjecture", help="Refine a prepared conjecture candidate under the unchanged approved basis.")
+    refine_c.add_argument("conjecture_id", type=UUID)
+    refine_c.add_argument("file", type=Path)
+    refine_c.add_argument("--hash", dest="checksum", required=True)
+    _review(refine_c)
+    side = register(actions, "side-result", help="Fork a promising side result into its own linked draft goal.")
+    side.add_argument("goal_id", type=UUID)
+    side.add_argument("--title", required=True)
+    side.add_argument("--objective", required=True)
+    side.add_argument("--source-conjecture", type=UUID)
+    side.add_argument("--basis-version-id", action="append", dest="basis_version_ids")
+    _review(side)
+    side_list = register(actions, "side-results", help="List linked side-result drafts and surface stale basis items.")
+    side_list.add_argument("goal_id", type=UUID)
 
 
 def _show(store, goal_id):
@@ -163,6 +191,51 @@ def _execute(store, args):
     if action == "record-local-derivation":
         return store.query("verifier", "SELECT * FROM rm.record_route_condition_local_lemma(%s,%s)",
                            args.request_id, args.lemma_id)[0]
+    if action == "explore":
+        from research_multiplier.workflows import conjecture_exploration
+
+        return conjecture_exploration.explore_conjectures(
+            store, args.goal_id, query=args.query, intuition=args.intuition,
+            formalpedia_snapshot=args.formalpedia_snapshot,
+            confirm_local=args.confirm_local, use_model=args.use_model,
+        )
+    if action == "compare":
+        from research_multiplier.workflows import conjecture_exploration
+
+        return conjecture_exploration.compare_candidates(
+            store, args.goal_id, formalpedia_snapshot=args.formalpedia_snapshot,
+        )
+    if action == "reject-conjecture":
+        from research_multiplier.workflows import conjecture_exploration
+
+        return conjecture_exploration.reject_candidate(
+            store, args.conjecture_id, args.checksum, actor=args.actor, reason=args.reason,
+        )
+    if action == "refine-conjecture":
+        from research_multiplier.workflows import conjecture_exploration
+
+        doc = json.loads(args.file.read_text(encoding="utf-8-sig"))
+        return conjecture_exploration.refine_candidate(
+            store, args.conjecture_id, args.checksum,
+            statement=doc["statement"], formal=doc["formal"],
+            actor=args.actor, reason=args.reason,
+            basis_version_ids=doc.get("basis_version_ids"),
+            unknowns=doc.get("unknowns"),
+            discriminating_check_idea=doc.get("discriminating_check_idea"),
+        )
+    if action == "side-result":
+        from research_multiplier.workflows import conjecture_exploration
+
+        return conjecture_exploration.create_side_result(
+            store, args.goal_id, title=args.title, objective=args.objective,
+            actor=args.actor, reason=args.reason,
+            basis_version_ids=args.basis_version_ids,
+            source_conjecture_id=args.source_conjecture,
+        )
+    if action == "side-results":
+        from research_multiplier.workflows import conjecture_exploration
+
+        return {"side_results": conjecture_exploration.list_side_results(store, args.goal_id)}
     return store.query("human", "SELECT * FROM rm.decide_research_condition(%s,%s,%s,%s,%s,%s)",
                        args.request_id, args.action, args.actor, args.reason, args.version, args.evidence)[0]
 
