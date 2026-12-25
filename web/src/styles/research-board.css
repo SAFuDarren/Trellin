@@ -2,8 +2,10 @@
 
 .board-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
 }
 .board-control[data-current="true"] {
   border-color: var(--accent);

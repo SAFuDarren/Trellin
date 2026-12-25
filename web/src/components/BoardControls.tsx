@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../ui/Button";
 import { Menu, type FloatingGroup } from "./FloatingControls";
@@ -22,6 +22,7 @@ export type BoardDisplay = {
   proved: (typeof PROVED)[number];
   perCell: (typeof PER_CELL)[number];
   sort: ClaimSort;
+  hiddenColumns: string[];
 };
 
 export const DEFAULT_DISPLAY: BoardDisplay = {
@@ -30,6 +31,7 @@ export const DEFAULT_DISPLAY: BoardDisplay = {
   proved: "rows",
   perCell: 3,
   sort: "default",
+  hiddenColumns: [],
 };
 const DISPLAY_KEY = "trellin.claims.display";
 
@@ -42,6 +44,9 @@ function readDisplay(): BoardDisplay {
       proved: PROVED.find((value) => value === saved.proved) ?? DEFAULT_DISPLAY.proved,
       perCell: PER_CELL.find((value) => value === saved.perCell) ?? DEFAULT_DISPLAY.perCell,
       sort: CLAIM_SORTS.find((value) => value === saved.sort) ?? DEFAULT_DISPLAY.sort,
+      hiddenColumns: Array.isArray(saved.hiddenColumns)
+        ? saved.hiddenColumns.filter((item): item is string => typeof item === "string")
+        : [],
     };
   } catch {
     return DEFAULT_DISPLAY;
@@ -104,6 +109,7 @@ export function BoardControls({
   onSearch,
   onDisplay,
   onNew,
+  savedViews,
 }: {
   filters: BoardFilters;
   display: BoardDisplay;
@@ -113,10 +119,17 @@ export function BoardControls({
   onSearch: (text: string) => void;
   onDisplay: (display: BoardDisplay) => void;
   onNew?: () => void;
+  savedViews?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [searching, setSearching] = useState(Boolean(filters.search));
   const active = Number(filters.domain !== null) + filters.statuses.size + Number(filters.review !== "all");
+  const toggleColumn = (id: string) => {
+    const next = new Set(display.hiddenColumns);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onDisplay({ ...display, hiddenColumns: [...next] });
+  };
 
   const filterGroups: FloatingGroup[] = [
     {
@@ -204,6 +217,24 @@ export function BoardControls({
       })),
     },
     {
+      label: t("workDisplay.columns"),
+      multiple: true,
+      options: [
+        {
+          id: "col:domain",
+          label: t("workDisplay.domain"),
+          current: !display.hiddenColumns.includes("domain"),
+          onSelect: () => toggleColumn("domain"),
+        },
+        {
+          id: "col:progress",
+          label: t("workDisplay.progress"),
+          current: !display.hiddenColumns.includes("progress"),
+          onSelect: () => toggleColumn("progress"),
+        },
+      ],
+    },
+    {
       options: [{ id: "reset", label: t("researchBoard.display.reset"), onSelect: () => onDisplay(DEFAULT_DISPLAY) }],
     },
   ];
@@ -266,6 +297,7 @@ export function BoardControls({
         }
         groups={displayGroups}
       />
+      {savedViews}
       {onNew && (
         <Button unstyled className="button primary" onClick={onNew}>
           <WorkbenchIcon name="add" />

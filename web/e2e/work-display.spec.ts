@@ -369,3 +369,55 @@ test("Agent work supports grouping, ordering, and filter chips that narrow tasks
   await page.getByRole("button", { name: "Remove Agent: Proof writer" }).click();
   await expect(page.locator(".work-selection-row")).toHaveCount(2);
 });
+
+test("saved views can be named, pinned to sidebar, renamed, reordered, and deleted, and columns persist (#247)", async ({
+  page,
+}) => {
+  await page.route(/\/api\/agent-work(?:\?task=[^/]+)?$/, (route) => {
+    const task = new URL(route.request().url()).searchParams.get("task");
+    return route.fulfill({ json: task ? { task: delivered } : { tasks: [queued, delivered], available: true } });
+  });
+  await page.goto("/#session=fixture");
+  await section(page, "Agent work");
+
+  // Switch to Table, hide the Task type column, and resize the Title column with keyboard.
+  await layout(page, "Table");
+  await display(page).click();
+  await page.getByRole("menuitemcheckbox", { name: "Task type", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Task type", exact: true })).toHaveCount(0);
+
+  const resizer = page.getByRole("separator", { name: "Resize Task title column" });
+  const titleHeader = page.getByRole("columnheader", { name: "Task title", exact: true });
+  const beforeWidth = (await titleHeader.boundingBox())!.width;
+  await resizer.focus();
+  await resizer.press("ArrowRight");
+  await expect.poll(async () => (await titleHeader.boundingBox())!.width).toBeGreaterThan(beforeWidth);
+
+  // Filter by Agent and save a named view, pin it to sidebar, rename it, and reload.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Proof writer", exact: true }).click();
+  const viewsButton = page.locator(".page-head").getByRole("button", { name: "Views", exact: true });
+  await viewsButton.click();
+  await page.getByLabel("Save current view").fill("Writer queue");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Pin Writer queue to sidebar" }).click();
+  await expect(page.locator("#work-section-views").getByRole("link", { name: "Writer queue" })).toBeVisible();
+
+  // Hide a built-in view and verify it disappears, then restore it.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Customize list" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Blocked", exact: true }).click();
+  await expect(page.locator("#work-section-views").getByRole("link", { name: /Blocked/ })).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator("#work-section-views").getByRole("link", { name: "Writer queue" })).toBeVisible();
+  await expect(page.locator("#work-section-views").getByRole("link", { name: /Blocked/ })).toHaveCount(0);
+  await page.locator("#work-section-views").getByRole("link", { name: "Writer queue" }).click();
+  await expect(page.locator(".work-display-grid tbody tr")).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Active filters" })).toContainText("Agent: Proof writer");
+
+  // Delete the saved view cleanly.
+  await page.locator(".page-head").getByRole("button", { name: "Views", exact: true }).click();
+  await page.getByRole("button", { name: "Delete Writer queue" }).click();
+  await expect(page.locator("#work-section-views").getByRole("link", { name: "Writer queue" })).toHaveCount(0);
+});

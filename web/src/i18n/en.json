@@ -1122,7 +1122,19 @@
     },
     "agentFilter": "Agent",
     "clearFilters": "Clear filters",
-    "noMatches": "No tasks match the current filters."
+    "noMatches": "No tasks match the current filters.",
+    "columns": "Visible columns",
+    "resizeColumn": "Resize {{column}} column",
+    "updatedFilter": "Updated",
+    "dateChip": "Updated: {{range}}",
+    "dateWindows": {
+      "all": "Any time",
+      "today": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    },
+    "searchTasks": "Search tasks",
+    "searchPlaceholder": "Title, Agent or type"
   },
   "workSelection": {
     "region": "Select items in {{label}}",
@@ -3430,5 +3442,29 @@
       "error": "Could not save layout.",
       "retry": "Retry"
     }
+  },
+  "savedViews": {
+    "label": "Views",
+    "nameLabel": "Save current view",
+    "namePlaceholder": "View name",
+    "save": "Save",
+    "empty": "No saved views yet.",
+    "listLabel": "Saved views",
+    "pin": "Pin {{name}} to sidebar",
+    "unpin": "Unpin {{name}} from sidebar",
+    "pinShort": "Pin",
+    "unpinShort": "Unpin",
+    "pinnedMark": "Pinned",
+    "rename": "Rename {{name}}",
+    "renameShort": "Rename",
+    "renameInput": "New name for {{name}}",
+    "done": "Done",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "delete": "Delete {{name}}",
+    "manageBuiltin": "Customize list",
+    "customize": "Edit",
+    "builtinViews": "Built-in views",
+    "showAll": "Show all views"
   }
 }

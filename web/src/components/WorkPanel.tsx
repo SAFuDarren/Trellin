@@ -3,9 +3,18 @@ import { useTranslation } from "react-i18next";
 import type { TeamAgent } from "../api/teamAgents";
 import { currentEntry, currentRoute, entryHref, SPACES } from "../shell/spaces";
 import { useWork, waitingKindCounts, type WaitingItem } from "../shell/workContext";
+import {
+  SAVED_VIEWS_EVENT,
+  readHiddenBuiltinViews,
+  readSavedViews,
+  requestSavedView,
+  writeHiddenBuiltinViews,
+  type SavedView,
+} from "../shell/savedViews";
 import { Button } from "../ui/Button";
 import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
+import { Menu } from "./FloatingControls";
 import { Chevron, WorkbenchIcon } from "./Icons";
 import { SpaceCounts } from "./SectionLayout";
 import { relativeTime, workspaceActivityDisplay } from "./WorkspaceActivity";
@@ -181,6 +190,30 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
   const spaceCounts = useContext(SpaceCounts);
   const [folded, toggle] = useFoldedSections();
   const [now, setNow] = useState(Date.now);
+  const [hiddenBuiltin, setHiddenBuiltin] = useState<string[]>(readHiddenBuiltinViews);
+  const [pinnedSaved, setPinnedSaved] = useState<{ section: "claims" | "agent-work"; view: SavedView<unknown> }[]>(
+    () => [
+      ...readSavedViews("claims")
+        .filter((view) => view.pinned)
+        .map((view) => ({ section: "claims" as const, view })),
+      ...readSavedViews("agent-work")
+        .filter((view) => view.pinned)
+        .map((view) => ({ section: "agent-work" as const, view })),
+    ],
+  );
+  useEffect(() => {
+    const sync = () =>
+      setPinnedSaved([
+        ...readSavedViews("claims")
+          .filter((view) => view.pinned)
+          .map((view) => ({ section: "claims" as const, view })),
+        ...readSavedViews("agent-work")
+          .filter((view) => view.pinned)
+          .map((view) => ({ section: "agent-work" as const, view })),
+      ]);
+    window.addEventListener(SAVED_VIEWS_EVENT, sync);
+    return () => window.removeEventListener(SAVED_VIEWS_EVENT, sync);
+  }, []);
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(tick);
@@ -203,6 +236,12 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
     work.peek?.kind !== "waiting" &&
     work.pinned.some((item) => item.kind === "task" && item.id === currentRouteState.sub);
   const pinnedClaimIds = work.pinned.filter((item) => item.kind === "claim").map(({ id }) => id);
+  const toggleBuiltinView = (key: string) => {
+    const next = hiddenBuiltin.includes(key) ? hiddenBuiltin.filter((item) => item !== key) : [...hiddenBuiltin, key];
+    setHiddenBuiltin(next);
+    writeHiddenBuiltinViews(next);
+  };
+  const visibleBuiltinViews = work.views.filter((view) => !hiddenBuiltin.includes(view.key));
 
   const record = (entry: (typeof records)[number]) => {
     const count = spaceCounts[entry.key];
@@ -304,10 +343,51 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
       </section>
 
       <div className="nav-group work-views">
-        <SectionHead id="views" label={t("workPanel.views")} open={open("views")} onToggle={() => toggle("views")} />
+        <SectionHead
+          id="views"
+          label={t("workPanel.views")}
+          open={open("views")}
+          onToggle={() => toggle("views")}
+          action={
+            <Menu
+              label={t("savedViews.manageBuiltin")}
+              triggerClassName="work-section-link"
+              trigger={t("savedViews.customize")}
+              placement="bottom-end"
+              groups={[
+                {
+                  label: t("savedViews.builtinViews"),
+                  multiple: true,
+                  options: work.views.map((view) => ({
+                    id: `builtin:${view.key}`,
+                    label: t(`claimsPage.filter.${view.key}`),
+                    current: !hiddenBuiltin.includes(view.key),
+                    onSelect: () => toggleBuiltinView(view.key),
+                  })),
+                },
+                ...(hiddenBuiltin.length
+                  ? [
+                      {
+                        options: [
+                          {
+                            id: "show-all-builtin",
+                            label: t("savedViews.showAll"),
+                            onSelect: () => {
+                              setHiddenBuiltin([]);
+                              writeHiddenBuiltinViews([]);
+                            },
+                          },
+                        ],
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          }
+        />
         {open("views") && (
           <div id="work-section-views">
-            {work.views.map((view) => (
+            {visibleBuiltinViews.map((view) => (
               <a
                 key={view.key}
                 className="nav-item"
@@ -318,6 +398,19 @@ export function WorkPanelSections({ pageGroups }: { pageGroups?: ReactNode }) {
                   <WorkbenchIcon name={VIEW_ICONS[view.key] ?? "work"} />
                   <span className="label">{t(`claimsPage.filter.${view.key}`)}</span>
                   <span className="count">{view.count}</span>
+                </span>
+              </a>
+            ))}
+            {pinnedSaved.map(({ section, view }) => (
+              <a
+                key={`saved:${section}:${view.id}`}
+                className="nav-item work-saved-view-link"
+                href={section === "claims" ? "#claims" : "#agent-work"}
+                onClick={() => requestSavedView(section, view.id)}
+              >
+                <span className="nav-line">
+                  <WorkbenchIcon name="pin" />
+                  <span className="label">{view.name}</span>
                 </span>
               </a>
             ))}

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../ui/Button";
 import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
@@ -8,8 +8,15 @@ import { useClaimGraph, useClaims, type InboxItem } from "../api/sections";
 import { ClaimProgressSummary, claimProgressText } from "../components/ClaimProgress";
 import { ClaimReviewLinks } from "../components/ClaimReviewLinks";
 import { LeanStatementBlock } from "../components/LeanStatementBlock";
+import { SavedViewsMenu, useSavedViews } from "../components/SavedViewsMenu";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
-import { BoardControls, BoardFilterChips, useBoardDisplay, useCollapsedLanes } from "../components/BoardControls";
+import {
+  BoardControls,
+  BoardFilterChips,
+  useBoardDisplay,
+  useCollapsedLanes,
+  type BoardDisplay,
+} from "../components/BoardControls";
 import { ResearchLanes, TrustBadge } from "../components/ResearchLanes";
 import { WorkStatusColumn, WorkTable } from "../components/WorkDisplay";
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
@@ -86,6 +93,14 @@ function ClaimPreview({
   );
 }
 
+type SavedClaimViewState = {
+  display: BoardDisplay;
+  domain: string | null;
+  statuses: string[];
+  review: ReviewFilter;
+  search: string;
+};
+
 export function ClaimsPage({
   session,
   sub,
@@ -150,8 +165,37 @@ export function ClaimsPage({
   const boardOrder = laneGroups(shown).flatMap((lane) =>
     shownColumns.flatMap((status) => lane.claims.filter((claim) => claim.status === status).map(({ id }) => id)),
   );
-  const routeFor = (nextDomain: string | null) =>
-    destinationHref("claims", nextDomain !== null ? "domain:" + nextDomain : filter === "all" ? "" : filter);
+  const showDomainCol = !display.hiddenColumns.includes("domain");
+  const showProgressCol = !display.hiddenColumns.includes("progress");
+  const tableColumns = [
+    t("workDisplay.claim"),
+    ...(showDomainCol ? [t("workDisplay.domain")] : []),
+    ...(showProgressCol ? [t("workDisplay.progress")] : []),
+  ];
+  const tableColumnKeys = ["claim", ...(showDomainCol ? ["domain"] : []), ...(showProgressCol ? ["progress"] : [])];
+  const routeFor = useCallback(
+    (nextDomain: string | null) =>
+      destinationHref("claims", nextDomain !== null ? "domain:" + nextDomain : filter === "all" ? "" : filter),
+    [filter],
+  );
+  const applySavedView = useCallback(
+    (state: SavedClaimViewState) => {
+      setDisplay(state.display);
+      setStatuses(new Set(state.statuses));
+      setReview(state.review);
+      setSearch(state.search);
+      window.location.hash = routeFor(state.domain);
+    },
+    [routeFor, setDisplay],
+  );
+  const savedViews = useSavedViews<SavedClaimViewState>("claims", applySavedView);
+  const currentViewState: SavedClaimViewState = {
+    display,
+    domain,
+    statuses: [...statuses],
+    review,
+    search,
+  };
   const filters = {
     domain,
     domains,
@@ -259,17 +303,19 @@ export function ClaimsPage({
                 {name}
               </Button>
             </th>
-            <td className="muted">{claimDomain}</td>
-            <td>
-              <div className="work-display-progress">
-                {progressSummary}
-                {tags}
-              </div>
-            </td>
+            {showDomainCol && <td className="muted">{claimDomain}</td>}
+            {showProgressCol && (
+              <td>
+                <div className="work-display-progress">
+                  {progressSummary}
+                  {tags}
+                </div>
+              </td>
+            )}
           </tr>
           {preview && (
             <tr className="work-display-detail">
-              <td colSpan={4}>{preview}</td>
+              <td colSpan={tableColumns.length + 1}>{preview}</td>
             </tr>
           )}
         </Fragment>
@@ -325,6 +371,18 @@ export function ClaimsPage({
             display={display}
             onDisplay={setDisplay}
             onNew={onNewClaim}
+            savedViews={
+              <SavedViewsMenu
+                views={savedViews.views}
+                currentState={currentViewState}
+                onSave={savedViews.save}
+                onApply={applySavedView}
+                onRename={savedViews.rename}
+                onTogglePin={savedViews.togglePin}
+                onMove={savedViews.move}
+                onDelete={savedViews.remove}
+              />
+            }
             {...filterActions}
           />
         }
@@ -370,7 +428,9 @@ export function ClaimsPage({
           {layout === "table" ? (
             <WorkTable
               label={title}
-              columns={[t("workDisplay.claim"), t("workDisplay.domain"), t("workDisplay.progress")]}
+              columns={tableColumns}
+              columnKeys={tableColumnKeys}
+              widthKey="claims"
               selectionLabel={t("workSelection.column")}
             >
               {shown.map(renderClaim)}

@@ -1122,7 +1122,19 @@
     },
     "agentFilter": "Agent",
     "clearFilters": "清除筛选",
-    "noMatches": "没有符合当前筛选条件的任务。"
+    "noMatches": "没有符合当前筛选条件的任务。",
+    "columns": "显示列",
+    "resizeColumn": "调整{{column}}列宽",
+    "updatedFilter": "更新时间",
+    "dateChip": "更新时间：{{range}}",
+    "dateWindows": {
+      "all": "不限时间",
+      "today": "最近 24 小时",
+      "7d": "最近 7 天",
+      "30d": "最近 30 天"
+    },
+    "searchTasks": "搜索任务",
+    "searchPlaceholder": "标题、Agent 或类型"
   },
   "workSelection": {
     "region": "在{{label}}中选择条目",
@@ -3430,5 +3442,29 @@
       "error": "无法保存布局。",
       "retry": "重试"
     }
+  },
+  "savedViews": {
+    "label": "视图",
+    "nameLabel": "保存当前视图",
+    "namePlaceholder": "视图名称",
+    "save": "保存",
+    "empty": "暂无保存的视图。",
+    "listLabel": "已保存视图",
+    "pin": "将 {{name}} 置顶到侧栏",
+    "unpin": "取消置顶 {{name}}",
+    "pinShort": "置顶",
+    "unpinShort": "取消置顶",
+    "pinnedMark": "已置顶",
+    "rename": "重命名 {{name}}",
+    "renameShort": "重命名",
+    "renameInput": "{{name}} 的新名称",
+    "done": "完成",
+    "moveUp": "上移 {{name}}",
+    "moveDown": "下移 {{name}}",
+    "delete": "删除 {{name}}",
+    "manageBuiltin": "自定义列表",
+    "customize": "编辑",
+    "builtinViews": "内置视图",
+    "showAll": "显示全部视图"
   }
 }

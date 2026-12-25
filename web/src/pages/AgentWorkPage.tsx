@@ -1,10 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { canManageAgentWork, useAgentWork, type AgentWorkSummary } from "../api/agentWork";
 import { Button } from "../ui/Button";
 import { Menu, type FloatingGroup } from "../ui";
 import { EmptyState } from "../components/EmptyState";
 import { WorkbenchIcon } from "../components/Icons";
+import { SavedViewsMenu, useSavedViews } from "../components/SavedViewsMenu";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import {
   WorkDisplayMenu,
@@ -64,6 +65,29 @@ export function AgentWorkPage(props: {
   return <AgentTasksPage {...props} />;
 }
 
+const DATE_WINDOWS = ["all", "today", "7d", "30d"] as const;
+type DateWindow = (typeof DATE_WINDOWS)[number];
+
+type SavedAgentWorkViewState = {
+  layout: WorkLayout;
+  displayOptions: WorkDisplayOptions;
+  statusFilters: string[];
+  agentFilters: string[];
+  modeFilters: string[];
+  dateWindow: DateWindow;
+  search: string;
+};
+
+function matchesDateWindow(iso: string, window: DateWindow, nowMs: number): boolean {
+  if (window === "all") return true;
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return false;
+  const diff = nowMs - at;
+  if (window === "today") return diff <= 24 * 60 * 60 * 1000;
+  if (window === "7d") return diff <= 7 * 24 * 60 * 60 * 1000;
+  return diff <= 30 * 24 * 60 * 60 * 1000;
+}
+
 function AgentTasksPage({
   session,
   sub,
@@ -80,6 +104,10 @@ function AgentTasksPage({
   const [displayOptions, setDisplayOptions] = useWorkDisplayOptions("agent-work");
   const [statusFilters, setStatusFilters] = useState<ReadonlySet<string>>(new Set());
   const [agentFilters, setAgentFilters] = useState<ReadonlySet<string>>(new Set());
+  const [modeFilters, setModeFilters] = useState<ReadonlySet<string>>(new Set());
+  const [dateWindow, setDateWindow] = useState<DateWindow>("all");
+  const [search, setSearch] = useState("");
+  const [searching, setSearching] = useState(false);
   const work = useAgentWork(session);
   const tasks = work.data?.tasks ?? [];
   const [path, target, id] = sub.split("/");
@@ -105,10 +133,25 @@ function AgentTasksPage({
     [describedBase],
   );
   const allAgents = useMemo(() => [...new Set(describedBase.map(({ info }) => info.actor))].sort(), [describedBase]);
+  const allModes = useMemo(() => [...new Set(describedBase.map(({ task }) => task.mode))].sort(), [describedBase]);
+  const modeLabels = useMemo(
+    () => new Map<string, string>(describedBase.map(({ task, info }) => [task.mode, info.kindLabel])),
+    [describedBase],
+  );
   const visible = useMemo(() => {
-    const matching = describedBase.filter(({ info }) => {
+    const needle = search.trim().toLocaleLowerCase();
+    const nowMs = Date.now();
+    const matching = describedBase.filter(({ task, info }) => {
       if (statusFilters.size && !statusFilters.has(info.displayStatus)) return false;
       if (agentFilters.size && !agentFilters.has(info.actor)) return false;
+      if (modeFilters.size && !modeFilters.has(task.mode)) return false;
+      if (!matchesDateWindow(task.updated_at, dateWindow, nowMs)) return false;
+      if (
+        needle &&
+        ![info.what, task.title, info.actor, info.kindLabel].some((text) => text.toLocaleLowerCase().includes(needle))
+      ) {
+        return false;
+      }
       return true;
     });
     const sorted = [...matching].sort((a, b) => {
@@ -117,8 +160,13 @@ function AgentTasksPage({
       return b.task.updated_at.localeCompare(a.task.updated_at);
     });
     return sorted.map(({ task }) => task);
-  }, [describedBase, statusFilters, agentFilters, displayOptions.sort]);
-  const activeFilterCount = statusFilters.size + agentFilters.size;
+  }, [describedBase, statusFilters, agentFilters, modeFilters, dateWindow, search, displayOptions.sort]);
+  const activeFilterCount =
+    statusFilters.size +
+    agentFilters.size +
+    modeFilters.size +
+    Number(dateWindow !== "all") +
+    Number(Boolean(search.trim()));
   const toggleStatusFilter = (status: string) => {
     setStatusFilters((current) => {
       const next = new Set(current);
@@ -135,10 +183,50 @@ function AgentTasksPage({
       return next;
     });
   };
+  const toggleModeFilter = (mode: string) => {
+    setModeFilters((current) => {
+      const next = new Set(current);
+      if (next.has(mode)) next.delete(mode);
+      else next.add(mode);
+      return next;
+    });
+  };
   const clearFilters = () => {
     setStatusFilters(new Set());
     setAgentFilters(new Set());
+    setModeFilters(new Set());
+    setDateWindow("all");
+    setSearch("");
   };
+  const applySavedView = useCallback(
+    (state: SavedAgentWorkViewState) => {
+      setLayout(state.layout);
+      setDisplayOptions(state.displayOptions);
+      setStatusFilters(new Set(state.statusFilters));
+      setAgentFilters(new Set(state.agentFilters));
+      setModeFilters(new Set(state.modeFilters));
+      setDateWindow(state.dateWindow);
+      setSearch(state.search);
+      setSearching(Boolean(state.search));
+    },
+    [setDisplayOptions, setLayout],
+  );
+  const savedViews = useSavedViews<SavedAgentWorkViewState>("agent-work", applySavedView);
+  const currentViewState: SavedAgentWorkViewState = {
+    layout,
+    displayOptions,
+    statusFilters: [...statusFilters],
+    agentFilters: [...agentFilters],
+    modeFilters: [...modeFilters],
+    dateWindow,
+    search,
+  };
+  const taskTableColumns = [
+    { id: "status", label: t("workDisplay.status") },
+    { id: "agent", label: t("agentWork.agent") },
+    { id: "mode", label: t("agentWork.taskType") },
+    { id: "updated", label: t("agentWork.updated") },
+  ];
   const filterGroups: FloatingGroup[] = [
     ...(allStatuses.length
       ? [
@@ -168,6 +256,29 @@ function AgentTasksPage({
           },
         ]
       : []),
+    ...(allModes.length
+      ? [
+          {
+            label: t("agentWork.taskType"),
+            multiple: true,
+            options: allModes.map((mode) => ({
+              id: `mode:${mode}`,
+              label: modeLabels.get(mode) ?? mode,
+              current: modeFilters.has(mode),
+              onSelect: () => toggleModeFilter(mode),
+            })),
+          },
+        ]
+      : []),
+    {
+      label: t("workDisplay.updatedFilter"),
+      options: DATE_WINDOWS.map((win) => ({
+        id: `date:${win}`,
+        label: t(`workDisplay.dateWindows.${win}`),
+        current: dateWindow === win,
+        onSelect: () => setDateWindow(win),
+      })),
+    },
   ];
   const scope = `${session}/${layout}/${showingList || taskId ? listFilter : sub}`;
   const selection = useWorkItemSelection(scope, layout === "board" ? [] : visible.map(({ id }) => id));
@@ -257,6 +368,41 @@ function AgentTasksPage({
             work.data?.available &&
             !creating && (
               <>
+                {!taskId && !showingActivity && (
+                  <>
+                    {searching ? (
+                      <label className="board-search">
+                        <WorkbenchIcon name="search" />
+                        <span className="sr-only">{t("workDisplay.searchTasks")}</span>
+                        <input
+                          type="search"
+                          value={search}
+                          placeholder={t("workDisplay.searchPlaceholder")}
+                          autoFocus
+                          onChange={(event) => setSearch(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Escape") return;
+                            setSearch("");
+                            setSearching(false);
+                          }}
+                          onBlur={() => {
+                            if (!search) setSearching(false);
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      <Button
+                        unstyled
+                        className="icon-button"
+                        aria-label={t("workDisplay.searchTasks")}
+                        title={t("workDisplay.searchTasks")}
+                        onClick={() => setSearching(true)}
+                      >
+                        <WorkbenchIcon name="search" />
+                      </Button>
+                    )}
+                  </>
+                )}
                 {!taskId && !showingActivity && filterGroups.length > 0 && (
                   <Menu
                     label={
@@ -284,6 +430,19 @@ function AgentTasksPage({
                     onChange={setLayout}
                     options={displayOptions}
                     onOptionsChange={setDisplayOptions}
+                    columns={taskTableColumns}
+                  />
+                )}
+                {!taskId && !showingActivity && (
+                  <SavedViewsMenu
+                    views={savedViews.views}
+                    currentState={currentViewState}
+                    onSave={savedViews.save}
+                    onApply={applySavedView}
+                    onRename={savedViews.rename}
+                    onTogglePin={savedViews.togglePin}
+                    onMove={savedViews.move}
+                    onDelete={savedViews.remove}
                   />
                 )}
                 <a className="button primary" href={agentWorkHref("new")}>
@@ -295,6 +454,49 @@ function AgentTasksPage({
         />
         {!taskId && !showingActivity && !creating && activeFilterCount > 0 && (
           <div className="board-chips" role="group" aria-label={t("researchBoard.chips.label")}>
+            {search.trim() && (
+              <span className="board-chip" key="search">
+                {t("researchBoard.chips.search", { text: search.trim() })}
+                <Button
+                  unstyled
+                  aria-label={t("researchBoard.chips.remove", {
+                    label: t("researchBoard.chips.search", { text: search.trim() }),
+                  })}
+                  onClick={() => setSearch("")}
+                >
+                  <WorkbenchIcon name="cancel" />
+                </Button>
+              </span>
+            )}
+            {dateWindow !== "all" && (
+              <span className="board-chip" key="date">
+                {t("workDisplay.dateChip", { range: t(`workDisplay.dateWindows.${dateWindow}`) })}
+                <Button
+                  unstyled
+                  aria-label={t("researchBoard.chips.remove", {
+                    label: t("workDisplay.dateChip", { range: t(`workDisplay.dateWindows.${dateWindow}`) }),
+                  })}
+                  onClick={() => setDateWindow("all")}
+                >
+                  <WorkbenchIcon name="cancel" />
+                </Button>
+              </span>
+            )}
+            {[...modeFilters].map((mode) => {
+              const label = `${t("agentWork.taskType")}: ${modeLabels.get(mode) ?? mode}`;
+              return (
+                <span className="board-chip" key={`mode:${mode}`}>
+                  {label}
+                  <Button
+                    unstyled
+                    aria-label={t("researchBoard.chips.remove", { label })}
+                    onClick={() => toggleModeFilter(mode)}
+                  >
+                    <WorkbenchIcon name="cancel" />
+                  </Button>
+                </span>
+              );
+            })}
             {[...statusFilters].map((status) => {
               const label = t("researchBoard.chips.status", { status: statusLabels.get(status) ?? status });
               return (
@@ -381,6 +583,7 @@ function AgentTasksPage({
               tasks={visible}
               layout={layout}
               group={displayOptions.group}
+              hiddenColumns={displayOptions.hiddenColumns}
               selection={selection}
               taskLink={taskLink}
               label={t(filtered ? "agentWork.waiting" : "agentWork.all")}
@@ -434,6 +637,7 @@ function AgentWorkRows({
   tasks,
   layout,
   group,
+  hiddenColumns,
   label,
   selection,
   taskLink,
@@ -441,6 +645,7 @@ function AgentWorkRows({
   tasks: AgentWorkSummary[];
   layout: WorkLayout;
   group: WorkDisplayOptions["group"];
+  hiddenColumns: string[];
   label: string;
   selection: ReturnType<typeof useWorkItemSelection>;
   taskLink: (id: string) => {
@@ -509,6 +714,24 @@ function AgentWorkRows({
   })();
 
   if (layout === "table") {
+    const showStatus = !hiddenColumns.includes("status");
+    const showAgent = !hiddenColumns.includes("agent");
+    const showMode = !hiddenColumns.includes("mode");
+    const showUpdated = !hiddenColumns.includes("updated");
+    const tableColumns = [
+      t("agentWork.taskTitle"),
+      ...(showStatus ? [t("workDisplay.status")] : []),
+      ...(showAgent ? [t("agentWork.agent")] : []),
+      ...(showMode ? [t("agentWork.taskType")] : []),
+      ...(showUpdated ? [t("agentWork.updated")] : []),
+    ];
+    const tableColumnKeys = [
+      "title",
+      ...(showStatus ? ["status"] : []),
+      ...(showAgent ? ["agent"] : []),
+      ...(showMode ? ["mode"] : []),
+      ...(showUpdated ? ["updated"] : []),
+    ];
     const renderRows = (rows: typeof described) =>
       rows.map(({ task, info }) => (
         <tr key={task.id} data-work-selected={selection.contains(task.id)}>
@@ -518,12 +741,14 @@ function AgentWorkRows({
               {info.what}
             </a>
           </th>
-          <td>
-            <AgentTaskStatus info={info} />
-          </td>
-          <td>{info.actor}</td>
-          <td>{info.kindLabel}</td>
-          <td>{taskDate(task)}</td>
+          {showStatus && (
+            <td>
+              <AgentTaskStatus info={info} />
+            </td>
+          )}
+          {showAgent && <td>{info.actor}</td>}
+          {showMode && <td>{info.kindLabel}</td>}
+          {showUpdated && <td>{taskDate(task)}</td>}
         </tr>
       ));
     return (
@@ -531,19 +756,15 @@ function AgentWorkRows({
         <WorkTable
           label={label}
           selectionLabel={t("workSelection.column")}
-          columns={[
-            t("agentWork.taskTitle"),
-            t("workDisplay.status"),
-            t("agentWork.agent"),
-            t("agentWork.taskType"),
-            t("agentWork.updated"),
-          ]}
+          columns={tableColumns}
+          columnKeys={tableColumnKeys}
+          widthKey="agent-work"
         >
           {grouped
             ? grouped
                 .map(([key, bucket]) => (
                   <tr key={`group:${key}`} className="work-display-group-row">
-                    <th colSpan={6} scope="colgroup">
+                    <th colSpan={tableColumns.length + 1} scope="colgroup">
                       {bucket.label} ({bucket.rows.length})
                     </th>
                   </tr>
