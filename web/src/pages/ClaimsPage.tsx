@@ -20,6 +20,7 @@ import {
 import { ResearchLanes, TrustBadge } from "../components/ResearchLanes";
 import { WorkStatusColumn, WorkTable } from "../components/WorkDisplay";
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
+import type { BatchAction } from "../shell/batchActions";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
 import { resolveWaiting, useWork } from "../shell/workContext";
 import type { ClaimProgress } from "../workbench/claimProgress";
@@ -226,6 +227,57 @@ export function ClaimsPage({
   const title = domain === null ? t(`claimsPage.filter.${filter}`) : domainName(t, domain);
   const selectionScope = JSON.stringify([session, sub, layout]);
   const selection = useWorkItemSelection(selectionScope, layout === "board" ? [] : shown.map(({ id }) => id));
+  const claimOrder = shown.map(({ id }) => id);
+  const claimById = new Map(shown.map((claim) => [claim.id, claim]));
+  const claimBatchActions: BatchAction[] = work
+    ? [
+        {
+          id: "pin",
+          label: t("workSelection.pin"),
+          execute: (ids) => {
+            const toPin = ids.filter((id) => !work.isRecordPinned("claim", id));
+            for (const id of toPin) work.toggleRecordPin("claim", id, claimById.get(id)?.title ?? null);
+            return {
+              outcomes: ids.map((id) =>
+                toPin.includes(id)
+                  ? { id, label: claimById.get(id)?.title ?? id, status: "succeeded" as const }
+                  : { id, label: claimById.get(id)?.title ?? id, status: "skipped" as const },
+              ),
+              undo: () => {
+                for (const id of toPin) work.toggleRecordPin("claim", id, claimById.get(id)?.title ?? null);
+              },
+            };
+          },
+        },
+        {
+          id: "unpin",
+          label: t("workSelection.unpin"),
+          execute: (ids) => {
+            const toUnpin = ids.filter((id) => work.isRecordPinned("claim", id));
+            for (const id of toUnpin) work.toggleRecordPin("claim", id, claimById.get(id)?.title ?? null);
+            return {
+              outcomes: ids.map((id) =>
+                toUnpin.includes(id)
+                  ? { id, label: claimById.get(id)?.title ?? id, status: "succeeded" as const }
+                  : { id, label: claimById.get(id)?.title ?? id, status: "skipped" as const },
+              ),
+              undo: () => {
+                for (const id of toUnpin) work.toggleRecordPin("claim", id, claimById.get(id)?.title ?? null);
+              },
+            };
+          },
+        },
+      ]
+    : [];
+
+  function openClaimPreview(id: string) {
+    if (!work) {
+      setExpandedClaim(expandedClaim === id ? null : id);
+      return;
+    }
+    if (work.peek?.kind === "claim" && work.peek.id === id) work.setPeek(null);
+    else work.setPeek({ kind: "claim", id, order: layout === "lanes" ? boardOrder : claimOrder });
+  }
 
   function renderClaim(claim: ClaimsResponse["claims"][number]) {
     const record = counts.get(claim.id);
@@ -240,12 +292,12 @@ export function ClaimsPage({
     const showReview = Boolean(reviewItems?.length);
     const repeatCount = (showReview && summary.state === "review") || (live > 0 && summary.state === "running");
     const showBlocked = Boolean(record?.blocked) && summary.state !== "decision" && summary.state !== "recheck";
-    const expanded = expandedClaim === claim.id;
+    const expanded = work ? peekClaim === claim.id : expandedClaim === claim.id;
     const previewId = "claim-preview-" + claim.id;
     const toggleProps = {
       "aria-expanded": expanded,
-      "aria-controls": expanded ? previewId : undefined,
-      onClick: () => setExpandedClaim(expanded ? null : claim.id),
+      "aria-controls": !work && expanded ? previewId : undefined,
+      onClick: () => openClaimPreview(claim.id),
     };
     const name = claim.title || t("sidebar.untitled");
     const claimDomain = domainName(t, claim.domain);
@@ -281,7 +333,7 @@ export function ClaimsPage({
         )}
       </div>
     );
-    const preview = expanded && (
+    const preview = !work && expanded && (
       <ClaimPreview session={session} claimId={claim.id} id={previewId} onOpen={() => onOpen(claim.id)} />
     );
 
@@ -424,7 +476,13 @@ export function ClaimsPage({
           )}
         />
       ) : layout !== "board" ? (
-        <WorkSelectionArea key={selectionScope} label={title} selection={selection}>
+        <WorkSelectionArea
+          key={selectionScope}
+          label={title}
+          selection={selection}
+          linkForId={(id) => `${window.location.origin}/#workbench/claim/${encodeURIComponent(id)}`}
+          batchActions={claimBatchActions}
+        >
           {layout === "table" ? (
             <WorkTable
               label={title}

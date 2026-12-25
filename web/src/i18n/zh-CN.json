@@ -1187,8 +1187,16 @@
     "actions": "多选操作",
     "count": "已选 {{count}} 项",
     "copy": "复制记录编号",
+    "copyLinks": "复制链接",
+    "pin": "固定所选",
+    "unpin": "取消固定",
+    "undo": "撤销",
+    "retryFailed": "重试失败项（{{count}}）",
+    "dismiss": "关闭",
+    "outcome": "{{action}}：成功 {{succeeded}} 项，失败 {{failed}} 项",
     "clear": "清除选择",
     "copied": "已复制记录编号",
+    "linksCopied": "已复制链接",
     "copyFailed": "无法使用剪贴板，请重试。"
   },
   "claimsPage": {

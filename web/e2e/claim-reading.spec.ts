@@ -28,24 +28,26 @@ async function open(page: Page, singleGoal = false) {
   await page.goto("/#session=fixture");
 }
 
-test("a claim expands and collapses in place with its recorded statement", async ({ page }) => {
+test("a claim opens and closes in the side preview with its recorded statement", async ({ page }) => {
   await startOnStatusBoard(page);
   await open(page);
   await openDestination(page, "Claims");
   const card = page.locator(".board").getByRole("button", { name: new RegExp(CLAIM_TITLE) });
   await expect(card).toHaveAttribute("aria-expanded", "false");
   await card.click();
-  await expect(card).toHaveAttribute("aria-expanded", "true");
+  const reader = page.locator(".claim-reader");
+  await expect(reader).toBeVisible();
   await expect(page.locator("#section-title")).toHaveText("Work");
-  await expect(page.getByText(WORDING, { exact: true })).toBeVisible();
-  await expect(page.getByText(FORMALIZATION, { exact: true })).toBeVisible();
-  await card.click();
-  await expect(page.getByText(WORDING, { exact: true })).toHaveCount(0);
+  await expect(reader.getByText(WORDING, { exact: true })).toBeVisible();
+  await expect(reader.locator("details .code-block")).toContainText(FORMALIZATION);
+  await page.keyboard.press("Escape");
+  await expect(reader).toHaveCount(0);
+  await expect(card).toHaveAttribute("aria-expanded", "false");
 
   await card.click();
-  await page.getByRole("button", { name: "Open in Project map", exact: true }).click();
+  await reader.getByRole("button", { name: "Proof canvas", exact: true }).click();
   await expect(page.locator("#node-detail").getByRole("heading", { name: CLAIM_TITLE })).toBeVisible();
-  await expect(page.getByRole("application", { name: "Project map", exact: true })).toBeVisible();
+  await expect(page.locator(".main-proof-graph")).toBeVisible();
 });
 
 test("long titles stay inside their proof node when zooming", async ({ page }) => {

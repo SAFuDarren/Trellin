@@ -17,6 +17,8 @@ import {
   type WorkLayout,
 } from "../components/WorkDisplay";
 import { WorkSelectionArea, WorkSelectionCheckbox, useWorkItemSelection } from "../components/WorkItemSelection";
+import type { BatchAction } from "../shell/batchActions";
+import { useWork } from "../shell/workContext";
 import { AgentWorkDetail } from "../components/agent-work/AgentWorkDetail";
 import { NewAgentWork } from "../components/agent-work/NewAgentWork";
 import { AgentTaskStatus, agentTaskHref, agentWorkHref, eligibleInput } from "../components/agent-work/shared";
@@ -655,6 +657,49 @@ function AgentWorkRows({
   };
 }) {
   const { t, i18n } = useTranslation();
+  const work = useWork();
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const taskBatchActions: BatchAction[] = work
+    ? [
+        {
+          id: "pin",
+          label: t("workSelection.pin"),
+          execute: (ids) => {
+            const toPin = ids.filter((id) => !work.isRecordPinned("task", id));
+            for (const id of toPin) work.toggleRecordPin("task", id, taskById.get(id)?.title ?? null);
+            return {
+              outcomes: ids.map((id) =>
+                toPin.includes(id)
+                  ? { id, label: taskById.get(id)?.title ?? id, status: "succeeded" as const }
+                  : { id, label: taskById.get(id)?.title ?? id, status: "skipped" as const },
+              ),
+              undo: () => {
+                for (const id of toPin) work.toggleRecordPin("task", id, taskById.get(id)?.title ?? null);
+              },
+            };
+          },
+        },
+        {
+          id: "unpin",
+          label: t("workSelection.unpin"),
+          execute: (ids) => {
+            const toUnpin = ids.filter((id) => work.isRecordPinned("task", id));
+            for (const id of toUnpin) work.toggleRecordPin("task", id, taskById.get(id)?.title ?? null);
+            return {
+              outcomes: ids.map((id) =>
+                toUnpin.includes(id)
+                  ? { id, label: taskById.get(id)?.title ?? id, status: "succeeded" as const }
+                  : { id, label: taskById.get(id)?.title ?? id, status: "skipped" as const },
+              ),
+              undo: () => {
+                for (const id of toUnpin) work.toggleRecordPin("task", id, taskById.get(id)?.title ?? null);
+              },
+            };
+          },
+        },
+      ]
+    : [];
+  const taskLinkUrl = (id: string) => `${window.location.origin}/${destinationHref("agent-work", id)}`;
   const checkbox = (task: AgentWorkSummary) => (
     <WorkSelectionCheckbox id={task.id} title={task.title} selection={selection} />
   );
@@ -752,7 +797,7 @@ function AgentWorkRows({
         </tr>
       ));
     return (
-      <WorkSelectionArea label={label} selection={selection}>
+      <WorkSelectionArea label={label} selection={selection} linkForId={taskLinkUrl} batchActions={taskBatchActions}>
         <WorkTable
           label={label}
           selectionLabel={t("workSelection.column")}
@@ -792,7 +837,7 @@ function AgentWorkRows({
     ));
 
   return (
-    <WorkSelectionArea label={label} selection={selection}>
+    <WorkSelectionArea label={label} selection={selection} linkForId={taskLinkUrl} batchActions={taskBatchActions}>
       <div className="page-body">
         {grouped ? (
           grouped.map(([key, bucket]) => (
