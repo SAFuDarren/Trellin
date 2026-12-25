@@ -22,6 +22,7 @@ from research_multiplier.workflows import (
     workbench_research_issues,
     workbench_results,
     workbench_review,
+    workbench_sections,
     workbench_squad_runs,
     workspace_events,
 )
@@ -36,6 +37,13 @@ _CLARIFICATION_WRITES = {
     "answer": workbench_clarification.answer,
     "prepare": workbench_clarification.prepare,
     "confirm": workbench_clarification.confirm,
+}
+_SECTION_SNAPSHOTS = {
+    "inbox": "inbox",
+    "library": "library",
+    "progress": "progress",
+    "team": "team",
+    "decision-records": "decision_records",
 }
 
 
@@ -349,6 +357,11 @@ def handle_get_v1(handler):
                 )
             else:
                 _get_workspace_read(handler, workspace, resource, _squad_runs_snapshot)
+            return
+        if not references and resource in _SECTION_SNAPSHOTS:
+            _get_workspace_read(
+                handler, workspace, resource, getattr(workbench_sections, _SECTION_SNAPSHOTS[resource])
+            )
             return
     if len(read_path) == 8 and read_path[3] == "workspaces" and read_path[5] == "claims":
         workspace, claim_id, view = read_path[4], read_path[6], read_path[7]
