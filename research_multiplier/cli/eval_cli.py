@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 from research_multiplier import eval_component, eval_injections, eval_runner, evaluation
-from research_multiplier.evaluations import evolution, lean_shadow, lean_shadow_campaign
+from research_multiplier.evaluations import bottleneck_shadow, evolution, lean_shadow, lean_shadow_campaign
 from research_multiplier.proof.lean_search_components import VERSIONS as LEAN_ABLATIONS
 from research_multiplier.evaluations.lean_shadow_build import pair as paired_installations
 from research_multiplier.storage.postgres import Store
@@ -126,6 +126,28 @@ def add_commands(commands):
     for decision in (activate, rollback, lean_activate, lean_rollback, lean_reset):
         decision.add_argument("--actor", required=True)
         decision.add_argument("--reason", required=True)
+    b_capture = register(actions, "bottleneck-capture", help="Capture a recorded bottleneck as a reviewable shadow evaluation case.")
+    b_capture.add_argument("--case-key", required=True)
+    b_capture.add_argument("--category", choices=bottleneck_shadow.CATEGORIES, required=True)
+    b_capture.add_argument("--case-kind", choices=bottleneck_shadow.CASE_KINDS, required=True)
+    b_capture.add_argument("--expected", choices=bottleneck_shadow.EXPECTED_OUTCOMES, required=True)
+    b_capture.add_argument("--split", choices=bottleneck_shadow.SPLITS, required=True)
+    b_capture.add_argument("--sensitivity", choices=bottleneck_shadow.SENSITIVITIES)
+    b_capture.add_argument("--claim-id", type=UUID)
+    b_capture.add_argument("--external-file", type=Path)
+    b_capture.add_argument("--note")
+    b_capture.add_argument("--actor", required=True)
+    b_review = register(actions, "bottleneck-review", help="Approve or reject a captured bottleneck evaluation case.")
+    b_review.add_argument("case_id", type=UUID)
+    b_review.add_argument("--decision", choices=("approved", "rejected"), required=True)
+    b_review.add_argument("--sensitivity", choices=bottleneck_shadow.SENSITIVITIES, required=True)
+    b_review.add_argument("--actor", required=True)
+    b_review.add_argument("--reason", required=True)
+    b_list = register(actions, "bottleneck-list", help="List captured bottleneck evaluation cases and their review status.")
+    b_list.add_argument("--split", choices=bottleneck_shadow.SPLITS)
+    b_list.add_argument("--review-status", choices=("pending_review", "approved", "rejected"))
+    b_status = register(actions, "bottleneck-status", roles=(), help="Read an archived bottleneck shadow evaluation report by hash.")
+    b_status.add_argument("sha256")
 
 
 def _load(path):
@@ -192,6 +214,37 @@ def _result(args):
                                   args.actor, args.reason)
     if action == "rollback":
         return evolution.rollback(args.event_id, args.actor, args.reason)
+    if action == "bottleneck-capture":
+        with Store() as store:
+            if args.claim_id is not None:
+                return bottleneck_shadow.capture_from_claim(
+                    store, args.claim_id, case_key=args.case_key, category=args.category,
+                    case_kind=args.case_kind, expected_outcome=args.expected, split=args.split,
+                    sensitivity=args.sensitivity, actor=args.actor, note=args.note,
+                )
+            if args.external_file is None:
+                raise ValueError("Supply either --claim-id or --external-file when capturing a bottleneck case.")
+            payload = _load(args.external_file)
+            return bottleneck_shadow.capture_external_case(
+                store, case_key=args.case_key, category=args.category, case_kind=args.case_kind,
+                expected_outcome=args.expected, split=args.split,
+                sensitivity=args.sensitivity or payload.get("sensitivity", "public"),
+                starting_scope=payload["starting_scope"],
+                evidence_versions=payload.get("evidence_versions", []),
+                bottleneck_summary=payload.get("bottleneck_summary", {}),
+                actor=args.actor,
+            )
+    if action == "bottleneck-review":
+        with Store() as store:
+            return bottleneck_shadow.review_case(
+                store, args.case_id, decision=args.decision, approved_sensitivity=args.sensitivity,
+                actor=args.actor, reason=args.reason,
+            )
+    if action == "bottleneck-list":
+        with Store() as store:
+            return {"cases": bottleneck_shadow.list_cases(store, split=args.split, review_status=args.review_status)}
+    if action == "bottleneck-status":
+        return bottleneck_shadow.status(args.sha256)
     if action == "reproduce":
         _, replayed = eval_component.reproduce(args.sha256)
         return {"verified": replayed}

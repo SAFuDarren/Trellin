@@ -431,3 +431,38 @@ resumes with the default program-first strategy and loads the workspace's
 default Lean author only when an approved run needs it. A later activation
 requires a new paired campaign against that installed default. A rollback of
 the later activation restores the exact baseline measured in that campaign.
+
+## Turn recurring bottlenecks into paired shadow evaluations
+
+Record recurring research friction—repeated failed attempts, invalid reductions,
+missed reuse, costly dead ends, or upstream decomposition failures—as reviewable
+evaluation cases pinned to their starting scope, evidence versions, and expected
+checkable outcomes (`verified`, `refuted`, or `open`).
+
+```sh
+research-multiplier eval bottleneck-capture --claim-id CLAIM_UUID \
+  --case-key decomp-dead-end --category upstream_decomposition_failure \
+  --case-kind multi_route --expected verified --split development \
+  --actor Researcher
+research-multiplier eval bottleneck-review CASE_UUID \
+  --decision approved --sensitivity public \
+  --actor Researcher --reason "Reviewed scope, versions, and expected outcome"
+research-multiplier eval bottleneck-list --split holdout --review-status approved
+research-multiplier eval bottleneck-status REPORT_SHA256
+```
+
+Each case preserves workspace sensitivity policy (`public` vs `restricted`
+local-only): restricted claims cannot be captured or approved as `public` cases
+and cannot enter public shadow runs. Development and holdout sets must stay
+disjoint by starting scope digest; retiring an underlying source, verifier,
+environment, evidence receipt, or computation record flags affected cases as
+needing recheck.
+
+Paired shadow evaluations (`research_multiplier.evaluations.bottleneck_shadow`)
+enforce matched starting state, tools, and resource caps, keep provider failures
+separate from proof failures, report verification wait time separately from
+model latency, keep partially measured runs visible (and non-promotable), and
+never treat provider self-ratings as verification. Promotion reuses verifier
+attestation (`rm.attest_lean_route`), explicit researcher approval
+(`rm.activate_lean_route`), and rollback (`rm.rollback_lean_route`); running an
+evaluation never mutates the active route on its own.
