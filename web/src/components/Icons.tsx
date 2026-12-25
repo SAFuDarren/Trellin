@@ -35,6 +35,7 @@ const ICONS: Record<string, string> = {
   display: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   // #342: a claim whose prerequisites are done can move ahead.
   advance: "M4 12h13M12 6.5l5.5 5.5-5.5 5.5M20 5v14",
+  pin: "M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.5L6 20V5.5a1 1 0 0 1 1-1Z",
 };
 
 /** Parts of an icon drawn solid rather than as a stroke. */

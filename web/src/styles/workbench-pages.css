@@ -130,6 +130,7 @@
     position: sticky;
     top: 0;
     z-index: var(--z-canvas);
+    flex: none;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
