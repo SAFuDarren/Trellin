@@ -139,3 +139,68 @@ test("Agent work table selection allows clipboard retry and leaves task records 
   await expect(page).toHaveURL(/#agent-work$/);
   expect(writes).toEqual([]);
 });
+
+test("Claims batch actions support Pin/Undo, Copy links, and context menu (#248)", async ({ page }) => {
+  const clipboard = await captureClipboard(page);
+  await openSection(page, "Claims");
+  await page.evaluate(() => window.localStorage.clear());
+  await setLayout(page, "List");
+  const view = page.getByRole("region", { name: "Select items in All claims" });
+  const rows = view.getByRole("checkbox");
+  const actions = view.getByRole("group", { name: "Selection actions" });
+
+  await rows.first().check();
+  await rows.nth(1).click({ modifiers: ["Shift"] });
+  await expect(actions.getByText("2 selected", { exact: true })).toBeVisible();
+
+  await actions.getByRole("button", { name: "Copy links", exact: true }).click();
+  await expect.poll(clipboard).toContain(`/#workbench/claim/${claimIds[0]}`);
+  await expect(actions.getByText("Links copied", { exact: true })).toBeVisible();
+
+  await actions.getByRole("button", { name: "Pin selected", exact: true }).click();
+  await expect(actions.getByText("Pin selected: 2 succeeded, 0 failed", { exact: true })).toBeVisible();
+  await actions.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(actions.getByText("Pin selected: 2 succeeded, 0 failed", { exact: true })).toHaveCount(0);
+
+  // Context menu via Shift+F10 exposes the same batch actions.
+  await rows.first().focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "Selection actions" });
+  await expect(menu.getByRole("menuitem", { name: "Pin selected", exact: true })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Pin selected", exact: true }).click();
+  await expect(actions.getByText("Pin selected: 2 succeeded, 0 failed", { exact: true })).toBeVisible();
+});
+
+test("Claims Table and Board open the ClaimReader side preview with J/K, Enter, and Escape focus restore (#248)", async ({
+  page,
+}) => {
+  await openSection(page, "Claims");
+  for (const mode of ["Table", "Status board"] as const) {
+    await setLayout(page, mode);
+    const trigger =
+      mode === "Table"
+        ? page.locator(".work-display-grid tbody tr .work-display-name").first()
+        : page.locator(".board article .board-card-toggle").first();
+    await trigger.click();
+    const reader = page.locator(".claim-reader");
+    await expect(reader).toBeVisible();
+    const firstTitle = await reader.locator("#claim-reader-title").textContent();
+
+    await page.keyboard.press("j");
+    await expect(reader.locator("#claim-reader-title")).not.toHaveText(firstTitle ?? "");
+    await page.keyboard.press("k");
+    await expect(reader.locator("#claim-reader-title")).toHaveText(firstTitle ?? "");
+
+    await page.keyboard.press("Escape");
+    await expect(reader).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+
+  // Enter inside the preview opens the full claim in the Workbench.
+  await setLayout(page, "Table");
+  await page.locator(".work-display-grid tbody tr .work-display-name").first().click();
+  await expect(page.locator(".claim-reader")).toBeVisible();
+  await page.locator(".claim-reader-detail").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#workbench\/claim\//);
+});

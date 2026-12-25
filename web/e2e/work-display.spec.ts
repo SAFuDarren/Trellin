@@ -138,7 +138,10 @@ test("Claims preserves progress, review links and previews in Board, List and Ta
   await expect(card.getByText(COUNT, { exact: true })).toBeVisible();
   await expect(card.getByRole("link", { name: REVIEW })).toBeVisible();
   await card.getByRole("button", { name: new RegExp(CLAIM) }).click();
-  await expect(page.getByRole("button", { name: "Open in Project map" })).toBeVisible();
+  await expect(page.locator(".claim-reader")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Proof canvas", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".claim-reader")).toHaveCount(0);
 
   await display(page).press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Display" });
@@ -153,7 +156,9 @@ test("Claims preserves progress, review links and previews in Board, List and Ta
   const list = page.getByRole("list", { name: "All claims" });
   await expect(list.getByText(COUNT, { exact: true })).toBeVisible();
   await expect(list.getByRole("link", { name: REVIEW })).toBeVisible();
-  await expect(list.getByRole("button", { name: new RegExp(CLAIM) })).toHaveAttribute("aria-expanded", "true");
+  await list.getByRole("button", { name: new RegExp(CLAIM) }).click();
+  await expect(page.locator(".claim-reader")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await layout(page, "Table");
   const table = page.getByRole("table", { name: "All claims" });
@@ -161,8 +166,8 @@ test("Claims preserves progress, review links and previews in Board, List and Ta
   const row = table.getByRole("row", { name: new RegExp(CLAIM) });
   await expect(row.getByText(COUNT, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(row.getByRole("link", { name: REVIEW })).toBeVisible();
-  await expect(row.getByRole("button", { name: CLAIM, exact: true })).toHaveAttribute("aria-expanded", "true");
-  const preview = table.getByRole("button", { name: "Open in Project map" });
+  await row.getByRole("button", { name: CLAIM, exact: true }).click();
+  const preview = page.locator(".claim-reader").getByRole("button", { name: "Proof canvas", exact: true });
   await expect(preview).toBeVisible();
   await preview.click();
   await expect(page.locator("#node-detail").getByRole("heading", { name: CLAIM })).toBeVisible();

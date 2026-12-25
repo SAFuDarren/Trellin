@@ -1187,8 +1187,16 @@
     "actions": "Selection actions",
     "count": "{{count}} selected",
     "copy": "Copy record IDs",
+    "copyLinks": "Copy links",
+    "pin": "Pin selected",
+    "unpin": "Unpin selected",
+    "undo": "Undo",
+    "retryFailed": "Retry failed ({{count}})",
+    "dismiss": "Dismiss",
+    "outcome": "{{action}}: {{succeeded}} succeeded, {{failed}} failed",
     "clear": "Clear selection",
     "copied": "Record IDs copied",
+    "linksCopied": "Links copied",
     "copyFailed": "Clipboard unavailable. Try copying again."
   },
   "claimsPage": {

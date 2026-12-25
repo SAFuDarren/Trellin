@@ -336,14 +336,19 @@ test("a long Lean statement starts folded and stays contained when expanded or p
   expect(codeBox.y + codeBox.height).toBeLessThanOrEqual(now.y);
   await page.keyboard.press("Escape");
 
-  // A preview in the list keeps its height and scrolls the statement inside it.
+  // Opening a claim from the list uses the side preview so the list stays stable and keeps Lean folded.
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "List", exact: true }).click();
-  await page.locator(".board-card-toggle").first().click();
-  const preview = page.locator(".board-preview .code-block").first();
-  await expect(preview).toBeVisible();
-  expect(await preview.evaluate((element) => getComputedStyle(element).overflowY)).toBe("auto");
-  expect(await preview.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const firstRow = page.locator(".work-display-list > li").first();
+  const secondRow = page.locator(".work-display-list > li").nth(1);
+  const secondTopBefore = (await secondRow.boundingBox())!.y;
+  await firstRow.locator(".board-card-toggle").click();
+  await expect(reader(page)).toBeVisible();
+  const listLeanCode = reader(page).locator("details .code-block");
+  await expect(listLeanCode).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(secondRow).toBeVisible();
+  expect((await secondRow.boundingBox())!.y).toBe(secondTopBefore);
 });
 
 test("panel sections fold and stay folded, and a record page's groups hang under its entry", async ({ page }) => {

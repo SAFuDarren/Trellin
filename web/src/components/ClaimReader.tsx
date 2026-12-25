@@ -69,13 +69,22 @@ export function ClaimReader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "p" || !canNavigateWork(event)) return;
-      event.preventDefault();
-      work.togglePin(target.id, claim?.title ?? null);
+      if (!canNavigateWork(event)) return;
+      if (event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        work.togglePin(target.id, claim?.title ?? null);
+        return;
+      }
+      if (event.key === "Enter" && claim) {
+        const el = event.target;
+        if (el instanceof HTMLElement && el.closest("a, button, summary, details")) return;
+        event.preventDefault();
+        data.onOpen(claim.id);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [claim?.title, target.id, work]);
+  }, [claim, data, target.id, work]);
 
   useLayoutEffect(() => {
     const selected = list.current?.querySelector<HTMLElement>('[aria-current="true"]');

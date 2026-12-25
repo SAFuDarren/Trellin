@@ -60,8 +60,8 @@ for (const [lang, work, display, board, list, table, open, decision] of [
 
     const preview = row.getByRole("button", { name: title, exact: true });
     await preview.press("Enter");
-    await expect(preview).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator(".board-preview")).toBeVisible();
+    await expect(page.locator(".claim-reader")).toBeVisible();
+    await expect(page.locator("#claim-reader-title")).toHaveText(title);
   });
 }
 
