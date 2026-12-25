@@ -90,6 +90,58 @@ def _derive_lemma_plan(statement_id, plan, *, retry=True):
     return lean_verification.derive_plan(statement_id, plan, retry=retry)
 
 
+def _screen_conjecture(formal, basis_items):
+    from research_multiplier.proof import lean_counterexamples, lean_statement_syntax
+
+    lean_body = formal.get("lean") if isinstance(formal, dict) else None
+    proposition = lean_body.get("proposition") if isinstance(lean_body, dict) else None
+    if not isinstance(proposition, str) or not proposition.strip():
+        return {
+            "kind": "syntax_and_finite_screen",
+            "status": "unsupported_formal_shape",
+            "summary": "Expected formal.lean.proposition for Lean Core screening.",
+        }
+    antecedents = [
+        item["formal"]["lean"]["proposition"]
+        for item in basis_items
+        if isinstance(item, dict)
+        and item.get("kind") == "hypothesis"
+        and isinstance((item.get("formal") or {}).get("lean"), dict)
+        and isinstance(item["formal"]["lean"].get("proposition"), str)
+    ]
+    scope = {"consequent": proposition, "antecedents": antecedents}
+    try:
+        lean_statement_syntax.require_supported({"formal": formal})
+    except ValueError as exc:
+        return {
+            "kind": "syntax_and_finite_screen",
+            "status": "syntax_error",
+            "error": str(exc)[:300],
+            "summary": "Formalization draft failed Lean Core syntax screening.",
+        }
+    found = lean_counterexamples.candidate(scope)
+    if found is not None:
+        return {
+            "kind": "finite_counterexample",
+            "status": "counterexample_found",
+            "witness": found["witness"],
+            "summary": "Low-cost finite screening found a counterexample candidate.",
+        }
+    boolean = lean_counterexamples.boolean_proof(scope)
+    if boolean is not None:
+        return {
+            "kind": "finite_boolean_check",
+            "status": "supported_finite",
+            "assignments_checked": boolean["assignments_checked"],
+            "summary": "Passed finite boolean truth-table screening with no counterexample.",
+        }
+    return {
+        "kind": "syntax_and_finite_screen",
+        "status": "no_counterexample_found",
+        "summary": "Proposition syntax validated; no low-cost finite counterexample found.",
+    }
+
+
 def build_plugin() -> VerificationPlugin:
     from research_multiplier import general_lean
     from research_multiplier.storage.lean_progress import ACTIVE_LEAN_POLICY_SQL
@@ -112,4 +164,5 @@ def build_plugin() -> VerificationPlugin:
         select_search_strategy=_select_search_strategy,
         run_search=_run_search,
         derive_lemma_plan=_derive_lemma_plan,
+        screen_conjecture=_screen_conjecture,
     )
