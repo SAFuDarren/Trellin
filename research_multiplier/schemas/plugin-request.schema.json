@@ -119,6 +119,83 @@
     "parameters": {
       "type": "object"
     },
+    "stage": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+    },
+    "workspace_bundle": {
+      "type": "object",
+      "required": [
+        "bundle_sha256",
+        "workspace_id",
+        "sensitivity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "sensitivity": {
+          "enum": [
+            "public",
+            "restricted"
+          ]
+        },
+        "bundle_path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*\\.\\./).+$",
+          "maxLength": 1024
+        }
+      }
+    },
+    "customization": {
+      "type": "object",
+      "required": [
+        "scope",
+        "kind",
+        "id",
+        "schema_version",
+        "content_sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "enum": [
+            "builtin",
+            "user",
+            "project"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "workflow_template",
+            "plugin_config",
+            "skill",
+            "prompt"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$"
+        },
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "settings": {
+          "type": "object"
+        }
+      }
+    },
     "limits": {
       "type": "object",
       "additionalProperties": false,
