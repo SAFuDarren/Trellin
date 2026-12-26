@@ -33,6 +33,7 @@ ENDPOINTS = [
     "/api/project-canvas",
     "/api/project-canvas/ideas",
     "/api/project-canvas/active-agents",
+    "/api/project-canvas/dispatch",
     "/api/project-canvas/claims",
     "/api/project-canvas/intake",
     "/api/lean-setup",

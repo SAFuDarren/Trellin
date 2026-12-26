@@ -1059,6 +1059,7 @@ describe("App", () => {
     expect(await screen.findByText(en.review.itemNoLongerWaiting)).toBeTruthy();
     expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([
       ["inbox", "active"],
+      ["project-canvas-dispatch", "active"],
       ["decision-records", "active"],
       ["atlas"],
       ["project-canvas-claims", "active"],

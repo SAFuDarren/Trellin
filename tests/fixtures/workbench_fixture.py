@@ -268,6 +268,9 @@ class Handler(BaseHTTPRequestHandler):
         if route.path == "/api/project-canvas/active-agents":
             self.send(b'{"agents": []}', "application/json")
             return
+        if route.path == "/api/project-canvas/dispatch":
+            self.send(b'{"available": true, "runs": []}', "application/json")
+            return
         if route.path.startswith("/api/v1/workspaces/") and route.path.endswith("/research-issues"):
             self.send(b'{"items": [], "next_cursor": null}', "application/json")
             return
