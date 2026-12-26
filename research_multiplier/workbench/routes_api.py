@@ -11,6 +11,7 @@ from research_multiplier.workflows import (
     intake_fidelity,
     proof_graph,
     release_updates,
+    research_dispatch,
     work_result_premise,
     workbench_agent_eligibility,
     workbench_agent_work,
@@ -54,6 +55,7 @@ from .errors import (
     MODEL_BUDGET_ROUTE,
     PROJECT_CANVAS_ACTIVE_AGENTS,
     PROJECT_CANVAS_CLAIMS,
+    PROJECT_CANVAS_DISPATCH,
     PROJECT_CANVAS_FOUNDATIONS,
     PROJECT_CANVAS_IDEAS,
     PROJECT_CANVAS_ROUTE,
@@ -604,6 +606,9 @@ GET_ROUTES = {
     PROJECT_CANVAS_IDEAS: RouteSpec(_get_project_canvas_ideas, "listProjectCanvasIdeas"),
     PROJECT_CANVAS_ACTIVE_AGENTS: RouteSpec(
         _read_no_query(workbench_squad_runs, "active_claim_agents", "project_canvas.invalid"), "listActiveCanvasAgents"
+    ),
+    PROJECT_CANVAS_DISPATCH: RouteSpec(
+        _read_no_query(research_dispatch, "project_map_overview", "project_canvas.invalid"), "listProjectCanvasDispatch"
     ),
     "/api/project-canvas/intake": RouteSpec(_get_project_canvas_intake, "getProjectCanvasIntake"),
     PROJECT_CANVAS_CLAIMS: RouteSpec(

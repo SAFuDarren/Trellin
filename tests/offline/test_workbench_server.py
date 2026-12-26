@@ -2394,3 +2394,56 @@ def test_versioned_section_reads_parity_isolation_and_logging(agent_work_polling
         unauth_resp, unauth_raw = request(server, "GET", url, session=False)
         assert unauth_resp.status == 401
         assert json.loads(unauth_raw)["error"]["code"] == "request.unauthenticated"
+
+
+def test_project_canvas_dispatch_overview(agent_work_polling, monkeypatch):
+    from research_multiplier.workflows import research_dispatch
+
+    server, store = agent_work_polling
+    store.workspace_id = uuid4()
+
+    def transaction(role, action, *, read_only):
+        assert role == "human" and read_only
+        return action()
+
+    store.transaction = transaction
+
+    # Uninstalled schema returns available=False cleanly without failing the map.
+    monkeypatch.setattr(research_dispatch, "installed", lambda _store, role="human": False)
+    resp, raw = request(server, "GET", "/api/project-canvas/dispatch")
+    assert resp.status == 200
+    assert json.loads(raw) == {"available": False, "runs": []}
+
+    run_id = str(uuid4())
+    claim_id = str(uuid4())
+    sample = {
+        "run": {"id": run_id, "claim_id": claim_id, "status": "active", "created_at": "2026-12-26T00:00:00+00:00"},
+        "routes": [
+            {"route_key": "r1", "title": "Direct route", "status": "refuted", "status_reason": "counterexample", "refutation_receipt_id": "rcpt-refute-1", "refutation_target": "goal"},
+            {"route_key": "r2", "title": "Lemma route", "status": "active", "status_reason": None, "refutation_receipt_id": None, "refutation_target": None},
+        ],
+        "tasks": [
+            {"id": "t1", "route_key": "r2", "goal_summary": "Key lemma", "status": "verified", "attempts": [{"generation": 1, "outcome": "recoverable_runtime_failure"}, {"generation": 2, "outcome": "delivery_ready_for_verification"}]},
+            {"id": "t2", "route_key": "r2", "goal_summary": "Step A", "status": "ready", "attempts": []},
+            {"id": "t3", "route_key": "r2", "goal_summary": "Step B", "status": "ready", "attempts": []},
+        ],
+        "shared_results": [{"id": "s1", "summary": "Key lemma", "receipt_id": "rcpt-lemma-1", "retracted": False}],
+        "events": [
+            {"seq": 1, "event_type": "route.refuted", "route_key": "r1", "receipt_id": "rcpt-refute-1", "reason": "counterexample"},
+            {"seq": 2, "event_type": "task.verified", "route_key": "r2", "task_id": "t1", "receipt_id": "rcpt-lemma-1"},
+            {"seq": 3, "event_type": "task.unlocked", "route_key": "r2", "task_id": "t2"},
+            {"seq": 4, "event_type": "task.unlocked", "route_key": "r2", "task_id": "t3"},
+        ],
+        "tried_routes_ledger": {"tried_routes": [], "reusable_results": [], "counts": {"tried_routes": 1, "reusable_results": 1}},
+        "replayed": {"open_blockers": [], "open_blocker_count": 0, "resolved_blocker_count": 0, "verified_task_ids": ["t1"], "unlocked_counts": {"t2": 1, "t3": 1}, "refuted_routes": {"r1": {"route_key": "r1", "receipt_id": "rcpt-refute-1", "reason": "counterexample"}}, "needs_recheck_task_ids": [], "unknown_outcome_task_ids": [], "event_count": 4},
+    }
+    monkeypatch.setattr(research_dispatch, "installed", lambda _store, role="human": True)
+    monkeypatch.setattr(research_dispatch, "list_runs", lambda _store, role="human": [{"id": run_id, "created_at": "2026-12-26T00:00:00+00:00"}])
+    monkeypatch.setattr(research_dispatch, "project_map_snapshot", lambda _store, _rid, role="human": sample)
+
+    resp2, raw2 = request(server, "GET", "/api/project-canvas/dispatch")
+    assert resp2.status == 200
+    body = json.loads(raw2)
+    assert body["available"] is True and len(body["runs"]) == 1
+    assert body["runs"][0]["replayed"]["unlocked_counts"] == {"t2": 1, "t3": 1}
+    assert body["runs"][0]["replayed"]["refuted_routes"]["r1"]["receipt_id"] == "rcpt-refute-1"

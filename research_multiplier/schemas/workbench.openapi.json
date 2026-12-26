@@ -3573,6 +3573,41 @@
           }
         }
       }
+    },
+    "/api/project-canvas/dispatch": {
+      "get": {
+        "operationId": "listProjectCanvasDispatch",
+        "summary": "List verification-gated dispatch run projections for the project map",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dispatch runs with tried-route ledger and replayed event summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCanvasDispatchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5772,6 +5807,26 @@
             "type": "boolean"
           }
         }
+      },
+      "ProjectCanvasDispatchResponse": {
+        "type": "object",
+        "required": [
+          "available",
+          "runs"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

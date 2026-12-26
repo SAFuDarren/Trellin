@@ -133,6 +133,117 @@ export function useProjectCanvasActiveAgents(session: string, enabled: boolean) 
   });
 }
 
+export type DispatchAttempt = {
+  id?: string;
+  generation?: number;
+  status?: string;
+  outcome?: string | null;
+  agent_name?: string | null;
+  provider?: string | null;
+  delivery_sha256?: string | null;
+  receipt_id?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+};
+
+export type DispatchTask = {
+  id: string;
+  route_key: string;
+  goal_summary?: string | null;
+  status: string;
+  agent_name?: string | null;
+  blocker_reason?: string | null;
+  attempts?: DispatchAttempt[];
+};
+
+export type DispatchRoute = {
+  route_key: string;
+  title?: string | null;
+  status: string;
+  status_reason?: string | null;
+  refutation_receipt_id?: string | null;
+  refutation_target?: string | null;
+};
+
+export type DispatchEvent = {
+  seq: number;
+  event_type: string;
+  route_key?: string | null;
+  task_id?: string | null;
+  blocker_id?: string | null;
+  receipt_id?: string | null;
+  reason?: string | null;
+  occurred_at?: string | null;
+};
+
+export type DispatchSharedResult = {
+  id: string;
+  summary?: string | null;
+  receipt_id?: string | null;
+  retracted?: boolean;
+};
+
+export type DispatchRunSnapshot = {
+  run: {
+    id: string;
+    claim_id?: string | null;
+    status: string;
+    created_at?: string | null;
+  };
+  routes: DispatchRoute[];
+  tasks: DispatchTask[];
+  shared_results?: DispatchSharedResult[];
+  events?: DispatchEvent[];
+  tried_routes_ledger?: {
+    tried_routes: Array<{
+      route_key: string;
+      title?: string | null;
+      status: string;
+      reason?: string | null;
+      refutation_receipt_id?: string | null;
+      refutation_target?: string | null;
+    }>;
+    reusable_results: DispatchSharedResult[];
+    counts: { tried_routes: number; reusable_results: number };
+  };
+  replayed?: {
+    open_blockers: Array<{
+      id: string;
+      kind?: string | null;
+      goal_summary?: string | null;
+      reason?: string | null;
+      repeat_count?: number;
+    }>;
+    open_blocker_count: number;
+    resolved_blocker_count: number;
+    verified_task_ids: string[];
+    unlocked_counts: Record<string, number>;
+    refuted_routes: Record<
+      string,
+      { route_key: string; task_id?: string | null; receipt_id?: string | null; reason?: string | null }
+    >;
+    needs_recheck_task_ids: string[];
+    unknown_outcome_task_ids: string[];
+    event_count: number;
+  };
+};
+
+export type ProjectCanvasDispatch = {
+  available: boolean;
+  runs: DispatchRunSnapshot[];
+};
+
+export const projectCanvasDispatchKey = (session: string) => ["project-canvas-dispatch", session] as const;
+
+export function useProjectCanvasDispatch(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: projectCanvasDispatchKey(session),
+    queryFn: ({ signal }) => api<ProjectCanvasDispatch>(session, `${PATH}/dispatch`, { signal }),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useProjectCanvasClaims(session: string, enabled: boolean) {
   return useQuery({
     queryKey: ["project-canvas-claims", session],
