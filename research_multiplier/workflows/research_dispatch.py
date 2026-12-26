@@ -1159,6 +1159,16 @@ def project_map_snapshot(store: Store, run_id: str | UUID, *, role: str = "human
     }
 
 
+def project_map_overview(store: Any, *, role: str = "human", limit: int = 20) -> dict[str, Any]:
+    """Return available dispatch runs with event-replayed route/ledger projections for the project map (#366)."""
+    if not installed(store, role=role):
+        return {"available": False, "runs": []}
+    runs = list_runs(store, role=role)
+    runs_sorted = sorted(runs, key=lambda item: str(item.get("created_at") or ""), reverse=True)[:limit]
+    snapshots = [project_map_snapshot(store, run["id"], role=role) for run in runs_sorted if run.get("id")]
+    return {"available": True, "runs": snapshots}
+
+
 def pending_inbox_items(store: Any) -> list[dict[str, Any]]:
     """Surface coalesced open dispatch blockers in the unified Review Inbox."""
     if not installed(store):

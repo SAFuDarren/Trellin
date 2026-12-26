@@ -20,6 +20,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
   const add = (...key: string[]) => keys.set(JSON.stringify(key), key);
   const inbox = () => add("inbox", session);
   const foundations = () => add("project-canvas-foundations", session);
+  const dispatch = () => add("project-canvas-dispatch", session);
   const privatePins = () => add(...proofNotePinsPrefix(session));
   const claimIndexes = () => {
     add("claims");
@@ -62,6 +63,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
         break;
       case "recheck":
         inbox();
+        dispatch();
         goals();
         intakeReview();
         decisionRecords();
@@ -101,6 +103,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
       case "proof-result":
       case "evidence":
         inbox();
+        dispatch();
         if (event.kind !== "proof") {
           decisionRecords();
           add("atlas");
@@ -160,6 +163,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             add("progress");
             proofTask();
             inbox();
+            dispatch();
             break;
           case "proof":
             add("atlas");
@@ -168,6 +172,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             add("activity", ...claim);
             add("team");
             inbox();
+            dispatch();
             graph();
             break;
           case "claim":
@@ -208,6 +213,7 @@ export function workspaceEventQueries(events: readonly WorkspaceRefresh[], sessi
             claimIndexes();
             add("atlas");
             inbox();
+            dispatch();
             break;
         }
         break;

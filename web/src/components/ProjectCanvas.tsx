@@ -30,11 +30,13 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { statusText } from "../workbench/text";
+import { Button } from "../ui/Button";
 import { StatusMark } from "../ui/StatusMark";
 import {
   isDirectedResearchLink,
   LINK_RELATIONS,
   sameResearchLink,
+  useProjectCanvasDispatch,
   useProjectCanvasFoundations,
   useProjectCanvasIntake,
   type CanvasIdea,
@@ -44,6 +46,7 @@ import {
   type ProjectClaim,
   type ResearchLink,
 } from "../api/projectCanvas";
+import { ProjectCanvasDispatch, summarizeDispatchByClaim } from "./ProjectCanvasDispatch";
 import { squadRunHref } from "../shell/route";
 import { formatShortcut, SHORTCUTS } from "../shortcuts";
 import { graphAction } from "../workbench/actions";
@@ -315,6 +318,15 @@ export function ProjectCanvas({
   const [resultsOpen, setResultsOpen] = useState(() => Boolean(peekResultsReturn("canvas")));
   const resultsId = useId();
   const resultsToggle = useRef<HTMLButtonElement>(null);
+  const dispatchQuery = useProjectCanvasDispatch(session, active);
+  const dispatchRuns = useMemo(
+    () => (dispatchQuery.data?.available ? dispatchQuery.data.runs : []),
+    [dispatchQuery.data],
+  );
+  const dispatchByClaim = useMemo(() => summarizeDispatchByClaim(dispatchRuns), [dispatchRuns]);
+  const [dispatchOpen, setDispatchOpen] = useState(false);
+  const dispatchId = useId();
+  const dispatchToggle = useRef<HTMLButtonElement>(null);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, k: 1 });
   const unfittedCamera = useRef(camera);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -1335,6 +1347,19 @@ export function ProjectCanvas({
         >
           {t("spaces.entries.results")}
         </button>
+        {dispatchRuns.length > 0 && (
+          <Button
+            ref={dispatchToggle}
+            unstyled
+            className="button"
+            aria-expanded={dispatchOpen}
+            aria-controls={dispatchId}
+            disabled={Boolean(activeSource)}
+            onClick={() => setDispatchOpen((open) => !open)}
+          >
+            {t("projectCanvas.dispatch.toggle", { count: dispatchRuns.length })}
+          </Button>
+        )}
         <div className="map-view-toggles">
           <IconHint label={foundationsLabel}>
             <button
@@ -1407,6 +1432,37 @@ export function ProjectCanvas({
           />
         )}
       </section>
+      {dispatchRuns.length > 0 && (
+        <section
+          id={dispatchId}
+          className="canvas-dispatch-panel"
+          hidden={!dispatchOpen}
+          aria-label={t("projectCanvas.dispatch.title")}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setDispatchOpen(false);
+              dispatchToggle.current?.focus();
+            }
+          }}
+        >
+          {dispatchOpen && active && (
+            <ProjectCanvasDispatch
+              runs={dispatchRuns}
+              claimTitle={(id) => byId.get(id)?.title}
+              onLocate={(id) => {
+                setDispatchOpen(false);
+                reveal(id);
+              }}
+              onClose={() => {
+                setDispatchOpen(false);
+                dispatchToggle.current?.focus();
+              }}
+            />
+          )}
+        </section>
+      )}
       <div
         ref={stage}
         className="stage project-canvas-stage"
@@ -1793,6 +1849,29 @@ export function ProjectCanvas({
                     </span>
                   </a>
                 )}
+                {(() => {
+                  const summary = dispatchByClaim.get(card.id);
+                  if (!summary || (!summary.refutedRoutes && !summary.unlockedTasks)) return null;
+                  const label =
+                    summary.refutedRoutes && summary.unlockedTasks
+                      ? t("projectCanvas.dispatch.cardMarker", {
+                          refuted: summary.refutedRoutes,
+                          unlocked: summary.unlockedTasks,
+                        })
+                      : summary.refutedRoutes
+                        ? t("projectCanvas.dispatch.cardRefuted", { count: summary.refutedRoutes })
+                        : t("projectCanvas.dispatch.cardUnlocked", { count: summary.unlockedTasks });
+                  return (
+                    <span
+                      className="project-canvas-dispatch-pill"
+                      data-dispatch-claim={card.id}
+                      style={{ left: at.x + WIDTH - 8, top: at.y + HEIGHT - 10 }}
+                      onPointerDown={(event) => event.stopPropagation()}
+                    >
+                      {label}
+                    </span>
+                  );
+                })()}
                 {!editingDisabled && !moving && cards.length > 1 && (!activeSource || activeSource.id === card.id) && (
                   <button
                     type="button"

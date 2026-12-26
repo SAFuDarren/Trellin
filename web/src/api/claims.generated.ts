@@ -411,3 +411,8 @@ export type ProofTaskResponse = {
   receipt?: Record<string, unknown> | null;
   adopted: boolean;
 };
+
+export type ProjectCanvasDispatchResponse = {
+  available: boolean;
+  runs: Array<Record<string, unknown>>;
+};
