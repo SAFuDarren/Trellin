@@ -268,20 +268,49 @@ def lane_states(history, routes, stall_limit):
 
 def parallel_foci(history, routes, width, stall_limit):
     """Assign one distinct live obligation per route in the next bounded pass."""
-    selected = []
-    obligations = set()
+    if width <= 0:
+        return []
+    choices = {}
+    owners = {}
+    skipped = []
     live = {row["implication_id"]: row for row in routes}
     for row in lane_states(history, routes, stall_limit):
         if row["status"] != "awaiting_obligations" or row["paused"]:
             continue
         identifier = row["implication_id"]
         tried = _obligation_failures(lane_history(history, identifier))
-        choices = [(key, item["proposition"]) for item in live[identifier]["obligations"]
-                   if not item["lemma_id"] and (key := obligation_key(item["proposition"])) not in obligations]
-        if choices:
-            key, proposition = min(choices, key=lambda entry: tried.get(entry[0], 0))
-            obligations.add(key)
-            selected.append({"method": "key_lemma", "implication_id": identifier, "proposition": proposition})
-            if len(selected) == width:
+        targets = {}
+        for item in live[identifier]["obligations"]:
+            if not item["lemma_id"]:
+                proposition = item["proposition"]
+                targets.setdefault(obligation_key(proposition), proposition)
+        choices[identifier] = dict(sorted(targets.items(), key=lambda entry: tried.get(entry[0], 0)))
+        for key in choices[identifier]:
+            if key not in owners:
+                owners[key] = identifier
                 break
-    return selected
+        else:
+            skipped.append(identifier)
+        if len(owners) == width:
+            break
+
+    # Preserve a full greedy pass. Only move an earlier route if a chain of
+    # alternatives reaches a free target, adding one more independent request.
+    def assign(identifier, seen):
+        for key in choices[identifier]:
+            if key in seen:
+                continue
+            seen.add(key)
+            if key not in owners or assign(owners[key], seen):
+                owners[key] = identifier
+                return True
+        return False
+
+    for identifier in skipped:
+        if len(owners) == width:
+            break
+        assign(identifier, set())
+
+    selected = {identifier: key for key, identifier in owners.items()}
+    return [{"method": "key_lemma", "implication_id": identifier, "proposition": targets[selected[identifier]]}
+            for identifier, targets in choices.items() if identifier in selected]
