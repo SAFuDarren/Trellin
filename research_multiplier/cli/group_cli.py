@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: Apache-2.0
+"""CLI commands for self-hosted group accounts, invitations, sign-in, and session revocation (#450)."""
+
+from __future__ import annotations
+
+import json
+from uuid import UUID
+
+from research_multiplier.storage.postgres import Store
+from research_multiplier.workflows import group_auth
+
+from ._command import register
+from ._output import json_default as _encode
+
+
+def add_commands(commands):
+    group = commands.add_parser(
+        "group",
+        help="Manage self-hosted group workspaces, invitations, email-code sign-in, and revocable sessions.",
+    )
+    group.set_defaults(_handler=run)
+    actions = group.add_subparsers(dest="group_action", required=True)
+
+    boot = register(actions, "bootstrap", help="Create a group workspace with its initial owner.")
+    boot.add_argument("--owner-email", required=True)
+    boot.add_argument("--owner-name", required=True)
+    boot.add_argument("--org-slug", required=True)
+    boot.add_argument("--org-name", required=True)
+    boot.add_argument("--workspace-slug", required=True)
+    boot.add_argument("--workspace-title", required=True)
+    boot.add_argument("--description", default="")
+
+    req = register(actions, "email-code", help="Issue a single-use expiring email sign-in code.")
+    req.add_argument("--email", required=True)
+    req.add_argument("--ttl-seconds", type=int, default=600)
+
+    signin = register(actions, "signin-email", help="Verify an email sign-in code and create a session.")
+    signin.add_argument("--email", required=True)
+    signin.add_argument("--code", required=True)
+    signin.add_argument("--workspace-id", type=UUID)
+    signin.add_argument("--ttl-seconds", type=int, default=86400)
+
+    inv = register(actions, "invite", help="Create a single-use expiring workspace invitation.")
+    inv.add_argument("--session-token", required=True)
+    inv.add_argument("--workspace-id", required=True, type=UUID)
+    inv.add_argument("--recipient-email", required=True)
+    inv.add_argument("--role", choices=group_auth.ROLES, required=True)
+    inv.add_argument("--ttl-seconds", type=int, default=86400)
+
+    acc = register(actions, "accept-invite", help="Accept a single-use workspace invitation.")
+    acc.add_argument("--invitation-token", required=True)
+    acc.add_argument("--recipient-email", required=True)
+    acc.add_argument("--display-name")
+
+    ws_list = register(actions, "workspaces", help="List workspaces accessible to a group session.")
+    ws_list.add_argument("--session-token", required=True)
+
+    rev_s = register(actions, "revoke-session", help="Revoke a group session immediately.")
+    rev_s.add_argument("--session-token", required=True)
+    rev_s.add_argument("--target-session-id", required=True, type=UUID)
+    rev_s.add_argument("--reason", default="Session revoked.")
+
+    rev_m = register(actions, "revoke-member", help="Revoke a member's workspace access and active sessions.")
+    rev_m.add_argument("--session-token", required=True)
+    rev_m.add_argument("--workspace-id", required=True, type=UUID)
+    rev_m.add_argument("--user-id", required=True, type=UUID)
+    rev_m.add_argument("--reason", default="Membership revoked.")
+
+    audit = register(actions, "audit", help="Read immutable group auth audit events (owner/admin).")
+    audit.add_argument("--session-token", required=True)
+    audit.add_argument("--workspace-id", required=True, type=UUID)
+    audit.add_argument("--limit", type=int, default=100)
+
+
+def run(args):
+    action = args.group_action
+    with Store() as store:
+        if action == "bootstrap":
+            result = group_auth.bootstrap_workspace(
+                store,
+                owner_email=args.owner_email,
+                owner_display_name=args.owner_name,
+                org_slug=args.org_slug,
+                org_name=args.org_name,
+                workspace_slug=args.workspace_slug,
+                workspace_title=args.workspace_title,
+                description=args.description,
+            )
+        elif action == "email-code":
+            result = group_auth.request_email_code(store, email=args.email, ttl_seconds=args.ttl_seconds)
+        elif action == "signin-email":
+            result = group_auth.verify_email_code_signin(
+                store,
+                email=args.email,
+                code=args.code,
+                workspace_id=args.workspace_id,
+                ttl_seconds=args.ttl_seconds,
+            )
+        elif action == "invite":
+            result = group_auth.create_invitation(
+                store,
+                actor_session_token=args.session_token,
+                workspace_id=args.workspace_id,
+                recipient_email=args.recipient_email,
+                role=args.role,
+                ttl_seconds=args.ttl_seconds,
+            )
+        elif action == "accept-invite":
+            result = group_auth.accept_invitation(
+                store,
+                invitation_token=args.invitation_token,
+                recipient_email=args.recipient_email,
+                display_name=args.display_name,
+            )
+        elif action == "workspaces":
+            result = group_auth.list_accessible_workspaces(store, session_token=args.session_token)
+        elif action == "revoke-session":
+            result = group_auth.revoke_session(
+                store,
+                actor_session_token=args.session_token,
+                target_session_id=args.target_session_id,
+                reason=args.reason,
+            )
+        elif action == "revoke-member":
+            result = group_auth.revoke_membership(
+                store,
+                actor_session_token=args.session_token,
+                workspace_id=args.workspace_id,
+                target_user_id=args.user_id,
+                reason=args.reason,
+            )
+        else:
+            result = group_auth.list_audit_events(
+                store,
+                actor_session_token=args.session_token,
+                workspace_id=args.workspace_id,
+                limit=args.limit,
+            )
+    print(json.dumps(result, indent=2, ensure_ascii=False, default=_encode))
+    return 0

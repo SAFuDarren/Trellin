@@ -106,8 +106,8 @@ def build_parser():
     promote.add_argument("--reason", required=True)
     from . import (
         advance_cli, agent_cli, customize_cli, dispatch_cli, doctor_cli, eval_cli, formalization_cli, goal_cli,
-        intake_cli, lean_cli, literature_cli, plan_cli, plugin_cli, research_cli, review_cli, scope_cli, setup_cli,
-        trust_cli, workbench_cli,
+        group_cli, intake_cli, lean_cli, literature_cli, plan_cli, plugin_cli, research_cli, review_cli, scope_cli,
+        setup_cli, trust_cli, workbench_cli,
     )
 
     advance_cli.add_commands(commands)
@@ -118,6 +118,7 @@ def build_parser():
     eval_cli.add_commands(commands)
     formalization_cli.add_commands(commands)
     goal_cli.add_commands(commands)
+    group_cli.add_commands(commands)
     intake_cli.add_commands(commands)
     lean_cli.add_commands(commands)
     literature_cli.add_commands(commands)
