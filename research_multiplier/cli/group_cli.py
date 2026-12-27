@@ -7,7 +7,7 @@ import json
 from uuid import UUID
 
 from research_multiplier.storage.postgres import Store
-from research_multiplier.workflows import group_auth
+from research_multiplier.workflows import group_auth, group_isolation
 
 from ._command import register
 from ._output import json_default as _encode
@@ -71,6 +71,15 @@ def add_commands(commands):
     audit.add_argument("--workspace-id", required=True, type=UUID)
     audit.add_argument("--limit", type=int, default=100)
 
+    imp = register(
+        actions,
+        "import-project",
+        help="Read-only import of a single-project PostgreSQL database into a group workspace.",
+    )
+    imp.add_argument("--session-token", required=True)
+    imp.add_argument("--workspace-id", required=True, type=UUID)
+    imp.add_argument("--source-dsn", required=True)
+
 
 def run(args):
     action = args.group_action
@@ -128,6 +137,13 @@ def run(args):
                 workspace_id=args.workspace_id,
                 target_user_id=args.user_id,
                 reason=args.reason,
+            )
+        elif action == "import-project":
+            result = group_isolation.import_single_project_database(
+                store,
+                source_dsn=args.source_dsn,
+                actor_session_token=args.session_token,
+                target_workspace_id=args.workspace_id,
             )
         else:
             result = group_auth.list_audit_events(
