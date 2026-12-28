@@ -7,7 +7,7 @@ import json
 from uuid import UUID
 
 from research_multiplier.storage.postgres import Store
-from research_multiplier.workflows import group_auth, group_isolation
+from research_multiplier.workflows import group_auth, group_isolation, group_runtimes
 
 from ._command import register
 from ._output import json_default as _encode
@@ -80,6 +80,24 @@ def add_commands(commands):
     imp.add_argument("--workspace-id", required=True, type=UUID)
     imp.add_argument("--source-dsn", required=True)
 
+    pair = register(actions, "pair-runtime", help="Issue a single-use scoped pairing token for a member runtime.")
+    pair.add_argument("--session-token", required=True)
+    pair.add_argument("--workspace-id", required=True, type=UUID)
+    pair.add_argument("--label", required=True)
+    pair.add_argument("--scopes", nargs="+", choices=group_runtimes.RUNTIME_SCOPES)
+    pair.add_argument("--pairing-ttl-seconds", type=int, default=600)
+    pair.add_argument("--credential-ttl-seconds", type=int, default=86400)
+
+    rts = register(actions, "runtimes", help="List paired workspace runtimes, capabilities, load, and heartbeat.")
+    rts.add_argument("--session-token", required=True)
+    rts.add_argument("--workspace-id", required=True, type=UUID)
+
+    rev_rt = register(actions, "revoke-runtime", help="Revoke a paired runtime and release its in-flight leases.")
+    rev_rt.add_argument("--session-token", required=True)
+    rev_rt.add_argument("--workspace-id", required=True, type=UUID)
+    rev_rt.add_argument("--runtime-id", required=True, type=UUID)
+    rev_rt.add_argument("--reason", default="Runtime revoked.")
+
 
 def run(args):
     action = args.group_action
@@ -144,6 +162,30 @@ def run(args):
                 source_dsn=args.source_dsn,
                 actor_session_token=args.session_token,
                 target_workspace_id=args.workspace_id,
+            )
+        elif action == "pair-runtime":
+            result = group_runtimes.create_runtime_pairing(
+                store,
+                session_token=args.session_token,
+                workspace_id=args.workspace_id,
+                label=args.label,
+                scopes=args.scopes,
+                pairing_ttl_seconds=args.pairing_ttl_seconds,
+                credential_ttl_seconds=args.credential_ttl_seconds,
+            )
+        elif action == "runtimes":
+            result = {
+                "items": group_runtimes.list_workspace_runtimes(
+                    store, session_token=args.session_token, workspace_id=args.workspace_id
+                )
+            }
+        elif action == "revoke-runtime":
+            result = group_runtimes.revoke_runtime(
+                store,
+                session_token=args.session_token,
+                workspace_id=args.workspace_id,
+                runtime_id=args.runtime_id,
+                reason=args.reason,
             )
         else:
             result = group_auth.list_audit_events(

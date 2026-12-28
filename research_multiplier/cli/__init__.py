@@ -107,7 +107,7 @@ def build_parser():
     from . import (
         advance_cli, agent_cli, customize_cli, dispatch_cli, doctor_cli, eval_cli, formalization_cli, goal_cli,
         group_cli, intake_cli, lean_cli, literature_cli, plan_cli, plugin_cli, research_cli, review_cli, scope_cli,
-        setup_cli, trust_cli, workbench_cli,
+        setup_cli, trust_cli, workbench_cli, worker_cli,
     )
 
     advance_cli.add_commands(commands)
@@ -130,6 +130,7 @@ def build_parser():
     setup_cli.add_commands(commands)
     trust_cli.add_commands(commands)
     workbench_cli.add_commands(commands)
+    worker_cli.add_commands(commands)
     return parser
 
 
