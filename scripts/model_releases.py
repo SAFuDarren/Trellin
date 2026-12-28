@@ -29,8 +29,8 @@ def model_ids(provider: str, catalog: str) -> set[str]:
     if provider == "Anthropic":
         row = re.search(r"^\|\s*Claude API ID\s*\|([^\n]+)", catalog, re.MULTILINE)
         return set(re.findall(r"`(claude-(?:fable|opus|sonnet|haiku)-[a-z\d-]+)`", row[1])) if row else set()
-    models = re.findall(r"\*Model code\*\s+\*\*(gemini-[\d.]+(?:-[a-z\d]+)+)\*\*", catalog)
-    return {model for model in models if not {"audio", "image", "live", "tts"} & set(model.split("-"))}
+    models = re.findall(r"\*Model code\*\s+(\*\*|`)(gemini-[a-z\d.]+(?:-[a-z\d]+)*)\1", catalog)
+    return {model for _, model in models if not {"audio", "image", "live", "tts"} & set(model.split("-"))}
 
 
 def discover_catalogs() -> dict[str, set[str]]:
