@@ -32,6 +32,7 @@ class VerificationPlugin:
     derive_lemma_plan: Callable[..., dict[str, Any]]
     screen_conjecture: Callable[[dict[str, Any], list[dict[str, Any]]], dict[str, Any]] | None = None
     verify_dispatch_delivery: Callable[..., dict[str, Any]] | None = None
+    verify_remote_input: Callable[..., dict[str, Any]] | None = None
 
 
 _BUILTIN_PROVIDERS: dict[str, tuple[str, str]] = {

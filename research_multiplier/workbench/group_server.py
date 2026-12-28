@@ -12,6 +12,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import ssl
 import sys
 import threading
 import time
@@ -21,7 +22,7 @@ from uuid import UUID, uuid4
 
 from research_multiplier.protocol.serialization import json_default
 from research_multiplier.storage.postgres import DatabaseOperationError, Store
-from research_multiplier.workflows import group_auth, group_isolation
+from research_multiplier.workflows import group_auth, group_isolation, group_runtimes
 
 
 _LOG = logging.getLogger(__name__)
@@ -64,6 +65,20 @@ _ERROR_STATUS: dict[str, HTTPStatus] = {
     "resource.not_found": HTTPStatus.NOT_FOUND,
     "import.invalid_source": HTTPStatus.BAD_REQUEST,
     "import.digest_mismatch": HTTPStatus.CONFLICT,
+    "pairing.not_found": HTTPStatus.NOT_FOUND,
+    "pairing.revoked": HTTPStatus.CONFLICT,
+    "pairing.consumed": HTTPStatus.CONFLICT,
+    "pairing.expired": HTTPStatus.GONE,
+    "runtime.unauthorized": HTTPStatus.UNAUTHORIZED,
+    "runtime.expired": HTTPStatus.UNAUTHORIZED,
+    "runtime.revoked": HTTPStatus.UNAUTHORIZED,
+    "runtime.scope_denied": HTTPStatus.FORBIDDEN,
+    "runtime.at_capacity": HTTPStatus.CONFLICT,
+    "runtime.not_found": HTTPStatus.NOT_FOUND,
+    "lease.stale": HTTPStatus.CONFLICT,
+    "task.already_completed": HTTPStatus.CONFLICT,
+    "task.not_found": HTTPStatus.NOT_FOUND,
+    "upload.missing": HTTPStatus.BAD_REQUEST,
     "request.invalid": HTTPStatus.BAD_REQUEST,
     "request.not_found": HTTPStatus.NOT_FOUND,
     "database.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
@@ -150,6 +165,114 @@ class _GroupHandler(BaseHTTPRequestHandler):
         with _ACCESS_LOG_LOCK:
             print(json.dumps(entry, separators=(",", ":")), file=sys.stderr)
 
+    def _handle_workspace_get(self, ws_id: UUID, tail: list[str], query: dict[str, list[str]], token: str) -> str:
+        if not tail:
+            payload = self.server.call(group_auth.read_workspace_metadata, session_token=token, workspace_id=ws_id)
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}"
+        if tail == ["audit"]:
+            limit = int(query.get("limit", ["100"])[0])
+            payload = self.server.call(
+                group_auth.list_audit_events, actor_session_token=token, workspace_id=ws_id, limit=limit
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/audit"
+        if tail == ["claims"]:
+            limit = int(query.get("limit", ["25"])[0])
+            cursor = query.get("cursor", [None])[0]
+            payload = self.server.call(
+                group_isolation.list_claims, session_token=token, workspace_id=ws_id, limit=limit, cursor=cursor
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/claims"
+        if len(tail) == 2 and tail[0] == "claims":
+            claim_id = _parse_uuid(tail[1], code="resource.not_found")
+            payload = self.server.call(
+                group_isolation.get_claim, session_token=token, workspace_id=ws_id, claim_id=claim_id
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/claims/{claim_id}"
+        if len(tail) == 3 and tail[0] == "claims" and tail[2] == "dependencies":
+            claim_id = _parse_uuid(tail[1], code="resource.not_found")
+            items = self.server.call(
+                group_isolation.list_proof_dependencies, session_token=token, workspace_id=ws_id, claim_id=claim_id
+            )
+            self._send_json(HTTPStatus.OK, {"items": items})
+            return "/api/group/v1/workspaces/{workspace_id}/claims/{claim_id}/dependencies"
+        if len(tail) == 2 and tail[0] == "attachments":
+            att_id = _parse_uuid(tail[1], code="resource.not_found")
+            payload = self.server.call(
+                group_isolation.get_attachment, session_token=token, workspace_id=ws_id, attachment_id=att_id
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/attachments/{attachment_id}"
+        if tail == ["work"]:
+            limit = int(query.get("limit", ["25"])[0])
+            items = self.server.call(
+                group_isolation.list_work_items, session_token=token, workspace_id=ws_id, limit=limit
+            )
+            self._send_json(HTTPStatus.OK, {"items": items})
+            return "/api/group/v1/workspaces/{workspace_id}/work"
+        if len(tail) == 2 and tail[0] == "work":
+            work_id = _parse_uuid(tail[1], code="resource.not_found")
+            payload = self.server.call(
+                group_isolation.get_work_item, session_token=token, workspace_id=ws_id, work_id=work_id
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/work/{work_id}"
+        if tail == ["reviews"]:
+            raw_claim = query.get("claim_id", [None])[0]
+            claim_id = _parse_uuid(raw_claim) if raw_claim else None
+            items = self.server.call(
+                group_isolation.list_reviews, session_token=token, workspace_id=ws_id, claim_id=claim_id
+            )
+            self._send_json(HTTPStatus.OK, {"items": items})
+            return "/api/group/v1/workspaces/{workspace_id}/reviews"
+        if tail == ["events"]:
+            after_seq = int(query.get("after_seq", ["0"])[0])
+            limit = int(query.get("limit", ["100"])[0])
+            payload = self.server.call(
+                group_isolation.list_workspace_events,
+                session_token=token,
+                workspace_id=ws_id,
+                after_seq=after_seq,
+                limit=limit,
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/events"
+        if tail == ["runtimes"]:
+            raw_stale = query.get("stale_after_seconds", [None])[0]
+            stale_after = int(raw_stale) if raw_stale is not None else None
+            items = self.server.call(
+                group_runtimes.list_workspace_runtimes,
+                session_token=token,
+                workspace_id=ws_id,
+                stale_after_seconds=stale_after,
+            )
+            self._send_json(HTTPStatus.OK, {"items": items})
+            return "/api/group/v1/workspaces/{workspace_id}/runtimes"
+        if tail == ["runtime-tasks"]:
+            raw_work = query.get("work_item_id", [None])[0]
+            work_id = _parse_uuid(raw_work) if raw_work else None
+            limit = int(query.get("limit", ["50"])[0])
+            items = self.server.call(
+                group_runtimes.list_runtime_tasks,
+                session_token=token,
+                workspace_id=ws_id,
+                work_item_id=work_id,
+                limit=limit,
+            )
+            self._send_json(HTTPStatus.OK, {"items": items})
+            return "/api/group/v1/workspaces/{workspace_id}/runtime-tasks"
+        if len(tail) == 2 and tail[0] == "runtime-tasks":
+            task_id = _parse_uuid(tail[1], code="task.not_found")
+            payload = self.server.call(
+                group_runtimes.get_runtime_task, session_token=token, workspace_id=ws_id, task_id=task_id
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/runtime-tasks/{task_id}"
+        raise group_auth.GroupAuthError("request.not_found", "Group endpoint not found.")
+
     def do_GET(self) -> None:
         self.request_id = str(uuid4())
         start = time.monotonic()
@@ -165,125 +288,8 @@ class _GroupHandler(BaseHTTPRequestHandler):
                 route = "/api/group/v1/workspaces"
                 payload = self.server.call(group_auth.list_accessible_workspaces, session_token=token)
                 self._send_json(HTTPStatus.OK, payload)
-            elif len(parts) == 5 and parts[:4] == ["api", "group", "v1", "workspaces"]:
-                route = "/api/group/v1/workspaces/{workspace_id}"
-                ws_id = _parse_uuid(parts[4])
-                payload = self.server.call(group_auth.read_workspace_metadata, session_token=token, workspace_id=ws_id)
-                self._send_json(HTTPStatus.OK, payload)
-            elif len(parts) == 6 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "audit":
-                route = "/api/group/v1/workspaces/{workspace_id}/audit"
-                ws_id = _parse_uuid(parts[4])
-                query = parse_qs(parsed.query)
-                limit = int(query.get("limit", ["100"])[0])
-                payload = self.server.call(
-                    group_auth.list_audit_events,
-                    actor_session_token=token,
-                    workspace_id=ws_id,
-                    limit=limit,
-                )
-                self._send_json(HTTPStatus.OK, payload)
-            elif len(parts) == 6 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "claims":
-                route = "/api/group/v1/workspaces/{workspace_id}/claims"
-                ws_id = _parse_uuid(parts[4])
-                query = parse_qs(parsed.query)
-                limit = int(query.get("limit", ["25"])[0])
-                cursor = query.get("cursor", [None])[0]
-                payload = self.server.call(
-                    group_isolation.list_claims,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    limit=limit,
-                    cursor=cursor,
-                )
-                self._send_json(HTTPStatus.OK, payload)
-            elif len(parts) == 7 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "claims":
-                route = "/api/group/v1/workspaces/{workspace_id}/claims/{claim_id}"
-                ws_id = _parse_uuid(parts[4])
-                claim_id = _parse_uuid(parts[6], code="resource.not_found")
-                payload = self.server.call(
-                    group_isolation.get_claim,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    claim_id=claim_id,
-                )
-                self._send_json(HTTPStatus.OK, payload)
-            elif (
-                len(parts) == 8
-                and parts[:4] == ["api", "group", "v1", "workspaces"]
-                and parts[5] == "claims"
-                and parts[7] == "dependencies"
-            ):
-                route = "/api/group/v1/workspaces/{workspace_id}/claims/{claim_id}/dependencies"
-                ws_id = _parse_uuid(parts[4])
-                claim_id = _parse_uuid(parts[6], code="resource.not_found")
-                items = self.server.call(
-                    group_isolation.list_proof_dependencies,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    claim_id=claim_id,
-                )
-                self._send_json(HTTPStatus.OK, {"items": items})
-            elif len(parts) == 7 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "attachments":
-                route = "/api/group/v1/workspaces/{workspace_id}/attachments/{attachment_id}"
-                ws_id = _parse_uuid(parts[4])
-                att_id = _parse_uuid(parts[6], code="resource.not_found")
-                payload = self.server.call(
-                    group_isolation.get_attachment,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    attachment_id=att_id,
-                )
-                self._send_json(HTTPStatus.OK, payload)
-            elif len(parts) == 6 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "work":
-                route = "/api/group/v1/workspaces/{workspace_id}/work"
-                ws_id = _parse_uuid(parts[4])
-                query = parse_qs(parsed.query)
-                limit = int(query.get("limit", ["25"])[0])
-                items = self.server.call(
-                    group_isolation.list_work_items,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    limit=limit,
-                )
-                self._send_json(HTTPStatus.OK, {"items": items})
-            elif len(parts) == 7 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "work":
-                route = "/api/group/v1/workspaces/{workspace_id}/work/{work_id}"
-                ws_id = _parse_uuid(parts[4])
-                work_id = _parse_uuid(parts[6], code="resource.not_found")
-                payload = self.server.call(
-                    group_isolation.get_work_item,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    work_id=work_id,
-                )
-                self._send_json(HTTPStatus.OK, payload)
-            elif len(parts) == 6 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "reviews":
-                route = "/api/group/v1/workspaces/{workspace_id}/reviews"
-                ws_id = _parse_uuid(parts[4])
-                query = parse_qs(parsed.query)
-                raw_claim = query.get("claim_id", [None])[0]
-                claim_id = _parse_uuid(raw_claim) if raw_claim else None
-                items = self.server.call(
-                    group_isolation.list_reviews,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    claim_id=claim_id,
-                )
-                self._send_json(HTTPStatus.OK, {"items": items})
-            elif len(parts) == 6 and parts[:4] == ["api", "group", "v1", "workspaces"] and parts[5] == "events":
-                route = "/api/group/v1/workspaces/{workspace_id}/events"
-                ws_id = _parse_uuid(parts[4])
-                query = parse_qs(parsed.query)
-                after_seq = int(query.get("after_seq", ["0"])[0])
-                limit = int(query.get("limit", ["100"])[0])
-                payload = self.server.call(
-                    group_isolation.list_workspace_events,
-                    session_token=token,
-                    workspace_id=ws_id,
-                    after_seq=after_seq,
-                    limit=limit,
-                )
-                self._send_json(HTTPStatus.OK, payload)
+            elif len(parts) >= 5 and parts[:4] == ["api", "group", "v1", "workspaces"]:
+                route = self._handle_workspace_get(_parse_uuid(parts[4]), parts[5:], parse_qs(parsed.query), token)
             else:
                 raise group_auth.GroupAuthError("request.not_found", "Group endpoint not found.")
         except group_auth.GroupAuthError as exc:
@@ -301,8 +307,179 @@ class _GroupHandler(BaseHTTPRequestHandler):
             raise group_auth.GroupAuthError("session.unauthorized", "Bearer session token required.")
         return token
 
+    def _handle_workspace_runtime_post(self, ws_id: UUID, tail: list[str], token: str) -> tuple[str, HTTPStatus]:
+        if tail == ["runtimes", "pairings"]:
+            body = self._read_json()
+            label = body.get("label")
+            if not isinstance(label, str) or not label.strip():
+                raise group_auth.GroupAuthError("request.invalid", "label is required.")
+            created = self.server.call(
+                group_runtimes.create_runtime_pairing,
+                session_token=token,
+                workspace_id=ws_id,
+                label=label,
+                scopes=body.get("scopes"),
+                pairing_ttl_seconds=int(body.get("pairing_ttl_seconds", 600)),
+                credential_ttl_seconds=int(body.get("credential_ttl_seconds", 86400)),
+            )
+            self._send_json(HTTPStatus.CREATED, created)
+            return "/api/group/v1/workspaces/{workspace_id}/runtimes/pairings", HTTPStatus.CREATED
+        if len(tail) == 3 and tail[0] == "runtimes" and tail[2] == "revoke":
+            runtime_id = _parse_uuid(tail[1], code="runtime.not_found")
+            body = self._read_json()
+            revoked = self.server.call(
+                group_runtimes.revoke_runtime,
+                session_token=token,
+                workspace_id=ws_id,
+                runtime_id=runtime_id,
+                reason=str(body.get("reason", "Runtime revoked.")),
+            )
+            self._send_json(HTTPStatus.OK, revoked)
+            return "/api/group/v1/workspaces/{workspace_id}/runtimes/{runtime_id}/revoke", HTTPStatus.OK
+        if tail == ["runtime-tasks"]:
+            body = self._read_json()
+            work_id = _parse_uuid(str(body.get("work_item_id", "")))
+            claim_id = _parse_uuid(body["claim_id"]) if body.get("claim_id") else None
+            task_kind = body.get("task_kind")
+            req_caps = body.get("required_capabilities", {})
+            input_scope = body.get("input_scope")
+            if not isinstance(task_kind, str) or not isinstance(req_caps, dict) or not isinstance(input_scope, dict):
+                raise group_auth.GroupAuthError(
+                    "request.invalid", "work_item_id, task_kind, required_capabilities, and input_scope are required."
+                )
+            created = self.server.call(
+                group_runtimes.create_runtime_task,
+                session_token=token,
+                workspace_id=ws_id,
+                work_item_id=work_id,
+                claim_id=claim_id,
+                task_kind=task_kind,
+                required_capabilities=req_caps,
+                input_scope=input_scope,
+                audience=str(body.get("audience", "workspace")),
+                max_attempts=int(body.get("max_attempts", 2)),
+                lease_seconds=int(body.get("lease_seconds", 60)),
+            )
+            self._send_json(HTTPStatus.CREATED, created)
+            return "/api/group/v1/workspaces/{workspace_id}/runtime-tasks", HTTPStatus.CREATED
+        raise group_auth.GroupAuthError("request.not_found", "Group endpoint not found.")
+
+    def _handle_runtime_protocol_post(self, tail: list[str]) -> tuple[str, HTTPStatus]:
+        if tail == ["pair"]:
+            body = self._read_json()
+            pairing_token = body.get("pairing_token")
+            if not isinstance(pairing_token, str) or not pairing_token.strip():
+                raise group_auth.GroupAuthError("request.invalid", "pairing_token is required.")
+            caps = body.get("capabilities", {})
+            if not isinstance(caps, dict):
+                raise group_auth.GroupAuthError("request.invalid", "capabilities must be a JSON object.")
+            paired = self.server.call(
+                group_runtimes.pair_runtime,
+                pairing_token=pairing_token,
+                hostname=str(body.get("hostname", "")),
+                capabilities=caps,
+                max_concurrency=int(body.get("max_concurrency", 1)),
+                heartbeat_interval_seconds=int(body.get("heartbeat_interval_seconds", 15)),
+            )
+            self._send_json(HTTPStatus.CREATED, paired)
+            return "/api/group/v1/runtimes/pair", HTTPStatus.CREATED
+
+        token = _bearer_token(self.headers)
+        if token is None:
+            raise group_auth.GroupAuthError("runtime.unauthorized", "Bearer runtime credential required.")
+
+        if tail == ["register"]:
+            body = self._read_json()
+            caps = body.get("capabilities")
+            if not isinstance(caps, dict):
+                raise group_auth.GroupAuthError("request.invalid", "capabilities object is required.")
+            runtime = self.server.call(
+                group_runtimes.register_runtime,
+                runtime_token=token,
+                capabilities=caps,
+                max_concurrency=int(body.get("max_concurrency", 1)),
+                hostname=str(body["hostname"]) if body.get("hostname") is not None else None,
+                heartbeat_interval_seconds=int(body["heartbeat_interval_seconds"])
+                if body.get("heartbeat_interval_seconds") is not None
+                else None,
+            )
+            self._send_json(HTTPStatus.OK, {"runtime": runtime})
+            return "/api/group/v1/runtimes/register", HTTPStatus.OK
+        if tail == ["heartbeat"]:
+            body = self._read_json()
+            caps = body.get("capabilities")
+            if caps is not None and not isinstance(caps, dict):
+                raise group_auth.GroupAuthError("request.invalid", "capabilities must be an object when supplied.")
+            runtime = self.server.call(
+                group_runtimes.heartbeat_runtime,
+                runtime_token=token,
+                capabilities=caps,
+            )
+            self._send_json(HTTPStatus.OK, {"runtime": runtime})
+            return "/api/group/v1/runtimes/heartbeat", HTTPStatus.OK
+        if tail == ["lease"]:
+            body = self._read_json()
+            raw_override = body.get("lease_seconds_override")
+            leased = self.server.call(
+                group_runtimes.lease_runtime_task,
+                runtime_token=token,
+                lease_seconds_override=int(raw_override) if raw_override is not None else None,
+            )
+            self._send_json(HTTPStatus.OK, leased)
+            return "/api/group/v1/runtimes/lease", HTTPStatus.OK
+        if len(tail) == 3 and tail[0] == "attempts" and tail[2] == "upload":
+            attempt_id = _parse_uuid(tail[1], code="lease.stale")
+            body = self._read_json()
+            lease_gen = int(body["lease_generation"])
+            filename = body.get("filename")
+            media_type = body.get("media_type", "application/json")
+            receipt = body.get("receipt", {})
+            if not isinstance(filename, str) or not isinstance(media_type, str) or not isinstance(receipt, dict):
+                raise group_auth.GroupAuthError("request.invalid", "filename, media_type, and receipt are required.")
+            if isinstance(body.get("content_b64"), str):
+                raw_bytes = base64.b64decode(body["content_b64"].encode("ascii"))
+            elif isinstance(body.get("content_text"), str):
+                raw_bytes = body["content_text"].encode("utf-8")
+            else:
+                raise group_auth.GroupAuthError("request.invalid", "content_b64 or content_text is required.")
+            uploaded = self.server.call(
+                group_runtimes.upload_runtime_result,
+                runtime_token=token,
+                attempt_id=attempt_id,
+                lease_generation=lease_gen,
+                filename=filename,
+                media_type=media_type,
+                output_bytes=raw_bytes,
+                receipt=receipt,
+            )
+            self._send_json(HTTPStatus.OK, uploaded)
+            return "/api/group/v1/runtimes/attempts/{attempt_id}/upload", HTTPStatus.OK
+        if len(tail) == 3 and tail[0] == "attempts" and tail[2] == "complete":
+            attempt_id = _parse_uuid(tail[1], code="lease.stale")
+            body = self._read_json()
+            lease_gen = int(body["lease_generation"])
+            result_sha = body.get("result_sha256")
+            receipt = body.get("receipt")
+            if not isinstance(result_sha, str):
+                raise group_auth.GroupAuthError("request.invalid", "result_sha256 is required.")
+            if receipt is not None and not isinstance(receipt, dict):
+                raise group_auth.GroupAuthError("request.invalid", "receipt must be an object when provided.")
+            completed = self.server.call(
+                group_runtimes.complete_runtime_attempt,
+                runtime_token=token,
+                attempt_id=attempt_id,
+                lease_generation=lease_gen,
+                result_sha256=result_sha,
+                receipt=receipt,
+            )
+            self._send_json(HTTPStatus.OK, completed)
+            return "/api/group/v1/runtimes/attempts/{attempt_id}/complete", HTTPStatus.OK
+        raise group_auth.GroupAuthError("request.not_found", "Group endpoint not found.")
+
     def _handle_workspace_post(self, ws_id: UUID, tail: list[str]) -> tuple[str, HTTPStatus]:
         token = self._require_token()
+        if tail and tail[0] in ("runtimes", "runtime-tasks"):
+            return self._handle_workspace_runtime_post(ws_id, tail, token)
         if tail == ["invitations"]:
             body = self._read_json()
             email = body.get("recipient_email")
@@ -550,13 +727,15 @@ class _GroupHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, revoked)
             elif len(parts) >= 6 and parts[:4] == ["api", "group", "v1", "workspaces"]:
                 route, status = self._handle_workspace_post(_parse_uuid(parts[4]), parts[5:])
+            elif len(parts) >= 5 and parts[:4] == ["api", "group", "v1", "runtimes"]:
+                route, status = self._handle_runtime_protocol_post(parts[4:])
             else:
                 raise group_auth.GroupAuthError("request.not_found", "Group endpoint not found.")
         except group_auth.GroupAuthError as exc:
             status = self._send_error(exc.code, exc.message)
         except DatabaseOperationError:
             status = self._send_error("database.unavailable", "Database unavailable.")
-        except ValueError:
+        except (ValueError, KeyError):
             status = self._send_error("request.invalid", "Invalid request parameters.")
         finally:
             self._log_access(route, status, start)
@@ -572,16 +751,22 @@ class GroupAuthServer:
         port: int = 0,
         oidc_provider: group_auth.OidcProviderConfig | None = None,
         email_sender: EmailSender | None = None,
+        ssl_context: ssl.SSLContext | None = None,
     ):
         self.oidc_provider = oidc_provider
         self.email_sender = email_sender
+        self.ssl_context = ssl_context
         self._httpd = ThreadingHTTPServer((host, port), _GroupHandler)
+        if ssl_context is not None:
+            self._httpd.socket = ssl_context.wrap_socket(self._httpd.socket, server_side=True)
         self._httpd.daemon_threads = True
         setattr(self._httpd, "oidc_provider", oidc_provider)
         setattr(self._httpd, "email_sender", email_sender)
         setattr(self._httpd, "call", self.call)
         self.host = self._httpd.server_address[0]
         self.port = self._httpd.server_address[1]
+        self.scheme = "https" if ssl_context is not None else "http"
+        self.base_url = f"{self.scheme}://{self.host}:{self.port}"
         self._thread: threading.Thread | None = None
 
     def call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from research_multiplier.protocol.verification_plugins import VerificationPlugin
 
 
@@ -406,6 +408,114 @@ def _verify_dispatch_delivery(
     }
 
 
+def _verify_remote_input(
+    input_scope: dict[str, Any],
+    *,
+    input_sha256: str,
+    lean_bin: str | None = None,
+    timeout_seconds: int = 30,
+) -> dict[str, Any]:
+    """Verify an assigned immutable Lean input scope with the native Lean compiler and return a receipt."""
+    import hashlib
+    import json
+    from pathlib import Path
+    import re
+    import shutil
+    import subprocess
+    from tempfile import TemporaryDirectory
+
+    exe = lean_bin or shutil.which("lean")
+    if not exe:
+        raise RuntimeError("Native Lean executable is unavailable on this runtime.")
+
+    ver_proc = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=15, check=False)
+    if ver_proc.returncode != 0:
+        raise RuntimeError(f"Failed to query Lean version: {ver_proc.stderr.strip()}")
+    version_line = (ver_proc.stdout.strip().splitlines() or ["unknown"])[0]
+    match = re.search(r"version\s+([0-9]+\.[0-9]+\.[0-9]+)", version_line)
+    lean_version = match.group(1) if match else version_line
+
+    # Materialize immutable Lean source from either approved source_files (.lean) or inline lean_code.
+    lean_text: str | None = None
+    entry_name = "RemoteTask.lean"
+    source_files = input_scope.get("source_files")
+    if isinstance(source_files, list):
+        for item in source_files:
+            if (
+                isinstance(item, dict)
+                and str(item.get("path", "")).endswith(".lean")
+                and isinstance(item.get("text"), str)
+            ):
+                lean_text = item["text"]
+                entry_name = Path(str(item["path"])).name
+                break
+    if lean_text is None and isinstance(input_scope.get("lean_code"), str):
+        lean_text = input_scope["lean_code"]
+    if not lean_text or not lean_text.strip():
+        raise ValueError("Remote Lean input scope contains no verifiable Lean source.")
+
+    # Reject escape hatches (`sorry` / `admit` / `axiom`) so remote receipts represent genuine kernel checks.
+    if re.search(r"\b(sorry|admit|axiom)\b", lean_text):
+        verified = False
+        stdout = ""
+        stderr = "Rejected forbidden escape hatch (sorry/admit/axiom) in Lean input."
+        exit_code = 1
+    else:
+        with TemporaryDirectory(prefix="trellin-remote-lean-") as tmp_dir:
+            target = Path(tmp_dir) / entry_name
+            target.write_text(lean_text, encoding="utf-8")
+            proc = subprocess.run(
+                [exe, str(target)],
+                cwd=tmp_dir,
+                capture_output=True,
+                text=True,
+                timeout=timeout_seconds,
+                check=False,
+            )
+            exit_code = proc.returncode
+            stdout = proc.stdout.strip()
+            stderr = proc.stderr.strip()
+            verified = exit_code == 0
+
+    output_doc = {
+        "domain": "lean-core",
+        "entry": entry_name,
+        "input_sha256": input_sha256,
+        "lean_version": lean_version,
+        "verified": verified,
+        "exit_code": exit_code,
+        "stdout": stdout,
+        "stderr": stderr,
+    }
+    output_bytes = json.dumps(output_doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    output_sha256 = hashlib.sha256(output_bytes).hexdigest()
+    receipt = {
+        **output_doc,
+        "output_sha256": output_sha256,
+        "receipt_sha256": hashlib.sha256(
+            json.dumps(
+                {
+                    "domain": "lean-core",
+                    "input_sha256": input_sha256,
+                    "output_sha256": output_sha256,
+                    "lean_version": lean_version,
+                    "verified": verified,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest(),
+    }
+    return {
+        "filename": f"{Path(entry_name).stem}-receipt.json",
+        "media_type": "application/json",
+        "output_bytes": output_bytes,
+        "output_sha256": output_sha256,
+        "receipt": receipt,
+        "verified": verified,
+    }
+
+
 def build_plugin() -> VerificationPlugin:
     from research_multiplier import general_lean
     from research_multiplier.storage.lean_progress import ACTIVE_LEAN_POLICY_SQL
@@ -430,4 +540,5 @@ def build_plugin() -> VerificationPlugin:
         derive_lemma_plan=_derive_lemma_plan,
         screen_conjecture=_screen_conjecture,
         verify_dispatch_delivery=_verify_dispatch_delivery,
+        verify_remote_input=_verify_remote_input,
     )
