@@ -23,10 +23,17 @@ def test_extract_language_model_ids_from_each_supported_catalog():
         "- [Image](/api/docs/models/gpt-image-2.md)\n"
     )
     anthropic = "| Claude API ID | `claude-opus-6` | `claude-sonnet-6` |"
-    google = "* *Model code* **gemini-5-pro**\n* *Model code* **gemini-5-live**"
+    google = (
+        "* *Model code* **gemini-5-pro**\n"
+        "* *Model code* **gemini-5-live**\n"
+        "*   *Model code* `gemini-4-carbon`\n"
+        "*   *Model code* `gemini-helium`\n"
+        "*   *Model code* `gemini-live-duplex-1`\n"
+        "*   *Model code* **gemini-4-bad`"
+    )
     assert releases.model_ids("OpenAI", openai) == {"gpt-6.3-sol-2027-03-12"}
     assert releases.model_ids("Anthropic", anthropic) == {"claude-opus-6", "claude-sonnet-6"}
-    assert releases.model_ids("Google", google) == {"gemini-5-pro"}
+    assert releases.model_ids("Google", google) == {"gemini-5-pro", "gemini-4-carbon", "gemini-helium"}
 
 
 def test_only_new_models_without_a_pending_or_closed_issue_are_selected():
