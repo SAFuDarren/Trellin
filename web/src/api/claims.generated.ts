@@ -577,3 +577,109 @@ export type NotificationMutationResponse = {
 export type NotificationPreferencesResponse = {
   preferences: NotificationPreferences;
 };
+
+export type ResearchMethodExample = {
+  id: string;
+  revision: number;
+  technique: string;
+  engagement: "applied" | "evaluated" | "suggested_only" | "ambiguous";
+  occurred_at: string;
+  context_id: string;
+  context_label: string;
+  claim_id: string | null;
+  source_kind: "conversation" | "note" | "decision" | "artifact";
+  source_id: string;
+  source_href: string;
+  source_excerpt: string;
+  summary: string;
+  researcher_contribution: string;
+  ai_contribution: string;
+  outcome: string;
+  outcome_supported: boolean;
+  researcher_note: string;
+  corrected: boolean;
+  removed: boolean;
+};
+
+export type ResearchMethodSummary = {
+  technique: string;
+  status: "observed_strength" | "emerging" | "suggested_only" | "insufficient_evidence";
+  total_examples: number;
+  applied_count: number;
+  evaluated_count: number;
+  suggested_only_count: number;
+  ambiguous_count: number;
+  distinct_contexts: number;
+  recent_uses: number;
+  last_used_at: string;
+  example_ids: Array<string>;
+};
+
+export type ResearchMethodStrength = {
+  technique: string;
+  applied_or_evaluated_count: number;
+  distinct_contexts: number;
+  recent_uses: number;
+  example_ids: Array<string>;
+};
+
+export type ResearchMethodEvidenceLimit = {
+  code: string;
+  excluded_sources: Array<"conversation" | "note" | "decision" | "artifact">;
+  count: number;
+};
+
+export type ResearchMethodPracticeOpportunity = {
+  technique: string;
+  basis: "ai_suggested_untested" | "underused_on_active_claim";
+  target_label: string;
+  target_href: string;
+  supporting_example_ids: Array<string>;
+};
+
+export type ResearchMethodsReviewResponse = {
+  workspace_id: string;
+  period: "7d" | "30d" | "90d" | "all";
+  included_sources: Array<"conversation" | "note" | "decision" | "artifact">;
+  scanned_counts: ResearchMethodScannedCounts;
+  removed_count: number;
+  summaries: Array<ResearchMethodSummary>;
+  strengths: Array<ResearchMethodStrength>;
+  examples: Array<ResearchMethodExample>;
+  evidence_limits: Array<ResearchMethodEvidenceLimit>;
+  practice_opportunities: Array<ResearchMethodPracticeOpportunity>;
+  privacy_notice: string;
+};
+
+export type ResearchMethodsScopeResponse = {
+  workspace_id: string;
+  period: "7d" | "30d" | "90d" | "all";
+  included_sources: Array<"conversation" | "note" | "decision" | "artifact">;
+  updated_at: string;
+};
+
+export type ResearchMethodOverride = {
+  example_id: string;
+  revision: number;
+  technique: string | null;
+  engagement: "applied" | "evaluated" | "suggested_only" | "ambiguous" | null;
+  summary: string | null;
+  researcher_contribution: string | null;
+  ai_contribution: string | null;
+  outcome: string | null;
+  outcome_supported: boolean | null;
+  researcher_note: string | null;
+  removed: boolean;
+  updated_at: string;
+};
+
+export type ResearchMethodOverrideResponse = {
+  override: ResearchMethodOverride;
+};
+
+export type ResearchMethodScannedCounts = {
+  conversation: number;
+  note: number;
+  decision: number;
+  artifact: number;
+};

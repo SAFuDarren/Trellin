@@ -1,0 +1,239 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Research techniques & reasoning methods review (#134) — strictly shared root tokens. */
+
+.methods-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.methods-scope-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.methods-scope-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.methods-scope-title {
+  margin: 0;
+  font-size: var(--type-card-title-size);
+  font-weight: var(--type-semibold);
+  color: var(--ink);
+}
+
+.methods-scope-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.methods-choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.methods-choice-label {
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-medium);
+  color: var(--sub);
+}
+
+.methods-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.methods-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--node);
+  min-width: 0;
+}
+
+.methods-panel-title {
+  margin: 0;
+  font-size: var(--type-section-title-size);
+  font-weight: var(--type-semibold);
+  color: var(--ink);
+}
+
+.methods-hint {
+  margin: 0;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.methods-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.methods-summary-card,
+.methods-example-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  min-width: 0;
+}
+
+.methods-example-card[data-removed="true"] {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.methods-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.methods-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.methods-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.methods-summary-text {
+  margin: 0;
+  font-size: var(--type-body-size);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.methods-excerpt {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 2px solid var(--node-line);
+  background: var(--node);
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+.methods-contrib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.methods-contrib-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--node);
+}
+
+.methods-contrib-label {
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-semibold);
+  color: var(--sub);
+}
+
+.methods-contrib-text {
+  margin: 0;
+  font-size: var(--type-meta-size);
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.methods-outcome-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--type-meta-size);
+  color: var(--ink);
+}
+
+.methods-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.methods-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-control);
+  background: var(--node);
+}
+
+.methods-limits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+.methods-practice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+}
+
+.methods-link {
+  color: var(--accent);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-medium);
+  text-decoration: none;
+}
+
+.methods-link:hover,
+.methods-link:focus-visible {
+  text-decoration: underline;
+}
