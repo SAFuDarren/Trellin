@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchLeanSetup, prepareLeanSetup, type LeanErrorTranslation, type LeanSetupStatus } from "../api/leanSetup";
@@ -46,18 +47,30 @@ export function LeanSetupCard({ session }: { session?: string }) {
   return (
     <div className="lean-setup-card">
       <div className="choices">
-        <button type="button" className="button" disabled={busy || !session} onClick={() => void runCheck()}>
+        <Button unstyled type="button" className="button" disabled={busy || !session} onClick={() => void runCheck()}>
           {pending === "check" ? t("leanSetup.checking") : status ? t("leanSetup.recheck") : t("leanSetup.check")}
-        </button>
+        </Button>
         {status?.can_prepare && (
-          <button type="button" className="button" disabled={busy || !session} onClick={() => void runPrepare(false)}>
+          <Button
+            unstyled
+            type="button"
+            className="button"
+            disabled={busy || !session}
+            onClick={() => void runPrepare(false)}
+          >
             {pending === "prepare" ? t("leanSetup.preparing") : t("leanSetup.prepare")}
-          </button>
+          </Button>
         )}
         {status?.can_fetch_mathlib && (
-          <button type="button" className="button" disabled={busy || !session} onClick={() => void runPrepare(true)}>
+          <Button
+            unstyled
+            type="button"
+            className="button"
+            disabled={busy || !session}
+            onClick={() => void runPrepare(true)}
+          >
             {pending === "prepare" ? t("leanSetup.preparing") : t("leanSetup.fetchMathlib")}
-          </button>
+          </Button>
         )}
       </div>
 

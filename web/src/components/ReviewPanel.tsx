@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import type { ReactNode } from "react";
 import type { FloatingOption } from "./FloatingControls";
 import { InspectorActions } from "./InspectorActions";
@@ -101,12 +102,12 @@ export function ReviewPanel(props: Props) {
     props.claimReviews?.filter((item) => item.kind === "review_evidence").map((item) => [item.item_id, item]),
   );
   const closeButton = (
-    <button type="button" className="icon-button" aria-label={t("review.close")} onClick={props.onClose}>
+    <Button unstyled type="button" className="icon-button" aria-label={t("review.close")} onClick={props.onClose}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
         <path d="M14.5 4.5v15" />
       </svg>
-    </button>
+    </Button>
   );
   const titleLeads = !isImpact && Boolean(graph);
   const queueSection = (
@@ -156,14 +157,15 @@ export function ReviewPanel(props: Props) {
                   {content}
                 </a>
               ) : node ? (
-                <button
+                <Button
+                  unstyled
                   type="button"
                   className="queue-item"
                   aria-current={id === selected ? "true" : undefined}
                   onClick={() => props.onSelect(id)}
                 >
                   {content}
-                </button>
+                </Button>
               ) : (
                 <span className="queue-item">{content}</span>
               )}
@@ -285,9 +287,9 @@ function NodeDetail({
       );
     }
     return (
-      <button type="button" className="relation" key={id} onClick={() => onSelect(graphId)}>
+      <Button unstyled type="button" className="relation" key={id} onClick={() => onSelect(graphId)}>
         {nodeTitle(t, target)}
-      </button>
+      </Button>
     );
   };
   const blockers = graph.blockers.get(node.id) ?? [];
@@ -387,9 +389,9 @@ function NodeDetail({
           />
         ) : (
           conditionId && (
-            <button type="button" className="button" onClick={() => onReviewPremise(conditionId)}>
+            <Button unstyled type="button" className="button" onClick={() => onReviewPremise(conditionId)}>
               {t("premise.review")}
-            </button>
+            </Button>
           )
         )}
       </header>

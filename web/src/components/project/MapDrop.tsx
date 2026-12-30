@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -20,12 +21,12 @@ export function MapDrop({ onFile, onNewTheorem }: { onFile: (file: File) => void
       </h2>
       <p className="map-drop-hint">{t("mapDrop.hint")}</p>
       <div className="map-drop-actions">
-        <button type="button" className="button" onClick={() => input.current?.click()}>
+        <Button unstyled type="button" className="button" onClick={() => input.current?.click()}>
           {t("mapDrop.choose")}
-        </button>
-        <button type="button" className="conversation-text-action" onClick={onNewTheorem}>
+        </Button>
+        <Button unstyled type="button" className="conversation-text-action" onClick={onNewTheorem}>
           {t("mapDrop.newTheorem")}
-        </button>
+        </Button>
       </div>
       <input
         ref={input}
