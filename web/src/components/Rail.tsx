@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -140,7 +141,8 @@ export function Rail({
         <ul className="rail-group">{SPACES.map(link)}</ul>
       </div>
       <div className="rail-foot">
-        <button
+        <Button
+          unstyled
           className="rail-link"
           type="button"
           aria-label={t("palette.title")}
@@ -150,7 +152,7 @@ export function Rail({
           onClick={onSearch}
         >
           <WorkbenchIcon name="search" />
-        </button>
+        </Button>
         {/* #293: Help and Settings each open in one click; Settings no longer hides behind a menu. */}
         {UTILITY_DESTINATIONS.map((destination) =>
           railLink({

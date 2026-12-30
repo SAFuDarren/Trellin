@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CanvasIdea, CanvasIdeaOperation, IdeaLayer, ProjectClaim } from "../../api/projectCanvas";
@@ -103,9 +104,9 @@ export function ProjectActions({
           <>
             <header className="project-entry-head">
               <h2 id={title}>{editingIdea ? t("projectCanvas.ideas.editTitle") : graphDialogTitle(t, mode)}</h2>
-              <button className="button" type="button" onClick={() => dialog.current?.close()}>
+              <Button unstyled className="button" type="button" onClick={() => dialog.current?.close()}>
                 {t("projectEntry.close")}
-              </button>
+              </Button>
             </header>
             <div className="project-entry-body">
               {mode === "organize-research" && (
