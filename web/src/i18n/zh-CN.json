@@ -3864,5 +3864,100 @@
       "loadFailed": "无法加载工作偏好列表。",
       "extractFailed": "无法扫描对话中的重复模式。"
     }
+  },
+  "notifications": {
+    "groupTitle": "提醒",
+    "navTitle": "提醒与通知",
+    "subtitle": "安排研究定时提醒，并在同一收件箱中查看事件驱动的研究通知。",
+    "loading": "正在加载提醒与通知…",
+    "dueAt": "触发时间：{{time}}（{{tz}}）",
+    "tabs": {
+      "label": "提醒与通知分区",
+      "inbox": "通知收件箱",
+      "inboxUnread": "通知收件箱（{{count}}）",
+      "reminders": "定时提醒（{{count}}）",
+      "preferences": "通知设置"
+    },
+    "inboxFilter": {
+      "label": "筛选通知收件箱",
+      "active": "当前",
+      "unread": "未读",
+      "dismissed": "已忽略"
+    },
+    "kinds": {
+      "reminder_due": "定时提醒",
+      "review_ready": "结果待审阅",
+      "decision_needed": "需要决策",
+      "digest_completed": "摘要已完成"
+    },
+    "reminderStates": {
+      "scheduled": "已安排",
+      "snoozed": "已延后",
+      "fired": "已触发",
+      "cancelled": "已取消"
+    },
+    "states": {
+      "unread": "未读",
+      "dismissed": "已忽略"
+    },
+    "targets": {
+      "workspace": "工作区",
+      "chat": "对话",
+      "claim": "课题",
+      "review": "审阅",
+      "task": "任务"
+    },
+    "channels": {
+      "inbox": "应用内收件箱",
+      "desktop": "桌面通知"
+    },
+    "actions": {
+      "refresh": "刷新",
+      "newReminder": "新建提醒",
+      "saveReminder": "保存提醒",
+      "openOrigin": "打开来源",
+      "markRead": "标为已读",
+      "markUnread": "标为未读",
+      "dismiss": "忽略",
+      "restore": "恢复",
+      "edit": "编辑",
+      "snoozeHour": "延后 1 小时",
+      "cancelReminder": "取消提醒"
+    },
+    "editor": {
+      "newTitle": "新建研究提醒",
+      "editTitle": "编辑提醒",
+      "titleLabel": "提醒标题",
+      "titlePlaceholder": "组会前复核谱间隙证明",
+      "dueLabel": "触发时间",
+      "dueHint": "按 UTC 标准保存，跨时区保持一致。",
+      "contextLabel": "关联位置",
+      "contextLabelInput": "上下文说明（可选）",
+      "contextLabelPlaceholder": "谱界讨论对话",
+      "noteLabel": "备注（可选）",
+      "notePlaceholder": "核对 n = 1 边界情况"
+    },
+    "prefs": {
+      "eventsTitle": "订阅事件类型",
+      "eventsHint": "选择哪些定时提醒与研究事件需要进入收件箱。",
+      "channelsTitle": "通知通道",
+      "channelsHint": "选择提醒送达的方式。"
+    },
+    "notices": {
+      "reminderSaved": "已保存提醒。",
+      "preferencesSaved": "已保存通知设置。"
+    },
+    "empty": {
+      "inboxTitle": "暂无通知",
+      "inboxReason": "到期的提醒以及待审阅结果、待决策任务等事件会显示在这里。",
+      "remindersTitle": "暂无定时提醒",
+      "remindersReason": "可以新建关联到对话、课题、审阅或任务的定时提醒。"
+    },
+    "errors": {
+      "titleRequired": "请填写提醒标题。",
+      "dueRequired": "请选择有效的日期与时间。",
+      "saveFailed": "无法保存该提醒。",
+      "loadFailed": "无法加载提醒与通知。"
+    }
   }
 }
