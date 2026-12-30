@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { Fragment } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -131,9 +132,9 @@ export function ClarificationReview({
             </label>
             <textarea id="clarification-answer-reason" name="reason" rows={2} maxLength={2000} required />
             <div className="row">
-              <button type="submit" className="button primary" disabled={action.isPending}>
+              <Button unstyled type="submit" className="button primary" disabled={action.isPending}>
                 {t("clarifications.saveAnswers")}
-              </button>
+              </Button>
             </div>
           </form>
         ) : (
@@ -166,9 +167,9 @@ export function ClarificationReview({
               </label>
             )}
             <div className="row">
-              <button type="submit" className="button primary" disabled={action.isPending}>
+              <Button unstyled type="submit" className="button primary" disabled={action.isPending}>
                 {t(action.isPending ? "clarifications.preparing" : "clarifications.prepare")}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -206,9 +207,9 @@ export function ClarificationReview({
             </label>
             <textarea id="clarification-confirm-reason" name="reason" rows={2} maxLength={2000} required />
             <div className="row">
-              <button type="submit" className="button primary" disabled={action.isPending}>
+              <Button unstyled type="submit" className="button primary" disabled={action.isPending}>
                 {t(`clarifications.confirm.${item.kind}`)}
-              </button>
+              </Button>
             </div>
           </form>
         )}
