@@ -7,7 +7,7 @@ import json
 from uuid import UUID
 
 from research_multiplier.storage.postgres import Store
-from research_multiplier.workflows import group_auth, group_isolation, group_runtimes
+from research_multiplier.workflows import group_auth, group_contributions, group_isolation, group_runtimes
 
 from ._command import register
 from ._output import json_default as _encode
@@ -98,6 +98,22 @@ def add_commands(commands):
     rev_rt.add_argument("--runtime-id", required=True, type=UUID)
     rev_rt.add_argument("--reason", default="Runtime revoked.")
 
+    contrib = register(
+        actions,
+        "contributions",
+        help="List authorized contribution provenance grouped by member, Agent, or Work.",
+    )
+    contrib.add_argument("--session-token", required=True)
+    contrib.add_argument("--workspace-id", required=True, type=UUID)
+    contrib.add_argument("--group-by", choices=group_contributions.GROUP_BY_MODES, default="none")
+    contrib.add_argument("--kind", choices=group_contributions.CONTRIBUTION_KINDS)
+    contrib.add_argument("--member-id", type=UUID)
+    contrib.add_argument("--runtime-id", type=UUID)
+    contrib.add_argument("--work-item-id", type=UUID)
+    contrib.add_argument("--claim-id", type=UUID)
+    contrib.add_argument("--exclude-archived", action="store_true")
+    contrib.add_argument("--exclude-superseded", action="store_true")
+
 
 def run(args):
     action = args.group_action
@@ -186,6 +202,20 @@ def run(args):
                 workspace_id=args.workspace_id,
                 runtime_id=args.runtime_id,
                 reason=args.reason,
+            )
+        elif action == "contributions":
+            result = group_contributions.list_contributions(
+                store,
+                session_token=args.session_token,
+                workspace_id=args.workspace_id,
+                group_by=args.group_by,
+                kind=args.kind,
+                member_id=args.member_id,
+                runtime_id=args.runtime_id,
+                work_item_id=args.work_item_id,
+                claim_id=args.claim_id,
+                include_archived=not args.exclude_archived,
+                include_superseded=not args.exclude_superseded,
             )
         else:
             result = group_auth.list_audit_events(

@@ -22,7 +22,7 @@ from uuid import UUID, uuid4
 
 from research_multiplier.protocol.serialization import json_default
 from research_multiplier.storage.postgres import DatabaseOperationError, Store
-from research_multiplier.workflows import group_auth, group_isolation, group_runtimes
+from research_multiplier.workflows import group_auth, group_contributions, group_isolation, group_runtimes
 
 
 _LOG = logging.getLogger(__name__)
@@ -271,6 +271,42 @@ class _GroupHandler(BaseHTTPRequestHandler):
             )
             self._send_json(HTTPStatus.OK, payload)
             return "/api/group/v1/workspaces/{workspace_id}/runtime-tasks/{task_id}"
+        if tail == ["contributions"]:
+            raw_group = query.get("group_by", ["none"])[0]
+            raw_kind = query.get("kind", [None])[0]
+            raw_member = query.get("member_id", [None])[0]
+            raw_runtime = query.get("runtime_id", [None])[0]
+            raw_work = query.get("work_item_id", [None])[0]
+            raw_claim = query.get("claim_id", [None])[0]
+            include_archived = query.get("include_archived", ["1"])[0] != "0"
+            include_superseded = query.get("include_superseded", ["1"])[0] != "0"
+            payload = self.server.call(
+                group_contributions.list_contributions,
+                session_token=token,
+                workspace_id=ws_id,
+                group_by=raw_group,
+                kind=raw_kind,
+                member_id=_parse_uuid(raw_member) if raw_member else None,
+                runtime_id=_parse_uuid(raw_runtime) if raw_runtime else None,
+                work_item_id=_parse_uuid(raw_work) if raw_work else None,
+                claim_id=_parse_uuid(raw_claim) if raw_claim else None,
+                include_archived=include_archived,
+                include_superseded=include_superseded,
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/contributions"
+        if len(tail) == 3 and tail[0] == "contributions":
+            kind = tail[1]
+            rec_id = _parse_uuid(tail[2], code="request.not_found")
+            payload = self.server.call(
+                group_contributions.get_contribution_detail,
+                session_token=token,
+                workspace_id=ws_id,
+                kind=kind,
+                record_id=rec_id,
+            )
+            self._send_json(HTTPStatus.OK, payload)
+            return "/api/group/v1/workspaces/{workspace_id}/contributions/{kind}/{record_id}"
         raise group_auth.GroupAuthError("request.not_found", "Group endpoint not found.")
 
     def do_GET(self) -> None:
