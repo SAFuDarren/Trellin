@@ -416,3 +416,24 @@ export type ProjectCanvasDispatchResponse = {
   available: boolean;
   runs: Array<Record<string, unknown>>;
 };
+
+export type ClarificationProposal = {
+  token: string;
+  proposition: string;
+  parameters: Array<Record<string, unknown>>;
+};
+
+export type ClarificationDetailResponse = {
+  id: string;
+  title: string;
+  sensitivity: string;
+  questions: Array<Record<string, unknown>>;
+  answers: Record<string, unknown>;
+  reason: string | null;
+  statement: Record<string, unknown>;
+  kind: "target" | "conjecture";
+  status: string;
+  next_id: string | null;
+  proposal: ClarificationProposal | null;
+  accepted: Record<string, unknown> | null;
+};

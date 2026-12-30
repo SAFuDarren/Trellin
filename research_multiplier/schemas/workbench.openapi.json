@@ -3608,6 +3608,163 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}": {
+      "get": {
+        "operationId": "getWorkspaceClarification",
+        "summary": "Read a workspace target or conjecture clarification",
+        "description": "Workspace-scoped v1 detail view returning recorded questions, answers, resolution status, and any prepared proposal.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "clarification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the workspace clarification detail.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Clarification unavailable or stale.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/events": {
+      "get": {
+        "operationId": "streamWorkspaceEvents",
+        "summary": "Stream committed workspace events over SSE",
+        "description": "Streams committed workspace events as text/event-stream frames. Pass Last-Event-ID (1..19 ASCII decimal digits < 2^63) to resume and optional X-RM-Workbench-Updates for full coverage comments.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,19}$"
+            }
+          },
+          {
+            "name": "X-RM-Workbench-Updates",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream carrying id/event/data frames and heartbeat comments.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5824,6 +5981,110 @@
               "type": "object",
               "additionalProperties": true
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClarificationProposal": {
+        "type": "object",
+        "required": [
+          "token",
+          "proposition",
+          "parameters"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "proposition": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClarificationDetailResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "sensitivity",
+          "questions",
+          "answers",
+          "reason",
+          "statement",
+          "kind",
+          "status",
+          "next_id",
+          "proposal",
+          "accepted"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sensitivity": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "answers": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "reason": {
+            "type": ["string", "null"]
+          },
+          "statement": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["target", "conjecture"]
+          },
+          "status": {
+            "type": "string"
+          },
+          "next_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClarificationProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false

@@ -113,6 +113,34 @@ def test_project_canvas_foundations_schema_accepts_canonical_shape():
     )
 
 
+def test_remaining_v1_get_contracts_are_documented():
+    clarification = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}"]["get"]
+    assert clarification["operationId"] == "getWorkspaceClarification"
+    raw_schema = clarification["responses"]["200"]["content"]["application/json"]["schema"]
+    jsonschema.Draft202012Validator(_deref(raw_schema)).validate(
+        {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Sample clarification",
+            "sensitivity": "public",
+            "questions": [],
+            "answers": {},
+            "reason": None,
+            "statement": {},
+            "kind": "target",
+            "status": "pending",
+            "next_id": None,
+            "proposal": None,
+            "accepted": None,
+        }
+    )
+    events = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/events"]["get"]
+    assert events["operationId"] == "streamWorkspaceEvents"
+    assert "text/event-stream" in events["responses"]["200"]["content"]
+    legacy_path = Path(__file__).resolve().parents[2] / "web" / "scripts" / "legacy-api-routes.txt"
+    legacy_lines = [line.strip() for line in legacy_path.read_text(encoding="utf-8").splitlines()]
+    assert not [line for line in legacy_lines if line.startswith("GET /api/v1/")]
+
+
 def test_private_route_tables_match_openapi_operation_ids():
     from research_multiplier.workbench import routes_api
 
