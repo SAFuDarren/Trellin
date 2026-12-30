@@ -1,8 +1,26 @@
-# Trellin logo
+# Trellin brand and logo
 
 English · [简体中文](BRAND.zh-CN.md)
 
 ![Trellin logo preview](preview.png)
+
+## Brand meaning
+
+**Connection, progress, and growth — built for real research work.**
+
+Trellin takes its name and geometry from a trellis: a quiet structure that gives complex research something solid to climb on without getting in the way. The brand rests on three ideas that map directly to the product:
+
+| Pillar | Product experience |
+| --- | --- |
+| **Connection** | Link questions, claims, papers, assumptions, proof steps, and exact evidence on the Project map and proof graph so researchers can trace every dependency back to its original source. |
+| **Progress** | Keep verified steps separate from planned routes, pending reviews, and open obligations so researchers always see what is checked, what is blocked, and what can be reused next. |
+| **Growth** | Turn day-to-day proof work, review decisions, and prerequisite walkthroughs into durable understanding and reusable results that carry across projects. |
+
+### Where this belongs
+
+- **Brand guide (`brand/BRAND.md`, `brand/BRAND.zh-CN.md`)**: Canonical reference for the statement, product mapping, and voice boundary (grounded in verifiable work, never marketing slogans).
+- **Homepage (`README.md`, `README.zh-CN.md`)**: One short framing line beneath the opening summary, keeping the page focused on concrete workflows and evidence.
+- **Onboarding and empty states**: Express connection, progress, and growth through first concrete actions (add or link a claim, verify a step, open a prerequisite walkthrough) rather than banner taglines.
 
 ## The mark
 

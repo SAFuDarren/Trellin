@@ -2,7 +2,7 @@
 
 **A local workbench for theoretical research.**
 
-Turn a research question into a precise statement, follow the proof as it develops, and reuse what you have already checked. Trellin keeps assumptions, proof dependencies, and open decisions in view so you can spend more time on the mathematics.
+Turn a research question into a precise statement, follow the proof as it develops, and reuse what you have already checked. Built around **connection, progress, and growth** ([brand guide](brand/BRAND.md#brand-meaning)), Trellin keeps assumptions, proof dependencies, and open decisions in view so you can spend more time on the mathematics.
 
 [Build for macOS](docs/desktop.md#build-for-local-review) · [Browser and CLI](docs/quickstart.md#install) · [Documentation](docs/README.md) · [简体中文](README.zh-CN.md)
 

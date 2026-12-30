@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDecisionRecords, type DecisionRecord } from "../api/sections";
@@ -33,9 +34,9 @@ export function DecisionRecords({ session, onOpen }: { session: string; onOpen: 
         {present.length > 2 && (
           <div className="decision-records-filter" role="group" aria-label={t("decisionRecords.filterLabel")}>
             {present.map((key) => (
-              <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              <Button unstyled key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
                 {t(`decisionRecords.filters.${key}`)}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -65,9 +66,14 @@ export function DecisionRecords({ session, onOpen }: { session: string; onOpen: 
                   <div className="decision-record-main">
                     <strong>{subject}</strong>
                     {record.claim_id && record.claim_title && (
-                      <button type="button" className="decision-record-claim" onClick={() => onOpen(record.claim_id!)}>
+                      <Button
+                        unstyled
+                        type="button"
+                        className="decision-record-claim"
+                        onClick={() => onOpen(record.claim_id!)}
+                      >
                         {record.claim_title}
-                      </button>
+                      </Button>
                     )}
                     <q>{record.reason}</q>
                   </div>

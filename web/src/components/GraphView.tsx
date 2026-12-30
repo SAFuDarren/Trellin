@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import {
   useCallback,
   useEffect,
@@ -442,7 +443,8 @@ export function GraphView(props: Props) {
                   data-resizing={resizing?.id === id || undefined}
                   style={{ left: point.x, top: point.y, width: customSize?.width ?? defaultWidth }}
                 >
-                  <button
+                  <Button
+                    unstyled
                     ref={(element) => {
                       if (element) cards.current.set(id, element);
                       else cards.current.delete(id);
@@ -484,9 +486,10 @@ export function GraphView(props: Props) {
                         </span>
                       )}
                     </span>
-                  </button>
+                  </Button>
                   {!readOnly && (
-                    <button
+                    <Button
+                      unstyled
                       type="button"
                       className="graph-node-resize"
                       aria-label={t("stage.resizeNode", { title })}
@@ -503,7 +506,7 @@ export function GraphView(props: Props) {
                       <svg viewBox="0 0 12 12" aria-hidden="true">
                         <path d="M2 10 10 2M6 10l4-4" />
                       </svg>
-                    </button>
+                    </Button>
                   )}
                 </div>
               );
