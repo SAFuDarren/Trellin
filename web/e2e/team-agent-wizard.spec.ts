@@ -56,7 +56,8 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
   const wizard = page.getByRole("dialog");
   const next = wizard.getByRole("button", { name: "Next", exact: true });
   const name = wizard.getByRole("textbox", { name: "Name", exact: true });
-  const avatar = wizard.getByRole("combobox", { name: "Avatar", exact: true });
+  const avatars = wizard.getByRole("radiogroup", { name: "Avatar", exact: true });
+  const bookAvatar = avatars.getByRole("radio", { name: "Book", exact: true });
   const description = wizard.getByRole("textbox", { name: "Description", exact: true });
   const instructions = wizard.getByRole("textbox", { name: "Instructions", exact: true });
   const connect = async () => {
@@ -81,19 +82,16 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
   await add.click();
   await connect();
   await expect(name).toHaveValue("");
-  // The avatar select shares the form field height and leaves room for its text (#152).
-  const avatarHeight = () =>
-    wizard
-      .getByRole("combobox", { name: "Avatar", exact: true })
-      .evaluate((element) => element.getBoundingClientRect().height);
-  await expect.poll(avatarHeight).toBe(await name.evaluate((element) => element.getBoundingClientRect().height));
+  // Visual avatar preview group shows all curated avatars without raw select controls (#300).
+  await expect(avatars.getByRole("radio")).toHaveCount(4);
   const create = wizard.getByRole("button", { name: "Create Agent", exact: true });
   await name.fill("   ");
   await expect(create).toBeDisabled();
   await expect(wizard.getByRole("alert")).toBeVisible();
   expect(attempts).toHaveLength(0);
   await name.fill("Proof Scout");
-  await avatar.selectOption("book");
+  await bookAvatar.click();
+  await expect(bookAvatar).toHaveAttribute("aria-checked", "true");
   await description.fill("Looks for missing premises");
   await instructions.fill("State the assumed scope before proposing a proof.");
   const firstStarter = wizard.getByRole("textbox", { name: "Starter 1", exact: true });
@@ -103,7 +101,7 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
   await expect(wizard.getByRole("radio", { name: /Research Codex/ })).toBeChecked();
   await next.click();
   await expect(name).toHaveValue("Proof Scout");
-  await expect(avatar).toHaveValue("book");
+  await expect(bookAvatar).toHaveAttribute("aria-checked", "true");
   await expect(description).toHaveValue("Looks for missing premises");
   await expect(instructions).toHaveValue("State the assumed scope before proposing a proof.");
   await expect(firstStarter).toHaveValue("What is still unproved?");
@@ -142,7 +140,7 @@ test("the Team wizard preserves drafts, retries the same create, and reopens the
     .getByRole("button", { name: /^Edit/ })
     .click();
   await expect(name).toHaveValue("Proof Scout");
-  await expect(avatar).toHaveValue("book");
+  await expect(bookAvatar).toHaveAttribute("aria-checked", "true");
   await expect(firstStarter).toHaveValue("What is still unproved?");
   await name.fill("Proof Scout revised");
   await wizard.getByRole("button", { name: "Save changes", exact: true }).click();
