@@ -1977,6 +1977,48 @@
         "starter1": "Help me plan the next steps for this project.",
         "starter2": "Which claims should be proved first, and why?"
       }
+    },
+    "skills": {
+      "heading": "Recommended skills",
+      "disclaimer": "Informational only — selecting a role does not install or grant skills.",
+      "availability": {
+        "built_in": "Built-in",
+        "optional": "Optional · not granted"
+      },
+      "items": {
+        "lean-core": {
+          "name": "Lean check",
+          "description": "Checks frozen Lean statements and proof dependencies without model calls."
+        },
+        "lean-search": {
+          "name": "Bounded Lean search",
+          "description": "Explores budgeted proof routes when explicitly authorized."
+        },
+        "literature-search": {
+          "name": "Literature search",
+          "description": "Finds local notes and archived sources linked to a claim."
+        },
+        "formalpedia": {
+          "name": "Formalpedia lookup",
+          "description": "Searches external formal catalogs only when enabled."
+        },
+        "evidence-review": {
+          "name": "Evidence review",
+          "description": "Inspects exact receipts, hashes, and review decisions."
+        },
+        "proof-scope": {
+          "name": "Proof scope check",
+          "description": "Compares wording against approved premises and Lean scope."
+        },
+        "project-map": {
+          "name": "Project map",
+          "description": "Tracks claims, links, and open dependencies across the project."
+        },
+        "research-plans": {
+          "name": "Research plans",
+          "description": "Breaks goals into ordered tasks and tracks blockers."
+        }
+      }
     }
   },
   "teamAgents": {

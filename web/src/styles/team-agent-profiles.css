@@ -248,3 +248,131 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+/* #300: visual avatar picker and honest recommended-skills metadata (token-only). */
+.team-agent-field-label {
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-semibold);
+  color: var(--sub);
+}
+
+.team-agent-avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.team-agent-avatar-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--main);
+  color: var(--ink);
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+}
+
+.team-agent-avatar-choice:hover:not(:disabled) {
+  border-color: var(--node-line);
+  background: var(--state-hover, var(--track));
+}
+
+.team-agent-avatar-choice[data-selected] {
+  border-color: var(--accent);
+  background: var(--pick);
+  font-weight: var(--type-semibold);
+}
+
+.team-agent-avatar-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.team-agent-avatar-label {
+  white-space: nowrap;
+}
+
+.agent-template-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 4px;
+}
+
+.agent-skill-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+  line-height: 1.3;
+}
+
+.agent-skill-pill[data-availability="built_in"] {
+  border-color: var(--node-line);
+  color: var(--ink);
+}
+
+.agent-skills-section {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--track);
+}
+
+.agent-skills-head {
+  display: grid;
+  gap: 2px;
+}
+
+.agent-skills-head strong {
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-semibold);
+}
+
+.agent-skills-note {
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+
+.agent-skill-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-skill-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--main);
+}
+
+.agent-skill-name {
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-semibold);
+}
+
+.agent-skill-status {
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+
+.agent-skill-desc {
+  grid-column: 1 / -1;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}

@@ -11,7 +11,7 @@ import {
   type ModelConnection,
 } from "../api/modelConnections";
 import { AGENT_AVATARS, useSaveTeamAgent, useTeamAgents, type TeamAgent } from "../api/teamAgents";
-import { AgentTemplateList, agentDraft } from "./AgentTemplates";
+import { AgentTemplateList, RecommendedSkillsList, agentDraft, type AgentTemplateId } from "./AgentTemplates";
 import { destinationHref } from "../shell/spaces";
 import { ModelConnections } from "./ModelConnections";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
@@ -210,6 +210,7 @@ export function TeamAgentWizard({
   const submitting = useRef(false);
   const title = useId();
   const [step, setStep] = useState(initialStep);
+  const [selectedTemplate, setSelectedTemplate] = useState<AgentTemplateId | undefined>(undefined);
   const [draft, setDraft] = useState(initial);
   const [failure, setFailure] = useState("");
   const [managing, setManaging] = useState(false);
@@ -248,8 +249,9 @@ export function TeamAgentWizard({
     else setStep("runtime");
   }, [step, initial.revision, draft.connection_id, loaded, firstAvailable]);
 
-  function chooseTemplate(template?: Parameters<typeof agentDraft>[1]) {
+  function chooseTemplate(template?: AgentTemplateId) {
     const filled = agentDraft(t, template);
+    setSelectedTemplate(template);
     setDraft((current) => ({ ...filled, id: current.id, connection_id: current.connection_id }));
     changeStep("details");
   }
@@ -388,24 +390,36 @@ export function TeamAgentWizard({
                   />
                 </label>
                 <div className="team-agent-field">
-                  <label htmlFor={`${title}-avatar`}>{t("teamAgents.avatar")}</label>
-                  <select
-                    id={`${title}-avatar`}
-                    value={draft.avatar}
-                    onChange={(event) => {
-                      const avatar = AGENT_AVATARS.find((option) => option === event.target.value);
-                      if (avatar) update({ avatar });
-                    }}
-                    disabled={busy}
-                  >
-                    {AGENT_AVATARS.map((avatar) => (
-                      <option key={avatar} value={avatar}>
-                        {t(`teamAgents.avatars.${avatar}`)}
-                      </option>
-                    ))}
-                  </select>
+                  <span id={`${title}-avatar`} className="team-agent-field-label">
+                    {t("teamAgents.avatar")}
+                  </span>
+                  <div role="radiogroup" aria-labelledby={`${title}-avatar`} className="team-agent-avatar-picker">
+                    {AGENT_AVATARS.map((avatar) => {
+                      const selected = draft.avatar === avatar;
+                      const label = t(`teamAgents.avatars.${avatar}`);
+                      return (
+                        <Button
+                          key={avatar}
+                          unstyled
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={label}
+                          title={label}
+                          className="team-agent-avatar-choice"
+                          data-selected={selected || undefined}
+                          disabled={busy}
+                          onClick={() => update({ avatar })}
+                        >
+                          <TeamAgentAvatar avatar={avatar} name={draft.name || label} />
+                          <span className="team-agent-avatar-label">{label}</span>
+                        </Button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
+              {selectedTemplate && <RecommendedSkillsList template={selectedTemplate} />}
               <label>
                 {t("teamAgents.description")}
                 <textarea

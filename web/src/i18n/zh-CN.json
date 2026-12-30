@@ -1977,6 +1977,48 @@
         "starter1": "帮我规划这个项目的下一步。",
         "starter2": "哪些课题应该先证明？为什么？"
       }
+    },
+    "skills": {
+      "heading": "推荐技能",
+      "disclaimer": "仅供参考——选择角色不会自动安装技能或授予权限。",
+      "availability": {
+        "built_in": "内置",
+        "optional": "可选 · 未授权"
+      },
+      "items": {
+        "lean-core": {
+          "name": "Lean 核验",
+          "description": "在零模型调用下核验冻结的 Lean 命题与证明依赖。"
+        },
+        "lean-search": {
+          "name": "受限 Lean 搜索",
+          "description": "仅在显式授权后探索有预算上限的证明路线。"
+        },
+        "literature-search": {
+          "name": "文献检索",
+          "description": "查找与课题关联的本地笔记和已归档来源。"
+        },
+        "formalpedia": {
+          "name": "Formalpedia 查询",
+          "description": "仅在启用时检索外部形式化目录。"
+        },
+        "evidence-review": {
+          "name": "证据审阅",
+          "description": "核对准确的回执、摘要哈希和审阅记录。"
+        },
+        "proof-scope": {
+          "name": "证明范围检查",
+          "description": "对比文字表述与已批准前提及 Lean 范围。"
+        },
+        "project-map": {
+          "name": "项目地图",
+          "description": "在项目范围内跟踪命题、关联和待决依赖。"
+        },
+        "research-plans": {
+          "name": "研究计划",
+          "description": "将目标拆分为有序任务并跟踪阻塞项。"
+        }
+      }
     }
   },
   "teamAgents": {
