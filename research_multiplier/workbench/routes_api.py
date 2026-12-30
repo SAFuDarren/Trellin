@@ -23,6 +23,7 @@ from research_multiplier.workflows import (
     workbench_lemma_plans,
     workbench_library,
     workbench_notifications,
+    workbench_methods,
     workbench_preferences,
     workbench_premises,
     workbench_project_canvas,
@@ -312,6 +313,40 @@ def _post_notification_state(handler):
 
 def _post_notification_preferences(handler):
     return handler.server.notifications.save_preferences(handler._body(2048))
+
+
+def _get_research_methods(handler, route):
+    params = parse_qs(route.query, keep_blank_values=True) if route.query else {}
+    if not set(params).issubset({"period", "sources", "include_removed"}):
+        raise BadRequest("research_methods.invalid")
+    period = params["period"][0] if "period" in params else None
+    sources = None
+    if "sources" in params:
+        raw = params["sources"][0].strip()
+        sources = [part.strip() for part in raw.split(",") if part.strip()]
+    include_removed = False
+    if "include_removed" in params:
+        flag = params["include_removed"][0]
+        if flag not in ("0", "1"):
+            raise BadRequest("research_methods.invalid")
+        include_removed = flag == "1"
+    return handler.server.read(
+        lambda store: handler.server.research_methods.review(
+            store, period=period, included_sources=sources, include_removed=include_removed
+        )
+    )
+
+
+def _post_research_methods_scope(handler):
+    return handler.server.research_methods.save_scope(handler._body(2048))
+
+
+def _post_research_methods_override(handler):
+    return handler.server.research_methods.save_override(handler._body(workbench_methods.MAX_REQUEST_BYTES))
+
+
+def _post_research_methods_remove(handler):
+    return handler.server.research_methods.set_removed(handler._body(2048))
 
 
 def _get_agent_work(handler, route):
@@ -656,6 +691,7 @@ GET_ROUTES = {
     TEAM_SQUADS_ROUTE: RouteSpec(_get_team_squads, "getTeamSquadsSnapshot"),
     TEAM_AGENTS_ROUTE: RouteSpec(_get_team_agents, "listTeamAgents"),
     WORKING_PREFERENCES_ROUTE: RouteSpec(_get_working_preferences, "listWorkingPreferences"),
+    "/api/research-methods": RouteSpec(_get_research_methods, "getResearchMethodsReview"),
     AGENT_WORK_ROUTE: RouteSpec(_get_agent_work, "listLegacyAgentWork"),
     "/api/conversations": RouteSpec(_get_conversations, "listConversations"),
     "/api/conversations/thread": RouteSpec(_get_conversation_thread),
@@ -803,6 +839,9 @@ POST_ROUTES = {
         _post_working_preferences_learning, "setWorkingPreferencesLearning"
     ),
     WORKING_PREFERENCES_ROUTE + "/extract": RouteSpec(_post_working_preferences_extract, "extractWorkingPreferences"),
+    "/api/research-methods/scope": RouteSpec(_post_research_methods_scope, "saveResearchMethodsScope"),
+    "/api/research-methods/override": RouteSpec(_post_research_methods_override, "saveResearchMethodOverride"),
+    "/api/research-methods/remove": RouteSpec(_post_research_methods_remove, "setResearchMethodRemoved"),
     RESEARCH_ISSUE_ELIGIBILITY_ROUTE: RouteSpec(_post_research_issue_eligibility),
     MODEL_BUDGET_ROUTE: RouteSpec(_write_body(workbench_sections, "set_monthly_limit", 2048)),
     ROLE_MODELS_ROUTE: RouteSpec(_post_role_models),

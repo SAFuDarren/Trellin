@@ -19,6 +19,7 @@ from research_multiplier.workflows import (
     workbench_lemma_plans,
     workbench_library,
     workbench_notifications,
+    workbench_methods,
     workbench_preferences,
     workbench_premises,
     workbench_project_canvas,
@@ -134,6 +135,12 @@ NOTIFICATIONS_ERRORS = {
     "notifications.conflict": HTTPStatus.CONFLICT,
     "notifications.limit": HTTPStatus.CONFLICT,
     "notifications.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+}
+RESEARCH_METHODS_ERRORS = {
+    "research_methods.invalid": HTTPStatus.BAD_REQUEST,
+    "research_methods.not_found": HTTPStatus.NOT_FOUND,
+    "research_methods.conflict": HTTPStatus.CONFLICT,
+    "research_methods.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 ELIGIBILITY_ERRORS = {
     "eligibility.invalid": HTTPStatus.BAD_REQUEST,
@@ -365,6 +372,10 @@ _SHARED_ERROR_RESOLVERS = (
     (
         workbench_notifications.NotificationError,
         lambda err, _method: (NOTIFICATIONS_ERRORS[str(err)], str(err)),
+    ),
+    (
+        workbench_methods.ResearchMethodError,
+        lambda err, _method: (RESEARCH_METHODS_ERRORS[str(err)], str(err)),
     ),
     (workbench_agent_eligibility.EligibilityError, lambda err, _method: (ELIGIBILITY_ERRORS[str(err)], str(err))),
     (workbench_role_models.RoleModelError, lambda err, _method: (ROLE_MODELS_ERRORS[str(err)], str(err))),

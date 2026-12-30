@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLearningClaims, useLearningGraph } from "../api/sections";
 import { workspaceId } from "../api/workspaceEvents";
 import { GraphView } from "../components/GraphView";
+import { ResearchMethodsView } from "../components/ResearchMethodsView";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { evidenceResultHref, learningHref, parseWorkbenchAddress } from "../shell/route";
 import { buildGraph, type Edge, type Graph, type NodeWork } from "../workbench/graph";
@@ -36,13 +37,31 @@ export function LearningPage({
 }) {
   const { t } = useTranslation();
   const title = t("spaces.entries.learning");
+  const isMethods = sub === "methods";
   return (
     <SectionLayout space="work" title={title} groups={[]}>
-      <PageHead title={title} />
+      <PageHead
+        title={isMethods ? t("researchMethods.title") : title}
+        actions={
+          isMethods ? (
+            <a className="button" href="#learning">
+              {t("researchMethods.backToWalkthrough")}
+            </a>
+          ) : (
+            <a className="button" href="#learning/methods">
+              {t("researchMethods.openMethodsReview")}
+            </a>
+          )
+        }
+      />
       {workspaceLoading ? (
         <Empty>{t("common.loading")}</Empty>
       ) : workspaceId(workspace) ? (
-        <Walkthrough key={JSON.stringify([session, workspace])} session={session} workspace={workspace} sub={sub} />
+        isMethods ? (
+          <ResearchMethodsView key={JSON.stringify([session, workspace])} session={session} workspace={workspace} />
+        ) : (
+          <Walkthrough key={JSON.stringify([session, workspace])} session={session} workspace={workspace} sub={sub} />
+        )
       ) : (
         <Unavailable />
       )}
