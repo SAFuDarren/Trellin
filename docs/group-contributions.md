@@ -31,8 +31,19 @@ or review history.
     `review`, or `import`). Returns `404` when missing or withheld.
 - CLI: `research-multiplier group contributions --session-token <token> --workspace-id <uuid> [--group-by member|agent|work] [--kind ...]`
 
-## Scope note
+## Workbench UI
 
-This slice delivers the backend read model, HTTP endpoints, CLI, and integration tests without new
-database tables or migrations. Connecting the React workbench UI to `/api/group/v1` remains follow-up
-work once the group browser shell is added.
+The bilingual (English and Simplified Chinese) contribution provenance view is available under
+**Team → Group contributions** (`#team/contributions`):
+
+- Connects with a browser-tab-scoped Bearer session token (`sessionStorage`) and optional group host
+  URL, discovering authorized workspaces through `GET /api/group/v1/workspaces`.
+- Separates deduplicated totals across `execution`, `proof_verification`, `review`, `acceptance`,
+  and `sharing`, while displaying retry (`retry_count`) and repeat-import (`repeat_count`) counters
+  without double-counting.
+- Supports grouping by timeline (`none`), `member`, `agent`, or `work`, filtering by contribution
+  kind, member, Agent, or work item, and toggling `superseded` and `archived` history while
+  preserving imported attribution and prior review records.
+- Selecting any record opens its exact-version evidence inspector via
+  `GET /api/group/v1/workspaces/{workspace_id}/contributions/{kind}/{record_id}` and surfaces a clear
+  permission notice when a record is withheld (`403`/`404`) or a session expires (`401`).

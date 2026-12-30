@@ -1819,7 +1819,8 @@
       "squads": "Squads",
       "usage": "Usage",
       "jobs": "Jobs",
-      "models": "Models"
+      "models": "Models",
+      "contributions": "Group contributions"
     },
     "notes": {
       "runtimes": "Check this computer’s setup for local tasks",
@@ -1827,7 +1828,8 @@
       "squads": "Pair an executor with an independent reviewer in this project",
       "usage": "Model spending and allowance",
       "jobs": "Running, waiting and recent jobs in this project",
-      "models": "Saved connections on this computer"
+      "models": "Saved connections on this computer",
+      "contributions": "Trace authorized research contributions by member, Agent, and work item in a shared group workspace"
     },
     "online_one": "{{count}} online",
     "online_other": "{{count}} online",
@@ -3599,5 +3601,168 @@
     "customize": "Edit",
     "builtinViews": "Built-in views",
     "showAll": "Show all views"
+  },
+  "groupContributions": {
+    "connectedWorkspace": "Shared group workspace",
+    "listHeading": "Authorized contribution records",
+    "loading": "Loading contribution records…",
+    "unattributedMember": "Unattributed member",
+    "unnamedAgent": "Unnamed Agent",
+    "unknown": "—",
+    "sizeBytes": "{{count}} B",
+    "sizeKb": "{{count}} KB",
+    "sizeMb": "{{count}} MB",
+    "connect": {
+      "title": "Connect to a shared group workspace",
+      "subtitle": "Sign in with your group session token to trace authorized execution, proof verification, review, acceptance, and sharing records.",
+      "hostLabel": "Group host URL (optional)",
+      "hostHint": "Leave empty when this browser already points at the group server.",
+      "hostPlaceholder": "https://group.example.org",
+      "tokenLabel": "Session token",
+      "tokenHint": "Kept only in this browser tab session and never stored permanently.",
+      "tokenPlaceholder": "Paste your session token",
+      "workspaceLabel": "Workspace ID",
+      "workspaceHint": "Paste a workspace ID or load the workspaces your account can access.",
+      "workspacePlaceholder": "Workspace UUID",
+      "chooseWorkspace": "Available workspaces",
+      "loadWorkspaces": "Load workspaces",
+      "open": "Open contributions",
+      "change": "Switch workspace",
+      "disconnect": "Disconnect",
+      "tokenRequired": "Enter your session token first.",
+      "workspaceRequired": "Choose or enter a workspace ID.",
+      "noWorkspaces": "No shared workspaces were returned for this session.",
+      "loadFailed": "Could not reach the group server to list workspaces."
+    },
+    "actions": {
+      "refresh": "Refresh"
+    },
+    "kinds": {
+      "execution": "Execution",
+      "proof_verification": "Proof verification",
+      "review": "Review",
+      "acceptance": "Acceptance",
+      "sharing": "Sharing"
+    },
+    "states": {
+      "active": "Active",
+      "superseded": "Superseded",
+      "archived": "Archived"
+    },
+    "audiences": {
+      "workspace": "Workspace",
+      "reviewers": "Reviewers",
+      "private": "Private"
+    },
+    "decisions": {
+      "approve": "Approved",
+      "return": "Returned"
+    },
+    "badges": {
+      "imported": "Imported",
+      "retries_one": "{{count}} retry",
+      "retries_other": "{{count}} retries",
+      "repeats": "{{count}}× imported"
+    },
+    "counts": {
+      "total_one": "{{count}} record",
+      "total_other": "{{count}} records",
+      "kindShort": "{{kind}} {{count}}"
+    },
+    "groupBy": {
+      "label": "Group contributions by",
+      "none": "Timeline",
+      "member": "By member",
+      "agent": "By Agent",
+      "work": "By work item"
+    },
+    "filters": {
+      "kindSummary": "Filter by contribution kind",
+      "member": "Member",
+      "allMembers": "All members",
+      "searchMember": "Filter members",
+      "agent": "Agent",
+      "allAgents": "All Agents",
+      "searchAgent": "Filter Agents",
+      "work": "Work item",
+      "allWork": "All work items",
+      "searchWork": "Filter work items",
+      "noMatch": "No matching filter options.",
+      "includeSuperseded": "Show superseded",
+      "includeArchived": "Show archived",
+      "clear": "Clear filters"
+    },
+    "row": {
+      "member": "Member: {{name}}",
+      "agent": "Agent: {{name}}",
+      "work": "Work: {{title}}"
+    },
+    "detail": {
+      "heading": "Contribution provenance detail",
+      "emptyTitle": "Select a contribution record",
+      "emptyReason": "Choose any item on the left to inspect its exact version, attribution, and authorized evidence.",
+      "loading": "Loading exact-version evidence…",
+      "loadFailed": "Could not load evidence for this contribution.",
+      "withheldTitle": "Record unavailable under current permissions",
+      "withheldBody": "This contribution or its underlying evidence is withheld from your workspace role or no longer accessible.",
+      "attribution": "Attribution and scope",
+      "member": "Member",
+      "email": "Email",
+      "agent": "Agent",
+      "capabilities": "Capabilities",
+      "workItem": "Work item",
+      "claim": "Claim",
+      "recordedAt": "Recorded",
+      "retries": "Prior retries",
+      "retriesNote_one": "{{count}} earlier attempt was deduplicated and not counted twice.",
+      "retriesNote_other": "{{count}} earlier attempts were deduplicated and not counted twice.",
+      "repeats": "Repeated imports",
+      "repeatsNote": "Recorded {{count}} times with the same manifest and counted once.",
+      "attemptEvidence": "Execution and verification evidence",
+      "status": "Status",
+      "verification": "Proof check",
+      "verified": "Verified receipt",
+      "unverified": "Not proof-verified",
+      "leanVersion": "Lean version",
+      "completedAt": "Completed",
+      "attachmentEvidence": "Exact-version deliverable",
+      "filename": "File",
+      "contentType": "Type",
+      "byteSize": "Size",
+      "reviewEvidence": "Review record",
+      "decision": "Decision",
+      "reason": "Notes",
+      "reviewedAt": "Reviewed",
+      "importEvidence": "Shared import provenance",
+      "sourceTitle": "Source workspace",
+      "importedScope": "Imported scope",
+      "importedCounts": "{{claims}} claims · {{dependencies}} links · {{attachments}} attachments · {{reviews}} reviews",
+      "importedAt": "Imported",
+      "versionDetails": "Exact version digests and identifiers",
+      "target": "Target path",
+      "versionDigest": "Version digest",
+      "attemptId": "Attempt ID",
+      "leaseGeneration": "Lease generation",
+      "inputDigest": "Input SHA-256",
+      "resultDigest": "Result SHA-256",
+      "receiptDigest": "Receipt SHA-256",
+      "evidenceDigest": "Evidence SHA-256",
+      "manifestDigest": "Manifest SHA-256",
+      "attachmentDigest": "Attachment SHA-256",
+      "sourceRecordId": "Source record ID"
+    },
+    "empty": {
+      "title": "No authorized contributions yet",
+      "reason": "Completed execution, proof verification, review, acceptance, and sharing records appear here as members collaborate.",
+      "filteredTitle": "No contributions match the current filters",
+      "filteredReason": "Clear one or more filters or include superseded and archived records."
+    },
+    "errors": {
+      "unauthorized": "Your group session is missing, expired, or revoked.",
+      "reconnectHint": "Enter an active session token to reconnect.",
+      "forbidden": "You do not have permission to view contributions in this workspace.",
+      "forbiddenHint": "Switch to a workspace where your account is an authorized member.",
+      "loadFailed": "Could not load group contributions."
+    }
   }
 }
