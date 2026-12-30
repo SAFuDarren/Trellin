@@ -16,6 +16,7 @@ import {
   automationError,
 } from "../components/AutomationDialog";
 import { EmptyState } from "../components/EmptyState";
+import { NotificationsInboxView } from "../components/NotificationsInboxView";
 import { RoleModelsCard } from "../components/RoleModelsCard";
 import { Empty, PageHead, SectionLayout } from "../components/SectionLayout";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
@@ -87,6 +88,7 @@ export function ProgressPage({
   const [opened, setOpened] = useState<Opened>(null);
   const [notice, setNotice] = useState("");
   const policies = progress.data?.policies ?? [];
+  const notificationsView = sub === "notifications";
   const filter = (FILTERS as readonly string[]).includes(sub) ? (sub as (typeof FILTERS)[number]) : "all";
   const shown = policies.filter((policy) => filter === "all" || bucket(policy) === filter);
   const empty = progress.isSuccess && policies.length === 0;
@@ -104,9 +106,9 @@ export function ProgressPage({
   return (
     <SectionLayout
       title={t("rail.progress")}
-      // #94: the filters only help once rules exist.
-      groups={
-        empty
+      // #94: the filters only help once rules exist; #114 adds reminders & notifications alongside them.
+      groups={[
+        ...(empty
           ? []
           : [
               {
@@ -114,63 +116,83 @@ export function ProgressPage({
                   key,
                   label: t(`progressPage.filter.${key}`),
                   href: destinationHref("progress", key === "all" ? "" : key),
-                  current: filter === key,
+                  current: !notificationsView && filter === key,
                   count: key === "all" ? policies.length : policies.filter((policy) => bucket(policy) === key).length,
                 })),
               },
-            ]
-      }
+            ]),
+        {
+          name: t("notifications.groupTitle"),
+          entries: [
+            {
+              key: "notifications",
+              label: t("notifications.navTitle"),
+              href: destinationHref("progress", "notifications"),
+              current: notificationsView,
+            },
+          ],
+        },
+      ]}
     >
-      <PageHead
-        title={t(empty ? "rail.progress" : `progressPage.filter.${filter}`)}
-        note={t("progressPage.note")}
-        actions={empty ? undefined : newButton}
-      />
-      <div className="page-body">
-        {notice && (
-          <p className="automation-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {progress.isError ? (
-          // #328: an unavailable list says so and can be retried.
-          <EmptyState
-            title={t("progressPage.unavailable")}
-            reason={t("progressPage.unavailableReason")}
-            action={{ label: t("agentWork.retry"), onClick: () => void progress.refetch() }}
+      {notificationsView ? (
+        <>
+          <PageHead title={t("notifications.navTitle")} note={t("notifications.subtitle")} />
+          <NotificationsInboxView session={session} />
+        </>
+      ) : (
+        <>
+          <PageHead
+            title={t(empty ? "rail.progress" : `progressPage.filter.${filter}`)}
+            note={t("progressPage.note")}
+            actions={empty ? undefined : newButton}
           />
-        ) : progress.isPending ? (
-          <Empty>{t("common.loading")}</Empty>
-        ) : empty ? (
-          <section className="automation-empty" aria-labelledby="automation-empty-title">
-            <h2 id="automation-empty-title">{t("automation.empty.title")}</h2>
-            <p>{t("automation.empty.body")}</p>
-            <AutomationTemplateCards primaryAction={newButton} onChoose={(template) => setOpened({ template })} />
-          </section>
-        ) : shown.length === 0 ? (
-          <EmptyState
-            title={t(`progressPage.noneIn.${filter}`)}
-            reason={t("progressPage.noneReason")}
-            action={{ label: t("progressPage.showAll"), href: destinationHref("progress") }}
-          />
-        ) : (
-          <div className="policy-cards">
-            {shown.map((policy) => (
-              <PolicyCard
-                key={policy.id}
-                session={session}
-                policy={policy}
-                language={i18n.language}
-                onOpen={onOpen}
-                onReview={(proposal) =>
-                  proposal.requires_connection_review ? onProofTask(proposal.claim_id) : setOpened({ proposal })
-                }
+          <div className="page-body">
+            {notice && (
+              <p className="automation-notice" role="status">
+                {notice}
+              </p>
+            )}
+            {progress.isError ? (
+              // #328: an unavailable list says so and can be retried.
+              <EmptyState
+                title={t("progressPage.unavailable")}
+                reason={t("progressPage.unavailableReason")}
+                action={{ label: t("agentWork.retry"), onClick: () => void progress.refetch() }}
               />
-            ))}
+            ) : progress.isPending ? (
+              <Empty>{t("common.loading")}</Empty>
+            ) : empty ? (
+              <section className="automation-empty" aria-labelledby="automation-empty-title">
+                <h2 id="automation-empty-title">{t("automation.empty.title")}</h2>
+                <p>{t("automation.empty.body")}</p>
+                <AutomationTemplateCards primaryAction={newButton} onChoose={(template) => setOpened({ template })} />
+              </section>
+            ) : shown.length === 0 ? (
+              <EmptyState
+                title={t(`progressPage.noneIn.${filter}`)}
+                reason={t("progressPage.noneReason")}
+                action={{ label: t("progressPage.showAll"), href: destinationHref("progress") }}
+              />
+            ) : (
+              <div className="policy-cards">
+                {shown.map((policy) => (
+                  <PolicyCard
+                    key={policy.id}
+                    session={session}
+                    policy={policy}
+                    language={i18n.language}
+                    onOpen={onOpen}
+                    onReview={(proposal) =>
+                      proposal.requires_connection_review ? onProofTask(proposal.claim_id) : setOpened({ proposal })
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {progress.isSuccess && <RoleModelsCard session={session} />}
           </div>
-        )}
-        {progress.isSuccess && <RoleModelsCard session={session} />}
-      </div>
+        </>
+      )}
       {opened && (
         <AutomationDialog
           session={session}

@@ -516,3 +516,64 @@ export type WorkingPreferencesExtractResponse = {
   learned: Array<WorkingPreferenceItem>;
   learning_enabled: boolean;
 };
+
+export type ResearchReminderItem = {
+  id: string;
+  workspace_id: string;
+  revision: number;
+  title: string;
+  note: string;
+  due_at: string;
+  timezone: string;
+  target_kind: "chat" | "claim" | "review" | "task" | "workspace";
+  target_id: string | null;
+  target_label: string | null;
+  target_href: string;
+  status: "scheduled" | "snoozed" | "fired" | "cancelled";
+  snoozed_until: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResearchNotificationItem = {
+  id: string;
+  workspace_id: string;
+  dedupe_key: string;
+  kind: "reminder_due" | "review_ready" | "decision_needed" | "digest_completed";
+  title: string;
+  body: string;
+  target_kind: string;
+  target_id: string | null;
+  target_label: string | null;
+  target_href: string;
+  occurred_at: string;
+  read_at: string | null;
+  dismissed_at: string | null;
+  created_at: string;
+};
+
+export type NotificationPreferences = {
+  enabled_events: Array<string>;
+  channels: Array<string>;
+  updated_at: string | null;
+};
+
+export type NotificationsInboxResponse = {
+  workspace_id: string;
+  unread_count: number;
+  reminders: Array<ResearchReminderItem>;
+  notifications: Array<ResearchNotificationItem>;
+  preferences: NotificationPreferences;
+};
+
+export type ReminderMutationResponse = {
+  reminder: ResearchReminderItem;
+};
+
+export type NotificationMutationResponse = {
+  notification: ResearchNotificationItem;
+};
+
+export type NotificationPreferencesResponse = {
+  preferences: NotificationPreferences;
+};
