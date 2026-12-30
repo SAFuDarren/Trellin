@@ -91,9 +91,5 @@ POST /api/team-squads/propose
 POST /api/team-squads/save
 POST /api/theorems
 POST /api/theorems/confirm
-POST /api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/answer
-POST /api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/confirm
-POST /api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/prepare
-POST /api/v1/workspaces/{workspace_id}/evidence/{evidence_id}/reviews
 POST /api/work-results/delivery-placement-decision
 POST /api/work-results/scope-premise-decision
