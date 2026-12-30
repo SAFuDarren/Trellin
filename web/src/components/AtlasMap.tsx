@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atlasShape, ATLAS_COLOURS } from "../workbench/atlas";
@@ -245,7 +246,8 @@ export function AtlasMap({
           );
           const style = { "--c": `var(--cat-${key.index + 1})` } as React.CSSProperties;
           return onSelectClaim ? (
-            <button
+            <Button
+              unstyled
               key={key.claimId}
               type="button"
               aria-label={title}
@@ -255,7 +257,7 @@ export function AtlasMap({
               onClick={() => onSelectClaim(key.claimId)}
             >
               {content}
-            </button>
+            </Button>
           ) : (
             <span key={key.claimId} data-current={String(key.current)} title={title} style={style}>
               {content}

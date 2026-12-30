@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useLayoutEffect, useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -72,7 +73,8 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
     >
       <header>
         <h2 id={title}>{t("shortcuts.title")}</h2>
-        <button
+        <Button
+          unstyled
           ref={close}
           type="button"
           className="icon-button"
@@ -81,7 +83,7 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
           onClick={onClose}
         >
           ×
-        </button>
+        </Button>
       </header>
       <div className="shortcut-sheet-body" role="region" tabIndex={0} aria-label={t("shortcuts.list")}>
         <ShortcutGroup title={t("shortcuts.navigation")} rows={navigationShortcutRows(t)} />

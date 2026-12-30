@@ -76,6 +76,6 @@ button.source-workspace-folder:focus-visible {
 }
 
 .source-workspace-error {
-  color: var(--bad, #b91c1c);
+  color: var(--bad);
   font-size: var(--type-control-size);
 }

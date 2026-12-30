@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useTranslation } from "react-i18next";
 import type { ReleaseUpdates } from "../api/releaseUpdates";
 
@@ -19,14 +20,15 @@ export function ReleaseUpdateNotice({ updates }: { updates: ReleaseUpdates }) {
       <p role="status">{t("settings.updates.status.available", { version: release.version })}</p>
       <div className="choices">
         <ReleaseNotesLink url={release.url} />
-        <button
+        <Button
+          unstyled
           type="button"
           className="button"
           disabled={Boolean(updates.pending)}
           onClick={() => updates.submit({ action: "dismiss", version: release.version })}
         >
           {t("settings.updates.dismiss")}
-        </button>
+        </Button>
       </div>
       {updates.error && <p role="alert">{t("settings.updates.requestFailed")}</p>}
     </aside>

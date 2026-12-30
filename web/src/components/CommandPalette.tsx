@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { paletteQuery } from "../shell/paletteQuery";
@@ -74,7 +75,8 @@ export function CommandPalette({
             else if (option.href) window.location.assign(option.href);
           }}
           searchAction={
-            <button
+            <Button
+              unstyled
               type="button"
               className="command-palette-close"
               aria-label={t("palette.close")}
@@ -82,7 +84,7 @@ export function CommandPalette({
               onClick={dismiss}
             >
               <kbd>{formatShortcut(SHORTCUTS.escape)}</kbd>
-            </button>
+            </Button>
           }
           footer={
             <div className="command-palette-keys" role="group" aria-label={t("palette.keyboardHelp")}>

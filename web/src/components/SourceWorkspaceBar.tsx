@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -122,7 +123,8 @@ export function SourceWorkspaceBar({
       </span>
 
       {desktop ? (
-        <button
+        <Button
+          unstyled
           type="button"
           className="source-workspace-folder"
           title={bound ? t("sourceWorkspace.switchFolder") : t("sourceWorkspace.chooseFolder")}
@@ -133,7 +135,7 @@ export function SourceWorkspaceBar({
             {bound ? data!.folder_name : t("sourceWorkspace.chooseFolder")}
           </span>
           <ChevronDownIcon />
-        </button>
+        </Button>
       ) : (
         <span className="source-workspace-folder">
           <FolderIcon />

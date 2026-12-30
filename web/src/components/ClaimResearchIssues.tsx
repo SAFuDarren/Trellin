@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useResearchOffers } from "../api/squadRuns";
@@ -29,9 +30,9 @@ export function ClaimResearchIssues({
           {offers.isPending ? (
             <p role="status">{t("common.loading")}</p>
           ) : offers.isError ? (
-            <button className="button" type="button" onClick={() => void offers.refetch()}>
+            <Button unstyled className="button" type="button" onClick={() => void offers.refetch()}>
               {t("teamAgents.retry")}
-            </button>
+            </Button>
           ) : linked.length ? (
             <ul>
               {linked.map(({ id, direction }) => (
