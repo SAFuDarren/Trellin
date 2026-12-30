@@ -19,8 +19,6 @@ GET /api/squad-runs/reviewed-patch/download
 GET /api/squad-runs/source-mode
 GET /api/squad-runs/source-snapshot
 GET /api/theorems
-GET /api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}
-GET /api/v1/workspaces/{workspace_id}/events
 GET /api/work-results
 GET /api/work-results/delivery-attachments
 GET /api/work-results/delivery-placement-preview
