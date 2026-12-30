@@ -18,6 +18,7 @@ from research_multiplier.workflows import (
     workbench_intake,
     workbench_lemma_plans,
     workbench_library,
+    workbench_preferences,
     workbench_premises,
     workbench_project_canvas,
     workbench_proof_drafts,
@@ -37,6 +38,7 @@ SCHEMA_SQLSTATES = {"42883", "42P01", "42703"}
 
 TEAM_SQUADS_ROUTE = "/api/team-squads"
 TEAM_AGENTS_ROUTE = "/api/team-agents"
+WORKING_PREFERENCES_ROUTE = "/api/working-preferences"
 RESEARCH_ISSUE_ELIGIBILITY_ROUTE = "/api/research-issues/eligibility"
 ROLE_MODELS_ROUTE = "/api/role-models"
 MODEL_BUDGET_ROUTE = "/api/model-budget"
@@ -116,6 +118,13 @@ TEAM_AGENTS_ERRORS = {
     "team_agents.conflict": HTTPStatus.CONFLICT,
     "team_agents.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "team_agents.limit": HTTPStatus.CONFLICT,
+}
+WORKING_PREFERENCES_ERRORS = {
+    "working_preferences.invalid": HTTPStatus.BAD_REQUEST,
+    "working_preferences.not_found": HTTPStatus.NOT_FOUND,
+    "working_preferences.conflict": HTTPStatus.CONFLICT,
+    "working_preferences.limit": HTTPStatus.CONFLICT,
+    "working_preferences.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 ELIGIBILITY_ERRORS = {
     "eligibility.invalid": HTTPStatus.BAD_REQUEST,
@@ -340,6 +349,10 @@ _SHARED_ERROR_RESOLVERS = (
     ),
     (workbench_squads.SquadError, lambda err, _method: (TEAM_SQUADS_ERRORS.get(str(err), HTTPStatus.CONFLICT), str(err))),
     (workbench_agents.AgentProfileError, lambda err, _method: (TEAM_AGENTS_ERRORS[str(err)], str(err))),
+    (
+        workbench_preferences.PreferenceError,
+        lambda err, _method: (WORKING_PREFERENCES_ERRORS[str(err)], str(err)),
+    ),
     (workbench_agent_eligibility.EligibilityError, lambda err, _method: (ELIGIBILITY_ERRORS[str(err)], str(err))),
     (workbench_role_models.RoleModelError, lambda err, _method: (ROLE_MODELS_ERRORS[str(err)], str(err))),
     (workbench_agent_work.AgentWorkError, lambda err, _method: (AGENT_WORK_ERRORS.get(err.code, HTTPStatus.CONFLICT), err.code)),

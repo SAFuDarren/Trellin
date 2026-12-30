@@ -25,6 +25,7 @@ import { Empty, PageHead, SectionFrame, SectionPanel } from "../components/Secti
 import { AgentTemplateList, agentDraft } from "../components/AgentTemplates";
 import { TeamAgentAvatar } from "../components/TeamAgentAvatar";
 import { TeamAgentWizard } from "../components/TeamAgentProfiles";
+import { WorkingPreferencesView } from "../components/WorkingPreferencesView";
 import { useStickyValue } from "../hooks/useStickyValue";
 import { EMPLOYEE_CHAT_PATH } from "../shell/route";
 import { destinationHref, openInDestinationLabel } from "../shell/spaces";
@@ -36,6 +37,7 @@ import "../styles/chats-page.css";
 const HISTORY_ROUTE = "history";
 const NEW_ROUTE = "new";
 const DIRECT_ROUTE = "new/model";
+const PREFERENCES_ROUTE = "preferences";
 
 function proofKey(thread: Thread) {
   return proofActivityKey(thread.claim_id, thread.node_id);
@@ -77,6 +79,7 @@ export function ConversationsPage({
   }
   const employeeId = sub.startsWith(EMPLOYEE_CHAT_PATH) ? sub.slice(EMPLOYEE_CHAT_PATH.length) : undefined;
   const historyView = sub === HISTORY_ROUTE;
+  const preferencesView = sub === PREFERENCES_ROUTE;
   const newView = sub === NEW_ROUTE || sub === DIRECT_ROUTE;
   const showProof = sub.includes("|");
   const selected = sub ? conversations.find((item) => item.id === sub) : undefined;
@@ -237,6 +240,7 @@ export function ConversationsPage({
   const quietEmpty = profiles.isSuccess && employees.length === 0;
   const mainPending =
     !historyView &&
+    !preferencesView &&
     !(showProof && selectedProof) &&
     !(!showProof && current) &&
     !employee &&
@@ -468,7 +472,12 @@ export function ConversationsPage({
   );
   return (
     <SectionFrame panel={panel} chatThread={narrowDetail}>
-      {historyView ? (
+      {preferencesView ? (
+        <>
+          <PageHead title={t("workingPreferences.title")} note={t("workingPreferences.subtitle")} actions={back} />
+          <WorkingPreferencesView session={session} />
+        </>
+      ) : historyView ? (
         <>
           <PageHead title={t("employeeChats.history")} actions={back} />
           <div className="chat-history-content">{historyList}</div>

@@ -3764,5 +3764,105 @@
       "forbiddenHint": "请切换到当前账号有权访问的工作区。",
       "loadFailed": "无法加载团队贡献记录。"
     }
+  },
+  "workingPreferences": {
+    "title": "工作偏好记忆",
+    "subtitle": "查看、修正、限定范围或停用跨对话记住的研究工作偏好。",
+    "manage": "工作偏好记忆",
+    "loading": "正在加载工作偏好…",
+    "precedenceBadge": "当前任务新指令优先于历史记忆",
+    "learning": {
+      "title": "允许从本项目对话中学习偏好",
+      "hint": "开启后，Trellin 会从允许的对话中识别反复出现的习惯并标记为推断模式，附带来源链接，随时可修改或删除。",
+      "enabled": "已开启学习",
+      "disabled": "已暂停学习",
+      "scan": "扫描历史对话"
+    },
+    "tabs": {
+      "label": "筛选工作偏好",
+      "all": "全部",
+      "explicit": "明确设定",
+      "inferred": "推断模式",
+      "project": "仅本项目",
+      "global": "全部项目"
+    },
+    "kinds": {
+      "explicit": "明确设定",
+      "inferred": "推断模式"
+    },
+    "scopes": {
+      "project": "仅本项目",
+      "global": "全部项目"
+    },
+    "categories": {
+      "questioning": "提问方式",
+      "evidence": "证据评估",
+      "workflow": "推进流程",
+      "communication": "表达风格",
+      "general": "通用"
+    },
+    "states": {
+      "disabled": "已停用"
+    },
+    "sources": {
+      "manual": "研究者手动添加",
+      "conversation": "从对话学习"
+    },
+    "actions": {
+      "add": "新增偏好",
+      "save": "保存偏好",
+      "edit": "编辑",
+      "enable": "启用",
+      "disable": "停用",
+      "confirmExplicit": "确认为明确设定",
+      "delete": "删除"
+    },
+    "editor": {
+      "newTitle": "新增工作偏好",
+      "editTitle": "编辑工作偏好",
+      "titleLabel": "简短标题",
+      "titleHint": "该偏好生效时展示的简明标签。",
+      "titlePlaceholder": "先给结论，再展开推导",
+      "instructionLabel": "偏好规则",
+      "instructionHint": "说明希望如何组织假设、核对证据或推进研究步骤。",
+      "instructionPlaceholder": "始终区分已验证结果与猜想，先列出尚未证明的假设。",
+      "scopeLabel": "生效范围",
+      "categoryLabel": "分类"
+    },
+    "provenance": {
+      "summary": "来源与记录时间",
+      "source": "来源",
+      "openConversation": "打开来源对话",
+      "excerpt": "原始摘录",
+      "recordedAt": "记录时间",
+      "updatedAt": "最近更新"
+    },
+    "applied": {
+      "summary_one": "本次回复应用了 {{count}} 条工作偏好",
+      "summary_other": "本次回复应用了 {{count}} 条工作偏好"
+    },
+    "turnSelector": {
+      "title": "本轮对话应用的工作偏好"
+    },
+    "notices": {
+      "saved": "已保存工作偏好。",
+      "promoted": "已确认为明确设定的偏好。",
+      "extracted_one": "从对话中识别出 {{count}} 条新的推断模式。",
+      "extracted_other": "从对话中识别出 {{count}} 条新的推断模式。",
+      "noneExtracted": "最近对话中未发现新的重复模式。"
+    },
+    "empty": {
+      "title": "尚未保存任何工作偏好",
+      "reason": "可以手动添加你评估证据和提问的固定习惯，或开启对话学习自动沉淀。",
+      "filteredTitle": "当前分类下没有匹配的偏好",
+      "filteredReason": "切回“全部”查看所有已记住的偏好。"
+    },
+    "errors": {
+      "titleRequired": "请填写偏好的简短标题。",
+      "instructionRequired": "请填写具体的偏好规则。",
+      "saveFailed": "无法保存该工作偏好。",
+      "loadFailed": "无法加载工作偏好列表。",
+      "extractFailed": "无法扫描对话中的重复模式。"
+    }
   }
 }

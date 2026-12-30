@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { api, ApiError } from "./client";
 import { useFallbackInterval } from "./liveUpdates";
 import { connectionModelLabel } from "./modelConnections";
+import type { AppliedPreference } from "./workingPreferences";
 
 export type ConversationAnchor = { claim_id?: string; statement_id?: string; node_id?: string };
 
@@ -66,6 +67,7 @@ export type ConversationMessage = {
   provider?: string;
   model?: string | null;
   requested_model?: string;
+  applied_preferences?: AppliedPreference[];
 };
 
 export type Conversation = ConversationSummary & { messages: ConversationMessage[]; latest_error?: string | null };
@@ -75,6 +77,8 @@ export type ConversationRequest = {
   text: string;
   request_id: string;
   include_history?: boolean;
+  preference_ids?: string[];
+  use_preferences?: boolean;
 };
 export type ConversationPreview = {
   token: string;
@@ -82,6 +86,7 @@ export type ConversationPreview = {
   model: string;
   outgoing: string;
   external: boolean;
+  applied_preferences?: AppliedPreference[];
 };
 
 const ROOT = "/api/conversations";

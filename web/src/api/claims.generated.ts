@@ -472,3 +472,47 @@ export type ClarificationParameter = {
   name: string;
   type: string;
 };
+
+export type WorkingPreferenceItem = {
+  id: string;
+  revision: number;
+  scope: "project" | "global";
+  workspace_id: string | null;
+  kind: "explicit" | "inferred";
+  category: "questioning" | "evidence" | "workflow" | "communication" | "general";
+  title: string;
+  instruction: string;
+  enabled: boolean;
+  source_type: "manual" | "conversation";
+  source_thread_id: string | null;
+  source_thread_title: string | null;
+  source_excerpt: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkingPreferencesResponse = {
+  workspace_id: string;
+  learning_enabled: boolean;
+  preferences: Array<WorkingPreferenceItem>;
+};
+
+export type WorkingPreferenceMutationResponse = {
+  preference: WorkingPreferenceItem;
+};
+
+export type WorkingPreferenceDeleteResponse = {
+  deleted: boolean;
+  id: string;
+};
+
+export type WorkingPreferencesLearningResponse = {
+  workspace_id: string;
+  learning_enabled: boolean;
+  updated_at: string;
+};
+
+export type WorkingPreferencesExtractResponse = {
+  learned: Array<WorkingPreferenceItem>;
+  learning_enabled: boolean;
+};
