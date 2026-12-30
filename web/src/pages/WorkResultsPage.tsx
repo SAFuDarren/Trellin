@@ -367,7 +367,7 @@ function Ledger<T>({
     detail.current?.focus();
   }, [selectedKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (selectionNotice && !query.isPending) noticeRef.current?.focus({ preventScroll: true });
   }, [selectionNotice, query.isPending]);
 

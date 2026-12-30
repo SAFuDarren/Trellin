@@ -1127,7 +1127,7 @@ it("restores the exact version on a second page and explains unavailable or cros
     </QueryClientProvider>,
   );
   const unavailableNotice = await screen.findByText(labels.selectionUnavailable);
-  expect(document.activeElement).toBe(unavailableNotice);
+  await waitFor(() => expect(document.activeElement).toBe(unavailableNotice));
   expect(screen.queryByRole("region", { name: labels.recordDetail })).toBeNull();
   expect(screen.getByRole("button", { name: /Reviewed draft.*Historical/ }).getAttribute("aria-pressed")).toBe("false");
   missingRender.unmount();
@@ -1154,7 +1154,7 @@ it("restores the exact version on a second page and explains unavailable or cros
     </QueryClientProvider>,
   );
   const changedNotice = await screen.findByText(labels.selectionProjectChanged);
-  expect(document.activeElement).toBe(changedNotice);
+  await waitFor(() => expect(document.activeElement).toBe(changedNotice));
   expect(screen.queryByRole("region", { name: labels.recordDetail })).toBeNull();
   switchedRender.unmount();
   clearResultsReturn();
