@@ -3864,5 +3864,100 @@
       "loadFailed": "Could not load working preferences.",
       "extractFailed": "Could not scan conversations for recurring patterns."
     }
+  },
+  "notifications": {
+    "groupTitle": "Alerts",
+    "navTitle": "Reminders & notifications",
+    "subtitle": "Schedule research reminders and review event-driven updates in one inbox.",
+    "loading": "Loading reminders and notifications…",
+    "dueAt": "Due {{time}} ({{tz}})",
+    "tabs": {
+      "label": "Reminders and notifications sections",
+      "inbox": "Inbox",
+      "inboxUnread": "Inbox ({{count}})",
+      "reminders": "Reminders ({{count}})",
+      "preferences": "Alert settings"
+    },
+    "inboxFilter": {
+      "label": "Filter inbox",
+      "active": "Active",
+      "unread": "Unread",
+      "dismissed": "Dismissed"
+    },
+    "kinds": {
+      "reminder_due": "Reminder",
+      "review_ready": "Result ready for review",
+      "decision_needed": "Decision needed",
+      "digest_completed": "Digest completed"
+    },
+    "reminderStates": {
+      "scheduled": "Scheduled",
+      "snoozed": "Snoozed",
+      "fired": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "states": {
+      "unread": "Unread",
+      "dismissed": "Dismissed"
+    },
+    "targets": {
+      "workspace": "Workspace",
+      "chat": "Conversation",
+      "claim": "Claim",
+      "review": "Review",
+      "task": "Task"
+    },
+    "channels": {
+      "inbox": "In-app inbox",
+      "desktop": "Desktop alerts"
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "newReminder": "New reminder",
+      "saveReminder": "Save reminder",
+      "openOrigin": "Open source",
+      "markRead": "Mark read",
+      "markUnread": "Mark unread",
+      "dismiss": "Dismiss",
+      "restore": "Restore",
+      "edit": "Edit",
+      "snoozeHour": "Snooze 1h",
+      "cancelReminder": "Cancel"
+    },
+    "editor": {
+      "newTitle": "Schedule a reminder",
+      "editTitle": "Edit reminder",
+      "titleLabel": "Reminder title",
+      "titlePlaceholder": "Check spectral gap proof before seminar",
+      "dueLabel": "Fire at",
+      "dueHint": "Stored in UTC so the due time stays consistent across time zones.",
+      "contextLabel": "Linked area",
+      "contextLabelInput": "Context label (optional)",
+      "contextLabelPlaceholder": "Spectral bound chat",
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "Verify boundary case n = 1"
+    },
+    "prefs": {
+      "eventsTitle": "Event types",
+      "eventsHint": "Choose which scheduled reminders and research events appear in this inbox.",
+      "channelsTitle": "Delivery channels",
+      "channelsHint": "Choose where alerts should be surfaced."
+    },
+    "notices": {
+      "reminderSaved": "Reminder saved.",
+      "preferencesSaved": "Alert settings saved."
+    },
+    "empty": {
+      "inboxTitle": "No notifications here",
+      "inboxReason": "Due reminders and research events such as results ready for review appear in this inbox.",
+      "remindersTitle": "No scheduled reminders yet",
+      "remindersReason": "Create a reminder linked to a conversation, claim, review, or task."
+    },
+    "errors": {
+      "titleRequired": "Enter a title for this reminder.",
+      "dueRequired": "Choose a valid date and time.",
+      "saveFailed": "Could not save this reminder.",
+      "loadFailed": "Could not load reminders and notifications."
+    }
   }
 }

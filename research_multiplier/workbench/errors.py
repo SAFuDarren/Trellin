@@ -18,6 +18,7 @@ from research_multiplier.workflows import (
     workbench_intake,
     workbench_lemma_plans,
     workbench_library,
+    workbench_notifications,
     workbench_preferences,
     workbench_premises,
     workbench_project_canvas,
@@ -55,6 +56,7 @@ INTAKE_PUBLIC = ("/api/project-intake/public-draft",)
 INTAKE_GRANTS = "/api/project-intake/grants"
 PROOF_WRITES = {"/api/proof-task/start", "/api/proof-task/stop"}
 AUTOMATION_ROUTE = "/api/automation"
+NOTIFICATIONS_ROUTE = "/api/notifications"
 AUTOMATION_WRITES = {f"{AUTOMATION_ROUTE}/{name}" for name in ("propose", "approve", "pause", "stop")}
 PROOF_NOTE_PINS = "/api/proof-note-pins"
 PROOF_DRAFT_ROUTE = "/api/proof-drafts"
@@ -125,6 +127,13 @@ WORKING_PREFERENCES_ERRORS = {
     "working_preferences.conflict": HTTPStatus.CONFLICT,
     "working_preferences.limit": HTTPStatus.CONFLICT,
     "working_preferences.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+}
+NOTIFICATIONS_ERRORS = {
+    "notifications.invalid": HTTPStatus.BAD_REQUEST,
+    "notifications.not_found": HTTPStatus.NOT_FOUND,
+    "notifications.conflict": HTTPStatus.CONFLICT,
+    "notifications.limit": HTTPStatus.CONFLICT,
+    "notifications.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 ELIGIBILITY_ERRORS = {
     "eligibility.invalid": HTTPStatus.BAD_REQUEST,
@@ -352,6 +361,10 @@ _SHARED_ERROR_RESOLVERS = (
     (
         workbench_preferences.PreferenceError,
         lambda err, _method: (WORKING_PREFERENCES_ERRORS[str(err)], str(err)),
+    ),
+    (
+        workbench_notifications.NotificationError,
+        lambda err, _method: (NOTIFICATIONS_ERRORS[str(err)], str(err)),
     ),
     (workbench_agent_eligibility.EligibilityError, lambda err, _method: (ELIGIBILITY_ERRORS[str(err)], str(err))),
     (workbench_role_models.RoleModelError, lambda err, _method: (ROLE_MODELS_ERRORS[str(err)], str(err))),
