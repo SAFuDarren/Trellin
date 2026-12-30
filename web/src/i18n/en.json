@@ -3764,5 +3764,105 @@
       "forbiddenHint": "Switch to a workspace where your account is an authorized member.",
       "loadFailed": "Could not load group contributions."
     }
+  },
+  "workingPreferences": {
+    "title": "Working preferences",
+    "subtitle": "Review, correct, scope, or disable preferences remembered across conversations.",
+    "manage": "Working preferences",
+    "loading": "Loading working preferences…",
+    "precedenceBadge": "Current message overrides saved memory",
+    "learning": {
+      "title": "Learn from conversations in this project",
+      "hint": "When enabled, Trellin detects recurring habits as inferred patterns with source links. You can edit, disable, or delete them anytime.",
+      "enabled": "Learning on",
+      "disabled": "Learning paused",
+      "scan": "Scan conversations"
+    },
+    "tabs": {
+      "label": "Filter working preferences",
+      "all": "All",
+      "explicit": "Stated",
+      "inferred": "Inferred",
+      "project": "This project",
+      "global": "All projects"
+    },
+    "kinds": {
+      "explicit": "Stated",
+      "inferred": "Inferred pattern"
+    },
+    "scopes": {
+      "project": "This project",
+      "global": "All projects"
+    },
+    "categories": {
+      "questioning": "Questioning",
+      "evidence": "Evidence",
+      "workflow": "Workflow",
+      "communication": "Communication",
+      "general": "General"
+    },
+    "states": {
+      "disabled": "Disabled"
+    },
+    "sources": {
+      "manual": "Added by researcher",
+      "conversation": "Learned from conversation"
+    },
+    "actions": {
+      "add": "Add preference",
+      "save": "Save preference",
+      "edit": "Edit",
+      "enable": "Enable",
+      "disable": "Disable",
+      "confirmExplicit": "Confirm as stated",
+      "delete": "Delete"
+    },
+    "editor": {
+      "newTitle": "Add a working preference",
+      "editTitle": "Edit working preference",
+      "titleLabel": "Short title",
+      "titleHint": "A concise label shown when this preference is applied.",
+      "titlePlaceholder": "Lead with conclusions before derivations",
+      "instructionLabel": "Preference rule",
+      "instructionHint": "Describe how replies should frame assumptions, evidence, or workflow steps.",
+      "instructionPlaceholder": "Always distinguish verified results from conjectures and list unproved assumptions first.",
+      "scopeLabel": "Applies to",
+      "categoryLabel": "Category"
+    },
+    "provenance": {
+      "summary": "Source and dates",
+      "source": "Source",
+      "openConversation": "Open source conversation",
+      "excerpt": "Excerpt",
+      "recordedAt": "Recorded",
+      "updatedAt": "Last updated"
+    },
+    "applied": {
+      "summary_one": "{{count}} working preference applied",
+      "summary_other": "{{count}} working preferences applied"
+    },
+    "turnSelector": {
+      "title": "Include working preferences in this turn"
+    },
+    "notices": {
+      "saved": "Working preference saved.",
+      "promoted": "Confirmed as a stated preference.",
+      "extracted_one": "Detected {{count}} new inferred pattern from conversations.",
+      "extracted_other": "Detected {{count}} new inferred patterns from conversations.",
+      "noneExtracted": "No new recurring patterns were found in recent conversations."
+    },
+    "empty": {
+      "title": "No working preferences saved yet",
+      "reason": "Add explicit rules for how you evaluate evidence and frame questions, or enable learning from conversations.",
+      "filteredTitle": "No preferences match this view",
+      "filteredReason": "Switch back to All to inspect every remembered preference."
+    },
+    "errors": {
+      "titleRequired": "Enter a short title for this preference.",
+      "instructionRequired": "Enter the preference rule.",
+      "saveFailed": "Could not save this working preference.",
+      "loadFailed": "Could not load working preferences.",
+      "extractFailed": "Could not scan conversations for recurring patterns."
+    }
   }
 }
