@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ApiError, api } from "../api/client";
 import { useTeam, type Doctor, type Team } from "../api/sections";
+import { GroupContributionsView } from "../components/GroupContributionsView";
 import { ModelConnections } from "../components/ModelConnections";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { TeamAgentDetail } from "../components/TeamAgentDetail";
@@ -19,7 +20,7 @@ import { errorText } from "../workbench/errorText";
 import { activityStateText, harnessName, prettyModel, timeText } from "../workbench/text";
 import "../styles/team.css";
 
-const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs"] as const;
+const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs", "contributions"] as const;
 type Page = (typeof PAGES)[number];
 type Option = { value: string; label: string };
 
@@ -116,11 +117,13 @@ export function TeamPage({
           name: t("team.groups.agents"),
           entries: [entry("agents"), entry("squads"), entry("models"), entry("jobs", running || undefined)],
         },
-        { name: t("team.groups.resources"), entries: [entry("runtimes"), entry("usage")] },
+        { name: t("team.groups.resources"), entries: [entry("contributions"), entry("runtimes"), entry("usage")] },
       ]}
     >
       {!agentId && <PageHead title={t(`team.pages.${page}`)} note={t(`team.notes.${page}`)} />}
-      {page === "models" ? (
+      {page === "contributions" ? (
+        <GroupContributionsView />
+      ) : page === "models" ? (
         <div className="page-body team-body">
           <ModelConnections session={session} />
         </div>
