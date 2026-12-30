@@ -1,18 +1,9 @@
 {
-  "src/components/AtlasMap.tsx": {
-    "button": 1
-  },
   "src/components/AutomationDialog.tsx": {
     "button": 7
   },
-  "src/components/ClaimResearchIssues.tsx": {
-    "button": 1
-  },
   "src/components/ClarificationReview.tsx": {
     "button": 3
-  },
-  "src/components/CommandPalette.tsx": {
-    "button": 1
   },
   "src/components/DecisionRecords.tsx": {
     "button": 2
@@ -40,12 +31,6 @@
   "src/components/ProofNoteOffer.tsx": {
     "select": 2
   },
-  "src/components/Rail.tsx": {
-    "button": 1
-  },
-  "src/components/ReleaseUpdateNotice.tsx": {
-    "button": 1
-  },
   "src/components/ResearchIssueBoard.tsx": {
     "button": 3
   },
@@ -57,12 +42,6 @@
   },
   "src/components/RoleModelsCard.tsx": {
     "select": 1,
-    "button": 1
-  },
-  "src/components/ShortcutSheet.tsx": {
-    "button": 1
-  },
-  "src/components/SourceWorkspaceBar.tsx": {
     "button": 1
   },
   "src/components/SquadRunApproval.tsx": {
@@ -98,20 +77,11 @@
   "src/components/project/MapDrop.tsx": {
     "button": 2
   },
-  "src/components/project/ProjectActions.tsx": {
-    "button": 1
-  },
   "src/components/project/ProofTaskPane.tsx": {
     "select": 3
   },
-  "src/components/source-workspace-bar.css": {
-    "color: var(--bad, #b91c1c)": 1
-  },
   "src/components/workbench/ProofSurface.tsx": {
     "select": 1
-  },
-  "src/pages/HelpPage.tsx": {
-    "button": 1
   },
   "src/pages/LearningPage.tsx": {
     "select": 1

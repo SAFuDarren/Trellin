@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useTranslation } from "react-i18next";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
 import { navigationShortcutRows } from "../components/ShortcutSheet";
@@ -50,7 +51,8 @@ export function HelpPage({ sub, onShowShortcuts }: { sub: string; onShowShortcut
       <PageHead
         title={guide ? t(`help.guide.${guide.id}.title`) : t("help.basics")}
         actions={
-          <button
+          <Button
+            unstyled
             type="button"
             className="button shortcut-sheet-launcher"
             aria-haspopup="dialog"
@@ -59,7 +61,7 @@ export function HelpPage({ sub, onShowShortcuts }: { sub: string; onShowShortcut
           >
             {t("shortcuts.title")}
             <kbd aria-hidden="true">{formatShortcut(SHORTCUTS.sheet)}</kbd>
-          </button>
+          </Button>
         }
       />
       <div className="page-body help">
