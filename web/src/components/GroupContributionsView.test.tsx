@@ -442,8 +442,8 @@ it("discovers workspaces, groups by member/agent/work, toggles history, and load
   expect(screen.getByRole("region", { name: "Bob" })).toBeTruthy();
   await screen.findByText("spectral_gap.lean");
   expect(screen.getByText("4.19.0")).toBeTruthy();
-  expect(screen.getByText("1 retry")).toBeTruthy();
-  expect(screen.getByText("2".repeat(64))).toBeTruthy();
+  expect(screen.getAllByText("1 retry")).toHaveLength(2);
+  expect(screen.getAllByText("2".repeat(64)).length).toBeGreaterThanOrEqual(1);
 
   // Switch grouping to By Agent and By work item.
   fireEvent.click(screen.getByRole("tab", { name: "By Agent" }));
@@ -462,7 +462,7 @@ it("discovers workspaces, groups by member/agent/work, toggles history, and load
 
   await screen.findByText("Spectral Baseline Project");
   expect(screen.getByText("3 claims · 2 links · 4 attachments · 1 reviews")).toBeTruthy();
-  expect(screen.getByText("6".repeat(64))).toBeTruthy();
+  expect(screen.getAllByText("6".repeat(64)).length).toBeGreaterThanOrEqual(1);
 
   // Click Bob's acceptance row and verify review evidence renders.
   fireEvent.click(screen.getByText("Accepted spectral gap proof into shared workspace"));
@@ -512,7 +512,7 @@ it("handles withheld detail records (404) and renders cleanly in Simplified Chin
   expect(screen.getByRole("tab", { name: "按 Agent" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "按工作项" })).toBeTruthy();
 
-  const detail = screen.getByRole("complementary", { name: "贡献溯源详情" });
+  const detail = await screen.findByRole("complementary", { name: "贡献溯源详情" });
   await within(detail).findByText("当前权限下无法查看此记录");
   expect(within(detail).queryByText("spectral_gap.lean")).toBeNull();
 
