@@ -39,6 +39,7 @@ from research_multiplier.workflows import (
     workbench_guidance,
     workbench_intake,
     workbench_lemma_plans,
+    workbench_preferences,
     workbench_premises,
     workbench_project_canvas,
     workbench_proof_drafts,
@@ -126,10 +127,13 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.connections = connections.Registry()
         self.team_squads = workbench_squads.TeamSquads(workspace)
         self.team_agents = workbench_agents.AgentProfiles(workspace)
+        self.working_preferences = workbench_preferences.WorkingPreferences(workspace)
         self.role_models = workbench_role_models.RoleModels(workspace)
         self.project_canvas = workbench_project_canvas.ProjectCanvas(workspace)
         self.public_intake = workbench_intake.PublicIntake(self.connections)
-        self.discussions = workbench_conversations.Discussions(self.connections, self.team_agents)
+        self.discussions = workbench_conversations.Discussions(
+            self.connections, self.team_agents, self.working_preferences
+        )
         self.agent_work = workbench_agent_work.AgentWork(self.connections, self.team_agents)
         self.squad_runs = workbench_squad_runs.SquadRuns(
             self.team_squads, self.agent_work, self._offer_source_inputs, self._capture_source_inputs,

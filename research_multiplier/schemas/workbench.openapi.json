@@ -4142,6 +4142,234 @@
           }
         }
       }
+    },
+    "/api/working-preferences": {
+      "get": {
+        "operationId": "listWorkingPreferences",
+        "summary": "List global and current-project working preferences",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List global and current-project working preferences.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/save": {
+      "post": {
+        "operationId": "saveWorkingPreference",
+        "summary": "Create or update a working preference",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved working preference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferenceMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/toggle": {
+      "post": {
+        "operationId": "toggleWorkingPreference",
+        "summary": "Enable or disable a working preference",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated working preference enabled state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferenceMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/delete": {
+      "post": {
+        "operationId": "deleteWorkingPreference",
+        "summary": "Delete a working preference",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted working preference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferenceDeleteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/learning": {
+      "post": {
+        "operationId": "setWorkingPreferencesLearning",
+        "summary": "Toggle conversation learning opt-in for the active project",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated conversation learning setting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferencesLearningResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/extract": {
+      "post": {
+        "operationId": "extractWorkingPreferences",
+        "summary": "Scan recent project conversations for recurring working patterns",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracted inferred working preferences.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferencesExtractResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6638,6 +6866,189 @@
           }
         },
         "additionalProperties": true
+      },
+      "WorkingPreferenceItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "scope",
+          "workspace_id",
+          "kind",
+          "category",
+          "title",
+          "instruction",
+          "enabled",
+          "source_type",
+          "source_thread_id",
+          "source_thread_title",
+          "source_excerpt",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "project",
+              "global"
+            ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "inferred"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "questioning",
+              "evidence",
+              "workflow",
+              "communication",
+              "general"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "conversation"
+            ]
+          },
+          "source_thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_thread_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingPreferencesResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "learning_enabled",
+          "preferences"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "learning_enabled": {
+            "type": "boolean"
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkingPreferenceItem"
+            }
+          }
+        }
+      },
+      "WorkingPreferenceMutationResponse": {
+        "type": "object",
+        "required": [
+          "preference"
+        ],
+        "properties": {
+          "preference": {
+            "$ref": "#/components/schemas/WorkingPreferenceItem"
+          }
+        }
+      },
+      "WorkingPreferenceDeleteResponse": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingPreferencesLearningResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "learning_enabled",
+          "updated_at"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "learning_enabled": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingPreferencesExtractResponse": {
+        "type": "object",
+        "required": [
+          "learned",
+          "learning_enabled"
+        ],
+        "properties": {
+          "learned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkingPreferenceItem"
+            }
+          },
+          "learning_enabled": {
+            "type": "boolean"
+          }
+        }
       }
     }
   }
