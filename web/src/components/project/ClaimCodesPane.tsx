@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Button";
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -71,13 +72,14 @@ export function ClaimCodesPane({
           <p className="project-entry-note">{t("claimCodes.format")}</p>
           <p className="project-entry-note">{t("claimCodes.aliases")}</p>
           <div className="project-entry-buttons">
-            <button
+            <Button
+              unstyled
               className="button primary"
               type="submit"
               disabled={pending || !normalized || normalized === claim.code}
             >
               {t(save.isPending ? "common.loading" : "claimCodes.save")}
-            </button>
+            </Button>
           </div>
           {message && (
             <p className="project-entry-status" role="status">
@@ -98,9 +100,9 @@ export function ClaimCodesPane({
         </label>
         <p className="project-entry-note">{t("claimCodes.lookupHint")}</p>
         <div className="project-entry-buttons">
-          <button className={claim ? "button" : "button primary"} type="submit" disabled={pending}>
+          <Button unstyled className={claim ? "button" : "button primary"} type="submit" disabled={pending}>
             {t(open.isPending ? "common.loading" : "claimCodes.open")}
-          </button>
+          </Button>
         </div>
         {open.error && (
           <p className="project-entry-status" role="alert">

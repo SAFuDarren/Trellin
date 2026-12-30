@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useAutoAssignment } from "../api/autoAssignment";
@@ -159,7 +160,8 @@ export function ResearchIssueBoard({
     <>
       <div className="research-issue-filters" aria-label={t("researchIssueBoard.filters")}>
         {(["all", "decision", "active", "review"] as const).map((view) => (
-          <button
+          <Button
+            unstyled
             type="button"
             className="button"
             key={view}
@@ -177,7 +179,7 @@ export function ResearchIssueBoard({
                       ? "researchIssueBoard.status.active"
                       : "researchIssueBoard.waiting",
                 )}
-          </button>
+          </Button>
         ))}
         <Picker
           label={t("researchIssueBoard.claim")}
@@ -214,18 +216,24 @@ export function ResearchIssueBoard({
       {runs.isError && (
         <div className="research-issue-filters" role="status">
           {t("researchIssueBoard.statusUnavailable")}
-          <button type="button" className="button" onClick={() => void runs.refetch()}>
+          <Button unstyled type="button" className="button" onClick={() => void runs.refetch()}>
             {t("teamAgents.retry")}
-          </button>
+          </Button>
         </div>
       )}
       {offers.length > 0 && auto.isPending && <p role="status">{t("common.loading")}</p>}
       {offers.length > 0 && auto.isError && (
         <div className="research-issue-filters">
           <span role="alert">{t("autoAssignment.loadFailed")}</span>
-          <button type="button" className="button" disabled={auto.isFetching} onClick={() => void auto.refetch()}>
+          <Button
+            unstyled
+            type="button"
+            className="button"
+            disabled={auto.isFetching}
+            onClick={() => void auto.refetch()}
+          >
             {t("teamAgents.retry")}
-          </button>
+          </Button>
         </div>
       )}
       {visible.length ? (

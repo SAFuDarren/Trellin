@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StatusMark } from "../ui/StatusMark";
@@ -177,7 +178,8 @@ export function ResearchLanes({
     if (asRow) {
       return (
         <li key={claim.id} className="lane-row" data-claim={claim.id} data-open={expanded} {...tracedProps(claim.id)}>
-          <button
+          <Button
+            unstyled
             type="button"
             className="lane-row-toggle"
             aria-expanded={opensPanel ? undefined : expanded}
@@ -190,7 +192,7 @@ export function ResearchLanes({
             <DependencyLine progress={progress.get(claim.id)} codeOf={codeOf} usedByOnly />
             <TrustBadge status={claim.status} progress={progress.get(claim.id)} />
             {relationNote(claim.id)}
-          </button>
+          </Button>
           {expanded && !opensPanel && renderPreview(claim.id, previewId)}
         </li>
       );
@@ -204,7 +206,8 @@ export function ResearchLanes({
         data-open={expanded}
         {...tracedProps(claim.id)}
       >
-        <button
+        <Button
+          unstyled
           type="button"
           className="lane-card-toggle"
           aria-description={statusText(t, claim.status)}
@@ -246,7 +249,7 @@ export function ResearchLanes({
           )}
           <DependencyLine progress={progress.get(claim.id)} codeOf={codeOf} />
           {relationNote(claim.id)}
-        </button>
+        </Button>
         {items && items.length > 0 && (
           <div className="lane-card-tags">
             <ClaimReviewLinks items={items} />
@@ -289,7 +292,8 @@ export function ResearchLanes({
           return (
             <section key={lane.key} className="lane" aria-label={label}>
               <div className="lane-grid" data-collapsed={isCollapsed} style={grid}>
-                <button
+                <Button
+                  unstyled
                   type="button"
                   className="lane-toggle"
                   aria-expanded={!isCollapsed}
@@ -304,7 +308,7 @@ export function ResearchLanes({
                     </small>
                     <Segments segments={laneSegments} />
                   </span>
-                </button>
+                </Button>
                 {columns.map((status) => {
                   const cards = lane.claims.filter((claim) => claim.status === status);
                   if (isCollapsed) {
@@ -330,13 +334,14 @@ export function ResearchLanes({
                     >
                       <ul role="list">{shown.map(card)}</ul>
                       {hidden > 0 && (
-                        <button
+                        <Button
+                          unstyled
                           type="button"
                           className="lane-more"
                           onClick={() => setOpenCells(new Set([...openCells, cellKey]))}
                         >
                           {t("researchBoard.showMore", { count: hidden })}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   );

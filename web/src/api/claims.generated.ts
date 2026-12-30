@@ -420,20 +420,55 @@ export type ProjectCanvasDispatchResponse = {
 export type ClarificationProposal = {
   token: string;
   proposition: string;
-  parameters: Array<Record<string, unknown>>;
+  parameters: Array<ClarificationParameter>;
 };
 
 export type ClarificationDetailResponse = {
   id: string;
   title: string;
-  sensitivity: string;
-  questions: Array<Record<string, unknown>>;
-  answers: Record<string, unknown>;
+  sensitivity: "restricted" | "public";
+  questions: Array<string>;
+  answers: Array<string> | null;
   reason: string | null;
-  statement: Record<string, unknown>;
+  statement: string;
   kind: "target" | "conjecture";
-  status: string;
+  status: "waiting" | "answered" | "ready" | "continued" | "confirmed" | "stale" | "dismissed";
   next_id: string | null;
   proposal: ClarificationProposal | null;
-  accepted: Record<string, unknown> | null;
+  accepted: ClarificationAccepted | null;
+};
+
+export type ClarificationAccepted = {
+  id: string;
+  kind: "target" | "conjecture";
+  claim_id: string | null;
+};
+
+export type ClarificationAnswerRequest = {
+  answers: Array<string>;
+  reason: string;
+};
+
+export type ClarificationPrepareRequest = {
+  scope: "local" | "public";
+};
+
+export type ClarificationConfirmRequest = {
+  token: string;
+  reason: string;
+};
+
+export type EvidenceReviewRequest = {
+  decision: "approve" | "return";
+  reason: string;
+};
+
+export type EvidenceReviewResponse = {
+  id: string;
+  user_id: string;
+};
+
+export type ClarificationParameter = {
+  name: string;
+  type: string;
 };

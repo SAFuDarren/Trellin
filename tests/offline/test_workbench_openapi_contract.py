@@ -122,15 +122,39 @@ def test_remaining_v1_get_contracts_are_documented():
             "id": "11111111-1111-4111-8111-111111111111",
             "title": "Sample clarification",
             "sensitivity": "public",
-            "questions": [],
-            "answers": {},
+            "questions": ["Is n positive?"],
+            "answers": None,
             "reason": None,
-            "statement": {},
+            "statement": "For every n, P(n).",
             "kind": "target",
-            "status": "pending",
+            "status": "waiting",
             "next_id": None,
             "proposal": None,
             "accepted": None,
+        }
+    )
+    jsonschema.Draft202012Validator(_deref(raw_schema)).validate(
+        {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Sample clarification",
+            "sensitivity": "restricted",
+            "questions": ["Is n positive?"],
+            "answers": ["Yes"],
+            "reason": "Clarified domain.",
+            "statement": "For every n, P(n).",
+            "kind": "conjecture",
+            "status": "confirmed",
+            "next_id": None,
+            "proposal": {
+                "token": "a" * 64,
+                "proposition": "∀ n, P n",
+                "parameters": [{"name": "n", "type": "Nat"}],
+            },
+            "accepted": {
+                "id": "22222222-2222-4222-8222-222222222222",
+                "kind": "conjecture",
+                "claim_id": "33333333-3333-4333-8333-333333333333",
+            },
         }
     )
     events = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/events"]["get"]
@@ -139,6 +163,45 @@ def test_remaining_v1_get_contracts_are_documented():
     legacy_path = Path(__file__).resolve().parents[2] / "web" / "scripts" / "legacy-api-routes.txt"
     legacy_lines = [line.strip() for line in legacy_path.read_text(encoding="utf-8").splitlines()]
     assert not [line for line in legacy_lines if line.startswith("GET /api/v1/")]
+
+
+def test_remaining_v1_post_contracts_are_documented():
+    expected_ops = {
+        "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/answer": "answerWorkspaceClarification",
+        "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/prepare": "prepareWorkspaceClarification",
+        "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/confirm": "confirmWorkspaceClarification",
+        "/api/v1/workspaces/{workspace_id}/evidence/{evidence_id}/reviews": "reviewWorkspaceEvidence",
+    }
+    for path, operation_id in expected_ops.items():
+        op = SPEC["paths"][path]["post"]
+        assert op["operationId"] == operation_id
+    answer_req = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/answer"]["post"][
+        "requestBody"
+    ]["content"]["application/json"]["schema"]
+    jsonschema.Draft202012Validator(_deref(answer_req)).validate({"answers": ["Yes"], "reason": "Confirmed domain."})
+    prepare_req = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/prepare"]["post"][
+        "requestBody"
+    ]["content"]["application/json"]["schema"]
+    jsonschema.Draft202012Validator(_deref(prepare_req)).validate({"scope": "local"})
+    confirm_req = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/confirm"]["post"][
+        "requestBody"
+    ]["content"]["application/json"]["schema"]
+    jsonschema.Draft202012Validator(_deref(confirm_req)).validate({"token": "a" * 64, "reason": "Matches intent."})
+    review_op = SPEC["paths"]["/api/v1/workspaces/{workspace_id}/evidence/{evidence_id}/reviews"]["post"]
+    jsonschema.Draft202012Validator(_deref(review_op["requestBody"]["content"]["application/json"]["schema"])).validate(
+        {"decision": "approve", "reason": "Evidence checks out."}
+    )
+    jsonschema.Draft202012Validator(
+        _deref(review_op["responses"]["201"]["content"]["application/json"]["schema"])
+    ).validate(
+        {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "user_id": "22222222-2222-4222-8222-222222222222",
+        }
+    )
+    legacy_path = Path(__file__).resolve().parents[2] / "web" / "scripts" / "legacy-api-routes.txt"
+    legacy_lines = [line.strip() for line in legacy_path.read_text(encoding="utf-8").splitlines()]
+    assert not [line for line in legacy_lines if "/api/v1/" in line]
 
 
 def test_private_route_tables_match_openapi_operation_ids():

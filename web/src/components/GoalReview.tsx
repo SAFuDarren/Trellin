@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -253,9 +254,9 @@ function RelatedWork({
               setResult(null);
             }}
           />
-          <button className="button" type="submit" disabled={!value || pending}>
+          <Button unstyled className="button" type="submit" disabled={!value || pending}>
             {t("goalReview.related.search")}
-          </button>
+          </Button>
         </div>
       </form>
       {pending && (
@@ -306,9 +307,9 @@ function RelatedWork({
               </TechnicalDetails>
               {match.claim_id && (
                 <div>
-                  <button type="button" className="button" onClick={() => onOpen(match.claim_id!)}>
+                  <Button unstyled type="button" className="button" onClick={() => onOpen(match.claim_id!)}>
                     {match.kind === "claim" ? openInDestinationLabel(t, "map") : t("goalReview.related.openClaim")}
-                  </button>
+                  </Button>
                 </div>
               )}
               {match.kind === "basis" && listedBasis.has(match.id) && (
@@ -395,9 +396,9 @@ export function GoalReview({
         )}
         actions={
           goal.status === "selected" && goal.claim_id ? (
-            <button type="button" className="button" onClick={() => onOpen(goal.claim_id!)}>
+            <Button unstyled type="button" className="button" onClick={() => onOpen(goal.claim_id!)}>
               {openInDestinationLabel(t, "map")}
-            </button>
+            </Button>
           ) : undefined
         }
       />
@@ -548,9 +549,9 @@ export function GoalReview({
                   </label>
                   <textarea id="goal-confirm-reason" name="reason" rows={2} maxLength={2000} required />
                   <div className="row">
-                    <button type="submit" className="button primary" disabled={!candidate || action.isPending}>
+                    <Button unstyled type="submit" className="button primary" disabled={!candidate || action.isPending}>
                       {t(action.isPending ? "goalReview.confirming" : "goalReview.confirm")}
-                    </button>
+                    </Button>
                   </div>
                 </>
               )}
