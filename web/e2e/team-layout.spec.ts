@@ -38,7 +38,11 @@ test("Team groups real data views and keeps Model connections on Models only", a
     "Models",
     /Jobs/,
   ]);
-  await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText(["This computer", "Usage"]);
+  await expect(sidebar.locator(".nav-group").nth(1).getByRole("link")).toHaveText([
+    "Group contributions",
+    "This computer",
+    "Usage",
+  ]);
   await sidebar.getByRole("link", { name: "This computer", exact: true }).click();
   await expect(main.getByRole("region", { name: "Model connections" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Open Models", exact: true })).toHaveAttribute("href", "#team/models");
