@@ -10,7 +10,17 @@ import {
   useModelConnections,
   type ModelConnection,
 } from "../api/modelConnections";
-import { AGENT_AVATARS, useSaveTeamAgent, useTeamAgents, type TeamAgent } from "../api/teamAgents";
+import {
+  AGENT_AVATARS,
+  useGenerateTeamAgentDraft,
+  usePreviewTeamAgentDraft,
+  useSaveTeamAgent,
+  useTeamAgents,
+  type TeamAgent,
+  type TeamAgentDraftPreview,
+  type TeamAgentSuggestedSkill,
+} from "../api/teamAgents";
+import { useTeamSkills } from "../api/teamSkills";
 import { AgentTemplateList, RecommendedSkillsList, agentDraft, type AgentTemplateId } from "./AgentTemplates";
 import { destinationHref } from "../shell/spaces";
 import { ModelConnections } from "./ModelConnections";
@@ -187,7 +197,7 @@ export function TeamAgentProfiles({ session }: { session: string }) {
   );
 }
 
-type WizardStep = "role" | "runtime" | "details";
+type WizardStep = "role" | "ai-draft" | "runtime" | "details";
 
 export function TeamAgentWizard({
   session,
@@ -203,7 +213,7 @@ export function TeamAgentWizard({
   onSaved: (agent: TeamAgent) => void;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const runtimeManagement = useRef<HTMLButtonElement>(null);
@@ -211,10 +221,18 @@ export function TeamAgentWizard({
   const title = useId();
   const [step, setStep] = useState(initialStep);
   const [selectedTemplate, setSelectedTemplate] = useState<AgentTemplateId | undefined>(undefined);
+  const [aiSuggestedSkills, setAiSuggestedSkills] = useState<TeamAgentSuggestedSkill[] | undefined>(undefined);
+  const [aiGoal, setAiGoal] = useState("");
+  const [aiConstraints, setAiConstraints] = useState("");
+  const [aiPreview, setAiPreview] = useState<TeamAgentDraftPreview | null>(null);
+  const [aiError, setAiError] = useState("");
   const [draft, setDraft] = useState(initial);
   const [failure, setFailure] = useState("");
   const [managing, setManaging] = useState(false);
   const connections = useModelConnections(session);
+  const skillsLibrary = useTeamSkills(session);
+  const previewDraft = usePreviewTeamAgentDraft(session);
+  const generateDraft = useGenerateTeamAgentDraft(session);
   const save = useSaveTeamAgent(session);
   const runtimes = connections.data?.connections ?? EMPTY_CONNECTIONS;
   const available = runtimes.filter(dispatchableConnection);
@@ -252,8 +270,86 @@ export function TeamAgentWizard({
   function chooseTemplate(template?: AgentTemplateId) {
     const filled = agentDraft(t, template);
     setSelectedTemplate(template);
+    setAiSuggestedSkills(undefined);
     setDraft((current) => ({ ...filled, id: current.id, connection_id: current.connection_id }));
     changeStep("details");
+  }
+
+  function toggleSkill(slug: string) {
+    setDraft((current) => {
+      const existing = current.skills ?? [];
+      const next = existing.includes(slug) ? existing.filter((item) => item !== slug) : [...existing, slug];
+      return { ...current, skills: next };
+    });
+  }
+
+  function continueManuallyFromAi() {
+    setAiError("");
+    const combinedInstructions = [aiGoal.trim(), aiConstraints.trim()].filter(Boolean).join("\n");
+    setDraft((current) => ({
+      ...current,
+      connection_id: current.connection_id || firstAvailable || "",
+      description: current.description || aiGoal.trim().slice(0, 400),
+      instructions: current.instructions || combinedInstructions,
+    }));
+    changeStep("details");
+  }
+
+  async function requestAiPreview() {
+    if (!aiGoal.trim()) {
+      setAiError(t("agentTemplates.aiDraft.goalRequired"));
+      return;
+    }
+    const targetConn = draft.connection_id || firstAvailable;
+    if (!targetConn) {
+      setAiError(t("agentTemplates.aiDraft.connectionUnavailable"));
+      return;
+    }
+    setAiError("");
+    try {
+      const locale = i18n.language.startsWith("zh") ? "zh-CN" : "en";
+      const { preview } = await previewDraft.mutateAsync({
+        goal: aiGoal.trim(),
+        constraints: aiConstraints.trim() || undefined,
+        connection_id: targetConn,
+        locale,
+      });
+      setAiPreview(preview);
+    } catch {
+      setAiPreview(null);
+      setAiError(t("agentTemplates.aiDraft.failedPreserved"));
+    }
+  }
+
+  async function confirmAiGenerate() {
+    if (!aiPreview) return;
+    setAiError("");
+    try {
+      const locale = i18n.language.startsWith("zh") ? "zh-CN" : "en";
+      const { draft: generated } = await generateDraft.mutateAsync({
+        goal: aiGoal.trim(),
+        constraints: aiConstraints.trim() || undefined,
+        connection_id: aiPreview.connection_id,
+        locale,
+        payload_sha256: aiPreview.payload_sha256,
+        approved: true,
+      });
+      setSelectedTemplate(undefined);
+      setAiSuggestedSkills(generated.suggested_skills);
+      setDraft((current) => ({
+        ...current,
+        connection_id: generated.connection_id,
+        name: generated.name,
+        description: generated.description,
+        avatar: generated.avatar,
+        instructions: generated.instructions,
+        starters: generated.starters,
+      }));
+      setAiPreview(null);
+      changeStep("details");
+    } catch {
+      setAiError(t("agentTemplates.aiDraft.failedPreserved"));
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -270,13 +366,16 @@ export function TeamAgentWizard({
     submitting.current = true;
     setFailure("");
     try {
-      const { agent } = await save.mutateAsync({
+      const payload: TeamAgent = {
         ...draft,
         name: draft.name.trim(),
         description: draft.description.trim(),
         instructions: draft.instructions.trim(),
         starters: draft.starters.map((value) => value.trim()).filter(Boolean),
-      });
+      };
+      if (draft.skills?.length) payload.skills = draft.skills;
+      else delete payload.skills;
+      const { agent } = await save.mutateAsync(payload);
       onSaved(agent);
       dialog.current?.close();
     } catch (error) {
@@ -306,9 +405,11 @@ export function TeamAgentWizard({
             {t(
               step === "role"
                 ? "agentTemplates.chooseRole"
-                : step === "runtime"
-                  ? "teamAgents.chooseRuntime"
-                  : "teamAgents.configure",
+                : step === "ai-draft"
+                  ? "agentTemplates.aiDraft.heading"
+                  : step === "runtime"
+                    ? "teamAgents.chooseRuntime"
+                    : "teamAgents.configure",
             )}
           </h2>
           {step === "details" && draft.name.trim() && <TeamAgentAvatar avatar={draft.avatar} name={draft.name} />}
@@ -319,11 +420,106 @@ export function TeamAgentWizard({
               <p className="project-entry-note">{t("agentTemplates.intro")}</p>
               <AgentTemplateList onChoose={chooseTemplate} />
               <div className="choices">
+                <Button
+                  unstyled
+                  type="button"
+                  className="button primary"
+                  onClick={() => {
+                    setAiError("");
+                    setAiPreview(null);
+                    changeStep("ai-draft");
+                  }}
+                >
+                  {t("agentTemplates.aiDraft.openButton")}
+                </Button>
                 <Button unstyled type="button" className="button" onClick={() => chooseTemplate()}>
                   {t("agentTemplates.blank")}
                 </Button>
               </div>
             </>
+          ) : step === "ai-draft" ? (
+            <div className="agent-ai-draft">
+              <p className="project-entry-note">{t("agentTemplates.aiDraft.intro")}</p>
+              <label>
+                {t("agentTemplates.aiDraft.goalLabel")}
+                <textarea
+                  rows={3}
+                  maxLength={800}
+                  value={aiGoal}
+                  placeholder={t("agentTemplates.aiDraft.goalPlaceholder")}
+                  onChange={(event) => {
+                    setAiGoal(event.target.value);
+                    setAiPreview(null);
+                    setAiError("");
+                  }}
+                />
+              </label>
+              <label>
+                {t("agentTemplates.aiDraft.constraintsLabel")}
+                <textarea
+                  rows={2}
+                  maxLength={800}
+                  value={aiConstraints}
+                  placeholder={t("agentTemplates.aiDraft.constraintsPlaceholder")}
+                  onChange={(event) => {
+                    setAiConstraints(event.target.value);
+                    setAiPreview(null);
+                    setAiError("");
+                  }}
+                />
+              </label>
+              <div className="choices">
+                <Button
+                  unstyled
+                  type="button"
+                  className="button primary"
+                  disabled={connections.isPending || previewDraft.isPending || generateDraft.isPending}
+                  onClick={() => void requestAiPreview()}
+                >
+                  {t("agentTemplates.aiDraft.previewButton")}
+                </Button>
+                <Button unstyled type="button" className="button" onClick={continueManuallyFromAi}>
+                  {t("agentTemplates.aiDraft.continueManual")}
+                </Button>
+              </div>
+              {aiError && (
+                <p role="alert" className="project-entry-status">
+                  {aiError}
+                </p>
+              )}
+              {aiPreview && (
+                <section className="agent-ai-preview" aria-label={t("agentTemplates.aiDraft.previewHeading")}>
+                  <strong>{t("agentTemplates.aiDraft.previewHeading")}</strong>
+                  <p className="project-entry-note">
+                    {t(
+                      aiPreview.external
+                        ? "agentTemplates.aiDraft.externalNotice"
+                        : "agentTemplates.aiDraft.localNotice",
+                      { recipient: aiPreview.recipient },
+                    )}
+                  </p>
+                  <pre className="agent-ai-payload">{aiPreview.payload_preview}</pre>
+                  <div className="choices">
+                    <Button
+                      unstyled
+                      type="button"
+                      className="button primary"
+                      disabled={generateDraft.isPending}
+                      onClick={() => void confirmAiGenerate()}
+                    >
+                      {t(
+                        aiPreview.requires_approval
+                          ? "agentTemplates.aiDraft.approveAndGenerate"
+                          : "agentTemplates.aiDraft.generate",
+                      )}
+                    </Button>
+                    <Button unstyled type="button" className="button" onClick={() => setAiPreview(null)}>
+                      {t("common.cancel")}
+                    </Button>
+                  </div>
+                </section>
+              )}
+            </div>
           ) : step === "runtime" ? (
             <>
               {connections.isPending && <p aria-live="polite">{t("common.loading")}</p>}
@@ -419,7 +615,13 @@ export function TeamAgentWizard({
                   </div>
                 </div>
               </div>
-              {selectedTemplate && <RecommendedSkillsList template={selectedTemplate} />}
+              <RecommendedSkillsList
+                template={selectedTemplate}
+                suggestedSkills={aiSuggestedSkills}
+                librarySkills={skillsLibrary.data?.skills}
+                selectedSkills={draft.skills ?? []}
+                onToggleSkill={toggleSkill}
+              />
               <label>
                 {t("teamAgents.description")}
                 <textarea
@@ -473,6 +675,11 @@ export function TeamAgentWizard({
                 {t("teamAgents.back")}
               </Button>
             )}
+            {step === "ai-draft" && (
+              <Button unstyled className="button" type="button" onClick={() => changeStep("role")}>
+                {t("teamAgents.back")}
+              </Button>
+            )}
             {step === "runtime" && !initial.revision && (
               <Button unstyled className="button" type="button" onClick={() => changeStep("role")}>
                 {t("teamAgents.back")}
@@ -490,7 +697,7 @@ export function TeamAgentWizard({
             >
               {t("common.cancel")}
             </Button>
-            {step === "role" ? null : step === "runtime" ? (
+            {step === "role" || step === "ai-draft" ? null : step === "runtime" ? (
               <Button
                 unstyled
                 className="button primary"

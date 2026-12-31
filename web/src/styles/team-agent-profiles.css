@@ -319,6 +319,51 @@
   color: var(--ink);
 }
 
+.agent-skill-item[data-availability="installed"] .agent-skill-status {
+  color: var(--accent);
+}
+
+.agent-library-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block-start: 6px;
+  border-top: 1px solid var(--hair);
+}
+
+.agent-library-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agent-ai-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.agent-ai-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-control);
+  background: var(--node);
+}
+
+.agent-ai-payload {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  font-size: var(--type-meta-size);
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
 .agent-skills-section {
   display: grid;
   gap: 8px;
