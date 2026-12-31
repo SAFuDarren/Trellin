@@ -310,3 +310,17 @@ def test_all_get_routes_are_documented():
     legacy_path = Path(__file__).resolve().parents[2] / "web" / "scripts" / "legacy-api-routes.txt"
     legacy_lines = [line.strip() for line in legacy_path.read_text(encoding="utf-8").splitlines()]
     assert not [line for line in legacy_lines if line.startswith("GET ")]
+
+
+def test_all_api_routes_are_documented():
+    from research_multiplier.workbench import routes_api
+
+    legacy_path = Path(__file__).resolve().parents[2] / "web" / "scripts" / "legacy-api-routes.txt"
+    active_entries = [
+        line.strip()
+        for line in legacy_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert active_entries == []
+    assert all(spec.operation_id is not None for spec in routes_api.GET_ROUTES.values())
+    assert all(spec.operation_id is not None for spec in routes_api.POST_ROUTES.values())
