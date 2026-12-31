@@ -12,13 +12,17 @@ import {
   type ConversationSummary,
 } from "../api/conversations";
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
+import { useWorkingPreferences } from "../api/workingPreferences";
 import { useComposerKeyboard } from "../hooks/useComposerKeyboard";
 import { useConversationEditor } from "../shell/ConversationEditors";
+import { destinationHref } from "../shell/spaces";
+import { Badge } from "../ui/Badge";
 import { LoadError, LoadingRegion, PlaceholderBar } from "../ui/LoadingState";
 import { timeText } from "../workbench/text";
 import { SendArrow, Spin } from "./Icons";
 import { Menu } from "./FloatingControls";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
+import { TechnicalDetails } from "./TechnicalDetails";
 import { ModelConnections } from "./ModelConnections";
 import { ConversationModelPicker, useConversationModels, previewMatchesModel } from "./ConversationModels";
 import {
@@ -28,6 +32,7 @@ import {
   type RecipientChoice,
 } from "./ConversationRecipients";
 import "../styles/conversation-composer.css";
+import "../styles/working-preferences.css";
 
 export function ConversationPanel({
   session,
@@ -65,6 +70,13 @@ export function ConversationPanel({
   const [removing, setRemoving] = useState(false);
   const [showDetails, setShowDetails] = useState(Boolean(editor.preview));
   const [managingModels, setManagingModels] = useState(false);
+  const [excludedPrefIds, setExcludedPrefIds] = useState<string[]>([]);
+  const preferencesQuery = useWorkingPreferences(session, showDetails);
+  const activePreferences = (preferencesQuery.data?.preferences ?? []).filter((pref) => pref.enabled);
+  const selectedPrefIds =
+    excludedPrefIds.length > 0
+      ? activePreferences.filter((pref) => !excludedPrefIds.includes(pref.id)).map((pref) => pref.id)
+      : undefined;
   const modelTrigger = useRef<HTMLButtonElement>(null);
   const archiveTrigger = useRef<HTMLButtonElement>(null);
   const restoreArchiveFocus = useRef(false);
@@ -103,6 +115,7 @@ export function ConversationPanel({
     connection?.id,
     connection?.fingerprint,
     omitHistory ? "without-history" : "with-history",
+    ...(selectedPrefIds !== undefined ? [selectedPrefIds] : []),
   ]);
   const details = prepared?.scope === scope ? prepared.payload : null;
   const hasEarlierMessages = (detail.data?.thread.revision ?? thread.revision) > 0 || messages.length > 0;
@@ -163,7 +176,8 @@ export function ConversationPanel({
     const body: ConversationRequest =
       previous?.text === textToSend &&
       previous.connection_id === connection.id &&
-      (previous.include_history !== false) === !omitHistory
+      (previous.include_history !== false) === !omitHistory &&
+      JSON.stringify(previous.preference_ids ?? null) === JSON.stringify(selectedPrefIds ?? null)
         ? previous
         : {
             thread_id: thread.id,
@@ -171,6 +185,11 @@ export function ConversationPanel({
             text: textToSend,
             request_id: crypto.randomUUID(),
             ...(omitHistory ? { include_history: false } : {}),
+            ...(selectedPrefIds !== undefined
+              ? selectedPrefIds.length > 0
+                ? { preference_ids: selectedPrefIds }
+                : { use_preferences: false }
+              : {}),
           };
     if (send) nearEnd.current = true;
     update((state) => ({ ...state, request: body, error: "", pending: send ? "send" : "preview" }));
@@ -334,6 +353,31 @@ export function ConversationPanel({
                   {message.at && <time dateTime={message.at}>{timeText(i18n.language, message.at)}</time>}
                 </span>
                 <p className={fromUser ? "bubble" : "message"}>{message.text}</p>
+                {!fromUser && message.applied_preferences && message.applied_preferences.length > 0 && (
+                  <TechnicalDetails
+                    className="prefs-applied-box"
+                    summary={t("workingPreferences.applied.summary", { count: message.applied_preferences.length })}
+                  >
+                    <ul className="prefs-applied-list">
+                      {message.applied_preferences.map((pref) => (
+                        <li key={pref.id} className="prefs-applied-item">
+                          <Badge tone={pref.kind === "explicit" ? "accent" : "review"}>
+                            {t(`workingPreferences.kinds.${pref.kind}`)}
+                          </Badge>
+                          <Badge tone="neutral">{t(`workingPreferences.scopes.${pref.scope}`)}</Badge>
+                          <strong>{pref.title}</strong>
+                          {pref.source_thread_id ? (
+                            <a href={destinationHref("chat", pref.source_thread_id)}>
+                              {pref.source_thread_title || t("workingPreferences.provenance.openConversation")}
+                            </a>
+                          ) : (
+                            <a href={destinationHref("chat", "preferences")}>{t("workingPreferences.manage")}</a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </TechnicalDetails>
+                )}
               </li>
             );
           })}
@@ -379,6 +423,13 @@ export function ConversationPanel({
                     onSelect: () => {
                       setShowDetails(!showDetails);
                       if (!showDetails && !details) void prepare(false);
+                    },
+                  },
+                  {
+                    id: "working-preferences",
+                    label: t("workingPreferences.manage"),
+                    onSelect: () => {
+                      window.location.hash = destinationHref("chat", "preferences");
                     },
                   },
                 ],
@@ -480,6 +531,36 @@ export function ConversationPanel({
         {!header && <div className="conversation-secondary">{remove}</div>}
       </div>
       <div className="conversation-request" id={formId + "-request"} hidden={!showDetails}>
+        {activePreferences.length > 0 && (
+          <div className="prefs-turn-selector">
+            <div className="prefs-turn-head">
+              <span>{t("workingPreferences.turnSelector.title")}</span>
+              <a href={destinationHref("chat", "preferences")}>{t("workingPreferences.manage")}</a>
+            </div>
+            <div className="prefs-turn-items">
+              {activePreferences.map((pref) => {
+                const checked = !excludedPrefIds.includes(pref.id);
+                return (
+                  <label key={pref.id} className="prefs-turn-option">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={disabled}
+                      onChange={(event) => {
+                        const include = event.target.checked;
+                        setExcludedPrefIds((prev) =>
+                          include ? prev.filter((id) => id !== pref.id) : [...prev, pref.id],
+                        );
+                        setPrepared();
+                      }}
+                    />
+                    <span>{pref.title}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {details ? (
           <pre tabIndex={0} aria-label={t("conversations.requestDetails")}>
             {details.outgoing}

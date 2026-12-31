@@ -3764,5 +3764,338 @@
       "forbiddenHint": "Switch to a workspace where your account is an authorized member.",
       "loadFailed": "Could not load group contributions."
     }
+  },
+  "workingPreferences": {
+    "title": "Working preferences",
+    "subtitle": "Review, correct, scope, or disable preferences remembered across conversations.",
+    "manage": "Working preferences",
+    "loading": "Loading working preferences…",
+    "precedenceBadge": "Current message overrides saved memory",
+    "learning": {
+      "title": "Learn from conversations in this project",
+      "hint": "When enabled, Trellin detects recurring habits as inferred patterns with source links. You can edit, disable, or delete them anytime.",
+      "enabled": "Learning on",
+      "disabled": "Learning paused",
+      "scan": "Scan conversations"
+    },
+    "tabs": {
+      "label": "Filter working preferences",
+      "all": "All",
+      "explicit": "Stated",
+      "inferred": "Inferred",
+      "project": "This project",
+      "global": "All projects"
+    },
+    "kinds": {
+      "explicit": "Stated",
+      "inferred": "Inferred pattern"
+    },
+    "scopes": {
+      "project": "This project",
+      "global": "All projects"
+    },
+    "categories": {
+      "questioning": "Questioning",
+      "evidence": "Evidence",
+      "workflow": "Workflow",
+      "communication": "Communication",
+      "general": "General"
+    },
+    "states": {
+      "disabled": "Disabled"
+    },
+    "sources": {
+      "manual": "Added by researcher",
+      "conversation": "Learned from conversation"
+    },
+    "actions": {
+      "add": "Add preference",
+      "save": "Save preference",
+      "edit": "Edit",
+      "enable": "Enable",
+      "disable": "Disable",
+      "confirmExplicit": "Confirm as stated",
+      "delete": "Delete"
+    },
+    "editor": {
+      "newTitle": "Add a working preference",
+      "editTitle": "Edit working preference",
+      "titleLabel": "Short title",
+      "titleHint": "A concise label shown when this preference is applied.",
+      "titlePlaceholder": "Lead with conclusions before derivations",
+      "instructionLabel": "Preference rule",
+      "instructionHint": "Describe how replies should frame assumptions, evidence, or workflow steps.",
+      "instructionPlaceholder": "Always distinguish verified results from conjectures and list unproved assumptions first.",
+      "scopeLabel": "Applies to",
+      "categoryLabel": "Category"
+    },
+    "provenance": {
+      "summary": "Source and dates",
+      "source": "Source",
+      "openConversation": "Open source conversation",
+      "excerpt": "Excerpt",
+      "recordedAt": "Recorded",
+      "updatedAt": "Last updated"
+    },
+    "applied": {
+      "summary_one": "{{count}} working preference applied",
+      "summary_other": "{{count}} working preferences applied"
+    },
+    "turnSelector": {
+      "title": "Include working preferences in this turn"
+    },
+    "notices": {
+      "saved": "Working preference saved.",
+      "promoted": "Confirmed as a stated preference.",
+      "extracted_one": "Detected {{count}} new inferred pattern from conversations.",
+      "extracted_other": "Detected {{count}} new inferred patterns from conversations.",
+      "noneExtracted": "No new recurring patterns were found in recent conversations."
+    },
+    "empty": {
+      "title": "No working preferences saved yet",
+      "reason": "Add explicit rules for how you evaluate evidence and frame questions, or enable learning from conversations.",
+      "filteredTitle": "No preferences match this view",
+      "filteredReason": "Switch back to All to inspect every remembered preference."
+    },
+    "errors": {
+      "titleRequired": "Enter a short title for this preference.",
+      "instructionRequired": "Enter the preference rule.",
+      "saveFailed": "Could not save this working preference.",
+      "loadFailed": "Could not load working preferences.",
+      "extractFailed": "Could not scan conversations for recurring patterns."
+    }
+  },
+  "notifications": {
+    "groupTitle": "Alerts",
+    "navTitle": "Reminders & notifications",
+    "subtitle": "Schedule research reminders and review event-driven updates in one inbox.",
+    "loading": "Loading reminders and notifications…",
+    "dueAt": "Due {{time}} ({{tz}})",
+    "tabs": {
+      "label": "Reminders and notifications sections",
+      "inbox": "Inbox",
+      "inboxUnread": "Inbox ({{count}})",
+      "reminders": "Reminders ({{count}})",
+      "preferences": "Alert settings"
+    },
+    "inboxFilter": {
+      "label": "Filter inbox",
+      "active": "Active",
+      "unread": "Unread",
+      "dismissed": "Dismissed"
+    },
+    "kinds": {
+      "reminder_due": "Reminder",
+      "review_ready": "Result ready for review",
+      "decision_needed": "Decision needed",
+      "digest_completed": "Digest completed"
+    },
+    "reminderStates": {
+      "scheduled": "Scheduled",
+      "snoozed": "Snoozed",
+      "fired": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "states": {
+      "unread": "Unread",
+      "dismissed": "Dismissed"
+    },
+    "targets": {
+      "workspace": "Workspace",
+      "chat": "Conversation",
+      "claim": "Claim",
+      "review": "Review",
+      "task": "Task"
+    },
+    "channels": {
+      "inbox": "In-app inbox",
+      "desktop": "Desktop alerts"
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "newReminder": "New reminder",
+      "saveReminder": "Save reminder",
+      "openOrigin": "Open source",
+      "markRead": "Mark read",
+      "markUnread": "Mark unread",
+      "dismiss": "Dismiss",
+      "restore": "Restore",
+      "edit": "Edit",
+      "snoozeHour": "Snooze 1h",
+      "cancelReminder": "Cancel"
+    },
+    "editor": {
+      "newTitle": "Schedule a reminder",
+      "editTitle": "Edit reminder",
+      "titleLabel": "Reminder title",
+      "titlePlaceholder": "Check spectral gap proof before seminar",
+      "dueLabel": "Fire at",
+      "dueHint": "Stored in UTC so the due time stays consistent across time zones.",
+      "contextLabel": "Linked area",
+      "contextLabelInput": "Context label (optional)",
+      "contextLabelPlaceholder": "Spectral bound chat",
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "Verify boundary case n = 1"
+    },
+    "prefs": {
+      "eventsTitle": "Event types",
+      "eventsHint": "Choose which scheduled reminders and research events appear in this inbox.",
+      "channelsTitle": "Delivery channels",
+      "channelsHint": "Choose where alerts should be surfaced."
+    },
+    "notices": {
+      "reminderSaved": "Reminder saved.",
+      "preferencesSaved": "Alert settings saved."
+    },
+    "empty": {
+      "inboxTitle": "No notifications here",
+      "inboxReason": "Due reminders and research events such as results ready for review appear in this inbox.",
+      "remindersTitle": "No scheduled reminders yet",
+      "remindersReason": "Create a reminder linked to a conversation, claim, review, or task."
+    },
+    "errors": {
+      "titleRequired": "Enter a title for this reminder.",
+      "dueRequired": "Choose a valid date and time.",
+      "saveFailed": "Could not save this reminder.",
+      "loadFailed": "Could not load reminders and notifications."
+    }
+  },
+  "researchMethods": {
+    "title": "Research methods review",
+    "openMethodsReview": "Research methods",
+    "backToWalkthrough": "Proof walkthrough",
+    "subtitle": "Inspect the reasoning techniques evidenced in this project's local records, distinguish researcher work from AI suggestions, and refine interpretations.",
+    "loading": "Loading research methods review…",
+    "privacyBadge": "Local project only · sharing requires approval",
+    "scope": {
+      "heading": "Review scope",
+      "periodLabel": "Period",
+      "sourcesLabel": "Included records",
+      "showRemoved": "Show removed ({{count}})",
+      "hideRemoved": "Hide removed"
+    },
+    "periods": {
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "all": "All time"
+    },
+    "sources": {
+      "conversation": "Conversations",
+      "note": "Research notes",
+      "decision": "Review decisions",
+      "artifact": "Artifacts"
+    },
+    "techniques": {
+      "counterexample_search": "Searching for a counterexample",
+      "assumption_testing": "Testing an assumption",
+      "matched_comparison": "Designing a matched comparison",
+      "level_separation": "Separating levels of explanation",
+      "boundary_analysis": "Boundary and edge-case analysis",
+      "problem_decomposition": "Decomposing into sub-lemmas"
+    },
+    "status": {
+      "observed_strength": "Observed strength",
+      "emerging": "Emerging",
+      "suggested_only": "Suggested by AI only",
+      "insufficient_evidence": "Insufficient evidence"
+    },
+    "engagement": {
+      "applied": "Applied by researcher",
+      "evaluated": "Evaluated by researcher",
+      "suggested_only": "Suggested by AI only",
+      "ambiguous": "Ambiguous · needs review"
+    },
+    "badges": {
+      "corrected": "Corrected",
+      "removed": "Removed"
+    },
+    "strengths": {
+      "heading": "Observed strengths",
+      "detail": "{{uses}} applied/evaluated uses across {{contexts}} contexts ({{recent}} in the last 30 days).",
+      "viewExamples": "Filter {{count}} linked examples",
+      "none": "Not enough repeated evidence yet to summarize an observed strength."
+    },
+    "practice": {
+      "heading": "Practice opportunities",
+      "currentProject": "this project",
+      "openTarget": "Open {{target}}",
+      "none": "No concrete practice opportunity is supported in the current scope yet.",
+      "basis": {
+        "ai_suggested_untested": "AI suggested · not yet tried",
+        "underused_on_active_claim": "Untried on active claim"
+      },
+      "prompt": {
+        "counterexample_search": "Try constructing a small counterexample or falsifying case on {{target}} before committing to a full proof.",
+        "assumption_testing": "Explicitly drop or relax one key assumption in {{target}} to verify which conclusions still hold.",
+        "matched_comparison": "Set up a matched comparison under the same budget and error criterion on {{target}}.",
+        "level_separation": "Separate the top-level research claim from the underlying proof or mechanism details in {{target}}.",
+        "boundary_analysis": "Check degenerate or extremal boundary cases on {{target}} to confirm the scope.",
+        "problem_decomposition": "Factor {{target}} into independent intermediate sub-lemmas with clear interfaces."
+      }
+    },
+    "limits": {
+      "heading": "Evidence limits",
+      "narrow_sources": "Excluded record types from this review: {{sources}}.",
+      "no_records": "No matching local records were found in the chosen period and source filter.",
+      "ai_only_suggestions": "{{count}} example(s) were suggested only by AI with no recorded researcher application or evaluation.",
+      "ambiguous_examples": "{{count}} example(s) are ambiguous and should be confirmed, corrected, or removed by the researcher.",
+      "insufficient_repeated_evidence": "Only {{count}} grounded use(s) were recorded so far; repeated use across contexts is needed before claiming a strength.",
+      "privacy_boundary": "This review only reads records inside the current authorized local project. Sharing remains disabled unless you explicitly approve it."
+    },
+    "breakdown": {
+      "heading": "Techniques by frequency and context",
+      "filterCount": "{{count}} examples",
+      "appliedEvaluated": "{{count}} applied/evaluated",
+      "aiSuggested": "{{count}} AI-only",
+      "ambiguous": "{{count}} ambiguous",
+      "contexts": "{{count}} contexts",
+      "recent": "{{count}} recent (30d)",
+      "lastUsed": "Last seen {{time}}"
+    },
+    "examples": {
+      "heading": "Linked examples",
+      "openSource": "Open source",
+      "researcherLabel": "Researcher contribution",
+      "aiLabel": "AI contribution",
+      "noResearcherContribution": "No researcher application recorded yet.",
+      "noAiContribution": "No AI contribution recorded.",
+      "outcomeLabel": "Recorded outcome:",
+      "noSupportedOutcome": "No outcome supported by records yet.",
+      "noteLabel": "Researcher note:"
+    },
+    "filters": {
+      "all": "All",
+      "engagementLabel": "Filter examples by engagement",
+      "clearTechnique": "Show all techniques"
+    },
+    "actions": {
+      "correct": "Correct",
+      "remove": "Remove",
+      "restore": "Restore",
+      "saveCorrection": "Save correction"
+    },
+    "editor": {
+      "heading": "Correct example interpretation",
+      "technique": "Technique",
+      "engagement": "Engagement",
+      "summary": "Summary",
+      "researcherContribution": "Researcher contribution",
+      "aiContribution": "AI contribution",
+      "outcome": "Recorded outcome",
+      "note": "Researcher note"
+    },
+    "empty": {
+      "title": "No method examples in this scope",
+      "noRecordsReason": "Widen the period or include more local record types to inspect methods used in completed work.",
+      "filteredReason": "Switch back to All to inspect every recorded example in this scope."
+    },
+    "errors": {
+      "loadFailed": "Could not load the research methods review.",
+      "scopeFailed": "Could not update the review scope.",
+      "saveFailed": "Could not save your change to this example.",
+      "atLeastOneSource": "Keep at least one local record type included in the review.",
+      "summaryRequired": "Enter a short summary before saving this correction."
+    }
   }
 }

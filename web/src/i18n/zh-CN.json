@@ -3764,5 +3764,338 @@
       "forbiddenHint": "请切换到当前账号有权访问的工作区。",
       "loadFailed": "无法加载团队贡献记录。"
     }
+  },
+  "workingPreferences": {
+    "title": "工作偏好记忆",
+    "subtitle": "查看、修正、限定范围或停用跨对话记住的研究工作偏好。",
+    "manage": "工作偏好记忆",
+    "loading": "正在加载工作偏好…",
+    "precedenceBadge": "当前任务新指令优先于历史记忆",
+    "learning": {
+      "title": "允许从本项目对话中学习偏好",
+      "hint": "开启后，Trellin 会从允许的对话中识别反复出现的习惯并标记为推断模式，附带来源链接，随时可修改或删除。",
+      "enabled": "已开启学习",
+      "disabled": "已暂停学习",
+      "scan": "扫描历史对话"
+    },
+    "tabs": {
+      "label": "筛选工作偏好",
+      "all": "全部",
+      "explicit": "明确设定",
+      "inferred": "推断模式",
+      "project": "仅本项目",
+      "global": "全部项目"
+    },
+    "kinds": {
+      "explicit": "明确设定",
+      "inferred": "推断模式"
+    },
+    "scopes": {
+      "project": "仅本项目",
+      "global": "全部项目"
+    },
+    "categories": {
+      "questioning": "提问方式",
+      "evidence": "证据评估",
+      "workflow": "推进流程",
+      "communication": "表达风格",
+      "general": "通用"
+    },
+    "states": {
+      "disabled": "已停用"
+    },
+    "sources": {
+      "manual": "研究者手动添加",
+      "conversation": "从对话学习"
+    },
+    "actions": {
+      "add": "新增偏好",
+      "save": "保存偏好",
+      "edit": "编辑",
+      "enable": "启用",
+      "disable": "停用",
+      "confirmExplicit": "确认为明确设定",
+      "delete": "删除"
+    },
+    "editor": {
+      "newTitle": "新增工作偏好",
+      "editTitle": "编辑工作偏好",
+      "titleLabel": "简短标题",
+      "titleHint": "该偏好生效时展示的简明标签。",
+      "titlePlaceholder": "先给结论，再展开推导",
+      "instructionLabel": "偏好规则",
+      "instructionHint": "说明希望如何组织假设、核对证据或推进研究步骤。",
+      "instructionPlaceholder": "始终区分已验证结果与猜想，先列出尚未证明的假设。",
+      "scopeLabel": "生效范围",
+      "categoryLabel": "分类"
+    },
+    "provenance": {
+      "summary": "来源与记录时间",
+      "source": "来源",
+      "openConversation": "打开来源对话",
+      "excerpt": "原始摘录",
+      "recordedAt": "记录时间",
+      "updatedAt": "最近更新"
+    },
+    "applied": {
+      "summary_one": "本次回复应用了 {{count}} 条工作偏好",
+      "summary_other": "本次回复应用了 {{count}} 条工作偏好"
+    },
+    "turnSelector": {
+      "title": "本轮对话应用的工作偏好"
+    },
+    "notices": {
+      "saved": "已保存工作偏好。",
+      "promoted": "已确认为明确设定的偏好。",
+      "extracted_one": "从对话中识别出 {{count}} 条新的推断模式。",
+      "extracted_other": "从对话中识别出 {{count}} 条新的推断模式。",
+      "noneExtracted": "最近对话中未发现新的重复模式。"
+    },
+    "empty": {
+      "title": "尚未保存任何工作偏好",
+      "reason": "可以手动添加你评估证据和提问的固定习惯，或开启对话学习自动沉淀。",
+      "filteredTitle": "当前分类下没有匹配的偏好",
+      "filteredReason": "切回“全部”查看所有已记住的偏好。"
+    },
+    "errors": {
+      "titleRequired": "请填写偏好的简短标题。",
+      "instructionRequired": "请填写具体的偏好规则。",
+      "saveFailed": "无法保存该工作偏好。",
+      "loadFailed": "无法加载工作偏好列表。",
+      "extractFailed": "无法扫描对话中的重复模式。"
+    }
+  },
+  "notifications": {
+    "groupTitle": "提醒",
+    "navTitle": "提醒与通知",
+    "subtitle": "安排研究定时提醒，并在同一收件箱中查看事件驱动的研究通知。",
+    "loading": "正在加载提醒与通知…",
+    "dueAt": "触发时间：{{time}}（{{tz}}）",
+    "tabs": {
+      "label": "提醒与通知分区",
+      "inbox": "通知收件箱",
+      "inboxUnread": "通知收件箱（{{count}}）",
+      "reminders": "定时提醒（{{count}}）",
+      "preferences": "通知设置"
+    },
+    "inboxFilter": {
+      "label": "筛选通知收件箱",
+      "active": "当前",
+      "unread": "未读",
+      "dismissed": "已忽略"
+    },
+    "kinds": {
+      "reminder_due": "定时提醒",
+      "review_ready": "结果待审阅",
+      "decision_needed": "需要决策",
+      "digest_completed": "摘要已完成"
+    },
+    "reminderStates": {
+      "scheduled": "已安排",
+      "snoozed": "已延后",
+      "fired": "已触发",
+      "cancelled": "已取消"
+    },
+    "states": {
+      "unread": "未读",
+      "dismissed": "已忽略"
+    },
+    "targets": {
+      "workspace": "工作区",
+      "chat": "对话",
+      "claim": "课题",
+      "review": "审阅",
+      "task": "任务"
+    },
+    "channels": {
+      "inbox": "应用内收件箱",
+      "desktop": "桌面通知"
+    },
+    "actions": {
+      "refresh": "刷新",
+      "newReminder": "新建提醒",
+      "saveReminder": "保存提醒",
+      "openOrigin": "打开来源",
+      "markRead": "标为已读",
+      "markUnread": "标为未读",
+      "dismiss": "忽略",
+      "restore": "恢复",
+      "edit": "编辑",
+      "snoozeHour": "延后 1 小时",
+      "cancelReminder": "取消提醒"
+    },
+    "editor": {
+      "newTitle": "新建研究提醒",
+      "editTitle": "编辑提醒",
+      "titleLabel": "提醒标题",
+      "titlePlaceholder": "组会前复核谱间隙证明",
+      "dueLabel": "触发时间",
+      "dueHint": "按 UTC 标准保存，跨时区保持一致。",
+      "contextLabel": "关联位置",
+      "contextLabelInput": "上下文说明（可选）",
+      "contextLabelPlaceholder": "谱界讨论对话",
+      "noteLabel": "备注（可选）",
+      "notePlaceholder": "核对 n = 1 边界情况"
+    },
+    "prefs": {
+      "eventsTitle": "订阅事件类型",
+      "eventsHint": "选择哪些定时提醒与研究事件需要进入收件箱。",
+      "channelsTitle": "通知通道",
+      "channelsHint": "选择提醒送达的方式。"
+    },
+    "notices": {
+      "reminderSaved": "已保存提醒。",
+      "preferencesSaved": "已保存通知设置。"
+    },
+    "empty": {
+      "inboxTitle": "暂无通知",
+      "inboxReason": "到期的提醒以及待审阅结果、待决策任务等事件会显示在这里。",
+      "remindersTitle": "暂无定时提醒",
+      "remindersReason": "可以新建关联到对话、课题、审阅或任务的定时提醒。"
+    },
+    "errors": {
+      "titleRequired": "请填写提醒标题。",
+      "dueRequired": "请选择有效的日期与时间。",
+      "saveFailed": "无法保存该提醒。",
+      "loadFailed": "无法加载提醒与通知。"
+    }
+  },
+  "researchMethods": {
+    "title": "研究方法回顾",
+    "openMethodsReview": "研究方法回顾",
+    "backToWalkthrough": "证明脉络",
+    "subtitle": "基于本项目本地记录回顾日常研究技术与推理方法，明确区分研究者实践与 AI 建议，并支持人工修正与范围筛选。",
+    "loading": "正在加载研究方法回顾…",
+    "privacyBadge": "仅限当前本地项目 · 分享须经本人批准",
+    "scope": {
+      "heading": "回顾范围",
+      "periodLabel": "时间范围",
+      "sourcesLabel": "纳入记录",
+      "showRemoved": "显示已移除（{{count}}）",
+      "hideRemoved": "隐藏已移除"
+    },
+    "periods": {
+      "7d": "近 7 天",
+      "30d": "近 30 天",
+      "90d": "近 90 天",
+      "all": "全部时间"
+    },
+    "sources": {
+      "conversation": "对话记录",
+      "note": "研究笔记",
+      "decision": "审阅决策",
+      "artifact": "验证产物"
+    },
+    "techniques": {
+      "counterexample_search": "寻找反例",
+      "assumption_testing": "检验假设与前提",
+      "matched_comparison": "同口径对照比较",
+      "level_separation": "区分解释层级",
+      "boundary_analysis": "边界与极端情形分析",
+      "problem_decomposition": "拆解为子引理与子问题"
+    },
+    "status": {
+      "observed_strength": "已观察到的优势",
+      "emerging": "初步显现",
+      "suggested_only": "仅 AI 建议",
+      "insufficient_evidence": "证据不足"
+    },
+    "engagement": {
+      "applied": "研究者已应用",
+      "evaluated": "研究者已评估",
+      "suggested_only": "仅 AI 建议",
+      "ambiguous": "存在歧义 · 待复核"
+    },
+    "badges": {
+      "corrected": "已修正",
+      "removed": "已移除"
+    },
+    "strengths": {
+      "heading": "已观察到的优势",
+      "detail": "跨 {{contexts}} 个研究情境共应用/评估 {{uses}} 次（近 30 天 {{recent}} 次）。",
+      "viewExamples": "查看 {{count}} 条关联实例",
+      "none": "证据尚不足以归纳稳定优势。"
+    },
+    "practice": {
+      "heading": "可执行练习机会",
+      "currentProject": "当前项目",
+      "openTarget": "前往 {{target}}",
+      "none": "当前范围内暂无有充分依据支撑的练习建议。",
+      "basis": {
+        "ai_suggested_untested": "AI 已建议 · 尚未实测",
+        "underused_on_active_claim": "在研课题尚未尝试"
+      },
+      "prompt": {
+        "counterexample_search": "在投入完整证明前，先围绕「{{target}}」尝试构造小规模反例或证伪情形。",
+        "assumption_testing": "针对「{{target}}」显式放松或去掉一条关键假设，检验哪些结论依然成立。",
+        "matched_comparison": "在「{{target}}」上按相同预算与误差口径设计一次对照比较。",
+        "level_separation": "在「{{target}}」中将顶层研究主张与底层证明/机制细节分开表述。",
+        "boundary_analysis": "围绕「{{target}}」检查退化或极端边界情形，确认适用范围。",
+        "problem_decomposition": "将「{{target}}」拆解为接口清晰的独立中间子引理。"
+      }
+    },
+    "limits": {
+      "heading": "证据边界与局限",
+      "narrow_sources": "当前回顾排除了以下记录类型：{{sources}}。",
+      "no_records": "所选时间段与记录范围内未找到匹配的本地方法记录。",
+      "ai_only_suggestions": "有 {{count}} 条实例仅由 AI 提出建议，尚未记录研究者的实际应用或评估。",
+      "ambiguous_examples": "有 {{count}} 条实例归属存在歧义，建议由研究者核对、修正或移除。",
+      "insufficient_repeated_evidence": "当前仅有 {{count}} 次经核实的应用/评估记录，尚不足以归纳跨情境稳定优势。",
+      "privacy_boundary": "本回顾严格限于当前授权本地项目内的数据，未经研究者明确批准不会对外共享。"
+    },
+    "breakdown": {
+      "heading": "方法使用频次与跨情境分布",
+      "filterCount": "{{count}} 条实例",
+      "appliedEvaluated": "已应用/评估 {{count}} 次",
+      "aiSuggested": "仅 AI 建议 {{count}} 次",
+      "ambiguous": "待复核 {{count}} 次",
+      "contexts": "跨 {{count}} 个情境",
+      "recent": "近 30 天 {{count}} 次",
+      "lastUsed": "最近记录：{{time}}"
+    },
+    "examples": {
+      "heading": "关联实例与原始出处",
+      "openSource": "打开出处",
+      "researcherLabel": "研究者贡献",
+      "aiLabel": "AI 贡献",
+      "noResearcherContribution": "尚未记录研究者实际应用。",
+      "noAiContribution": "无 AI 参与记录。",
+      "outcomeLabel": "记录结果：",
+      "noSupportedOutcome": "现有记录尚不足以支持明确结果。",
+      "noteLabel": "研究者备注："
+    },
+    "filters": {
+      "all": "全部",
+      "engagementLabel": "按参与方式筛选实例",
+      "clearTechnique": "显示全部方法"
+    },
+    "actions": {
+      "correct": "修正",
+      "remove": "移除",
+      "restore": "恢复",
+      "saveCorrection": "保存修正"
+    },
+    "editor": {
+      "heading": "修正实例解读",
+      "technique": "研究方法",
+      "engagement": "参与方式",
+      "summary": "摘要说明",
+      "researcherContribution": "研究者贡献",
+      "aiContribution": "AI 贡献",
+      "outcome": "记录结果",
+      "note": "研究者备注"
+    },
+    "empty": {
+      "title": "当前范围内暂无方法记录",
+      "noRecordsReason": "可放宽时间范围或勾选更多本地记录类型，以查看已完成研究工作中的方法实例。",
+      "filteredReason": "切回“全部”即可查看当前范围内的所有方法实例。"
+    },
+    "errors": {
+      "loadFailed": "无法加载研究方法回顾。",
+      "scopeFailed": "无法更新回顾范围。",
+      "saveFailed": "无法保存对该实例的修改。",
+      "atLeastOneSource": "请至少保留一种本地记录类型。",
+      "summaryRequired": "保存修正前请填写简短摘要。"
+    }
   }
 }

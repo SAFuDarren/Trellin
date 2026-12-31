@@ -22,6 +22,9 @@ from research_multiplier.workflows import (
     workbench_intake,
     workbench_lemma_plans,
     workbench_library,
+    workbench_notifications,
+    workbench_methods,
+    workbench_preferences,
     workbench_premises,
     workbench_project_canvas,
     workbench_proof_drafts,
@@ -53,6 +56,7 @@ from .errors import (
     LEAN_SETUP_ROUTE,
     LEMMA_PLAN_ROUTE,
     MODEL_BUDGET_ROUTE,
+    NOTIFICATIONS_ROUTE,
     PROJECT_CANVAS_ACTIVE_AGENTS,
     PROJECT_CANVAS_CLAIMS,
     PROJECT_CANVAS_DISPATCH,
@@ -69,6 +73,7 @@ from .errors import (
     SQUAD_RUNS_ROUTE,
     TEAM_AGENTS_ROUTE,
     TEAM_SQUADS_ROUTE,
+    WORKING_PREFERENCES_ROUTE,
 )
 from .params import (
     MAX_PROJECT_BYTES,
@@ -256,6 +261,92 @@ def _get_team_squads(handler, route):
 def _get_team_agents(handler, route):
     _no_query(route, "team_agents.invalid")
     return {"agents": handler.server.team_agents.list()}
+
+
+def _get_working_preferences(handler, route):
+    if route.query not in ("", "include_disabled=1", "include_disabled=0"):
+        raise BadRequest("working_preferences.invalid")
+    return handler.server.working_preferences.list(include_disabled=route.query != "include_disabled=0")
+
+
+def _post_working_preferences_save(handler):
+    return handler.server.working_preferences.save(handler._body(workbench_preferences.MAX_REQUEST_BYTES))
+
+
+def _post_working_preferences_toggle(handler):
+    return handler.server.working_preferences.set_enabled(handler._body(1024))
+
+
+def _post_working_preferences_delete(handler):
+    return handler.server.working_preferences.delete(handler._body(1024))
+
+
+def _post_working_preferences_learning(handler):
+    return handler.server.working_preferences.set_learning_enabled(handler._body(1024))
+
+
+def _post_working_preferences_extract(handler):
+    handler._body(1024)
+    return handler.server.read(handler.server.working_preferences.extract_from_store)
+
+
+def _get_notifications(handler, route):
+    _no_query(route, "notifications.invalid")
+    return handler.server.read(handler.server.notifications.snapshot)
+
+
+def _post_reminder_save(handler):
+    return handler.server.notifications.save_reminder(handler._body(workbench_notifications.MAX_REQUEST_BYTES))
+
+
+def _post_reminder_snooze(handler):
+    return handler.server.notifications.snooze_reminder(handler._body(1024))
+
+
+def _post_reminder_cancel(handler):
+    return handler.server.notifications.cancel_reminder(handler._body(1024))
+
+
+def _post_notification_state(handler):
+    return handler.server.notifications.update_notification(handler._body(1024))
+
+
+def _post_notification_preferences(handler):
+    return handler.server.notifications.save_preferences(handler._body(2048))
+
+
+def _get_research_methods(handler, route):
+    params = parse_qs(route.query, keep_blank_values=True) if route.query else {}
+    if not set(params).issubset({"period", "sources", "include_removed"}):
+        raise BadRequest("research_methods.invalid")
+    period = params["period"][0] if "period" in params else None
+    sources = None
+    if "sources" in params:
+        raw = params["sources"][0].strip()
+        sources = [part.strip() for part in raw.split(",") if part.strip()]
+    include_removed = False
+    if "include_removed" in params:
+        flag = params["include_removed"][0]
+        if flag not in ("0", "1"):
+            raise BadRequest("research_methods.invalid")
+        include_removed = flag == "1"
+    return handler.server.read(
+        lambda store: handler.server.research_methods.review(
+            store, period=period, included_sources=sources, include_removed=include_removed
+        )
+    )
+
+
+def _post_research_methods_scope(handler):
+    return handler.server.research_methods.save_scope(handler._body(2048))
+
+
+def _post_research_methods_override(handler):
+    return handler.server.research_methods.save_override(handler._body(workbench_methods.MAX_REQUEST_BYTES))
+
+
+def _post_research_methods_remove(handler):
+    return handler.server.research_methods.set_removed(handler._body(2048))
 
 
 def _get_agent_work(handler, route):
@@ -599,6 +690,8 @@ GET_ROUTES = {
     SQUAD_RUNS_ROUTE: RouteSpec(_get_squad_runs, "listLegacySquadRuns"),
     TEAM_SQUADS_ROUTE: RouteSpec(_get_team_squads, "getTeamSquadsSnapshot"),
     TEAM_AGENTS_ROUTE: RouteSpec(_get_team_agents, "listTeamAgents"),
+    WORKING_PREFERENCES_ROUTE: RouteSpec(_get_working_preferences, "listWorkingPreferences"),
+    "/api/research-methods": RouteSpec(_get_research_methods, "getResearchMethodsReview"),
     AGENT_WORK_ROUTE: RouteSpec(_get_agent_work, "listLegacyAgentWork"),
     "/api/conversations": RouteSpec(_get_conversations, "listConversations"),
     "/api/conversations/thread": RouteSpec(_get_conversation_thread),
@@ -666,6 +759,7 @@ GET_ROUTES = {
     "/api/activity": RouteSpec(_read_uuids(activity_snapshot, None, "claim"), "getLegacyClaimActivity"),
     "/api/proof-task": RouteSpec(_get_proof_task, "getProofTask"),
     AUTOMATION_ROUTE: RouteSpec(_read_no_query(workbench_automation, "templates"), "getAutomationTemplates"),
+    NOTIFICATIONS_ROUTE: RouteSpec(_get_notifications, "getNotificationsInbox"),
     "/api/claim-code": RouteSpec(_get_claim_code),
 }
 
@@ -686,6 +780,11 @@ POST_ROUTES = {
     AUTOMATION_ROUTE + "/approve": RouteSpec(_post_automation_approve),
     AUTOMATION_ROUTE + "/pause": RouteSpec(_write_body(workbench_automation, "set_paused"), "setAutomationPaused"),
     AUTOMATION_ROUTE + "/stop": RouteSpec(_write_body(workbench_automation, "stop")),
+    NOTIFICATIONS_ROUTE + "/reminders/save": RouteSpec(_post_reminder_save, "saveResearchReminder"),
+    NOTIFICATIONS_ROUTE + "/reminders/snooze": RouteSpec(_post_reminder_snooze, "snoozeResearchReminder"),
+    NOTIFICATIONS_ROUTE + "/reminders/cancel": RouteSpec(_post_reminder_cancel, "cancelResearchReminder"),
+    NOTIFICATIONS_ROUTE + "/state": RouteSpec(_post_notification_state, "updateNotificationState"),
+    NOTIFICATIONS_ROUTE + "/preferences": RouteSpec(_post_notification_preferences, "saveNotificationPreferences"),
     LEMMA_PLAN_ROUTE: RouteSpec(_post_lemma_plan),
     "/api/premises/propose": RouteSpec(_write_body(workbench_premises, "propose", MAX_PROJECT_BYTES)),
     "/api/premises/decide": RouteSpec(_write_body(workbench_premises, "decide", MAX_PROJECT_BYTES)),
@@ -733,6 +832,16 @@ POST_ROUTES = {
     TEAM_SQUADS_ROUTE + "/presets/delete": RouteSpec(_post_team_squads_preset_delete),
     TEAM_SQUADS_ROUTE + "/propose": RouteSpec(_post_team_squads_propose),
     "/api/team-agents/save": RouteSpec(_post_team_agents_save),
+    WORKING_PREFERENCES_ROUTE + "/save": RouteSpec(_post_working_preferences_save, "saveWorkingPreference"),
+    WORKING_PREFERENCES_ROUTE + "/toggle": RouteSpec(_post_working_preferences_toggle, "toggleWorkingPreference"),
+    WORKING_PREFERENCES_ROUTE + "/delete": RouteSpec(_post_working_preferences_delete, "deleteWorkingPreference"),
+    WORKING_PREFERENCES_ROUTE + "/learning": RouteSpec(
+        _post_working_preferences_learning, "setWorkingPreferencesLearning"
+    ),
+    WORKING_PREFERENCES_ROUTE + "/extract": RouteSpec(_post_working_preferences_extract, "extractWorkingPreferences"),
+    "/api/research-methods/scope": RouteSpec(_post_research_methods_scope, "saveResearchMethodsScope"),
+    "/api/research-methods/override": RouteSpec(_post_research_methods_override, "saveResearchMethodOverride"),
+    "/api/research-methods/remove": RouteSpec(_post_research_methods_remove, "setResearchMethodRemoved"),
     RESEARCH_ISSUE_ELIGIBILITY_ROUTE: RouteSpec(_post_research_issue_eligibility),
     MODEL_BUDGET_ROUTE: RouteSpec(_write_body(workbench_sections, "set_monthly_limit", 2048)),
     ROLE_MODELS_ROUTE: RouteSpec(_post_role_models),

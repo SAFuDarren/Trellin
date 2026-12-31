@@ -420,20 +420,266 @@ export type ProjectCanvasDispatchResponse = {
 export type ClarificationProposal = {
   token: string;
   proposition: string;
-  parameters: Array<Record<string, unknown>>;
+  parameters: Array<ClarificationParameter>;
 };
 
 export type ClarificationDetailResponse = {
   id: string;
   title: string;
-  sensitivity: string;
-  questions: Array<Record<string, unknown>>;
-  answers: Record<string, unknown>;
+  sensitivity: "restricted" | "public";
+  questions: Array<string>;
+  answers: Array<string> | null;
   reason: string | null;
-  statement: Record<string, unknown>;
+  statement: string;
   kind: "target" | "conjecture";
-  status: string;
+  status: "waiting" | "answered" | "ready" | "continued" | "confirmed" | "stale" | "dismissed";
   next_id: string | null;
   proposal: ClarificationProposal | null;
-  accepted: Record<string, unknown> | null;
+  accepted: ClarificationAccepted | null;
+};
+
+export type ClarificationAccepted = {
+  id: string;
+  kind: "target" | "conjecture";
+  claim_id: string | null;
+};
+
+export type ClarificationAnswerRequest = {
+  answers: Array<string>;
+  reason: string;
+};
+
+export type ClarificationPrepareRequest = {
+  scope: "local" | "public";
+};
+
+export type ClarificationConfirmRequest = {
+  token: string;
+  reason: string;
+};
+
+export type EvidenceReviewRequest = {
+  decision: "approve" | "return";
+  reason: string;
+};
+
+export type EvidenceReviewResponse = {
+  id: string;
+  user_id: string;
+};
+
+export type ClarificationParameter = {
+  name: string;
+  type: string;
+};
+
+export type WorkingPreferenceItem = {
+  id: string;
+  revision: number;
+  scope: "project" | "global";
+  workspace_id: string | null;
+  kind: "explicit" | "inferred";
+  category: "questioning" | "evidence" | "workflow" | "communication" | "general";
+  title: string;
+  instruction: string;
+  enabled: boolean;
+  source_type: "manual" | "conversation";
+  source_thread_id: string | null;
+  source_thread_title: string | null;
+  source_excerpt: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkingPreferencesResponse = {
+  workspace_id: string;
+  learning_enabled: boolean;
+  preferences: Array<WorkingPreferenceItem>;
+};
+
+export type WorkingPreferenceMutationResponse = {
+  preference: WorkingPreferenceItem;
+};
+
+export type WorkingPreferenceDeleteResponse = {
+  deleted: boolean;
+  id: string;
+};
+
+export type WorkingPreferencesLearningResponse = {
+  workspace_id: string;
+  learning_enabled: boolean;
+  updated_at: string;
+};
+
+export type WorkingPreferencesExtractResponse = {
+  learned: Array<WorkingPreferenceItem>;
+  learning_enabled: boolean;
+};
+
+export type ResearchReminderItem = {
+  id: string;
+  workspace_id: string;
+  revision: number;
+  title: string;
+  note: string;
+  due_at: string;
+  timezone: string;
+  target_kind: "chat" | "claim" | "review" | "task" | "workspace";
+  target_id: string | null;
+  target_label: string | null;
+  target_href: string;
+  status: "scheduled" | "snoozed" | "fired" | "cancelled";
+  snoozed_until: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResearchNotificationItem = {
+  id: string;
+  workspace_id: string;
+  dedupe_key: string;
+  kind: "reminder_due" | "review_ready" | "decision_needed" | "digest_completed";
+  title: string;
+  body: string;
+  target_kind: string;
+  target_id: string | null;
+  target_label: string | null;
+  target_href: string;
+  occurred_at: string;
+  read_at: string | null;
+  dismissed_at: string | null;
+  created_at: string;
+};
+
+export type NotificationPreferences = {
+  enabled_events: Array<string>;
+  channels: Array<string>;
+  updated_at: string | null;
+};
+
+export type NotificationsInboxResponse = {
+  workspace_id: string;
+  unread_count: number;
+  reminders: Array<ResearchReminderItem>;
+  notifications: Array<ResearchNotificationItem>;
+  preferences: NotificationPreferences;
+};
+
+export type ReminderMutationResponse = {
+  reminder: ResearchReminderItem;
+};
+
+export type NotificationMutationResponse = {
+  notification: ResearchNotificationItem;
+};
+
+export type NotificationPreferencesResponse = {
+  preferences: NotificationPreferences;
+};
+
+export type ResearchMethodExample = {
+  id: string;
+  revision: number;
+  technique: string;
+  engagement: "applied" | "evaluated" | "suggested_only" | "ambiguous";
+  occurred_at: string;
+  context_id: string;
+  context_label: string;
+  claim_id: string | null;
+  source_kind: "conversation" | "note" | "decision" | "artifact";
+  source_id: string;
+  source_href: string;
+  source_excerpt: string;
+  summary: string;
+  researcher_contribution: string;
+  ai_contribution: string;
+  outcome: string;
+  outcome_supported: boolean;
+  researcher_note: string;
+  corrected: boolean;
+  removed: boolean;
+};
+
+export type ResearchMethodSummary = {
+  technique: string;
+  status: "observed_strength" | "emerging" | "suggested_only" | "insufficient_evidence";
+  total_examples: number;
+  applied_count: number;
+  evaluated_count: number;
+  suggested_only_count: number;
+  ambiguous_count: number;
+  distinct_contexts: number;
+  recent_uses: number;
+  last_used_at: string;
+  example_ids: Array<string>;
+};
+
+export type ResearchMethodStrength = {
+  technique: string;
+  applied_or_evaluated_count: number;
+  distinct_contexts: number;
+  recent_uses: number;
+  example_ids: Array<string>;
+};
+
+export type ResearchMethodEvidenceLimit = {
+  code: string;
+  excluded_sources: Array<"conversation" | "note" | "decision" | "artifact">;
+  count: number;
+};
+
+export type ResearchMethodPracticeOpportunity = {
+  technique: string;
+  basis: "ai_suggested_untested" | "underused_on_active_claim";
+  target_label: string;
+  target_href: string;
+  supporting_example_ids: Array<string>;
+};
+
+export type ResearchMethodsReviewResponse = {
+  workspace_id: string;
+  period: "7d" | "30d" | "90d" | "all";
+  included_sources: Array<"conversation" | "note" | "decision" | "artifact">;
+  scanned_counts: ResearchMethodScannedCounts;
+  removed_count: number;
+  summaries: Array<ResearchMethodSummary>;
+  strengths: Array<ResearchMethodStrength>;
+  examples: Array<ResearchMethodExample>;
+  evidence_limits: Array<ResearchMethodEvidenceLimit>;
+  practice_opportunities: Array<ResearchMethodPracticeOpportunity>;
+  privacy_notice: string;
+};
+
+export type ResearchMethodsScopeResponse = {
+  workspace_id: string;
+  period: "7d" | "30d" | "90d" | "all";
+  included_sources: Array<"conversation" | "note" | "decision" | "artifact">;
+  updated_at: string;
+};
+
+export type ResearchMethodOverride = {
+  example_id: string;
+  revision: number;
+  technique: string | null;
+  engagement: "applied" | "evaluated" | "suggested_only" | "ambiguous" | null;
+  summary: string | null;
+  researcher_contribution: string | null;
+  ai_contribution: string | null;
+  outcome: string | null;
+  outcome_supported: boolean | null;
+  researcher_note: string | null;
+  removed: boolean;
+  updated_at: string;
+};
+
+export type ResearchMethodOverrideResponse = {
+  override: ResearchMethodOverride;
+};
+
+export type ResearchMethodScannedCounts = {
+  conversation: number;
+  note: number;
+  decision: number;
+  artifact: number;
 };

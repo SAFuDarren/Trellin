@@ -14,7 +14,7 @@ from research_multiplier.models.model_errors import ModelFailure
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage.postgres import DatabaseOperationError
 
-from . import proof_graph, workbench_intake
+from . import proof_graph, workbench_intake, workbench_preferences
 from .workbench_agents import AgentProfileError
 
 _PROMPT = (
@@ -23,7 +23,7 @@ _PROMPT = (
     'Reply in one JSON object of the form {"reply":"your answer"}.'
 )
 _FIELDS = {"thread_id", "connection_id", "request_id", "text"}
-_OPTIONAL_FIELDS = {"include_history"}
+_OPTIONAL_FIELDS = {"include_history", "preference_ids", "use_preferences"}
 _TIMEOUT_SECONDS = 85
 _TOKEN_SECONDS = 300
 _OUTPUT_TOKENS = 2400
@@ -143,7 +143,7 @@ def threads(store, agents, claim_id=None):
 
 def _messages(store, identifier):
     rows = store.query("human", """
-        SELECT id, text, connection, accepted_at, finished_at, deadline, reply, model, error_code
+        SELECT id, text, connection, accepted_at, finished_at, deadline, reply, model, error_code, payload
         FROM rm.visible_conversation_turns WHERE thread_id = %s
         ORDER BY position DESC LIMIT 100
     """, identifier)
@@ -154,10 +154,15 @@ def _messages(store, identifier):
                          "model": turn["connection"]["model"]})
         if turn["reply"] is not None:
             model = turn["model"]
-            messages.append({"id": f"{turn['id']}:reply", "role": "assistant", "text": turn["reply"],
-                             "at": turn["finished_at"], "provider": model["provider"],
-                             "model": model["id"] if model["parameters"]["model_id_reported"] else None,
-                             "requested_model": model["parameters"]["requested_model"]})
+            reply_entry = {"id": f"{turn['id']}:reply", "role": "assistant", "text": turn["reply"],
+                           "at": turn["finished_at"], "provider": model["provider"],
+                           "model": model["id"] if model["parameters"]["model_id_reported"] else None,
+                           "requested_model": model["parameters"]["requested_model"]}
+            payload = turn.get("payload")
+            applied = payload.get("user", {}).get("working_preferences") if isinstance(payload, dict) else None
+            if isinstance(applied, list) and applied:
+                reply_entry["applied_preferences"] = applied
+            messages.append(reply_entry)
     error = None
     if rows:
         last = rows[0]
@@ -277,13 +282,16 @@ def _history(store, identifier):
     return list(reversed(history))
 
 
-def _payload(store, current, text, include_history):
+def _payload(store, current, text, include_history, *, applied_preferences=()):
     outgoing = {"text": text}
     if include_history:
         outgoing["previous_turns"] = _history(store, current["id"])
     node = _node(store, current["claim_id"], current["statement_id"], current["node_id"])
     if node:
         outgoing["selected_node"] = node
+    if applied_preferences:
+        outgoing["working_preferences"] = list(applied_preferences)
+        outgoing["preference_precedence"] = workbench_preferences.precedence_rule()
     return {"system": _PROMPT, "user": outgoing}
 
 
@@ -296,9 +304,10 @@ def _limits(config):
 class Discussions:
     """Preview exact content and claim a durable request before giving it to a worker."""
 
-    def __init__(self, registry, agents):
+    def __init__(self, registry, agents, preferences=None):
         self.registry = registry
         self.agents = agents
+        self.preferences = preferences
         self.secret = secrets.token_bytes(32)
 
     @contextmanager
@@ -332,6 +341,22 @@ class Discussions:
         current = _thread(store, identifier)
         return user_id, request_id, connection_id, text, include_history, current
 
+    def _resolve_preferences(self, document):
+        use_preferences = document.get("use_preferences", True)
+        if type(use_preferences) is not bool:
+            raise ConversationError("invalid")
+        selected_ids = document.get("preference_ids")
+        if selected_ids is not None and not isinstance(selected_ids, list):
+            raise ConversationError("invalid")
+        if not use_preferences or self.preferences is None:
+            return []
+        try:
+            return self.preferences.for_context(selected_ids)
+        except workbench_preferences.PreferenceError as error:
+            if str(error) == "working_preferences.invalid":
+                raise ConversationError("invalid") from None
+            return []
+
     def _binding(self, store, document):
         user_id, request_id, name, text, include_history, current = self._request(store, document)
         if current["running"]:
@@ -343,26 +368,30 @@ class Discussions:
         with self._resolve(name) as (config, identity):
             limits = _limits(config)
             external = not config.private
-        payload = _payload(store, current, text, include_history)
+        applied_preferences = self._resolve_preferences(document)
+        payload = _payload(store, current, text, include_history, applied_preferences=applied_preferences)
         authorization = {"workspace_id": str(store.workspace_id), "user_id": user_id,
                          "thread_id": str(current["id"]), "revision": current["revision"],
                          "request_id": str(request_id), "connection": identity,
                          "payload_sha256": fingerprint(payload), "external": external, "limits": limits}
         if employee is not None:
             authorization["employee"] = {"id": employee["id"], "revision": employee["revision"]}
-        return authorization, payload, text
+        return authorization, payload, text, applied_preferences
 
     def _sign(self, expiry, authorization):
         return hmac.digest(self.secret, f"{expiry}:{fingerprint(authorization)}".encode(), "sha256").hex()
 
     def preview(self, store, document):
         _document(document, _FIELDS, _OPTIONAL_FIELDS)
-        authorization, payload, _ = self._binding(store, document)
+        authorization, payload, _, applied_preferences = self._binding(store, document)
         expiry = int(time()) + _TOKEN_SECONDS
         identity = authorization["connection"]
-        return {"token": f"{expiry}.{self._sign(expiry, authorization)}", "provider": identity["provider"],
-                "model": identity["model"], "external": authorization["external"], "limits": authorization["limits"],
-                "outgoing": json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2)}
+        response = {"token": f"{expiry}.{self._sign(expiry, authorization)}", "provider": identity["provider"],
+                    "model": identity["model"], "external": authorization["external"], "limits": authorization["limits"],
+                    "outgoing": json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2)}
+        if applied_preferences:
+            response["applied_preferences"] = applied_preferences
+        return response
 
     @staticmethod
     def _already_accepted(store, request_id, thread_id, connection_id, text, include_history):
@@ -383,7 +412,7 @@ class Discussions:
         user_id, request_id, connection_id, text, include_history, current = self._request(store, document)
         if self._already_accepted(store, request_id, current["id"], connection_id, text, include_history):
             return _project_thread(store, self.agents, user_id, current["id"]), False
-        authorization, payload, text = self._binding(store, document)
+        authorization, payload, text, _ = self._binding(store, document)
         token = _text(document["token"], 96)
         prefix, _, signature = token.partition(".")
         if (not prefix.isascii() or not prefix.isdecimal() or len(prefix) > 12 or not signature.isascii()
@@ -400,6 +429,11 @@ class Discussions:
             store, request_id, current["id"], connection_id, text, include_history,
         ):
             raise ConversationError("stale")
+        if row["accepted"] and self.preferences is not None:
+            try:
+                self.preferences.learn_from_turns([text], thread_id=current["id"], thread_title=current["title"])
+            except workbench_preferences.PreferenceError:
+                pass
         return _project_thread(store, self.agents, user_id, current["id"]), row["accepted"]
 
     def run(self, store, thread_id, request_id):

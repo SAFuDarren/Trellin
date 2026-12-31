@@ -3765,6 +3765,991 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/answer": {
+      "post": {
+        "operationId": "answerWorkspaceClarification",
+        "summary": "Record answers for a waiting target or conjecture clarification",
+        "description": "Requires a bound local researcher, local session and the launcher Origin. Repeating identical answers on an already-answered non-stale clarification returns the current detail; mismatched answers return clarification.stale.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "clarification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarificationAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated clarification detail after recording answers.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Clarification unavailable or stale.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/prepare": {
+      "post": {
+        "operationId": "prepareWorkspaceClarification",
+        "summary": "Prepare a formalization proposal from recorded clarification answers",
+        "description": "Requires a bound local researcher, local session, the launcher Origin and a matching scope confirmation (local for restricted clarifications, public otherwise). Returns existing detail when already ready, continued or confirmed.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "clarification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarificationPrepareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated clarification detail with the prepared proposal.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Clarification unavailable, stale, busy, or preparation failed.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/clarifications/{clarification_id}/confirm": {
+      "post": {
+        "operationId": "confirmWorkspaceClarification",
+        "summary": "Confirm a ready clarification proposal to freeze a target or select a conjecture",
+        "description": "Requires a bound local researcher, local session, the launcher Origin and the exact 64-character SHA-256 proposal token. Returns existing detail if already confirmed.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "clarification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarificationConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated clarification detail after confirmation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Clarification unavailable or stale.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/evidence/{evidence_id}/reviews": {
+      "post": {
+        "operationId": "reviewWorkspaceEvidence",
+        "summary": "Approve or return pending workspace evidence as the bound local user",
+        "description": "Requires a bound local user, local session, the launcher Origin and a lowercase UUID Idempotency-Key header. Repeating a different request with the same Idempotency-Key returns idempotency.conflict.",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded review decision.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceReviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Evidence is not pending or Idempotency-Key conflicts with a different request.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences": {
+      "get": {
+        "operationId": "listWorkingPreferences",
+        "summary": "List global and current-project working preferences",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List global and current-project working preferences.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/save": {
+      "post": {
+        "operationId": "saveWorkingPreference",
+        "summary": "Create or update a working preference",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved working preference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferenceMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/toggle": {
+      "post": {
+        "operationId": "toggleWorkingPreference",
+        "summary": "Enable or disable a working preference",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated working preference enabled state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferenceMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/delete": {
+      "post": {
+        "operationId": "deleteWorkingPreference",
+        "summary": "Delete a working preference",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted working preference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferenceDeleteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/learning": {
+      "post": {
+        "operationId": "setWorkingPreferencesLearning",
+        "summary": "Toggle conversation learning opt-in for the active project",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated conversation learning setting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferencesLearningResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/working-preferences/extract": {
+      "post": {
+        "operationId": "extractWorkingPreferences",
+        "summary": "Scan recent project conversations for recurring working patterns",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracted inferred working preferences.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingPreferencesExtractResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "getNotificationsInbox",
+        "summary": "Read scheduled reminders, research notifications, and delivery preferences",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications inbox snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsInboxResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/notifications/reminders/save": {
+      "post": {
+        "operationId": "saveResearchReminder",
+        "summary": "Create or edit a scheduled research reminder",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved reminder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/notifications/reminders/snooze": {
+      "post": {
+        "operationId": "snoozeResearchReminder",
+        "summary": "Snooze a scheduled or fired research reminder",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Snoozed reminder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/notifications/reminders/cancel": {
+      "post": {
+        "operationId": "cancelResearchReminder",
+        "summary": "Cancel a scheduled research reminder",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled reminder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/notifications/state": {
+      "post": {
+        "operationId": "updateNotificationState",
+        "summary": "Mark a notification read, unread, dismissed, or restored",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated notification state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/notifications/preferences": {
+      "post": {
+        "operationId": "saveNotificationPreferences",
+        "summary": "Save enabled notification event types and delivery channels",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved notification preferences.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods": {
+      "get": {
+        "operationId": "getResearchMethodsReview",
+        "summary": "Review research techniques and reasoning methods evidenced in local workspace records",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Research methods review snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodsReviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods/scope": {
+      "post": {
+        "operationId": "saveResearchMethodsScope",
+        "summary": "Persist time period and included local record sources for research methods review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved research methods review scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodsScopeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods/override": {
+      "post": {
+        "operationId": "saveResearchMethodOverride",
+        "summary": "Save a researcher correction or note for a method example",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved method example correction.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodOverrideResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods/remove": {
+      "post": {
+        "operationId": "setResearchMethodRemoved",
+        "summary": "Remove or restore a method example in the current workspace review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated method example removal state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodOverrideResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5994,7 +6979,8 @@
         ],
         "properties": {
           "token": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           },
           "proposition": {
             "type": "string"
@@ -6002,8 +6988,7 @@
           "parameters": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": true
+              "$ref": "#/components/schemas/ClarificationParameter"
             }
           }
         },
@@ -6034,35 +7019,64 @@
             "type": "string"
           },
           "sensitivity": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "restricted",
+              "public"
+            ]
           },
           "questions": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": true
+              "type": "string"
             }
           },
           "answers": {
-            "type": "object",
-            "additionalProperties": true
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reason": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "statement": {
-            "type": "object",
-            "additionalProperties": true
+            "type": "string"
           },
           "kind": {
             "type": "string",
-            "enum": ["target", "conjecture"]
+            "enum": [
+              "target",
+              "conjecture"
+            ]
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "waiting",
+              "answered",
+              "ready",
+              "continued",
+              "confirmed",
+              "stale",
+              "dismissed"
+            ]
           },
           "next_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "proposal": {
@@ -6078,8 +7092,7 @@
           "accepted": {
             "anyOf": [
               {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/ClarificationAccepted"
               },
               {
                 "type": "null"
@@ -6088,6 +7101,1091 @@
           }
         },
         "additionalProperties": false
+      },
+      "ClarificationAccepted": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "claim_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "target",
+              "conjecture"
+            ]
+          },
+          "claim_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClarificationAnswerRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "answers",
+          "reason"
+        ],
+        "properties": {
+          "answers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "ClarificationPrepareRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "local",
+              "public"
+            ]
+          }
+        }
+      },
+      "ClarificationConfirmRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "reason"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "EvidenceReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "return"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "EvidenceReviewResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "user_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ClarificationParameter": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "WorkingPreferenceItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "scope",
+          "workspace_id",
+          "kind",
+          "category",
+          "title",
+          "instruction",
+          "enabled",
+          "source_type",
+          "source_thread_id",
+          "source_thread_title",
+          "source_excerpt",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "project",
+              "global"
+            ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "inferred"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "questioning",
+              "evidence",
+              "workflow",
+              "communication",
+              "general"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "conversation"
+            ]
+          },
+          "source_thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_thread_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingPreferencesResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "learning_enabled",
+          "preferences"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "learning_enabled": {
+            "type": "boolean"
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkingPreferenceItem"
+            }
+          }
+        }
+      },
+      "WorkingPreferenceMutationResponse": {
+        "type": "object",
+        "required": [
+          "preference"
+        ],
+        "properties": {
+          "preference": {
+            "$ref": "#/components/schemas/WorkingPreferenceItem"
+          }
+        }
+      },
+      "WorkingPreferenceDeleteResponse": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingPreferencesLearningResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "learning_enabled",
+          "updated_at"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "learning_enabled": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingPreferencesExtractResponse": {
+        "type": "object",
+        "required": [
+          "learned",
+          "learning_enabled"
+        ],
+        "properties": {
+          "learned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkingPreferenceItem"
+            }
+          },
+          "learning_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResearchReminderItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "revision",
+          "title",
+          "note",
+          "due_at",
+          "timezone",
+          "target_kind",
+          "target_id",
+          "target_label",
+          "target_href",
+          "status",
+          "snoozed_until",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "due_at": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "claim",
+              "review",
+              "task",
+              "workspace"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_href": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "snoozed",
+              "fired",
+              "cancelled"
+            ]
+          },
+          "snoozed_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchNotificationItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "dedupe_key",
+          "kind",
+          "title",
+          "body",
+          "target_kind",
+          "target_id",
+          "target_label",
+          "target_href",
+          "occurred_at",
+          "read_at",
+          "dismissed_at",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "dedupe_key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reminder_due",
+              "review_ready",
+              "decision_needed",
+              "digest_completed"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_href": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dismissed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "NotificationPreferences": {
+        "type": "object",
+        "required": [
+          "enabled_events",
+          "channels",
+          "updated_at"
+        ],
+        "properties": {
+          "enabled_events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NotificationsInboxResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "unread_count",
+          "reminders",
+          "notifications",
+          "preferences"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "unread_count": {
+            "type": "integer"
+          },
+          "reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchReminderItem"
+            }
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchNotificationItem"
+            }
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/NotificationPreferences"
+          }
+        }
+      },
+      "ReminderMutationResponse": {
+        "type": "object",
+        "required": [
+          "reminder"
+        ],
+        "properties": {
+          "reminder": {
+            "$ref": "#/components/schemas/ResearchReminderItem"
+          }
+        }
+      },
+      "NotificationMutationResponse": {
+        "type": "object",
+        "required": [
+          "notification"
+        ],
+        "properties": {
+          "notification": {
+            "$ref": "#/components/schemas/ResearchNotificationItem"
+          }
+        }
+      },
+      "NotificationPreferencesResponse": {
+        "type": "object",
+        "required": [
+          "preferences"
+        ],
+        "properties": {
+          "preferences": {
+            "$ref": "#/components/schemas/NotificationPreferences"
+          }
+        }
+      },
+      "ResearchMethodExample": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "technique",
+          "engagement",
+          "occurred_at",
+          "context_id",
+          "context_label",
+          "claim_id",
+          "source_kind",
+          "source_id",
+          "source_href",
+          "source_excerpt",
+          "summary",
+          "researcher_contribution",
+          "ai_contribution",
+          "outcome",
+          "outcome_supported",
+          "researcher_note",
+          "corrected",
+          "removed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "technique": {
+            "type": "string"
+          },
+          "engagement": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "evaluated",
+              "suggested_only",
+              "ambiguous"
+            ]
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "context_label": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "conversation",
+              "note",
+              "decision",
+              "artifact"
+            ]
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_href": {
+            "type": "string"
+          },
+          "source_excerpt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "researcher_contribution": {
+            "type": "string"
+          },
+          "ai_contribution": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "outcome_supported": {
+            "type": "boolean"
+          },
+          "researcher_note": {
+            "type": "string"
+          },
+          "corrected": {
+            "type": "boolean"
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResearchMethodSummary": {
+        "type": "object",
+        "required": [
+          "technique",
+          "status",
+          "total_examples",
+          "applied_count",
+          "evaluated_count",
+          "suggested_only_count",
+          "ambiguous_count",
+          "distinct_contexts",
+          "recent_uses",
+          "last_used_at",
+          "example_ids"
+        ],
+        "properties": {
+          "technique": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "observed_strength",
+              "emerging",
+              "suggested_only",
+              "insufficient_evidence"
+            ]
+          },
+          "total_examples": {
+            "type": "integer"
+          },
+          "applied_count": {
+            "type": "integer"
+          },
+          "evaluated_count": {
+            "type": "integer"
+          },
+          "suggested_only_count": {
+            "type": "integer"
+          },
+          "ambiguous_count": {
+            "type": "integer"
+          },
+          "distinct_contexts": {
+            "type": "integer"
+          },
+          "recent_uses": {
+            "type": "integer"
+          },
+          "last_used_at": {
+            "type": "string"
+          },
+          "example_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResearchMethodStrength": {
+        "type": "object",
+        "required": [
+          "technique",
+          "applied_or_evaluated_count",
+          "distinct_contexts",
+          "recent_uses",
+          "example_ids"
+        ],
+        "properties": {
+          "technique": {
+            "type": "string"
+          },
+          "applied_or_evaluated_count": {
+            "type": "integer"
+          },
+          "distinct_contexts": {
+            "type": "integer"
+          },
+          "recent_uses": {
+            "type": "integer"
+          },
+          "example_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResearchMethodEvidenceLimit": {
+        "type": "object",
+        "required": [
+          "code",
+          "excluded_sources",
+          "count"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "excluded_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "note",
+                "decision",
+                "artifact"
+              ]
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "ResearchMethodPracticeOpportunity": {
+        "type": "object",
+        "required": [
+          "technique",
+          "basis",
+          "target_label",
+          "target_href",
+          "supporting_example_ids"
+        ],
+        "properties": {
+          "technique": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "ai_suggested_untested",
+              "underused_on_active_claim"
+            ]
+          },
+          "target_label": {
+            "type": "string"
+          },
+          "target_href": {
+            "type": "string"
+          },
+          "supporting_example_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResearchMethodsReviewResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "period",
+          "included_sources",
+          "scanned_counts",
+          "removed_count",
+          "summaries",
+          "strengths",
+          "examples",
+          "evidence_limits",
+          "practice_opportunities",
+          "privacy_notice"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "all"
+            ]
+          },
+          "included_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "note",
+                "decision",
+                "artifact"
+              ]
+            }
+          },
+          "scanned_counts": {
+            "$ref": "#/components/schemas/ResearchMethodScannedCounts"
+          },
+          "removed_count": {
+            "type": "integer"
+          },
+          "summaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodSummary"
+            }
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodStrength"
+            }
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodExample"
+            }
+          },
+          "evidence_limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodEvidenceLimit"
+            }
+          },
+          "practice_opportunities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodPracticeOpportunity"
+            }
+          },
+          "privacy_notice": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchMethodsScopeResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "period",
+          "included_sources",
+          "updated_at"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "all"
+            ]
+          },
+          "included_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "note",
+                "decision",
+                "artifact"
+              ]
+            }
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchMethodOverride": {
+        "type": "object",
+        "required": [
+          "example_id",
+          "revision",
+          "technique",
+          "engagement",
+          "summary",
+          "researcher_contribution",
+          "ai_contribution",
+          "outcome",
+          "outcome_supported",
+          "researcher_note",
+          "removed",
+          "updated_at"
+        ],
+        "properties": {
+          "example_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "technique": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engagement": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "applied",
+              "evaluated",
+              "suggested_only",
+              "ambiguous",
+              null
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "researcher_contribution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ai_contribution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome_supported": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "researcher_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchMethodOverrideResponse": {
+        "type": "object",
+        "required": [
+          "override"
+        ],
+        "properties": {
+          "override": {
+            "$ref": "#/components/schemas/ResearchMethodOverride"
+          }
+        }
+      },
+      "ResearchMethodScannedCounts": {
+        "type": "object",
+        "required": [
+          "conversation",
+          "note",
+          "decision",
+          "artifact"
+        ],
+        "properties": {
+          "conversation": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "integer"
+          },
+          "decision": {
+            "type": "integer"
+          },
+          "artifact": {
+            "type": "integer"
+          }
+        }
       }
     }
   }
