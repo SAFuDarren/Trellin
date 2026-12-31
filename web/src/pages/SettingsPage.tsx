@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReleaseUpdates } from "../api/releaseUpdates";
@@ -86,7 +87,8 @@ export function SettingsPage({
           control: (
             <div className="choices" role="group" aria-labelledby="setting-language">
               {(Object.entries(LANGUAGES) as [Language, string][]).map(([code, name]) => (
-                <button
+                <Button
+                  unstyled
                   key={code}
                   type="button"
                   lang={code}
@@ -95,7 +97,7 @@ export function SettingsPage({
                   onClick={() => void setLanguage(code)}
                 >
                   {name}
-                </button>
+                </Button>
               ))}
             </div>
           ),
@@ -106,9 +108,9 @@ export function SettingsPage({
           note: t(desktop ? "settings.layoutNoteDesktop" : "settings.layoutNote"),
           terms: [t("settings.resetLayout")],
           control: (
-            <button type="button" className="button" onClick={onResetLayout}>
+            <Button unstyled type="button" className="button" onClick={onResetLayout}>
               {t("settings.resetLayout")}
-            </button>
+            </Button>
           ),
         },
         {
@@ -116,9 +118,9 @@ export function SettingsPage({
           label: t("shortcuts.title"),
           note: t("settings.shortcutsNote"),
           control: (
-            <button type="button" className="button" aria-haspopup="dialog" onClick={onShowShortcuts}>
+            <Button unstyled type="button" className="button" aria-haspopup="dialog" onClick={onShowShortcuts}>
               {t("settings.showShortcuts")}
-            </button>
+            </Button>
           ),
         },
       ],
@@ -151,9 +153,14 @@ export function SettingsPage({
                   <div className="squad-stack">
                     {session && workspace && <SourceWorkspaceBar session={session} workspace={workspace} inline />}
                     <div className="choices">
-                      <button className="button" type="button" onClick={() => void desktop.act({ action: "folder" })}>
+                      <Button
+                        unstyled
+                        className="button"
+                        type="button"
+                        onClick={() => void desktop.act({ action: "folder" })}
+                      >
                         {t("settings.advanced.openFolderAction")}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ),
@@ -163,9 +170,14 @@ export function SettingsPage({
                 label: t("settings.advanced.libraryLocation"),
                 note: t("settings.advanced.libraryLocationNote"),
                 control: (
-                  <button className="button" type="button" onClick={() => void desktop.act({ action: "storage" })}>
+                  <Button
+                    unstyled
+                    className="button"
+                    type="button"
+                    onClick={() => void desktop.act({ action: "storage" })}
+                  >
                     {t("settings.advanced.libraryLocationAction")}
-                  </button>
+                  </Button>
                 ),
               },
             ],
@@ -348,14 +360,15 @@ function UpdateSettings({ updates: { state, pending, error, submit } }: { update
           : t("settings.updates.installedUnknown")}
       </p>
       <div className="choices">
-        <button
+        <Button
+          unstyled
           type="button"
           className="button"
           disabled={Boolean(pending)}
           onClick={() => submit({ action: "check" })}
         >
           {t("settings.updates.check")}
-        </button>
+        </Button>
         {release && <ReleaseNotesLink url={release.url} />}
       </div>
       <label className="update-preference">

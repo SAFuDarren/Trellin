@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -97,9 +98,9 @@ function StageReceipt({
       </TechnicalDetails>
       {step.result_sha256 && (
         <div className="project-entry-buttons">
-          <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Button unstyled type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
             {t(open ? "squadRun.hideDelivery" : "squadRun.openDelivery", { stage: label })}
-          </button>
+          </Button>
         </div>
       )}
       {open && <RecordedDelivery session={session} step={step} premise={premise} />}
@@ -193,18 +194,19 @@ function ApplyReviewedPatch({ session, workspace, run }: { session: string; work
     <div className="squad-stack">
       <div className="project-entry-buttons">
         {!applied && (
-          <button
+          <Button
+            unstyled
             type="button"
             className="button primary"
             disabled={Boolean(pending)}
             onClick={() => void apply(false)}
           >
             {t(pending === "apply" ? "squadRun.writeback.applying" : "squadRun.writeback.apply")}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button" disabled={Boolean(pending)} onClick={() => void download()}>
+        <Button unstyled type="button" className="button" disabled={Boolean(pending)} onClick={() => void download()}>
           {t(pending === "download" ? "squadRun.writeback.downloading" : "squadRun.writeback.download")}
-        </button>
+        </Button>
       </div>
       {applied && (
         <p role="status">
@@ -218,14 +220,15 @@ function ApplyReviewedPatch({ session, workspace, run }: { session: string; work
         <div className="squad-stack">
           <p role="status">{t("squadRun.writeback.consentRequired")}</p>
           <div className="project-entry-buttons">
-            <button
+            <Button
+              unstyled
               type="button"
               className="button primary"
               disabled={Boolean(pending)}
               onClick={() => void apply(true)}
             >
               {t("squadRun.writeback.allowAndApply")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -286,15 +289,15 @@ function RetireDirectory({ session, run }: { session: string; run: string }) {
         <p>{t(preview.state === "retiring" ? "squadRun.retirement.interrupted" : "squadRun.retirement.explain")}</p>
       )}
       <div className="project-entry-buttons">
-        <button type="button" className="button" disabled={pending} onClick={() => void act()}>
+        <Button unstyled type="button" className="button" disabled={pending} onClick={() => void act()}>
           {t(
             preview ? "squadRun.retirement.confirm" : error ? "squadRun.retirement.retry" : "squadRun.retirement.open",
           )}
-        </button>
+        </Button>
         {preview && (
-          <button type="button" className="button" disabled={pending} onClick={() => setPreview(undefined)}>
+          <Button unstyled type="button" className="button" disabled={pending} onClick={() => setPreview(undefined)}>
             {t("common.cancel")}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -395,9 +398,9 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
                 selected={premise}
               />
             ) : (
-              <button type="button" className="button" onClick={() => setOpenReview(run.id)}>
+              <Button unstyled type="button" className="button" onClick={() => setOpenReview(run.id)}>
                 {t("squadRun.reviewPremise")}
-              </button>
+              </Button>
             ))}
           {patchTask && <a href={destinationHref("agent-work", patchTask)}>{t("squadRun.openReviewedPatch")}</a>}
           {patchTask &&
@@ -446,14 +449,15 @@ export function SquadRunTimeline({ session, run }: { session: string; run: Squad
             </dl>
           </TechnicalDetails>
           <div className="project-entry-buttons">
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               aria-expanded={showSnapshot}
               onClick={() => setShowSnapshot(!showSnapshot)}
             >
               {t(showSnapshot ? "squadRun.hideSource" : "squadRun.openSource")}
-            </button>
+            </Button>
           </div>
           {showSnapshot && <SnapshotFiles session={session} run={run.id} digest={snapshot.sha256} />}
         </section>

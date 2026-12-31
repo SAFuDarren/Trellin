@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -98,9 +99,9 @@ export function ProgressPage({
   }
 
   const newButton = (
-    <button type="button" className="button primary" onClick={() => setOpened({})}>
+    <Button unstyled type="button" className="button primary" onClick={() => setOpened({})}>
       {t("automation.new")}
-    </button>
+    </Button>
   );
 
   return (
@@ -293,16 +294,17 @@ function PolicyCard({
         </span>
         <div className="automation-card-actions">
           {state === "proposed" && !pending && policy.policy_sha256 && (
-            <button type="button" className="button primary" onClick={() => onReview(review)}>
+            <Button unstyled type="button" className="button primary" onClick={() => onReview(review)}>
               {t(review.requires_connection_review ? "automation.reviewConnection" : "automation.reviewAndApprove")}
-            </button>
+            </Button>
           )}
           {!pending && supportsPause && policy.pause_revision == null && (
             <small>{t("automation.errors.upgrade")}</small>
           )}
           {!pending &&
             actions.map((action) => (
-              <button
+              <Button
+                unstyled
                 key={action}
                 ref={action === "stop" ? removeButton : toggleButton}
                 type="button"
@@ -310,11 +312,11 @@ function PolicyCard({
                 onClick={() => promptAction(action)}
               >
                 {t(`automation.${action}`)}
-              </button>
+              </Button>
             ))}
-          <button type="button" className="button" onClick={() => onOpen(policy.claim_id)}>
+          <Button unstyled type="button" className="button" onClick={() => onOpen(policy.claim_id)}>
             {openInDestinationLabel(t, "map")}
-          </button>
+          </Button>
         </div>
       </header>
       {pending && state !== "stopped" && (
@@ -340,17 +342,18 @@ function PolicyCard({
           </label>
           <p>{t(`automation.${pending.action}Note`)}</p>
           <div className="choices">
-            <button
+            <Button
+              unstyled
               type="button"
               className={pending.action === "stop" ? "button danger" : "button primary"}
               disabled={!reason.trim() || busy}
               onClick={() => void confirm()}
             >
               {t(`automation.${pending.action}Confirm`)}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={() => setPending(null)}>
+            </Button>
+            <Button unstyled type="button" className="button" disabled={busy} onClick={() => setPending(null)}>
               {t("common.cancel")}
-            </button>
+            </Button>
           </div>
           {failure && <p role="alert">{failure}</p>}
         </div>

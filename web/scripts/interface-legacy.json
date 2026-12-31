@@ -1,7 +1,4 @@
 {
-  "src/components/AutomationDialog.tsx": {
-    "button": 7
-  },
   "src/components/IntakeReview.tsx": {
     "select": 1
   },
@@ -24,14 +21,8 @@
     "button": 5,
     "select": 3
   },
-  "src/components/SquadRunTimeline.tsx": {
-    "button": 8
-  },
   "src/components/TeamSquads.tsx": {
     "select": 5
-  },
-  "src/components/WorkAutoAssignment.tsx": {
-    "button": 6
   },
   "src/components/agent-work/NewAgentWork.tsx": {
     "select": 1
@@ -55,18 +46,6 @@
   },
   "src/pages/LearningPage.tsx": {
     "select": 1
-  },
-  "src/pages/ProgressPage.tsx": {
-    "button": 6
-  },
-  "src/pages/ResearchIssuesPage.tsx": {
-    "button": 6
-  },
-  "src/pages/ReviewPage.tsx": {
-    "button": 5
-  },
-  "src/pages/SettingsPage.tsx": {
-    "button": 6
   },
   "src/pages/TeamPage.tsx": {
     "select": 1

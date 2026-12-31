@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -41,9 +42,9 @@ export function AutomationTemplateCards({
   const actions = (
     <div className="choices">
       {primaryAction}
-      <button type="button" className="button" onClick={() => onChoose("blank")}>
+      <Button unstyled type="button" className="button" onClick={() => onChoose("blank")}>
         {t("automation.blank")}
-      </button>
+      </Button>
     </div>
   );
   return (
@@ -52,12 +53,12 @@ export function AutomationTemplateCards({
       <ul className="automation-templates" aria-label={t("automation.chooseTemplate")}>
         {AUTOMATION_TEMPLATES.map((template) => (
           <li key={template}>
-            <button type="button" className="automation-template" onClick={() => onChoose(template)}>
+            <Button unstyled type="button" className="automation-template" onClick={() => onChoose(template)}>
               <strong>{t(`automation.templates.${template}.name`)}</strong>
               <span>{t(`automation.templates.${template}.summary`)}</span>
               <span>{t(`automation.templates.${template}.when`)}</span>
               <span className="automation-template-needs">{t(`automation.templates.${template}.needs`)}</span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -211,7 +212,8 @@ export function AutomationDialog({
               <ul className="automation-claims" aria-label={t("automation.chooseClaim")}>
                 {claims.map((claim) => (
                   <li key={claim.claim_id}>
-                    <button
+                    <Button
+                      unstyled
                       type="button"
                       className="automation-claim"
                       disabled={Boolean(claim.missing) || busy}
@@ -219,16 +221,17 @@ export function AutomationDialog({
                     >
                       <strong>{claim.title || t("sidebar.untitled")}</strong>
                       {claim.missing && <span>{t(`automation.missing.${claim.missing}`)}</span>}
-                    </button>
+                    </Button>
                     {claim.local_routes && (
-                      <button
+                      <Button
+                        unstyled
                         type="button"
                         className="button"
                         disabled={busy}
                         onClick={() => onProofTask(claim.claim_id)}
                       >
                         {t("automation.configureLocalRoutes", { claim: claim.title || t("sidebar.untitled") })}
-                      </button>
+                      </Button>
                     )}
                   </li>
                 ))}
@@ -350,20 +353,22 @@ export function AutomationDialog({
         )}
         <footer className="choices automation-footer">
           {(canGoBack || editableReview) && (
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={busy}
               onClick={() => (editableReview ? edit(editable(editableReview)) : go(previous))}
             >
               {t(editableReview ? "automation.edit" : "teamAgents.back")}
-            </button>
+            </Button>
           )}
-          <button type="button" className="button" disabled={busy} onClick={() => dialog.current?.close()}>
+          <Button unstyled type="button" className="button" disabled={busy} onClick={() => dialog.current?.close()}>
             {t("common.cancel")}
-          </button>
+          </Button>
           {(step === "edit" || canApprove) && (
-            <button
+            <Button
+              unstyled
               key={step}
               type="submit"
               className="button primary"
@@ -376,7 +381,7 @@ export function AutomationDialog({
                     ? "automation.approving"
                     : "automation.approve",
               )}
-            </button>
+            </Button>
           )}
         </footer>
       </form>

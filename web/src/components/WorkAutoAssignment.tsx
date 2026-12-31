@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -99,9 +100,9 @@ export function WorkAutoAssignment({
         <p>{latest.reason ? t("autoAssignment.noCurrentCandidate") : t("autoAssignment.queued")}</p>
         {failure && <p role="alert">{failure.message}</p>}
         <div className="project-entry-buttons">
-          <button type="button" className="button" disabled={busy} onClick={() => void act("revoke")}>
+          <Button unstyled type="button" className="button" disabled={busy} onClick={() => void act("revoke")}>
             {t("autoAssignment.revoke")}
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -132,14 +133,15 @@ export function WorkAutoAssignment({
       )}
       {!open ? (
         <div className="project-entry-buttons">
-          <button
+          <Button
+            unstyled
             type="button"
             className="button"
             onClick={() => setOpen(true)}
             disabled={offer.input_status !== "ready"}
           >
             {t("autoAssignment.choose")}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -148,9 +150,9 @@ export function WorkAutoAssignment({
           ) : squads.isError ? (
             <div className="project-entry-buttons">
               <p role="alert">{t("teamSquads.listFailed")}</p>
-              <button type="button" className="button" onClick={() => void squads.refetch()}>
+              <Button unstyled type="button" className="button" onClick={() => void squads.refetch()}>
                 {t("teamAgents.retry")}
-              </button>
+              </Button>
             </div>
           ) : options.length ? (
             <>
@@ -173,15 +175,17 @@ export function WorkAutoAssignment({
                 ))}
               </fieldset>
               <div className="project-entry-buttons">
-                <button
+                <Button
+                  unstyled
                   type="button"
                   className="button"
                   disabled={busy || failure?.uncertain || !selected.length}
                   onClick={() => void act("preview")}
                 >
                   {t("autoAssignment.preview")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  unstyled
                   type="button"
                   className="button"
                   disabled={busy || failure?.uncertain}
@@ -192,7 +196,7 @@ export function WorkAutoAssignment({
                   }}
                 >
                   {t("common.cancel")}
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -277,14 +281,15 @@ export function WorkAutoAssignment({
               )}
               {review.preview.token ? (
                 <div className="project-entry-buttons">
-                  <button
+                  <Button
+                    unstyled
                     type="button"
                     className="button primary"
                     disabled={busy}
                     onClick={() => void act("authorize")}
                   >
                     {t(failure?.uncertain ? "squadRun.retryApproval" : "autoAssignment.authorize")}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <p role="status">{t("autoAssignment.none")}</p>
