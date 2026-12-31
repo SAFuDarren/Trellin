@@ -1111,3 +1111,30 @@ export type TeamAgentDraft = {
 export type TeamAgentDraftResponse = {
   draft: TeamAgentDraft;
 };
+
+export type ConversationRuntimeEvent = {
+  id?: string;
+  request_id?: string;
+  stage: "starting" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed";
+  message: string;
+  at: string;
+};
+
+export type ConversationChildActivity = {
+  id: string;
+  thread_id: string;
+  agent_id?: string | null;
+  agent_name: string;
+  assigned_work: string;
+  status: "starting" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed";
+  latest_event: string;
+  events: Array<ConversationRuntimeEvent>;
+  started_at: string;
+  updated_at: string;
+};
+
+export type ConversationActivityResponse = {
+  activity?: ConversationChildActivity;
+  child_activities: Array<ConversationChildActivity>;
+  activity_state?: "running" | "queued" | "blocked" | "failed" | "idle" | null;
+};

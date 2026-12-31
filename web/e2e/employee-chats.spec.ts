@@ -489,3 +489,98 @@ for (const locale of [
     await expect(analystRow).toContainText(locale.chatsUnavailable);
   });
 }
+
+test("multiple sub-agents on a task stay identifiable across task switches, transitions, reload, and Team Chat handoff (#106)", async ({
+  page,
+}) => {
+  const primary: Conversation = {
+    ...task("aa000000-0000-4000-8000-000000000021", "Verify stability reduction", analyst.id, "running"),
+    activity_state: "running",
+    live_events: [
+      { id: "ev-1", stage: "starting", message: "Accepted by workbench", at: acceptedAt },
+      { id: "ev-2", stage: "waiting", message: "Waiting for codex-cli", at: acceptedAt },
+    ],
+    child_activities: [
+      {
+        id: "child-1",
+        thread_id: "aa000000-0000-4000-8000-000000000021",
+        agent_id: analyst.id,
+        agent_name: analyst.name,
+        assigned_work: "Check boundary lemma case A",
+        status: "running",
+        latest_event: "Running tactic check",
+        events: [],
+        started_at: acceptedAt,
+        updated_at: acceptedAt,
+      },
+      {
+        id: "child-2",
+        thread_id: "aa000000-0000-4000-8000-000000000021",
+        agent_id: analyst.id,
+        agent_name: analyst.name,
+        assigned_work: "Search counterexample for case B",
+        status: "blocked",
+        latest_event: "Needs premise confirmation",
+        events: [],
+        started_at: acceptedAt,
+        updated_at: acceptedAt,
+      },
+    ],
+  };
+  const queued = {
+    ...task("aa000000-0000-4000-8000-000000000022", "Follow-up bound check", analyst.id),
+    activity_state: "queued" as const,
+  };
+  const noEventsRunning = task("aa000000-0000-4000-8000-000000000023", "Silent runtime check", reviewer.id, "running");
+
+  await page.clock.install({ time: new Date("2026-11-20T02:00:05Z") });
+  const { sends } = await openChats(page, [primary, queued, noEventsRunning]);
+
+  // Employee status summary counts running + queued tasks and omits zero counts.
+  const headerStatus = page.locator(".employee-chat-head .employee-chat-status");
+  await expect(headerStatus).toHaveText("1 chat reply running · 1 queued");
+
+  // Expandable activity distinguishes two sub-agents sharing one Agent profile by assigned work.
+  const drawer = page.locator(".conversation-activity-panel");
+  await expect(drawer.locator("summary")).toContainText("2 sub-agents · 1 running · 1 blocked");
+  await drawer.locator("summary").click();
+  await expect(drawer.getByText("Check boundary lemma case A", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("Search counterexample for case B", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("Running tactic check", { exact: true })).toBeVisible();
+
+  // Switch to the queued task, keep a draft, switch back without submitting any message.
+  const switcher = page.getByRole("button", { name: /^Switch conversation:/ });
+  await switcher.click();
+  await page.getByRole("option", { name: /Follow-up bound check/ }).click();
+  const draft = page.getByRole("textbox", { name: `Message ${analyst.name}` });
+  await draft.fill("Draft note for queued task");
+  await switcher.click();
+  await page.getByRole("option", { name: /Verify stability reduction/ }).click();
+  expect(sends).toHaveLength(0);
+
+  // Record a sub-agent transition and verify reload preserves updated child state and summary.
+  primary.child_activities![0]!.status = "completed";
+  primary.child_activities![0]!.latest_event = "Base case proved";
+  primary.running = false;
+  primary.activity_state = "blocked";
+  primary.latest_turn!.status = "answered";
+  await page.reload();
+  await expect(headerStatus).toHaveText("1 queued · 1 blocked");
+  const reloadedDrawer = page.locator(".conversation-activity-panel");
+  await reloadedDrawer.locator("summary").click();
+  await expect(reloadedDrawer.getByText("Base case proved", { exact: true })).toBeVisible();
+
+  // Runtime with no intermediate events still shows last confirmed state and elapsed time.
+  const roster = page.getByRole("list", { name: "Agents" });
+  await roster.getByRole("link", { name: /Proof Reviewer/ }).click();
+  await expect(page.locator(".chat-send-status [role='status']")).toHaveText(`Waiting for ${reviewer.name} to reply`);
+  await expect(page.locator(".chat-send-elapsed")).toBeVisible();
+
+  // Team -> Agents row provides a direct Chat handoff back to this employee.
+  await page.locator("nav.rail").getByRole("link", { name: /^Team/ }).click();
+  await page.locator(".section-nav").getByRole("link", { name: "Agents", exact: true }).click();
+  const chatAction = page.getByRole("link", { name: `Chat with ${analyst.name}`, exact: true });
+  await expect(chatAction).toHaveAttribute("href", "#chat/" + encodeURIComponent("employee/" + analyst.id));
+  await chatAction.click();
+  await expect(page.getByRole("heading", { name: analyst.name, exact: true })).toBeVisible();
+});

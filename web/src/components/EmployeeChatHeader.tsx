@@ -16,8 +16,10 @@ export type EmployeeAssignmentState = {
 };
 
 function taskState(thread: ConversationSummary) {
-  if (thread.running) return "running";
-  if (thread.latest_turn?.status === "failed") return "failed";
+  if (thread.running || thread.activity_state === "running") return "running";
+  if (thread.activity_state === "queued") return "queued";
+  if (thread.activity_state === "blocked") return "blocked";
+  if (thread.latest_turn?.status === "failed" || thread.activity_state === "failed") return "failed";
   return undefined;
 }
 
@@ -34,12 +36,17 @@ export function EmployeeStatus({
 }) {
   const { t } = useTranslation();
   const running = tasks.filter((task) => taskState(task) === "running").length;
+  const queued = tasks.filter((task) => taskState(task) === "queued").length;
+  const blocked = tasks.filter((task) => taskState(task) === "blocked").length;
   const failed = tasks.filter((task) => taskState(task) === "failed").length;
   const parts: string[] = [];
   if (chatsUnavailable) {
     parts.push(t("employeeChats.chatsUnavailable"));
   } else {
-    parts.push(running ? t("employeeChats.running", { count: running }) : t("employeeChats.idle"));
+    if (running) parts.push(t("employeeChats.running", { count: running }));
+    if (queued) parts.push(t("employeeChats.queued", { count: queued }));
+    if (blocked) parts.push(t("employeeChats.blocked", { count: blocked }));
+    if (!running && !queued && !blocked) parts.push(t("employeeChats.idle"));
     if (failed) parts.push(t("employeeChats.failed", { count: failed }));
   }
   if (assignments && !assignments.pending) {
@@ -89,7 +96,15 @@ function TaskSwitcher({
                 id: task.id,
                 label: task.title,
                 detail: state
-                  ? t(state === "running" ? "conversations.working" : "conversations.lastSendFailed")
+                  ? t(
+                      state === "running"
+                        ? "conversations.working"
+                        : state === "queued"
+                          ? "employeeChats.taskQueued"
+                          : state === "blocked"
+                            ? "employeeChats.taskBlocked"
+                            : "conversations.lastSendFailed",
+                    )
                   : undefined,
                 current: task.id === current?.id,
                 onSelect: () => {
