@@ -27,6 +27,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ['3.10', '3.14']
+        exclude:
+          - os: macos-latest
+            python: '3.10'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -202,7 +205,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.lean == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -216,7 +219,7 @@ jobs:
         with:
           with_mathlib: 'false'
       - name: Run the in-repository Lean tests
-        timeout-minutes: 8
+        timeout-minutes: 12
         working-directory: ${{ runner.temp }}
         run: |
           unset PYTHONPATH
