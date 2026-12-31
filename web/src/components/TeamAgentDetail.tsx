@@ -1,17 +1,24 @@
 import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAgentWork } from "../api/agentWork";
 import { useConversations } from "../api/conversations";
 import { connectionChoiceLabel, useModelConnections } from "../api/modelConnections";
+import { useTeam } from "../api/sections";
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
+import { useTeamAgentHistory, useTeamSkills } from "../api/teamSkills";
 import { EMPLOYEE_CHAT_PATH } from "../shell/route";
 import { destinationHref } from "../shell/spaces";
+import { measurement } from "../shell/workDescriptions";
 import { buildWorkspaceActivity, type ActivityState } from "../shell/workspaceActivity";
+import { timeText } from "../workbench/text";
 import { Empty, PageHead } from "./SectionLayout";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
 import { runtimeStatus, TeamAgentWizard } from "./TeamAgentProfiles";
+import { TechnicalDetails } from "./TechnicalDetails";
 import { WorkspaceActivityList } from "./WorkspaceActivity";
+import "../styles/team-skills.css";
 
 export function TeamAgentDetail({
   session,
@@ -52,10 +59,13 @@ function AgentProfile({
   agent: TeamAgent;
   onOpenProof: (claimId: string, nodeId?: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const work = useAgentWork(session);
   const chats = useConversations(session);
   const connections = useModelConnections(session);
+  const team = useTeam(session);
+  const skillsLibrary = useTeamSkills(session);
+  const history = useTeamAgentHistory(session, agent.id);
   const editTrigger = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -69,6 +79,39 @@ function AgentProfile({
     : connections.isError
       ? t("teamAgents.runtimesFailed")
       : runtimeStatus(t, connection);
+
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recentTasks = (tasks ?? []).filter((task) => {
+    const ts = Date.parse(task.updated_at || task.created_at);
+    return Number.isFinite(ts) && ts >= sevenDaysAgo;
+  });
+  const finishedRecent = recentTasks.filter((task) =>
+    ["delivered", "accepted", "failed", "interrupted", "returned"].includes(task.status),
+  );
+  const succeededRecent = finishedRecent.filter((task) => task.status === "delivered" || task.status === "accepted");
+  const successRate =
+    finishedRecent.length > 0
+      ? `${Math.round((succeededRecent.length / finishedRecent.length) * 100)}%`
+      : t("team.unknown");
+  const providerCost = team.data?.agents
+    .filter((entry) => connection && entry.provider === connection.provider)
+    .map((entry) => measurement(entry.cost_usd))
+    .filter((val): val is number => val !== null);
+  const totalCost =
+    providerCost && providerCost.length > 0
+      ? new Intl.NumberFormat(i18n.language, { style: "currency", currency: "USD" }).format(
+          providerCost.reduce((sum, val) => sum + val, 0),
+        )
+      : t("team.unknown");
+
+  const skillMap = new Map(
+    (skillsLibrary.data?.skills ?? []).flatMap((skill) => [
+      [skill.slug, skill],
+      [skill.id, skill],
+    ]),
+  );
+  const attachedSkills = agent.skills ?? [];
+  const versions = history.data?.versions ?? [];
   return (
     <>
       <PageHead
@@ -120,6 +163,43 @@ function AgentProfile({
                 {notice}
               </p>
             )}
+            {versions.length > 0 && (
+              <TechnicalDetails summary={t("teamSkills.agentDetail.instructionHistory", { count: versions.length })}>
+                <ul className="agent-history-list">
+                  {versions.map((ver) => (
+                    <li key={ver.revision} className="agent-history-item">
+                      <div className="skills-meta">
+                        <strong>{t("teamSkills.agentDetail.revisionLabel", { revision: ver.revision })}</strong>
+                        {ver.saved_at ? <span>{timeText(i18n.language, ver.saved_at, true)}</span> : null}
+                      </div>
+                      <p className="agent-history-text">{ver.instructions || t("teamAgents.instructionsEmpty")}</p>
+                    </li>
+                  ))}
+                </ul>
+              </TechnicalDetails>
+            )}
+          </section>
+          <section aria-labelledby="agent-detail-skills">
+            <header className="team-heading">
+              <h3 id="agent-detail-skills">{t("teamSkills.agentDetail.skillsHeading")}</h3>
+              <a className="skills-link" href={destinationHref("team", "skills")}>
+                {t("teamSkills.agentDetail.openLibrary")}
+              </a>
+            </header>
+            {attachedSkills.length > 0 ? (
+              <div className="agent-skills-row">
+                {attachedSkills.map((ref) => {
+                  const found = skillMap.get(ref);
+                  return (
+                    <Badge key={ref} tone={found ? "accent" : "neutral"}>
+                      {found ? found.name : ref}
+                    </Badge>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="skills-meta">{t("teamSkills.agentDetail.noSkills")}</p>
+            )}
           </section>
         </div>
         <aside aria-label={t("teamAgents.connection")}>
@@ -132,6 +212,12 @@ function AgentProfile({
             </dd>
             <dt>{t("team.connectionStatus")}</dt>
             <dd>{connectionStatus}</dd>
+            <dt>{t("teamSkills.agentDetail.runs7d")}</dt>
+            <dd>{recentTasks.length}</dd>
+            <dt>{t("teamSkills.agentDetail.successRate7d")}</dt>
+            <dd>{successRate}</dd>
+            <dt>{t("teamSkills.agentDetail.recordedCost")}</dt>
+            <dd>{totalCost}</dd>
           </dl>
           <a href={destinationHref("team", "runtimes")}>{t("team.pages.runtimes")}</a>
         </aside>

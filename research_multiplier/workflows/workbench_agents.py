@@ -1,6 +1,7 @@
 """Local Team profiles reference model connections without granting dispatch."""
 
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -18,7 +19,7 @@ _MAX_PROFILES = 100
 _MAX_REVISION = 2**53 - 1
 _AVATARS = {"initials", "book", "compass", "spark"}
 _FIELDS = {"id", "revision", "connection_id", "name", "description", "avatar", "instructions", "starters"}
-_OPTIONAL_FIELDS = {"capabilities", "tools"}
+_OPTIONAL_FIELDS = {"capabilities", "tools", "skills"}
 _CAPABILITY_ID = re.compile(r"[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*")
 _TOOL_ID = re.compile(r"[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*")
 _SCHEMA = """
@@ -40,6 +41,16 @@ _CONVERSATION_SCHEMA = """
         request_fingerprint TEXT NOT NULL,
         PRIMARY KEY (workspace_id, user_id, request_id),
         UNIQUE (workspace_id, user_id, thread_id)
+    )
+"""
+_HISTORY_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS team_agent_instruction_history (
+        workspace_id TEXT NOT NULL,
+        agent_id TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision > 0),
+        instructions TEXT NOT NULL,
+        saved_at TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, agent_id, revision)
     )
 """
 
@@ -101,6 +112,8 @@ def _validated(document):
             profile["capabilities"] = _id_list(document["capabilities"], _CAPABILITY_ID)
         if "tools" in document:
             profile["tools"] = _id_list(document["tools"], _TOOL_ID)
+        if "skills" in document:
+            profile["skills"] = _id_list(document["skills"], _CAPABILITY_ID)
         return _id(document["id"]), revision, profile
     except ValueError:
         raise AgentProfileError("team_agents.invalid") from None
@@ -133,7 +146,10 @@ class AgentProfiles:
             file = self._file if self._file is not None else _settings_file()
             with private_database(file, write=write) as database:
                 if write:
+                    if database is None:
+                        raise AgentProfileError("team_agents.unavailable")
                     database.execute(_SCHEMA)
+                    database.execute(_HISTORY_SCHEMA)
                 yield database
         except (OSError, sqlite3.Error, json.JSONDecodeError, LibraryError):
             raise AgentProfileError("team_agents.unavailable") from None
@@ -164,6 +180,47 @@ class AgentProfiles:
                 return None
             identifier, revision, profile = row
             return {**json.loads(profile), "id": identifier, "revision": revision}
+
+    def instruction_history(self, agent_id):
+        try:
+            target = _id(agent_id)
+        except ValueError:
+            raise AgentProfileError("team_agents.invalid") from None
+        with self._database() as database:
+            if database is None or not has_table(database, "team_agents"):
+                raise AgentProfileError("team_agents.not_found")
+            current = database.execute(
+                "SELECT revision, profile FROM team_agents WHERE workspace_id = ? AND id = ?",
+                (self._workspace_id, target),
+            ).fetchone()
+            if current is None:
+                raise AgentProfileError("team_agents.not_found")
+            versions = []
+            if has_table(database, "team_agent_instruction_history"):
+                rows = database.execute(
+                    """
+                    SELECT revision, instructions, saved_at
+                    FROM team_agent_instruction_history
+                    WHERE workspace_id = ? AND agent_id = ?
+                    ORDER BY revision DESC
+                    LIMIT 50
+                    """,
+                    (self._workspace_id, target),
+                ).fetchall()
+                versions = [
+                    {"revision": rev, "instructions": text, "saved_at": saved_at}
+                    for rev, text, saved_at in rows
+                ]
+            if not versions:
+                cur_profile = json.loads(current[1])
+                versions = [
+                    {
+                        "revision": current[0],
+                        "instructions": cur_profile.get("instructions", ""),
+                        "saved_at": "",
+                    }
+                ]
+        return {"agent_id": target, "versions": versions}
 
     def conversation_bindings(self, user_id, thread_id=None):
         with self._database() as database:
@@ -226,6 +283,8 @@ class AgentProfiles:
         serialized = json.dumps(profile, ensure_ascii=False, sort_keys=True)
         key = self._workspace_id, identifier
         with self._database(write=True) as database:
+            if database is None:
+                raise AgentProfileError("team_agents.unavailable")
             current = database.execute("SELECT revision, profile FROM team_agents WHERE workspace_id = ? AND id = ?",
                                        key).fetchone()
             if current is not None and current[1] == serialized and revision in {current[0], current[0] - 1}:
@@ -240,8 +299,19 @@ class AgentProfiles:
                 if count >= _MAX_PROFILES:
                     raise AgentProfileError("team_agents.limit")
             next_revision = revision + 1
+            previous_instructions = json.loads(current[1]).get("instructions") if current is not None else None
             database.execute("""
                 INSERT INTO team_agents (workspace_id, id, revision, profile) VALUES (?, ?, ?, ?)
                 ON CONFLICT (workspace_id, id) DO UPDATE SET revision = excluded.revision, profile = excluded.profile
             """, (*key, next_revision, serialized))
+            if current is None or previous_instructions != profile["instructions"]:
+                saved_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                database.execute(
+                    """
+                    INSERT OR REPLACE INTO team_agent_instruction_history
+                        (workspace_id, agent_id, revision, instructions, saved_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (*key, next_revision, profile["instructions"], saved_at),
+                )
         return {**profile, "id": identifier, "revision": next_revision}
