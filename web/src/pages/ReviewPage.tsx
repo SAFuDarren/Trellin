@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { Fragment, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -244,9 +245,9 @@ export function EvidenceReview({
         title={title}
         note={`${t("review.kinds.review_evidence")} · ${timeText(i18n.language, item.waiting_since, true)}`}
         actions={
-          <button type="button" className="button" onClick={() => onOpen(item.claim_id!, node?.id)}>
+          <Button unstyled type="button" className="button" onClick={() => onOpen(item.claim_id!, node?.id)}>
             {openInDestinationLabel(t, "map")}
-          </button>
+          </Button>
         }
       />
       <div className="page-body split">
@@ -301,14 +302,15 @@ export function EvidenceReview({
               {REASON_SUGGESTIONS.map((key) => {
                 const text = t(`review.suggestions.${key}`);
                 return (
-                  <button
+                  <Button
+                    unstyled
                     key={key}
                     type="button"
                     disabled={state.sending}
                     onClick={() => setReason(reason.trim() ? `${reason.trim()}; ${text}` : text)}
                   >
                     {text}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -321,17 +323,24 @@ export function EvidenceReview({
               onChange={(event) => setReason(event.target.value)}
             />
             <div className="row">
-              <button
+              <Button
+                unstyled
                 type="submit"
                 className="button primary"
                 aria-keyshortcuts="Meta+Enter Control+Enter"
                 disabled={state.sending}
               >
                 {t("review.approveNext")}
-              </button>
-              <button type="button" className="button" disabled={state.sending} onClick={() => void decide("return")}>
+              </Button>
+              <Button
+                unstyled
+                type="button"
+                className="button"
+                disabled={state.sending}
+                onClick={() => void decide("return")}
+              >
                 {t("review.return")}
-              </button>
+              </Button>
               <kbd>{formatShortcut("Primary+Enter")}</kbd>
               {state.message && (
                 <span className="status" role="status" data-error={String(Boolean(state.error))}>
@@ -388,9 +397,9 @@ export function OtherItem({ item, onOpen }: { item: InboxItem; onOpen: (claimId:
               {t(squadRun ? "squadRun.openRun" : "agentWork.openReview")}
             </a>
           ) : item.claim_id ? (
-            <button type="button" className="button" onClick={() => onOpen(item.claim_id!)}>
+            <Button unstyled type="button" className="button" onClick={() => onOpen(item.claim_id!)}>
               {openInDestinationLabel(t, "map")}
-            </button>
+            </Button>
           ) : undefined
         }
       />

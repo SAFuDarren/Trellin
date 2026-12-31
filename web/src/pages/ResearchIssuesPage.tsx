@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useCallback, useRef, type RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
@@ -149,9 +150,9 @@ function OfferWork({
               <OfferDirection direction={offer.direction} />
               {claim && (
                 <div className="project-entry-buttons">
-                  <button type="button" className="button" onClick={() => onOpenClaim(claim)}>
+                  <Button unstyled type="button" className="button" onClick={() => onOpenClaim(claim)}>
                     {t("researchIssueCreate.locateClaim")}
-                  </button>
+                  </Button>
                 </div>
               )}
               <p>{t(`squadRun.inputStatus.${offer.input_status}`)}</p>
@@ -166,9 +167,15 @@ function OfferWork({
             {auto.isError && (
               <div className="project-entry-buttons">
                 <p role="alert">{t("autoAssignment.loadFailed")}</p>
-                <button type="button" className="button" disabled={auto.isFetching} onClick={() => void auto.refetch()}>
+                <Button
+                  unstyled
+                  type="button"
+                  className="button"
+                  disabled={auto.isFetching}
+                  onClick={() => void auto.refetch()}
+                >
                   {t("teamAgents.retry")}
-                </button>
+                </Button>
               </div>
             )}
             {runs.isPending ? (
@@ -176,9 +183,9 @@ function OfferWork({
             ) : runs.isError ? (
               <div className="project-entry-buttons">
                 <p role="alert">{squadRunError(t, runs.error, "run_failed")}</p>
-                <button type="button" className="button" onClick={() => void runs.refetch()}>
+                <Button unstyled type="button" className="button" onClick={() => void runs.refetch()}>
                   {t("teamAgents.retry")}
-                </button>
+                </Button>
               </div>
             ) : !runs.data.available ? (
               <p>{t("squadRun.errors.upgrade")}</p>
@@ -283,9 +290,9 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
           {claims.isError && (
             <p role="status">
               {t("researchIssueCreate.claimsUnavailable")}{" "}
-              <button type="button" className="button" onClick={() => void claims.refetch()}>
+              <Button unstyled type="button" className="button" onClick={() => void claims.refetch()}>
                 {t("teamAgents.retry")}
-              </button>
+              </Button>
             </p>
           )}
           <OfferRecovery session={session} workspace={workspace} />
@@ -307,9 +314,9 @@ function NewIssue({ session, workspace, claim }: { session: string; workspace: s
           {isError && (
             <div className="project-entry-buttons">
               <p role="alert">{t("researchIssueCreate.ideaLinkFailed")}</p>
-              <button className="button" type="button" onClick={() => link(variables)}>
+              <Button unstyled className="button" type="button" onClick={() => link(variables)}>
                 {t("researchIssueCreate.retryIdeaLink")}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -397,13 +404,14 @@ function OffersRead({
                 ? t("squadRun.errors.identity")
                 : squadRunError(t, result.error, "issues_failed")}
             </p>
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               onClick={() => void (workspace ? result.refetch() : inbox.refetch())}
             >
               {t("teamAgents.retry")}
-            </button>
+            </Button>
           </div>
         ) : !id && offers.data ? (
           <ResearchIssueBoard
