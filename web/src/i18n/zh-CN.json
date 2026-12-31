@@ -4191,5 +4191,75 @@
       "noErrors": "当前项目暂无失败的任务或作业记录。",
       "leaderboardHeading": "各 Agent 运行排行"
     }
+  },
+  "coordinator": {
+    "title": "Personal Agent 协同调度",
+    "menuLabel": "多 Agent 协同调度",
+    "subtitle": "将一句研究指令拆解为可见的多 Agent 依赖步骤，自动应用当前项目工作偏好、显式把关审批与失败恢复，并将结果与通知回链至对话。",
+    "loading": "正在加载协同计划…",
+    "appliedPreferencesLabel": "已应用工作偏好：",
+    "clarificationsHeading": "执行前待澄清事项",
+    "defaultCompleteSummary": "{{agent}} 已完成「{{step}}」。",
+    "defaultFailureMessage": "该步骤执行失败，可重试或取消。",
+    "nextActionLabel": "下一步建议：{{action}}",
+    "composer": {
+      "heading": "向 Personal Agent 下达指令",
+      "directiveLabel": "接下来需要协同推进什么？",
+      "directiveHint": "描述研究目标与阶段（例如：先做文献核查，再写 Lean 证明，最后独立审阅）。",
+      "directivePlaceholder": "用 Lean 证明稳定性引理，并安排独立审阅复核…",
+      "claimTitleLabel": "关联课题或定理（可选）",
+      "claimTitlePlaceholder": "稳定性引理"
+    },
+    "actions": {
+      "planWork": "生成协同计划",
+      "approvePlan": "批准并启动计划",
+      "approveStep": "批准该步骤",
+      "markComplete": "标记完成",
+      "reportFailure": "记录失败",
+      "retryStep": "重试步骤",
+      "cancelStep": "取消步骤"
+    },
+    "links": {
+      "preferences": "工作偏好记忆",
+      "notifications": "提醒与通知",
+      "originConversation": "返回原对话",
+      "openResult": "在上下文中打开结果",
+      "linkedNotifications": "查看 {{count}} 条关联通知"
+    },
+    "planStatus": {
+      "planned": "已规划",
+      "awaiting_approval": "待审批",
+      "running": "执行中",
+      "attention_needed": "需要处理",
+      "completed": "已完成",
+      "cancelled": "已取消"
+    },
+    "stepStatus": {
+      "needs_approval": "待批准",
+      "waiting_dependency": "等待前置依赖",
+      "ready": "排队中",
+      "running": "运行中",
+      "completed": "已完成",
+      "failed": "执行失败",
+      "cancelled": "已取消"
+    },
+    "nextActions": {
+      "approve_plan": "审查并批准计划",
+      "approve_step": "批准下一道把关步骤",
+      "monitor_progress": "跟踪运行中的 Agent 步骤",
+      "retry_or_cancel": "重试或取消失败步骤",
+      "reopen_results": "在上下文中复查已返回结果",
+      "start_new_directive": "发起新的研究指令"
+    },
+    "empty": {
+      "title": "暂无多 Agent 协同计划",
+      "reason": "在上方输入一条研究指令，即可拆解为带依赖关系、审批门控与结果回链的多 Agent 计划。"
+    },
+    "errors": {
+      "loadFailed": "无法加载协同计划。",
+      "directiveRequired": "生成计划前请先输入指令。",
+      "createFailed": "无法生成协同计划。",
+      "updateFailed": "无法更新该协同计划。"
+    }
   }
 }

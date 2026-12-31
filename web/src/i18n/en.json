@@ -4191,5 +4191,75 @@
       "noErrors": "No failed tasks or jobs recorded in this project.",
       "leaderboardHeading": "Per-Agent leaderboard"
     }
+  },
+  "coordinator": {
+    "title": "Personal Agent coordinator",
+    "menuLabel": "Coordinate Agent tasks",
+    "subtitle": "Turn a research directive into visible multi-agent steps, honor scoped working preferences, approve gated handoffs, and recover from failures in one place.",
+    "loading": "Loading coordinated plans…",
+    "appliedPreferencesLabel": "Applied working preferences:",
+    "clarificationsHeading": "Clarifications needed before running",
+    "defaultCompleteSummary": "{{agent}} completed {{step}}.",
+    "defaultFailureMessage": "Step failed and is ready for retry or cancellation.",
+    "nextActionLabel": "Next action: {{action}}",
+    "composer": {
+      "heading": "Give Personal Agent a directive",
+      "directiveLabel": "What should be coordinated next?",
+      "directiveHint": "Describe the research goal and stages (for example: literature check, formal proof, and independent review).",
+      "directivePlaceholder": "Prove the stability lemma in Lean and run an independent review…",
+      "claimTitleLabel": "Linked claim or topic (optional)",
+      "claimTitlePlaceholder": "Stability lemma"
+    },
+    "actions": {
+      "planWork": "Build plan",
+      "approvePlan": "Approve plan",
+      "approveStep": "Approve step",
+      "markComplete": "Mark complete",
+      "reportFailure": "Report failure",
+      "retryStep": "Retry step",
+      "cancelStep": "Cancel step"
+    },
+    "links": {
+      "preferences": "Working preferences",
+      "notifications": "Reminders & notifications",
+      "originConversation": "Originating chat",
+      "openResult": "Open result in context",
+      "linkedNotifications": "View {{count}} linked notification(s)"
+    },
+    "planStatus": {
+      "planned": "Planned",
+      "awaiting_approval": "Awaiting approval",
+      "running": "In progress",
+      "attention_needed": "Needs attention",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "stepStatus": {
+      "needs_approval": "Needs approval",
+      "waiting_dependency": "Waiting on dependency",
+      "ready": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "nextActions": {
+      "approve_plan": "Review and approve the plan",
+      "approve_step": "Approve the next gated step",
+      "monitor_progress": "Monitor running agent steps",
+      "retry_or_cancel": "Retry or cancel the failed step",
+      "reopen_results": "Reopen the returned result in context",
+      "start_new_directive": "Start a new directive"
+    },
+    "empty": {
+      "title": "No coordinated plans yet",
+      "reason": "Enter a directive above to break work into multi-agent steps with explicit approvals and linked results."
+    },
+    "errors": {
+      "loadFailed": "Could not load coordinated plans.",
+      "directiveRequired": "Enter a directive before building a plan.",
+      "createFailed": "Could not create a coordinated plan.",
+      "updateFailed": "Could not update this coordinated plan."
+    }
   }
 }
