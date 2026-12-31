@@ -733,13 +733,17 @@ GET_ROUTES = {
     "/api/model-connections": RouteSpec(_get_model_connections, "listModelConnections"),
     "/api/model-connections/native": RouteSpec(_get_native_model_connections, "listNativeModelProviders"),
     ROLE_MODELS_ROUTE: RouteSpec(_get_role_models, "getRoleModels"),
-    SQUAD_RUNS_ROUTE + "/source-mode": RouteSpec(_get_source_mode),
-    SQUAD_RUNS_ROUTE + "/auto-claim": RouteSpec(_get_auto_claim),
+    SQUAD_RUNS_ROUTE + "/source-mode": RouteSpec(_get_source_mode, "getSquadSourceMode"),
+    SQUAD_RUNS_ROUTE + "/auto-claim": RouteSpec(_get_auto_claim, "getSquadAutoClaims"),
     SQUAD_RUNS_ROUTE + "/source-workspace": RouteSpec(_get_source_workspace, "getSourceWorkspaceSummary"),
     SOURCE_WRITEBACK_CONSENT_ROUTE: RouteSpec(_get_writeback_consent, "getSourceWritebackConsent"),
-    SQUAD_RUNS_ROUTE + "/source-snapshot": RouteSpec(_read_uuids(workbench_squad_runs, "read_source_snapshot", "run")),
-    SQUAD_RUNS_ROUTE + "/reviewed-patch": RouteSpec(_get_reviewed_patch),
-    SQUAD_RUNS_ROUTE + "/reviewed-patch/download": RouteSpec(_get_reviewed_patch_download),
+    SQUAD_RUNS_ROUTE + "/source-snapshot": RouteSpec(
+        _read_uuids(workbench_squad_runs, "read_source_snapshot", "run"), "getSquadSourceSnapshot"
+    ),
+    SQUAD_RUNS_ROUTE + "/reviewed-patch": RouteSpec(_get_reviewed_patch, "getSquadReviewedPatch"),
+    SQUAD_RUNS_ROUTE + "/reviewed-patch/download": RouteSpec(
+        _get_reviewed_patch_download, "downloadSquadReviewedPatch"
+    ),
     SQUAD_RUNS_ROUTE: RouteSpec(_get_squad_runs, "listLegacySquadRuns"),
     TEAM_SQUADS_ROUTE: RouteSpec(_get_team_squads, "getTeamSquadsSnapshot"),
     TEAM_AGENTS_ROUTE: RouteSpec(_get_team_agents, "listTeamAgents"),
@@ -751,7 +755,7 @@ GET_ROUTES = {
     "/api/coordinator/plans": RouteSpec(_get_coordinator_plans, "listCoordinatorPlans"),
     AGENT_WORK_ROUTE: RouteSpec(_get_agent_work, "listLegacyAgentWork"),
     "/api/conversations": RouteSpec(_get_conversations, "listConversations"),
-    "/api/conversations/thread": RouteSpec(_get_conversation_thread),
+    "/api/conversations/thread": RouteSpec(_get_conversation_thread, "getConversationThread"),
     PROJECT_CANVAS_ROUTE: RouteSpec(_get_project_canvas, "getProjectCanvasLayout"),
     PROJECT_CANVAS_IDEAS: RouteSpec(_get_project_canvas_ideas, "listProjectCanvasIdeas"),
     PROJECT_CANVAS_ACTIVE_AGENTS: RouteSpec(
@@ -768,17 +772,24 @@ GET_ROUTES = {
         _read_no_query(proof_graph, "canvas_foundations", "project_canvas.invalid"), "getProjectCanvasFoundations"
     ),
     "/api/project-canvas/work-results": RouteSpec(
-        _read_page(workbench_results, "canvas_work_results", with_sources=True)
+        _read_page(workbench_results, "canvas_work_results", with_sources=True),
+        "listProjectCanvasWorkResults",
     ),
     "/api/project-intake/models": RouteSpec(_get_project_intake_models, "listProjectIntakeModels"),
     INTAKE_GRANTS: RouteSpec(_get_intake_grants, "listProjectIntakeGrants"),
     "/api/claims": RouteSpec(_get_claims, "listLegacyClaims"),
     "/api/atlas": RouteSpec(_read_no_query(proof_graph, "atlas"), "getAtlas"),
-    "/api/work-results": RouteSpec(_read_page(workbench_results, "list_results")),
-    "/api/work-results/detail": RouteSpec(_read_uuids(workbench_results, "result_detail", "task")),
-    "/api/work-results/squad-run": RouteSpec(_read_uuids(workbench_results, "squad_results", "run")),
-    "/api/work-results/evidence": RouteSpec(_read_page(workbench_results, "list_evidence")),
-    "/api/work-results/evidence/detail": RouteSpec(_read_uuids(workbench_results, "evidence_detail", "evidence")),
+    "/api/work-results": RouteSpec(_read_page(workbench_results, "list_results"), "listLegacyWorkResults"),
+    "/api/work-results/detail": RouteSpec(
+        _read_uuids(workbench_results, "result_detail", "task"), "getLegacyWorkResultDetail"
+    ),
+    "/api/work-results/squad-run": RouteSpec(
+        _read_uuids(workbench_results, "squad_results", "run"), "getSquadWorkResults"
+    ),
+    "/api/work-results/evidence": RouteSpec(_read_page(workbench_results, "list_evidence"), "listLegacyEvidence"),
+    "/api/work-results/evidence/detail": RouteSpec(
+        _read_uuids(workbench_results, "evidence_detail", "evidence"), "getLegacyEvidenceDetail"
+    ),
     "/api/work-results/placement-preview": RouteSpec(
         _read_uuids(
             workbench_results,
@@ -786,17 +797,20 @@ GET_ROUTES = {
             "offer",
             "evidence",
             extra=lambda h: h.server.current_source_observations,
-        )
+        ),
+        "previewWorkResultPlacement",
     ),
     "/api/work-results/delivery-placement-preview": RouteSpec(
         _read_uuids(
             workbench_results, "delivery_placement", "run", extra=lambda h: h.server.current_source_observations
-        )
+        ),
+        "previewDeliveryPlacement",
     ),
     "/api/work-results/scope-premise-preview": RouteSpec(
-        _read_uuids(work_result_premise, "preview", "run", extra=lambda h: h.server.current_source_observations)
+        _read_uuids(work_result_premise, "preview", "run", extra=lambda h: h.server.current_source_observations),
+        "previewScopePremise",
     ),
-    "/api/work-results/delivery-attachments": RouteSpec(_get_delivery_attachments),
+    "/api/work-results/delivery-attachments": RouteSpec(_get_delivery_attachments, "listDeliveryAttachments"),
     "/api/inbox": RouteSpec(_read_no_query(workbench_sections, "inbox"), "getInbox"),
     "/api/decision-records": RouteSpec(_read_no_query(workbench_sections, "decision_records"), "getDecisionRecords"),
     "/api/library": RouteSpec(_read_no_query(workbench_sections, "library"), "getLibrary"),
@@ -808,13 +822,13 @@ GET_ROUTES = {
     "/api/graph": RouteSpec(_read_uuids(workbench_premises, "graph", "claim"), "getLegacyClaimGraph"),
     "/api/library/item": RouteSpec(_read_uuids(workbench_library, "item", "version"), "getLibraryItem"),
     "/api/impact": RouteSpec(_read_uuids(proof_graph, "impact", "claim", "basis"), "getImpactPreview"),
-    GOAL_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_goal_review, "detail", "goal")),
-    INTAKE_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_intake, "review_detail", "intake")),
+    GOAL_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_goal_review, "detail", "goal"), "getGoalReviewDetail"),
+    INTAKE_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_intake, "review_detail", "intake"), "getIntakeReviewDetail"),
     PROOF_NOTE_PINS: RouteSpec(
         _read_no_query(workbench_proof_note_pins, "snapshot", "proof_note_pins.invalid"), "getProofNotePins"
     ),
     PROOF_NOTE_PINS + "/note": RouteSpec(_get_proof_note_pin, "getProofNotePin"),
-    PROOF_DRAFT_ROUTE: RouteSpec(_get_proof_draft),
+    PROOF_DRAFT_ROUTE: RouteSpec(_get_proof_draft, "getProofDraft"),
     "/api/activity": RouteSpec(_read_uuids(activity_snapshot, None, "claim"), "getLegacyClaimActivity"),
     "/api/proof-task": RouteSpec(_get_proof_task, "getProofTask"),
     AUTOMATION_ROUTE: RouteSpec(_read_no_query(workbench_automation, "templates"), "getAutomationTemplates"),
