@@ -10697,6 +10697,47 @@
           }
         }
       }
+    },
+    "/api/conversations/activity": {
+      "post": {
+        "operationId": "recordConversationActivity",
+        "summary": "Record or update a child sub-agent activity transition on a conversation task",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated child activity and task activity state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationActivityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15993,6 +16034,132 @@
         "properties": {
           "draft": {
             "$ref": "#/components/schemas/TeamAgentDraft"
+          }
+        }
+      },
+      "ConversationRuntimeEvent": {
+        "type": "object",
+        "required": [
+          "stage",
+          "message",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "queued",
+              "running",
+              "waiting",
+              "blocked",
+              "completed",
+              "failed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        }
+      },
+      "ConversationChildActivity": {
+        "type": "object",
+        "required": [
+          "id",
+          "thread_id",
+          "agent_name",
+          "assigned_work",
+          "status",
+          "latest_event",
+          "events",
+          "started_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": "string"
+          },
+          "agent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent_name": {
+            "type": "string"
+          },
+          "assigned_work": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "queued",
+              "running",
+              "waiting",
+              "blocked",
+              "completed",
+              "failed"
+            ]
+          },
+          "latest_event": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationRuntimeEvent"
+            }
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ConversationActivityResponse": {
+        "type": "object",
+        "required": [
+          "child_activities"
+        ],
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ConversationChildActivity"
+          },
+          "child_activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationChildActivity"
+            }
+          },
+          "activity_state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "running",
+              "queued",
+              "blocked",
+              "failed",
+              "idle",
+              null
+            ]
           }
         }
       }

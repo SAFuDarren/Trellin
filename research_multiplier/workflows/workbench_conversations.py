@@ -99,7 +99,7 @@ def _thread(store, identifier):
     return rows[0]
 
 
-def threads(store, agents, claim_id=None):
+def threads(store, agents, claim_id=None, *, activity=None):
     # The read transaction takes its PostgreSQL snapshot before the settings
     # lookup. A newly published thread can never appear ahead of its binding.
     user_id = _identity(store)
@@ -138,7 +138,13 @@ def threads(store, agents, claim_id=None):
         ) turn ON true
         ORDER BY t.updated_at DESC, t.id
     """, named_ids, claim_id, claim_id)
-    return {"threads": [{**row, "agent_id": bindings.get(str(row["id"]))} for row in rows]}
+    extras = activity.for_threads([row["id"] for row in rows]) if activity is not None else {}
+    return {
+        "threads": [
+            {**row, "agent_id": bindings.get(str(row["id"])), **extras.get(str(row["id"]), {})}
+            for row in rows
+        ]
+    }
 
 
 def _messages(store, identifier):
@@ -172,16 +178,31 @@ def _messages(store, identifier):
     return messages, error
 
 
-def thread(store, agents, identifier):
-    return _project_thread(store, agents, _identity(store), identifier)
+def thread(store, agents, identifier, *, activity=None):
+    return _project_thread(store, agents, _identity(store), identifier, activity=activity)
 
 
-def _project_thread(store, agents, user_id, identifier):
+def _project_thread(store, agents, user_id, identifier, *, activity=None):
     current = _thread(store, identifier)
     messages, error = _messages(store, identifier)
     with _agent_settings():
         agent_id = agents.conversation_bindings(user_id, identifier).get(str(identifier))
-    return {"thread": {**current, "agent_id": agent_id, "messages": messages, "latest_error": error}}
+    projected = {**current, "agent_id": agent_id, "messages": messages, "latest_error": error}
+    if activity is not None:
+        extra = activity.for_thread(identifier)
+        if extra.get("live_events") or extra.get("child_activities"):
+            projected.update(extra)
+    return {"thread": projected}
+
+
+def record_activity(store, activity, agents, document):
+    if not isinstance(document, dict) or "thread_id" not in document:
+        raise ConversationError("invalid")
+    _identity(store)
+    _thread(store, _uuid(document["thread_id"]))
+    with _agent_settings():
+        saved_agents = agents.list()
+    return activity.record_child_activity(document, agents=saved_agents)
 
 
 def _node(store, claim_id, statement_id, node_id):
@@ -304,10 +325,11 @@ def _limits(config):
 class Discussions:
     """Preview exact content and claim a durable request before giving it to a worker."""
 
-    def __init__(self, registry, agents, preferences=None):
+    def __init__(self, registry, agents, preferences=None, activity=None):
         self.registry = registry
         self.agents = agents
         self.preferences = preferences
+        self.activity = activity
         self.secret = secrets.token_bytes(32)
 
     @contextmanager
@@ -411,7 +433,7 @@ class Discussions:
             raise ConversationError("invalid")
         user_id, request_id, connection_id, text, include_history, current = self._request(store, document)
         if self._already_accepted(store, request_id, current["id"], connection_id, text, include_history):
-            return _project_thread(store, self.agents, user_id, current["id"]), False
+            return _project_thread(store, self.agents, user_id, current["id"], activity=self.activity), False
         authorization, payload, text, _ = self._binding(store, document)
         token = _text(document["token"], 96)
         prefix, _, signature = token.partition(".")
@@ -429,12 +451,17 @@ class Discussions:
             store, request_id, current["id"], connection_id, text, include_history,
         ):
             raise ConversationError("stale")
+        if row["accepted"] and self.activity is not None:
+            try:
+                self.activity.record_turn_event(current["id"], request_id, "starting", "Accepted by workbench")
+            except ConversationError:
+                pass
         if row["accepted"] and self.preferences is not None:
             try:
                 self.preferences.learn_from_turns([text], thread_id=current["id"], thread_title=current["title"])
             except workbench_preferences.PreferenceError:
                 pass
-        return _project_thread(store, self.agents, user_id, current["id"]), row["accepted"]
+        return _project_thread(store, self.agents, user_id, current["id"], activity=self.activity), row["accepted"]
 
     def run(self, store, thread_id, request_id):
         rows = store.query("human", """
@@ -453,6 +480,13 @@ class Discussions:
                 seconds = min(_TIMEOUT_SECONDS, (row["deadline"] - datetime.now(timezone.utc)).total_seconds() - 5)
                 if seconds < 1:
                     raise ConversationError("interrupted")
+                if self.activity is not None:
+                    try:
+                        self.activity.record_turn_event(
+                            thread_id, request_id, "waiting", f"Waiting for {config.provider}"
+                        )
+                    except ConversationError:
+                        pass
                 result = complete_structured(config, "conversation", row["payload"]["system"], row["payload"]["user"],
                                              _OUTPUT_TOKENS, seconds)
                 if set(result.output) != {"reply"}:
@@ -466,5 +500,12 @@ class Discussions:
                      else provider_error_code(failure, fallback="conversation.failed"))
         except DatabaseOperationError:
             error = "conversation.unavailable"
+        if self.activity is not None:
+            try:
+                self.activity.record_turn_event(
+                    thread_id, request_id, "failed" if error else "completed", error or "Reply received"
+                )
+            except ConversationError:
+                pass
         store.query("human", "SELECT rm.finish_conversation_turn(%s,%s,%s,%s,%s)",
                     thread_id, request_id, reply, model, error)

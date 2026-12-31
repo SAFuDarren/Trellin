@@ -7,6 +7,38 @@ import type { AppliedPreference } from "./workingPreferences";
 
 export type ConversationAnchor = { claim_id?: string; statement_id?: string; node_id?: string };
 
+export type ConversationActivityStage =
+  | "starting"
+  | "queued"
+  | "running"
+  | "waiting"
+  | "blocked"
+  | "completed"
+  | "failed";
+
+export type ConversationActivityState = "running" | "queued" | "blocked" | "failed" | "idle";
+
+export type ConversationRuntimeEvent = {
+  id?: string;
+  request_id?: string;
+  stage: ConversationActivityStage;
+  message: string;
+  at: string;
+};
+
+export type ConversationChildActivity = {
+  id: string;
+  thread_id: string;
+  agent_id?: string | null;
+  agent_name: string;
+  assigned_work: string;
+  status: ConversationActivityStage;
+  latest_event: string;
+  events: ConversationRuntimeEvent[];
+  started_at: string;
+  updated_at: string;
+};
+
 export type ConversationSummary = {
   id: string;
   title: string;
@@ -18,6 +50,9 @@ export type ConversationSummary = {
   running: boolean;
   revision: number;
   created_at: string;
+  activity_state?: ConversationActivityState | null;
+  live_events?: ConversationRuntimeEvent[];
+  child_activities?: ConversationChildActivity[];
   latest_turn?: {
     provider: string;
     requested_model: string;
@@ -114,8 +149,13 @@ export function useConversations(session: string, claimId?: string, streamHealth
         claimId ? `${ROOT}?claim_id=${encodeURIComponent(claimId)}` : ROOT,
         { signal },
       ),
-    // A running turn can reach its deadline without a notification.
-    refetchInterval: (query) => (query.state.data?.threads?.some((thread) => thread.running) ? 8000 : fallback),
+    // A running turn or active child worker can reach a state transition without a push event.
+    refetchInterval: (query) =>
+      query.state.data?.threads?.some(
+        (thread) => thread.running || thread.activity_state === "running" || thread.activity_state === "queued",
+      )
+        ? 8000
+        : fallback,
     retry: false,
   });
 }
@@ -127,7 +167,12 @@ export function useConversation(session: string, id: string) {
     queryFn: ({ signal }) =>
       api<{ thread: Conversation }>(session, `${ROOT}/thread?thread_id=${encodeURIComponent(id)}`, { signal }),
     // A dropped worker can expire by database time without emitting a workspace event.
-    refetchInterval: (query) => (query.state.data?.thread.running ? 4000 : fallback),
+    refetchInterval: (query) =>
+      query.state.data?.thread.running ||
+      query.state.data?.thread.activity_state === "running" ||
+      query.state.data?.thread.activity_state === "queued"
+        ? 4000
+        : fallback,
     retry: false,
   });
 }
@@ -164,6 +209,23 @@ export function useConversationActions(session: string) {
         current && current.thread.revision > detail.thread.revision ? current : detail,
       );
       await queries.invalidateQueries({ queryKey: conversationKey(session) });
+    },
+    async recordActivity(payload: {
+      id?: string;
+      thread_id: string;
+      agent_id?: string | null;
+      agent_name?: string;
+      assigned_work: string;
+      status: ConversationActivityStage;
+      event_message?: string;
+    }) {
+      const response = await api<{
+        activity?: ConversationChildActivity;
+        child_activities: ConversationChildActivity[];
+        activity_state?: ConversationActivityState | null;
+      }>(session, `${ROOT}/activity`, { data: payload });
+      await queries.invalidateQueries({ queryKey: conversationKey(session) });
+      return response;
     },
   };
 }

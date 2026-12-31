@@ -177,13 +177,18 @@ export function ConversationsPage({
   function row(thread: ConversationSummary) {
     const turn = thread.latest_turn;
     const model = turn ? conversationRecipientLabel(t, turn.provider, turn.model ?? turn.requested_model) : "";
-    const status = thread.running
-      ? t("conversations.working")
-      : turn?.status === "failed"
-        ? t("conversations.lastSendFailed")
-        : turn?.status === "answered"
-          ? t("conversations.replied")
-          : "";
+    const status =
+      thread.running || thread.activity_state === "running"
+        ? t("conversations.working")
+        : thread.activity_state === "queued"
+          ? t("employeeChats.taskQueued")
+          : thread.activity_state === "blocked"
+            ? t("employeeChats.taskBlocked")
+            : turn?.status === "failed" || thread.activity_state === "failed"
+              ? t("conversations.lastSendFailed")
+              : turn?.status === "answered"
+                ? t("conversations.replied")
+                : "";
     const at = turn?.at ?? thread.updated_at;
     return (
       <li key={thread.id}>

@@ -1763,7 +1763,27 @@
     "previewHint": "选择模型并输入消息后，可查看请求详情。",
     "searchModels": "搜索模型",
     "unavailableAgent": "Agent 资料暂不可用",
-    "directChat": "模型直聊"
+    "directChat": "模型直聊",
+    "liveStages": {
+      "starting": "启动中",
+      "queued": "排队中",
+      "running": "运行中",
+      "waiting": "等待回复",
+      "blocked": "受阻",
+      "completed": "已完成",
+      "failed": "失败"
+    },
+    "activity": {
+      "runtimeTitle": "运行活动",
+      "subAgents_one": "{{count}} 个子 Agent",
+      "subAgents_other": "{{count}} 个子 Agent",
+      "runningCount": "{{count}} 个运行中",
+      "queuedCount": "{{count}} 个排队中",
+      "blockedCount": "{{count}} 个受阻",
+      "failedCount": "{{count}} 个失败",
+      "subAgentsHeading": "子 Agent 活动",
+      "eventsHeading": "运行事件"
+    }
   },
   "employeeChats": {
     "employees": "Agent",
@@ -1793,7 +1813,13 @@
     "chatsUnavailable": "对话状态不可用",
     "statusWithFailures": "{{status}} · {{failed}}",
     "history": "会话历史",
-    "searchTasks": "搜索对话"
+    "searchTasks": "搜索对话",
+    "queued_one": "{{count}} 项排队中",
+    "queued_other": "{{count}} 项排队中",
+    "blocked_one": "{{count}} 项受阻",
+    "blocked_other": "{{count}} 项受阻",
+    "taskQueued": "排队中",
+    "taskBlocked": "受阻"
   },
   "threads": {
     "active": "正在进行",
@@ -2099,7 +2125,8 @@
       "unavailable": "无法访问本机的 Agent 设置。请重试。",
       "limit": "此项目最多可保存 100 个 Agent。",
       "approval_required": "向外部模型连接发送前需要您的明确批准。"
-    }
+    },
+    "openChatNamed": "与 {{name}} 对话"
   },
   "teamSquads": {
     "add": "添加小队",

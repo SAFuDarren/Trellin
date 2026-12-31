@@ -1763,7 +1763,27 @@
     "previewHint": "Choose a model and enter a message to view the request.",
     "searchModels": "Search models",
     "unavailableAgent": "Agent profile unavailable",
-    "directChat": "Direct model chat"
+    "directChat": "Direct model chat",
+    "liveStages": {
+      "starting": "Starting",
+      "queued": "Queued",
+      "running": "Running",
+      "waiting": "Waiting for reply",
+      "blocked": "Blocked",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "activity": {
+      "runtimeTitle": "Runtime activity",
+      "subAgents_one": "{{count}} sub-agent",
+      "subAgents_other": "{{count}} sub-agents",
+      "runningCount": "{{count}} running",
+      "queuedCount": "{{count}} queued",
+      "blockedCount": "{{count}} blocked",
+      "failedCount": "{{count}} failed",
+      "subAgentsHeading": "Sub-agent activity",
+      "eventsHeading": "Runtime events"
+    }
   },
   "employeeChats": {
     "employees": "Agents",
@@ -1793,7 +1813,13 @@
     "chatsUnavailable": "Chat status unavailable",
     "statusWithFailures": "{{status}} · {{failed}}",
     "history": "Conversation history",
-    "searchTasks": "Search conversations"
+    "searchTasks": "Search conversations",
+    "queued_one": "{{count}} queued",
+    "queued_other": "{{count}} queued",
+    "blocked_one": "{{count}} blocked",
+    "blocked_other": "{{count}} blocked",
+    "taskQueued": "Queued",
+    "taskBlocked": "Blocked"
   },
   "threads": {
     "active": "Working now",
@@ -2099,7 +2125,8 @@
       "unavailable": "Could not reach the local Agent settings. Try again.",
       "limit": "This project has reached the limit of 100 saved Agents.",
       "approval_required": "Explicit approval is required before sending to an external connection."
-    }
+    },
+    "openChatNamed": "Chat with {{name}}"
   },
   "teamSquads": {
     "add": "Add Squad",

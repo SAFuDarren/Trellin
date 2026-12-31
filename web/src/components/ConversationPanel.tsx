@@ -6,9 +6,12 @@ import {
   conversationRecipientLabel,
   useConversation,
   useConversationActions,
+  type ConversationActivityStage,
+  type ConversationChildActivity,
   type ConversationMessage,
   type ConversationPreview,
   type ConversationRequest,
+  type ConversationRuntimeEvent,
   type ConversationSummary,
 } from "../api/conversations";
 import { useTeamAgents, type TeamAgent } from "../api/teamAgents";
@@ -102,9 +105,24 @@ export function ConversationPanel({
   const connection = models.options.find(
     (option) => option.id === (employeeScoped ? agent?.connection_id : selectedModel),
   );
-  const startedAt = running && latestMessage?.role === "user" ? latestMessage.at : undefined;
+  const startedAt = running
+    ? latestMessage?.role === "user"
+      ? latestMessage.at
+      : (detail.data?.thread.updated_at ?? thread.updated_at)
+    : undefined;
+  const liveEvents: ConversationRuntimeEvent[] = detail.data?.thread.live_events ?? thread.live_events ?? [];
+  const childActivities: ConversationChildActivity[] =
+    detail.data?.thread.child_activities ?? thread.child_activities ?? [];
+  const latestLiveEvent = liveEvents[liveEvents.length - 1];
   const messageLabel = agent ? t("employeeChats.messageEmployee", { name: agent.name }) : t("conversations.message");
   const waiting = agent ? t("conversations.awaitingEmployee", { name: agent.name }) : t("conversations.awaitingReply");
+  const liveStatusText = sending
+    ? t("conversations.sending")
+    : latestLiveEvent
+      ? latestLiveEvent.message
+        ? `${t(`conversations.liveStages.${latestLiveEvent.stage}`, { defaultValue: waiting })} · ${latestLiveEvent.message}`
+        : t(`conversations.liveStages.${latestLiveEvent.stage}`, { defaultValue: waiting })
+      : waiting;
   const disabled = Boolean(pending || running || removing);
   const canPrepare = Boolean(!disabled && !detail.isError && detail.data && connection && text.trim());
   const scope = JSON.stringify([
@@ -385,11 +403,20 @@ export function ConversationPanel({
             <li className="chat-send-status">
               {avatar}
               {employeeScoped && <Spin />}
-              <span role="status">{running ? waiting : t("conversations.sending")}</span>
-              {employeeScoped && startedAt && <ReplyElapsed start={startedAt} locale={i18n.language} />}
+              <span role="status">{liveStatusText}</span>
+              {startedAt && <ReplyElapsed start={startedAt} locale={i18n.language} />}
             </li>
           )}
         </ol>
+      )}
+      {!detail.isPending && !detail.isError && (childActivities.length > 0 || liveEvents.length > 0) && (
+        <ConversationActivityDrawer
+          childActivities={childActivities}
+          liveEvents={liveEvents}
+          locale={i18n.language}
+          running={Boolean(sending || running)}
+          startedAt={startedAt}
+        />
       )}
       <form className="composer direct-composer" onSubmit={send}>
         <label className="sr-only" htmlFor={formId + "-text"}>
@@ -600,6 +627,114 @@ export function ConversationPanel({
         </Confirmation>
       )}
     </section>
+  );
+}
+
+function stageBadgeTone(stage: ConversationActivityStage): "neutral" | "accent" | "ok" | "review" | "bad" {
+  switch (stage) {
+    case "completed":
+      return "ok";
+    case "failed":
+      return "bad";
+    case "blocked":
+      return "review";
+    case "starting":
+    case "running":
+    case "waiting":
+      return "accent";
+    default:
+      return "neutral";
+  }
+}
+
+function ConversationActivityDrawer({
+  childActivities,
+  liveEvents,
+  locale,
+  running,
+  startedAt,
+}: {
+  childActivities: ConversationChildActivity[];
+  liveEvents: ConversationRuntimeEvent[];
+  locale: string;
+  running: boolean;
+  startedAt?: string;
+}) {
+  const { t } = useTranslation();
+  const runningCount = childActivities.filter(
+    (item) => item.status === "starting" || item.status === "running" || item.status === "waiting",
+  ).length;
+  const queuedCount = childActivities.filter((item) => item.status === "queued").length;
+  const blockedCount = childActivities.filter((item) => item.status === "blocked").length;
+  const failedCount = childActivities.filter((item) => item.status === "failed").length;
+  const summaryParts: string[] = [];
+  if (childActivities.length > 0) {
+    summaryParts.push(t("conversations.activity.subAgents", { count: childActivities.length }));
+    if (runningCount) summaryParts.push(t("conversations.activity.runningCount", { count: runningCount }));
+    if (queuedCount) summaryParts.push(t("conversations.activity.queuedCount", { count: queuedCount }));
+    if (blockedCount) summaryParts.push(t("conversations.activity.blockedCount", { count: blockedCount }));
+    if (failedCount) summaryParts.push(t("conversations.activity.failedCount", { count: failedCount }));
+  } else if (liveEvents.length > 0) {
+    const latest = liveEvents[liveEvents.length - 1]!;
+    summaryParts.push(t("conversations.activity.runtimeTitle"));
+    summaryParts.push(t(`conversations.liveStages.${latest.stage}`, { defaultValue: latest.stage }));
+  }
+
+  return (
+    <details className="conversation-activity-panel">
+      <summary className="conversation-activity-summary">
+        <span>{summaryParts.join(" · ")}</span>
+        {running && startedAt && <ReplyElapsed start={startedAt} locale={locale} />}
+      </summary>
+      <div className="conversation-activity-body">
+        {childActivities.length > 0 && (
+          <div className="conversation-activity-section">
+            <h4 className="conversation-activity-heading">{t("conversations.activity.subAgentsHeading")}</h4>
+            <ul className="conversation-child-list">
+              {childActivities.map((child) => (
+                <li key={child.id} className="conversation-child-item">
+                  <div className="conversation-child-head">
+                    <span className="conversation-child-work">{child.assigned_work}</span>
+                    <Badge tone={stageBadgeTone(child.status)}>
+                      {t(`conversations.liveStages.${child.status}`, { defaultValue: child.status })}
+                    </Badge>
+                    <Badge tone="neutral">{child.agent_name}</Badge>
+                    {child.updated_at && (
+                      <time className="conversation-child-time" dateTime={child.updated_at}>
+                        {timeText(locale, child.updated_at, true)}
+                      </time>
+                    )}
+                  </div>
+                  {child.latest_event && <p className="conversation-child-message">{child.latest_event}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {liveEvents.length > 0 && (
+          <div className="conversation-activity-section">
+            <h4 className="conversation-activity-heading">{t("conversations.activity.eventsHeading")}</h4>
+            <ol className="conversation-event-list">
+              {liveEvents.map((event, index) => (
+                <li key={event.id ?? `${event.stage}-${event.at}-${index}`} className="conversation-event-item">
+                  <div className="conversation-event-head">
+                    <Badge tone={stageBadgeTone(event.stage)}>
+                      {t(`conversations.liveStages.${event.stage}`, { defaultValue: event.stage })}
+                    </Badge>
+                    {event.at && (
+                      <time className="conversation-event-time" dateTime={event.at}>
+                        {timeText(locale, event.at, true)}
+                      </time>
+                    )}
+                  </div>
+                  {event.message && <p className="conversation-event-message">{event.message}</p>}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 

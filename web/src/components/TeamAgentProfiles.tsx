@@ -149,6 +149,13 @@ export function TeamAgentProfiles({ session }: { session: string }) {
                       <div className="team-agent-work-actions">
                         <a
                           className="button"
+                          href={destinationHref("chat", "employee/" + agent.id)}
+                          aria-label={t("teamAgents.openChatNamed", { name: agent.name })}
+                        >
+                          {t("teamAgents.openChat")}
+                        </a>
+                        <a
+                          className="button"
                           href={destinationHref("agent-work", "new/agent/" + agent.id)}
                           aria-label={t("agentWork.assignNamed", { name: agent.name })}
                         >

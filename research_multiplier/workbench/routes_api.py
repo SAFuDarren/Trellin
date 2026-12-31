@@ -17,6 +17,7 @@ from research_multiplier.workflows import (
     workbench_agent_work,
     workbench_agents,
     workbench_automation,
+    workbench_conversation_activity,
     workbench_conversations,
     workbench_coordinator,
     workbench_goal_review,
@@ -410,14 +411,19 @@ def _get_agent_work(handler, route):
 
 def _get_conversations(handler, route):
     claim = uuid_parameters(route.query, "claim_id")[0] if route.query else None
-    return handler.server.read(workbench_conversations.threads, handler.server.team_agents, claim)
+    return handler.server.read(
+        lambda store: workbench_conversations.threads(
+            store, handler.server.team_agents, claim, activity=handler.server.conversation_activity
+        )
+    )
 
 
 def _get_conversation_thread(handler, route):
+    (thread_id,) = uuid_parameters(route.query, "thread_id")
     return handler.server.read(
-        workbench_conversations.thread,
-        handler.server.team_agents,
-        *uuid_parameters(route.query, "thread_id"),
+        lambda store: workbench_conversations.thread(
+            store, handler.server.team_agents, thread_id, activity=handler.server.conversation_activity
+        )
     )
 
 
@@ -607,6 +613,15 @@ def _post_conversation_preview(handler):
 
 def _post_conversation_send(handler):
     return handler.server.send_conversation(handler._body(64_000))
+
+
+def _post_conversation_activity(handler):
+    return handler.server.read(
+        workbench_conversations.record_activity,
+        handler.server.conversation_activity,
+        handler.server.team_agents,
+        handler._body(workbench_conversation_activity.MAX_REQUEST_BYTES),
+    )
 
 
 def _post_agent_work_preview(handler):
@@ -905,6 +920,7 @@ POST_ROUTES = {
     CONVERSATION_ARCHIVE: RouteSpec(_write_body(workbench_conversations, "archive"), "archiveConversationThread"),
     "/api/conversations/preview": RouteSpec(_post_conversation_preview, "previewConversationMessage"),
     "/api/conversations/send": RouteSpec(_post_conversation_send, "sendConversationMessage"),
+    "/api/conversations/activity": RouteSpec(_post_conversation_activity, "recordConversationActivity"),
     AGENT_WORK_ROUTE + "/preview": RouteSpec(_post_agent_work_preview, "previewAgentWork"),
     AGENT_WORK_ROUTE + "/start": RouteSpec(_post_agent_work_start, "startAgentWork"),
     AGENT_WORK_ROUTE + "/retry-preview": RouteSpec(_post_agent_work_retry_preview, "previewAgentWorkRetry"),
