@@ -4598,6 +4598,158 @@
           }
         }
       }
+    },
+    "/api/research-methods": {
+      "get": {
+        "operationId": "getResearchMethodsReview",
+        "summary": "Review research techniques and reasoning methods evidenced in local workspace records",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Research methods review snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodsReviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods/scope": {
+      "post": {
+        "operationId": "saveResearchMethodsScope",
+        "summary": "Persist time period and included local record sources for research methods review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved research methods review scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodsScopeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods/override": {
+      "post": {
+        "operationId": "saveResearchMethodOverride",
+        "summary": "Save a researcher correction or note for a method example",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved method example correction.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodOverrideResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/research-methods/remove": {
+      "post": {
+        "operationId": "setResearchMethodRemoved",
+        "summary": "Remove or restore a method example in the current workspace review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated method example removal state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMethodOverrideResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7539,6 +7691,499 @@
         "properties": {
           "preferences": {
             "$ref": "#/components/schemas/NotificationPreferences"
+          }
+        }
+      },
+      "ResearchMethodExample": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "technique",
+          "engagement",
+          "occurred_at",
+          "context_id",
+          "context_label",
+          "claim_id",
+          "source_kind",
+          "source_id",
+          "source_href",
+          "source_excerpt",
+          "summary",
+          "researcher_contribution",
+          "ai_contribution",
+          "outcome",
+          "outcome_supported",
+          "researcher_note",
+          "corrected",
+          "removed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "technique": {
+            "type": "string"
+          },
+          "engagement": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "evaluated",
+              "suggested_only",
+              "ambiguous"
+            ]
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "context_label": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "conversation",
+              "note",
+              "decision",
+              "artifact"
+            ]
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_href": {
+            "type": "string"
+          },
+          "source_excerpt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "researcher_contribution": {
+            "type": "string"
+          },
+          "ai_contribution": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "outcome_supported": {
+            "type": "boolean"
+          },
+          "researcher_note": {
+            "type": "string"
+          },
+          "corrected": {
+            "type": "boolean"
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResearchMethodSummary": {
+        "type": "object",
+        "required": [
+          "technique",
+          "status",
+          "total_examples",
+          "applied_count",
+          "evaluated_count",
+          "suggested_only_count",
+          "ambiguous_count",
+          "distinct_contexts",
+          "recent_uses",
+          "last_used_at",
+          "example_ids"
+        ],
+        "properties": {
+          "technique": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "observed_strength",
+              "emerging",
+              "suggested_only",
+              "insufficient_evidence"
+            ]
+          },
+          "total_examples": {
+            "type": "integer"
+          },
+          "applied_count": {
+            "type": "integer"
+          },
+          "evaluated_count": {
+            "type": "integer"
+          },
+          "suggested_only_count": {
+            "type": "integer"
+          },
+          "ambiguous_count": {
+            "type": "integer"
+          },
+          "distinct_contexts": {
+            "type": "integer"
+          },
+          "recent_uses": {
+            "type": "integer"
+          },
+          "last_used_at": {
+            "type": "string"
+          },
+          "example_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResearchMethodStrength": {
+        "type": "object",
+        "required": [
+          "technique",
+          "applied_or_evaluated_count",
+          "distinct_contexts",
+          "recent_uses",
+          "example_ids"
+        ],
+        "properties": {
+          "technique": {
+            "type": "string"
+          },
+          "applied_or_evaluated_count": {
+            "type": "integer"
+          },
+          "distinct_contexts": {
+            "type": "integer"
+          },
+          "recent_uses": {
+            "type": "integer"
+          },
+          "example_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResearchMethodEvidenceLimit": {
+        "type": "object",
+        "required": [
+          "code",
+          "excluded_sources",
+          "count"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "excluded_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "note",
+                "decision",
+                "artifact"
+              ]
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "ResearchMethodPracticeOpportunity": {
+        "type": "object",
+        "required": [
+          "technique",
+          "basis",
+          "target_label",
+          "target_href",
+          "supporting_example_ids"
+        ],
+        "properties": {
+          "technique": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "ai_suggested_untested",
+              "underused_on_active_claim"
+            ]
+          },
+          "target_label": {
+            "type": "string"
+          },
+          "target_href": {
+            "type": "string"
+          },
+          "supporting_example_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResearchMethodsReviewResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "period",
+          "included_sources",
+          "scanned_counts",
+          "removed_count",
+          "summaries",
+          "strengths",
+          "examples",
+          "evidence_limits",
+          "practice_opportunities",
+          "privacy_notice"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "all"
+            ]
+          },
+          "included_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "note",
+                "decision",
+                "artifact"
+              ]
+            }
+          },
+          "scanned_counts": {
+            "$ref": "#/components/schemas/ResearchMethodScannedCounts"
+          },
+          "removed_count": {
+            "type": "integer"
+          },
+          "summaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodSummary"
+            }
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodStrength"
+            }
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodExample"
+            }
+          },
+          "evidence_limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodEvidenceLimit"
+            }
+          },
+          "practice_opportunities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchMethodPracticeOpportunity"
+            }
+          },
+          "privacy_notice": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchMethodsScopeResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "period",
+          "included_sources",
+          "updated_at"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "all"
+            ]
+          },
+          "included_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "note",
+                "decision",
+                "artifact"
+              ]
+            }
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchMethodOverride": {
+        "type": "object",
+        "required": [
+          "example_id",
+          "revision",
+          "technique",
+          "engagement",
+          "summary",
+          "researcher_contribution",
+          "ai_contribution",
+          "outcome",
+          "outcome_supported",
+          "researcher_note",
+          "removed",
+          "updated_at"
+        ],
+        "properties": {
+          "example_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "technique": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engagement": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "applied",
+              "evaluated",
+              "suggested_only",
+              "ambiguous",
+              null
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "researcher_contribution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ai_contribution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome_supported": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "researcher_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ResearchMethodOverrideResponse": {
+        "type": "object",
+        "required": [
+          "override"
+        ],
+        "properties": {
+          "override": {
+            "$ref": "#/components/schemas/ResearchMethodOverride"
+          }
+        }
+      },
+      "ResearchMethodScannedCounts": {
+        "type": "object",
+        "required": [
+          "conversation",
+          "note",
+          "decision",
+          "artifact"
+        ],
+        "properties": {
+          "conversation": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "integer"
+          },
+          "decision": {
+            "type": "integer"
+          },
+          "artifact": {
+            "type": "integer"
           }
         }
       }

@@ -3959,5 +3959,143 @@
       "saveFailed": "Could not save this reminder.",
       "loadFailed": "Could not load reminders and notifications."
     }
+  },
+  "researchMethods": {
+    "title": "Research methods review",
+    "openMethodsReview": "Research methods",
+    "backToWalkthrough": "Proof walkthrough",
+    "subtitle": "Inspect the reasoning techniques evidenced in this project's local records, distinguish researcher work from AI suggestions, and refine interpretations.",
+    "loading": "Loading research methods review…",
+    "privacyBadge": "Local project only · sharing requires approval",
+    "scope": {
+      "heading": "Review scope",
+      "periodLabel": "Period",
+      "sourcesLabel": "Included records",
+      "showRemoved": "Show removed ({{count}})",
+      "hideRemoved": "Hide removed"
+    },
+    "periods": {
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "all": "All time"
+    },
+    "sources": {
+      "conversation": "Conversations",
+      "note": "Research notes",
+      "decision": "Review decisions",
+      "artifact": "Artifacts"
+    },
+    "techniques": {
+      "counterexample_search": "Searching for a counterexample",
+      "assumption_testing": "Testing an assumption",
+      "matched_comparison": "Designing a matched comparison",
+      "level_separation": "Separating levels of explanation",
+      "boundary_analysis": "Boundary and edge-case analysis",
+      "problem_decomposition": "Decomposing into sub-lemmas"
+    },
+    "status": {
+      "observed_strength": "Observed strength",
+      "emerging": "Emerging",
+      "suggested_only": "Suggested by AI only",
+      "insufficient_evidence": "Insufficient evidence"
+    },
+    "engagement": {
+      "applied": "Applied by researcher",
+      "evaluated": "Evaluated by researcher",
+      "suggested_only": "Suggested by AI only",
+      "ambiguous": "Ambiguous · needs review"
+    },
+    "badges": {
+      "corrected": "Corrected",
+      "removed": "Removed"
+    },
+    "strengths": {
+      "heading": "Observed strengths",
+      "detail": "{{uses}} applied/evaluated uses across {{contexts}} contexts ({{recent}} in the last 30 days).",
+      "viewExamples": "Filter {{count}} linked examples",
+      "none": "Not enough repeated evidence yet to summarize an observed strength."
+    },
+    "practice": {
+      "heading": "Practice opportunities",
+      "currentProject": "this project",
+      "openTarget": "Open {{target}}",
+      "none": "No concrete practice opportunity is supported in the current scope yet.",
+      "basis": {
+        "ai_suggested_untested": "AI suggested · not yet tried",
+        "underused_on_active_claim": "Untried on active claim"
+      },
+      "prompt": {
+        "counterexample_search": "Try constructing a small counterexample or falsifying case on {{target}} before committing to a full proof.",
+        "assumption_testing": "Explicitly drop or relax one key assumption in {{target}} to verify which conclusions still hold.",
+        "matched_comparison": "Set up a matched comparison under the same budget and error criterion on {{target}}.",
+        "level_separation": "Separate the top-level research claim from the underlying proof or mechanism details in {{target}}.",
+        "boundary_analysis": "Check degenerate or extremal boundary cases on {{target}} to confirm the scope.",
+        "problem_decomposition": "Factor {{target}} into independent intermediate sub-lemmas with clear interfaces."
+      }
+    },
+    "limits": {
+      "heading": "Evidence limits",
+      "narrow_sources": "Excluded record types from this review: {{sources}}.",
+      "no_records": "No matching local records were found in the chosen period and source filter.",
+      "ai_only_suggestions": "{{count}} example(s) were suggested only by AI with no recorded researcher application or evaluation.",
+      "ambiguous_examples": "{{count}} example(s) are ambiguous and should be confirmed, corrected, or removed by the researcher.",
+      "insufficient_repeated_evidence": "Only {{count}} grounded use(s) were recorded so far; repeated use across contexts is needed before claiming a strength.",
+      "privacy_boundary": "This review only reads records inside the current authorized local project. Sharing remains disabled unless you explicitly approve it."
+    },
+    "breakdown": {
+      "heading": "Techniques by frequency and context",
+      "filterCount": "{{count}} examples",
+      "appliedEvaluated": "{{count}} applied/evaluated",
+      "aiSuggested": "{{count}} AI-only",
+      "ambiguous": "{{count}} ambiguous",
+      "contexts": "{{count}} contexts",
+      "recent": "{{count}} recent (30d)",
+      "lastUsed": "Last seen {{time}}"
+    },
+    "examples": {
+      "heading": "Linked examples",
+      "openSource": "Open source",
+      "researcherLabel": "Researcher contribution",
+      "aiLabel": "AI contribution",
+      "noResearcherContribution": "No researcher application recorded yet.",
+      "noAiContribution": "No AI contribution recorded.",
+      "outcomeLabel": "Recorded outcome:",
+      "noSupportedOutcome": "No outcome supported by records yet.",
+      "noteLabel": "Researcher note:"
+    },
+    "filters": {
+      "all": "All",
+      "engagementLabel": "Filter examples by engagement",
+      "clearTechnique": "Show all techniques"
+    },
+    "actions": {
+      "correct": "Correct",
+      "remove": "Remove",
+      "restore": "Restore",
+      "saveCorrection": "Save correction"
+    },
+    "editor": {
+      "heading": "Correct example interpretation",
+      "technique": "Technique",
+      "engagement": "Engagement",
+      "summary": "Summary",
+      "researcherContribution": "Researcher contribution",
+      "aiContribution": "AI contribution",
+      "outcome": "Recorded outcome",
+      "note": "Researcher note"
+    },
+    "empty": {
+      "title": "No method examples in this scope",
+      "noRecordsReason": "Widen the period or include more local record types to inspect methods used in completed work.",
+      "filteredReason": "Switch back to All to inspect every recorded example in this scope."
+    },
+    "errors": {
+      "loadFailed": "Could not load the research methods review.",
+      "scopeFailed": "Could not update the review scope.",
+      "saveFailed": "Could not save your change to this example.",
+      "atLeastOneSource": "Keep at least one local record type included in the review.",
+      "summaryRequired": "Enter a short summary before saving this correction."
+    }
   }
 }
