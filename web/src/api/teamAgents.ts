@@ -26,6 +26,54 @@ export function useTeamAgents(session: string, enabled = true) {
   });
 }
 
+export type TeamAgentDraftPreview = {
+  connection_id: string;
+  recipient: string;
+  external: boolean;
+  requires_approval: boolean;
+  payload_sha256: string;
+  payload_preview: string;
+};
+
+export type TeamAgentSuggestedSkill = {
+  id: string;
+  name: string;
+  availability: "installed" | "built_in" | "optional";
+  description: string;
+};
+
+export type TeamAgentDraftResult = {
+  name: string;
+  description: string;
+  avatar: (typeof AGENT_AVATARS)[number];
+  instructions: string;
+  starters: string[];
+  suggested_skills: TeamAgentSuggestedSkill[];
+  connection_id: string;
+  external: boolean;
+  payload_sha256: string;
+};
+
+export function usePreviewTeamAgentDraft(session: string) {
+  return useMutation({
+    mutationFn: (payload: { goal: string; constraints?: string; connection_id: string; locale?: "en" | "zh-CN" }) =>
+      api<{ preview: TeamAgentDraftPreview }>(session, "/api/team-agents/draft-preview", { data: payload }),
+  });
+}
+
+export function useGenerateTeamAgentDraft(session: string) {
+  return useMutation({
+    mutationFn: (payload: {
+      goal: string;
+      constraints?: string;
+      connection_id: string;
+      locale?: "en" | "zh-CN";
+      payload_sha256: string;
+      approved: boolean;
+    }) => api<{ draft: TeamAgentDraftResult }>(session, "/api/team-agents/draft", { data: payload }),
+  });
+}
+
 export function useSaveTeamAgent(session: string) {
   const queries = useQueryClient();
   const key = teamAgentsKey(session);

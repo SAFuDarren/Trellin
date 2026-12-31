@@ -10621,6 +10621,82 @@
           }
         }
       }
+    },
+    "/api/team-agents/draft-preview": {
+      "post": {
+        "operationId": "previewTeamAgentDraft",
+        "summary": "Preview the outgoing AI-assisted Agent drafting request and approval requirement",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Outgoing draft request preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamAgentDraftPreviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/team-agents/draft": {
+      "post": {
+        "operationId": "generateTeamAgentDraft",
+        "summary": "Generate an editable Agent profile draft with suggested skills after approval",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable Agent profile draft.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamAgentDraftResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15787,6 +15863,136 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "TeamAgentDraftPreview": {
+        "type": "object",
+        "required": [
+          "connection_id",
+          "recipient",
+          "external",
+          "requires_approval",
+          "payload_sha256",
+          "payload_preview"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "external": {
+            "type": "boolean"
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
+          "payload_sha256": {
+            "type": "string"
+          },
+          "payload_preview": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamAgentDraftPreviewResponse": {
+        "type": "object",
+        "required": [
+          "preview"
+        ],
+        "properties": {
+          "preview": {
+            "$ref": "#/components/schemas/TeamAgentDraftPreview"
+          }
+        }
+      },
+      "TeamAgentSuggestedSkill": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "availability",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "installed",
+              "built_in",
+              "optional"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamAgentDraft": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "avatar",
+          "instructions",
+          "starters",
+          "suggested_skills",
+          "connection_id",
+          "external",
+          "payload_sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "starters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggested_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamAgentSuggestedSkill"
+            }
+          },
+          "connection_id": {
+            "type": "string"
+          },
+          "external": {
+            "type": "boolean"
+          },
+          "payload_sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamAgentDraftResponse": {
+        "type": "object",
+        "required": [
+          "draft"
+        ],
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/TeamAgentDraft"
           }
         }
       }

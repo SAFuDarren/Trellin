@@ -263,3 +263,88 @@ test("an Agent profile shows its work, connection and editable instructions", as
   await page.reload();
   await expect(instructions).toContainText("Read the agreed scope first.");
 });
+
+test("AI-assisted Agent draft enforces outgoing approval, preserves text on failure, and saves without dispatching", async ({
+  page,
+}) => {
+  const saved = new Map<string, TeamAgent>();
+  let dispatches = 0;
+  let shouldFail = true;
+
+  await page.route("**/api/agent-work*", (route) => {
+    if (route.request().method() === "POST") dispatches += 1;
+    return route.fulfill({ json: { available: true, tasks: [] } });
+  });
+  await page.route("**/api/model-connections", (route) => route.fulfill({ json: { connections: [connection] } }));
+  await page.route("**/api/team-skills", (route) => route.fulfill({ json: { workspace_id: "w-1", skills: [] } }));
+  await page.route("**/api/team-agents", (route) => route.fulfill({ json: { agents: [...saved.values()] } }));
+  await page.route("**/api/team-agents/draft-preview", (route) => {
+    if (shouldFail) {
+      return route.fulfill({ status: 409, json: { error: { code: "team_agents.connection_unavailable" } } });
+    }
+    return route.fulfill({
+      json: {
+        preview: {
+          connection_id: connection.id,
+          recipient: "codex · gpt-5",
+          external: true,
+          requires_approval: true,
+          payload_sha256: "d".repeat(64),
+          payload_preview: "Goal: Audit proof assumptions",
+        },
+      },
+    });
+  });
+  await page.route("**/api/team-agents/draft", (route) =>
+    route.fulfill({
+      json: {
+        draft: {
+          name: "AI Draft Reviewer",
+          description: "Checks proof assumptions.",
+          avatar: "compass",
+          instructions: "Inspect assumptions before approving.",
+          starters: ["Review assumptions"],
+          suggested_skills: [
+            {
+              id: "evidence-review",
+              name: "Evidence review",
+              availability: "built_in",
+              description: "Check evidence.",
+            },
+          ],
+          connection_id: connection.id,
+          external: true,
+          payload_sha256: "d".repeat(64),
+        },
+      },
+    }),
+  );
+  await page.route("**/api/team-agents/save", (route) => {
+    const incoming = route.request().postDataJSON() as TeamAgent;
+    const stored = { ...incoming, revision: incoming.revision + 1 };
+    saved.set(stored.id, stored);
+    return route.fulfill({ json: { agent: stored } });
+  });
+
+  await openAgents(page);
+  await page.getByRole("button", { name: "Add Agent", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Draft with AI", exact: true }).click();
+  const goal = dialog.getByLabel("What should this Agent help with?");
+  await goal.fill("Audit proof assumptions");
+
+  await dialog.getByRole("button", { name: "Preview outgoing request", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(goal).toHaveValue("Audit proof assumptions");
+
+  shouldFail = false;
+  await dialog.getByRole("button", { name: "Preview outgoing request", exact: true }).click();
+  await expect(dialog.getByText(/codex · gpt-5/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Approve & generate draft", exact: true }).click();
+
+  await expect(dialog.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("AI Draft Reviewer");
+  await dialog.getByRole("button", { name: "Create Agent", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name: "AI Draft Reviewer", exact: true })).toBeVisible();
+  expect(dispatches).toBe(0);
+});
