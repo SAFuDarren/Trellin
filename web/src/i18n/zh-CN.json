@@ -1987,7 +1987,8 @@
       "disclaimer": "仅供参考——选择角色不会自动安装技能或授予权限。",
       "availability": {
         "built_in": "内置",
-        "optional": "可选 · 未授权"
+        "optional": "可选 · 未授权",
+        "installed": "已在技能库中"
       },
       "items": {
         "lean-core": {
@@ -2022,7 +2023,29 @@
           "name": "研究计划",
           "description": "将目标拆分为有序任务并跟踪阻塞项。"
         }
-      }
+      },
+      "attach": "绑定",
+      "attached": "已绑定",
+      "libraryHeading": "本项目技能库中的其他已安装技能（点击绑定）："
+    },
+    "aiDraft": {
+      "openButton": "AI 辅助起草",
+      "heading": "用 AI 起草 Agent 配置",
+      "intro": "描述研究目标与约束条件。Trellin 会先预览即将发送的内容并要求确认，再生成可编辑的 Agent 草案。",
+      "goalLabel": "希望这个 Agent 协助完成什么？",
+      "goalPlaceholder": "例如：审查 Lean 证明假设并在审阅前检查边界情形。",
+      "constraintsLabel": "约束条件或工作规则（可选）",
+      "constraintsPlaceholder": "例如：禁止使用 sorry；必须给出精确引理名称。",
+      "previewButton": "预览外发请求",
+      "continueManual": "改为手动填写",
+      "previewHeading": "外发草案请求预览",
+      "externalNotice": "外部模型连接（{{recipient}}）——发送预览内容前必须经您明确批准。",
+      "localNotice": "本地模型连接（{{recipient}}）——数据仅留在本机。",
+      "approveAndGenerate": "批准并生成草案",
+      "generate": "生成草案",
+      "goalRequired": "请先填写希望该 Agent 协助的目标。",
+      "connectionUnavailable": "当前没有可用的模型连接。已保留您输入的内容，可直接转为手动填写。",
+      "failedPreserved": "暂时无法生成 AI 草案。已保留您输入的内容，可重试或转为手动填写。"
     }
   },
   "teamAgents": {
@@ -2074,7 +2097,8 @@
       "connection_unavailable": "此连接不可用。请返回并选择其他模型连接。",
       "conflict": "保存的资料已有更新。请取消并从 Agent 列表重新打开。",
       "unavailable": "无法访问本机的 Agent 设置。请重试。",
-      "limit": "此项目最多可保存 100 个 Agent。"
+      "limit": "此项目最多可保存 100 个 Agent。",
+      "approval_required": "向外部模型连接发送前需要您的明确批准。"
     }
   },
   "teamSquads": {

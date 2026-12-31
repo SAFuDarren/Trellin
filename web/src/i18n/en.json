@@ -1987,7 +1987,8 @@
       "disclaimer": "Informational only — selecting a role does not install or grant skills.",
       "availability": {
         "built_in": "Built-in",
-        "optional": "Optional · not granted"
+        "optional": "Optional · not granted",
+        "installed": "Installed in library"
       },
       "items": {
         "lean-core": {
@@ -2022,7 +2023,29 @@
           "name": "Research plans",
           "description": "Breaks goals into ordered tasks and tracks blockers."
         }
-      }
+      },
+      "attach": "Attach",
+      "attached": "Attached",
+      "libraryHeading": "Other skills installed in this project's library (click to attach):"
+    },
+    "aiDraft": {
+      "openButton": "Draft with AI",
+      "heading": "Draft an Agent with AI",
+      "intro": "Describe the research goal and constraints. Trellin previews the exact outgoing request before generating an editable draft.",
+      "goalLabel": "What should this Agent help with?",
+      "goalPlaceholder": "Example: Audit Lean proof assumptions and check edge cases before review.",
+      "constraintsLabel": "Constraints or working rules (optional)",
+      "constraintsPlaceholder": "Example: Never use sorry; always cite exact lemma names.",
+      "previewButton": "Preview outgoing request",
+      "continueManual": "Continue manually",
+      "previewHeading": "Outgoing draft request preview",
+      "externalNotice": "External model connection ({{recipient}}) — explicit approval is required before sending the previewed text.",
+      "localNotice": "Local model connection ({{recipient}}) — stays on this device.",
+      "approveAndGenerate": "Approve & generate draft",
+      "generate": "Generate draft",
+      "goalRequired": "Describe what this Agent should help with first.",
+      "connectionUnavailable": "No working model connection is available right now. Your text is preserved — continue manually or connect a model.",
+      "failedPreserved": "Could not generate an AI draft right now. Your entered text is preserved — retry or continue manually."
     }
   },
   "teamAgents": {
@@ -2074,7 +2097,8 @@
       "connection_unavailable": "This connection is unavailable. Go back and choose a different one.",
       "conflict": "The saved profile changed. Cancel and reopen it from Saved Agents.",
       "unavailable": "Could not reach the local Agent settings. Try again.",
-      "limit": "This project has reached the limit of 100 saved Agents."
+      "limit": "This project has reached the limit of 100 saved Agents.",
+      "approval_required": "Explicit approval is required before sending to an external connection."
     }
   },
   "teamSquads": {

@@ -1075,3 +1075,39 @@ export type ResultsPageCursor = {
   has_more: boolean;
   next_cursor: string | null;
 };
+
+export type TeamAgentDraftPreview = {
+  connection_id: string;
+  recipient: string;
+  external: boolean;
+  requires_approval: boolean;
+  payload_sha256: string;
+  payload_preview: string;
+};
+
+export type TeamAgentDraftPreviewResponse = {
+  preview: TeamAgentDraftPreview;
+};
+
+export type TeamAgentSuggestedSkill = {
+  id: string;
+  name: string;
+  availability: "installed" | "built_in" | "optional";
+  description: string;
+};
+
+export type TeamAgentDraft = {
+  name: string;
+  description: string;
+  avatar: string;
+  instructions: string;
+  starters: Array<string>;
+  suggested_skills: Array<TeamAgentSuggestedSkill>;
+  connection_id: string;
+  external: boolean;
+  payload_sha256: string;
+};
+
+export type TeamAgentDraftResponse = {
+  draft: TeamAgentDraft;
+};

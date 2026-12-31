@@ -1,10 +1,11 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { TeamAgent } from "../api/teamAgents";
+import type { TeamAgent, TeamAgentSuggestedSkill } from "../api/teamAgents";
+import type { TeamSkill } from "../api/teamSkills";
 import { Button } from "../ui/Button";
 import { TeamAgentAvatar } from "./TeamAgentAvatar";
 
-export type RecommendedSkillAvailability = "built_in" | "optional";
+export type RecommendedSkillAvailability = "installed" | "built_in" | "optional";
 
 export type RecommendedSkill = {
   id: string;
@@ -73,26 +74,94 @@ export function agentDraft(t: TFunction, template?: AgentTemplateId): TeamAgent 
   };
 }
 
-/** Recommended skills for a chosen role. Recommendations never install or grant permissions. */
-export function RecommendedSkillsList({ template }: { template?: AgentTemplateId }) {
+/** Recommended skills for a chosen role or AI draft. Cross-references #250 Skills library without auto-granting. */
+export function RecommendedSkillsList({
+  template,
+  suggestedSkills,
+  librarySkills,
+  selectedSkills = [],
+  onToggleSkill,
+}: {
+  template?: AgentTemplateId;
+  suggestedSkills?: readonly TeamAgentSuggestedSkill[];
+  librarySkills?: readonly TeamSkill[];
+  selectedSkills?: readonly string[];
+  onToggleSkill?: (slug: string) => void;
+}) {
   const { t } = useTranslation();
-  const skills = agentTemplateSkills(template);
-  if (!skills.length) return null;
+  const libraryBySlug = new Map((librarySkills ?? []).map((item) => [item.slug, item]));
+  const baseItems: TeamAgentSuggestedSkill[] = suggestedSkills?.length
+    ? [...suggestedSkills]
+    : agentTemplateSkills(template).map((skill) => {
+        const installed = libraryBySlug.get(skill.id);
+        return {
+          id: skill.id,
+          name: installed ? installed.name : t(`agentTemplates.skills.items.${skill.id}.name`),
+          availability: installed ? "installed" : skill.availability,
+          description: installed
+            ? installed.description || t(`agentTemplates.skills.items.${skill.id}.description`)
+            : t(`agentTemplates.skills.items.${skill.id}.description`),
+        };
+      });
+
+  const extraLibrarySkills = (librarySkills ?? []).filter((skill) => !baseItems.some((item) => item.id === skill.slug));
+  if (!baseItems.length && !extraLibrarySkills.length) return null;
+
   return (
     <section className="agent-skills-section" aria-label={t("agentTemplates.skills.heading")}>
       <div className="agent-skills-head">
         <strong>{t("agentTemplates.skills.heading")}</strong>
         <span className="agent-skills-note">{t("agentTemplates.skills.disclaimer")}</span>
       </div>
-      <ul className="agent-skill-list">
-        {skills.map((skill) => (
-          <li key={skill.id} className="agent-skill-item" data-availability={skill.availability}>
-            <span className="agent-skill-name">{t(`agentTemplates.skills.items.${skill.id}.name`)}</span>
-            <span className="agent-skill-status">{t(`agentTemplates.skills.availability.${skill.availability}`)}</span>
-            <span className="agent-skill-desc">{t(`agentTemplates.skills.items.${skill.id}.description`)}</span>
-          </li>
-        ))}
-      </ul>
+      {baseItems.length > 0 && (
+        <ul className="agent-skill-list">
+          {baseItems.map((skill) => {
+            const installed = libraryBySlug.has(skill.id) || skill.availability === "installed";
+            const availability: RecommendedSkillAvailability = installed ? "installed" : skill.availability;
+            const attached = selectedSkills.includes(skill.id);
+            return (
+              <li key={skill.id} className="agent-skill-item" data-availability={availability}>
+                <span className="agent-skill-name">{skill.name}</span>
+                <span className="agent-skill-status">{t(`agentTemplates.skills.availability.${availability}`)}</span>
+                <span className="agent-skill-desc">{skill.description}</span>
+                {installed && onToggleSkill ? (
+                  <Button
+                    size="compact"
+                    type="button"
+                    variant={attached ? "primary" : "ghost"}
+                    aria-pressed={attached}
+                    onClick={() => onToggleSkill(skill.id)}
+                  >
+                    {attached ? t("agentTemplates.skills.attached") : t("agentTemplates.skills.attach")}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {extraLibrarySkills.length > 0 && onToggleSkill && (
+        <div className="agent-library-skills">
+          <span className="agent-skills-note">{t("agentTemplates.skills.libraryHeading")}</span>
+          <div className="agent-library-chips">
+            {extraLibrarySkills.map((skill) => {
+              const attached = selectedSkills.includes(skill.slug);
+              return (
+                <Button
+                  key={skill.id}
+                  size="compact"
+                  type="button"
+                  variant={attached ? "primary" : "ghost"}
+                  aria-pressed={attached}
+                  onClick={() => onToggleSkill(skill.slug)}
+                >
+                  {skill.name}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

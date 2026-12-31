@@ -707,6 +707,20 @@ def _post_team_agents_save(handler):
     return {"agent": handler.server.team_agents.save(document, handler.server.connections)}
 
 
+def _post_team_agents_draft_preview(handler):
+    document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
+    return handler.server.team_agents.draft_preview(document, handler.server.connections)
+
+
+def _post_team_agents_draft(handler):
+    document = handler._body(workbench_agents.MAX_REQUEST_BYTES)
+    return handler.server.team_agents.draft_profile(
+        document,
+        handler.server.connections,
+        skills_library=handler.server.team_skills,
+    )
+
+
 def _post_research_issue_eligibility(handler):
     document = handler._body(workbench_agent_eligibility.MAX_REQUEST_BYTES)
     return handler.server.read(
@@ -905,6 +919,8 @@ POST_ROUTES = {
     TEAM_SQUADS_ROUTE + "/presets/delete": RouteSpec(_post_team_squads_preset_delete),
     TEAM_SQUADS_ROUTE + "/propose": RouteSpec(_post_team_squads_propose),
     "/api/team-agents/save": RouteSpec(_post_team_agents_save),
+    "/api/team-agents/draft-preview": RouteSpec(_post_team_agents_draft_preview, "previewTeamAgentDraft"),
+    "/api/team-agents/draft": RouteSpec(_post_team_agents_draft, "generateTeamAgentDraft"),
     "/api/team-skills/preview": RouteSpec(_post_team_skills_preview, "previewTeamSkillImport"),
     "/api/team-skills/save": RouteSpec(_post_team_skills_save, "saveTeamSkill"),
     "/api/team-skills/delete": RouteSpec(_post_team_skills_delete, "deleteTeamSkill"),

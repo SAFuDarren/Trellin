@@ -121,6 +121,7 @@ TEAM_AGENTS_ERRORS = {
     "team_agents.invalid": HTTPStatus.BAD_REQUEST,
     "team_agents.not_found": HTTPStatus.NOT_FOUND,
     "team_agents.connection_unavailable": HTTPStatus.CONFLICT,
+    "team_agents.approval_required": HTTPStatus.CONFLICT,
     "team_agents.conflict": HTTPStatus.CONFLICT,
     "team_agents.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "team_agents.limit": HTTPStatus.CONFLICT,
