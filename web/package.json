@@ -51,7 +51,9 @@
   "pnpm": {
     "overrides": {
       "cross-spawn@^7": "^7.1.1",
-      "minimatch@^11": "^11.0.10"
+      "minimatch@^11": "^11.0.25",
+      "ws@^8": "^8.23.4",
+      "js-yaml@^4": "^4.3.3"
     }
   }
 }
