@@ -224,3 +224,60 @@ def test_private_route_tables_match_openapi_operation_ids():
             actual[f"POST {path}"] = spec.operation_id
 
     assert actual == expected
+
+
+def test_private_get_batch_1_contracts_are_documented():
+    samples = {
+        "/api/release-updates": (
+            "getReleaseUpdates",
+            {
+                "installed_version": "1.0.246",
+                "automatic": False,
+                "last_checked_at": None,
+                "status": "not_checked",
+                "available": None,
+            },
+        ),
+        "/api/source-observations": (
+            "getSourceObservations",
+            {"source_id": None, "revision": None, "status": "inactive", "files": [], "generation": 0},
+        ),
+        "/api/project-intake/models": ("listProjectIntakeModels", {"models": ["local-model"]}),
+        "/api/project-intake": ("listRecentProjectIntake", {"drafts": []}),
+        "/api/theorems": ("listRecentTheorems", {"drafts": []}),
+        "/api/claim-code": (
+            "resolveClaimCode",
+            {"claim_id": "11111111-1111-4111-8111-111111111111", "node_id": "n1"},
+        ),
+        "/api/library/item": (
+            "getLibraryItem",
+            {
+                "id": "11111111-1111-4111-8111-111111111111",
+                "version": 1,
+                "sha256": "a" * 64,
+                "natural": "A statement.",
+                "lean": "True",
+                "mode": "goal",
+                "available": True,
+            },
+        ),
+        "/api/proof-note-pins": ("getProofNotePins", {"available": False, "visible": False, "pins": []}),
+        "/api/proof-note-pins/note": (
+            "getProofNotePin",
+            {
+                "note": {
+                    "claim_id": "11111111-1111-4111-8111-111111111111",
+                    "node_id": "n1",
+                    "revision": "22222222-2222-4222-8222-222222222222",
+                    "claim_title": "Sample claim",
+                    "node_title": None,
+                    "text": "Draft note.",
+                }
+            },
+        ),
+    }
+    for path, (op_id, payload) in samples.items():
+        op = SPEC["paths"][path]["get"]
+        assert op["operationId"] == op_id
+        raw_schema = op["responses"]["200"]["content"]["application/json"]["schema"]
+        jsonschema.Draft202012Validator(_deref(raw_schema)).validate(payload)

@@ -1,24 +1,15 @@
 # Existing dispatch operations outside workbench.openapi.json.
 # Remove an entry when it is documented or retired. Document new operations in OpenAPI.
-GET /api/claim-code
 GET /api/conversations/thread
 GET /api/goal-review
 GET /api/intake-review
-GET /api/library/item
 GET /api/project-canvas/work-results
-GET /api/project-intake
-GET /api/project-intake/models
 GET /api/proof-drafts
-GET /api/proof-note-pins
-GET /api/proof-note-pins/note
-GET /api/release-updates
-GET /api/source-observations
 GET /api/squad-runs/auto-claim
 GET /api/squad-runs/reviewed-patch
 GET /api/squad-runs/reviewed-patch/download
 GET /api/squad-runs/source-mode
 GET /api/squad-runs/source-snapshot
-GET /api/theorems
 GET /api/work-results
 GET /api/work-results/delivery-attachments
 GET /api/work-results/delivery-placement-preview

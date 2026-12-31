@@ -726,8 +726,8 @@ def _post_role_models(handler):
 # ---- Declarative route tables: path -> (handler, OpenAPI operationId) ----
 
 GET_ROUTES = {
-    "/api/source-observations": RouteSpec(_get_source_observations),
-    "/api/release-updates": RouteSpec(_get_release_updates),
+    "/api/source-observations": RouteSpec(_get_source_observations, "getSourceObservations"),
+    "/api/release-updates": RouteSpec(_get_release_updates, "getReleaseUpdates"),
     "/api/doctor": RouteSpec(_get_doctor, "getDoctorReport"),
     LEAN_SETUP_ROUTE: RouteSpec(_get_lean_setup, "getLeanSetupStatus"),
     "/api/model-connections": RouteSpec(_get_model_connections, "listModelConnections"),
@@ -770,7 +770,7 @@ GET_ROUTES = {
     "/api/project-canvas/work-results": RouteSpec(
         _read_page(workbench_results, "canvas_work_results", with_sources=True)
     ),
-    "/api/project-intake/models": RouteSpec(_get_project_intake_models),
+    "/api/project-intake/models": RouteSpec(_get_project_intake_models, "listProjectIntakeModels"),
     INTAKE_GRANTS: RouteSpec(_get_intake_grants, "listProjectIntakeGrants"),
     "/api/claims": RouteSpec(_get_claims, "listLegacyClaims"),
     "/api/atlas": RouteSpec(_read_no_query(proof_graph, "atlas"), "getAtlas"),
@@ -803,21 +803,23 @@ GET_ROUTES = {
     "/api/team": RouteSpec(_read_no_query(workbench_sections, "team"), "getTeamOverview"),
     "/api/progress": RouteSpec(_read_no_query(workbench_sections, "progress"), "getProgressPolicies"),
     "/api/threads": RouteSpec(_read_no_query(workbench_sections, "threads"), "getProofThreads"),
-    "/api/project-intake": RouteSpec(_read_no_query(workbench_intake, "recent")),
-    "/api/theorems": RouteSpec(_read_no_query(workbench_theorems, "recent")),
+    "/api/project-intake": RouteSpec(_read_no_query(workbench_intake, "recent"), "listRecentProjectIntake"),
+    "/api/theorems": RouteSpec(_read_no_query(workbench_theorems, "recent"), "listRecentTheorems"),
     "/api/graph": RouteSpec(_read_uuids(workbench_premises, "graph", "claim"), "getLegacyClaimGraph"),
-    "/api/library/item": RouteSpec(_read_uuids(workbench_library, "item", "version")),
+    "/api/library/item": RouteSpec(_read_uuids(workbench_library, "item", "version"), "getLibraryItem"),
     "/api/impact": RouteSpec(_read_uuids(proof_graph, "impact", "claim", "basis"), "getImpactPreview"),
     GOAL_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_goal_review, "detail", "goal")),
     INTAKE_REVIEW_ROUTE: RouteSpec(_read_uuids(workbench_intake, "review_detail", "intake")),
-    PROOF_NOTE_PINS: RouteSpec(_read_no_query(workbench_proof_note_pins, "snapshot", "proof_note_pins.invalid")),
-    PROOF_NOTE_PINS + "/note": RouteSpec(_get_proof_note_pin),
+    PROOF_NOTE_PINS: RouteSpec(
+        _read_no_query(workbench_proof_note_pins, "snapshot", "proof_note_pins.invalid"), "getProofNotePins"
+    ),
+    PROOF_NOTE_PINS + "/note": RouteSpec(_get_proof_note_pin, "getProofNotePin"),
     PROOF_DRAFT_ROUTE: RouteSpec(_get_proof_draft),
     "/api/activity": RouteSpec(_read_uuids(activity_snapshot, None, "claim"), "getLegacyClaimActivity"),
     "/api/proof-task": RouteSpec(_get_proof_task, "getProofTask"),
     AUTOMATION_ROUTE: RouteSpec(_read_no_query(workbench_automation, "templates"), "getAutomationTemplates"),
     NOTIFICATIONS_ROUTE: RouteSpec(_get_notifications, "getNotificationsInbox"),
-    "/api/claim-code": RouteSpec(_get_claim_code),
+    "/api/claim-code": RouteSpec(_get_claim_code, "resolveClaimCode"),
 }
 
 POST_ROUTES = {
