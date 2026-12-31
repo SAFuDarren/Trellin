@@ -48,6 +48,7 @@ from research_multiplier.workflows import (
     workbench_proof_tasks,
     workbench_research_issues,
     workbench_role_models,
+    workbench_skills,
     workbench_squad_runs,
     workbench_squads,
 )
@@ -129,6 +130,7 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.connections = connections.Registry()
         self.team_squads = workbench_squads.TeamSquads(workspace)
         self.team_agents = workbench_agents.AgentProfiles(workspace)
+        self.team_skills = workbench_skills.SkillsLibrary(workspace)
         self.working_preferences = workbench_preferences.WorkingPreferences(workspace)
         self.notifications = workbench_notifications.ResearchNotifications(workspace)
         self.research_methods = workbench_methods.ResearchMethods(workspace)

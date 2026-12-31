@@ -35,6 +35,7 @@ test("Team groups real data views and keeps Model connections on Models only", a
   await expect(sidebar.locator(".nav-group").nth(0).getByRole("link")).toHaveText([
     "Agents",
     "Squads",
+    "Skills",
     "Models",
     /Jobs/,
   ]);

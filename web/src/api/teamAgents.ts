@@ -12,6 +12,7 @@ export type TeamAgent = {
   avatar: (typeof AGENT_AVATARS)[number];
   instructions: string;
   starters: string[];
+  skills?: string[];
 };
 
 const teamAgentsKey = (session: string) => ["team-agents", session];
@@ -36,6 +37,8 @@ export function useSaveTeamAgent(session: string) {
         agents: [...(current?.agents ?? []).filter((item) => item.id !== agent.id), agent],
       }));
       void queries.invalidateQueries({ queryKey: key });
+      void queries.invalidateQueries({ queryKey: ["team-agent-history", session, agent.id] });
+      void queries.invalidateQueries({ queryKey: ["team-skills", session] });
     },
     onError: (error) => {
       if (error instanceof ApiError && (error.code ?? error.message) === "team_agents.conflict") {

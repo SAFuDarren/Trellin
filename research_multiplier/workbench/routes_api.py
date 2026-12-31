@@ -34,6 +34,7 @@ from research_multiplier.workflows import (
     workbench_results,
     workbench_role_models,
     workbench_sections,
+    workbench_skills,
     workbench_squad_runs,
     workbench_squads,
     workbench_theorems,
@@ -261,6 +262,33 @@ def _get_team_squads(handler, route):
 def _get_team_agents(handler, route):
     _no_query(route, "team_agents.invalid")
     return {"agents": handler.server.team_agents.list()}
+
+
+def _get_team_agent_history(handler, route):
+    (agent_id,) = uuid_parameters(route.query, "agent")
+    return handler.server.team_agents.instruction_history(agent_id)
+
+
+def _get_team_skills(handler, route):
+    _no_query(route, "team_skills.invalid")
+    return handler.server.team_skills.list(agents=handler.server.team_agents.list())
+
+
+def _post_team_skills_preview(handler):
+    return handler.server.team_skills.preview_import(handler._body(workbench_skills.MAX_REQUEST_BYTES))
+
+
+def _post_team_skills_save(handler):
+    return handler.server.team_skills.save(handler._body(workbench_skills.MAX_REQUEST_BYTES))
+
+
+def _post_team_skills_delete(handler):
+    return handler.server.team_skills.delete(handler._body(1024))
+
+
+def _get_team_runtimes_presence(handler, route):
+    _no_query(route, "team_skills.invalid")
+    return handler.server.team_skills.runtime_presence(handler.server.connections)
 
 
 def _get_working_preferences(handler, route):
@@ -690,6 +718,9 @@ GET_ROUTES = {
     SQUAD_RUNS_ROUTE: RouteSpec(_get_squad_runs, "listLegacySquadRuns"),
     TEAM_SQUADS_ROUTE: RouteSpec(_get_team_squads, "getTeamSquadsSnapshot"),
     TEAM_AGENTS_ROUTE: RouteSpec(_get_team_agents, "listTeamAgents"),
+    "/api/team-agents/history": RouteSpec(_get_team_agent_history, "listTeamAgentInstructionHistory"),
+    "/api/team-skills": RouteSpec(_get_team_skills, "listTeamSkills"),
+    "/api/team-runtimes/presence": RouteSpec(_get_team_runtimes_presence, "getTeamRuntimePresence"),
     WORKING_PREFERENCES_ROUTE: RouteSpec(_get_working_preferences, "listWorkingPreferences"),
     "/api/research-methods": RouteSpec(_get_research_methods, "getResearchMethodsReview"),
     AGENT_WORK_ROUTE: RouteSpec(_get_agent_work, "listLegacyAgentWork"),
@@ -832,6 +863,9 @@ POST_ROUTES = {
     TEAM_SQUADS_ROUTE + "/presets/delete": RouteSpec(_post_team_squads_preset_delete),
     TEAM_SQUADS_ROUTE + "/propose": RouteSpec(_post_team_squads_propose),
     "/api/team-agents/save": RouteSpec(_post_team_agents_save),
+    "/api/team-skills/preview": RouteSpec(_post_team_skills_preview, "previewTeamSkillImport"),
+    "/api/team-skills/save": RouteSpec(_post_team_skills_save, "saveTeamSkill"),
+    "/api/team-skills/delete": RouteSpec(_post_team_skills_delete, "deleteTeamSkill"),
     WORKING_PREFERENCES_ROUTE + "/save": RouteSpec(_post_working_preferences_save, "saveWorkingPreference"),
     WORKING_PREFERENCES_ROUTE + "/toggle": RouteSpec(_post_working_preferences_toggle, "toggleWorkingPreference"),
     WORKING_PREFERENCES_ROUTE + "/delete": RouteSpec(_post_working_preferences_delete, "deleteWorkingPreference"),

@@ -1,0 +1,172 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Skills library, versioned instruction history, runtime presence & usage tabs (#250) — strictly root tokens. */
+
+.skills-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.skills-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.skills-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.skills-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-card);
+  background: var(--node);
+}
+
+.skills-form h3 {
+  margin: 0;
+  font-size: var(--type-section-title-size);
+  font-weight: var(--type-semibold);
+  color: var(--ink);
+}
+
+.skills-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+}
+
+.skills-preview-body {
+  margin: 0;
+  padding: 10px;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--node);
+  font-size: var(--type-meta-size);
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skills-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.skills-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skills-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.skills-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.skills-desc {
+  margin: 0;
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.skills-used-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.skills-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.skills-link:hover,
+.skills-link:focus-visible {
+  text-decoration: underline;
+}
+
+.agent-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--node);
+}
+
+.agent-history-text {
+  margin: 0;
+  font-size: var(--type-meta-size);
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.agent-skills-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.team-presence-section,
+.team-usage-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

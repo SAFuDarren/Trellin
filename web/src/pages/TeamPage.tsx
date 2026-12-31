@@ -1,13 +1,19 @@
 import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { useAgentWork } from "../api/agentWork";
 import { ApiError, api } from "../api/client";
 import { useTeam, type Doctor, type Team } from "../api/sections";
+import { useTeamAgents } from "../api/teamAgents";
+import { useTeamRuntimePresence } from "../api/teamSkills";
 import { GroupContributionsView } from "../components/GroupContributionsView";
 import { ModelConnections } from "../components/ModelConnections";
 import { PageHead, SectionLayout } from "../components/SectionLayout";
+import { SkillsLibraryView } from "../components/SkillsLibraryView";
 import { TeamAgentDetail } from "../components/TeamAgentDetail";
 import { TechnicalDetails } from "../components/TechnicalDetails";
 import { TeamAgentProfiles } from "../components/TeamAgentProfiles";
@@ -19,8 +25,9 @@ import { StatusMark } from "../ui/StatusMark";
 import { errorText } from "../workbench/errorText";
 import { activityStateText, harnessName, prettyModel, timeText } from "../workbench/text";
 import "../styles/team.css";
+import "../styles/team-skills.css";
 
-const PAGES = ["runtimes", "agents", "squads", "models", "usage", "jobs", "contributions"] as const;
+const PAGES = ["runtimes", "agents", "squads", "skills", "models", "usage", "jobs", "contributions"] as const;
 type Page = (typeof PAGES)[number];
 type Option = { value: string; label: string };
 
@@ -115,7 +122,13 @@ export function TeamPage({
       groups={[
         {
           name: t("team.groups.agents"),
-          entries: [entry("agents"), entry("squads"), entry("models"), entry("jobs", running || undefined)],
+          entries: [
+            entry("agents"),
+            entry("squads"),
+            entry("skills"),
+            entry("models"),
+            entry("jobs", running || undefined),
+          ],
         },
         { name: t("team.groups.resources"), entries: [entry("contributions"), entry("runtimes"), entry("usage")] },
       ]}
@@ -131,6 +144,8 @@ export function TeamPage({
         <TeamAgentDetail key={`${session}/${agentId}`} session={session} id={agentId} onOpenProof={onOpen} />
       ) : page === "squads" ? (
         <TeamSquads key={session} session={session} />
+      ) : page === "skills" ? (
+        <SkillsLibraryView key={session} session={session} />
       ) : page === "agents" ? (
         <>
           <TeamAgentProfiles key={session} session={session} />
@@ -170,15 +185,18 @@ export function TeamPage({
 }
 
 function Runtimes({ session, data }: { session: string; data: Team }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const checkHeading = useId();
+  const presenceHeading = useId();
   const [fresh, setFresh] = useState(0);
+  const presence = useTeamRuntimePresence(session);
   const doctor = useQuery({
     queryKey: ["doctor", fresh],
     enabled: fresh > 0,
     queryFn: ({ signal }) => api<Doctor>(session, fresh > 1 ? "/api/doctor?fresh=1" : "/api/doctor", { signal }),
   });
   const failing = doctor.data?.checks.filter((check) => check.status === "fail" || check.status === "warn") ?? [];
+  const runtimes = presence.data?.runtimes ?? [];
   return (
     <div className="page-body team-body">
       <div className="team-heading">
@@ -187,6 +205,44 @@ function Runtimes({ session, data }: { session: string; data: Team }) {
           {t("team.runtimes.openModels")}
         </a>
       </div>
+      {runtimes.length > 0 && (
+        <section className="team-presence-section" aria-labelledby={presenceHeading}>
+          <h3 id={presenceHeading}>{t("teamSkills.runtimes.heading")}</h3>
+          <div className="table-wrap">
+            <table className="table team-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("teamSkills.runtimes.runtime")}</th>
+                  <th scope="col">{t("team.status")}</th>
+                  <th scope="col">{t("teamSkills.runtimes.reason")}</th>
+                  <th scope="col">{t("teamSkills.runtimes.lastSeen")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runtimes.map((rt) => (
+                  <tr key={rt.id}>
+                    <th scope="row">
+                      <strong>{rt.name}</strong>
+                      <span className="team-secondary">{providerName(t, rt.provider)}</span>
+                    </th>
+                    <td>
+                      <Badge tone={rt.state === "online" ? "ok" : rt.state === "recently_lost" ? "review" : "neutral"}>
+                        {t(`teamSkills.runtimes.states.${rt.state}`)}
+                      </Badge>
+                    </td>
+                    <td>{rt.reason}</td>
+                    <td>
+                      {rt.last_seen_at
+                        ? timeText(i18n.language, rt.last_seen_at, true)
+                        : t("teamSkills.runtimes.neverSeen")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <details className="team-diagnostics">
         <summary>{t("team.diagnostics.title")}</summary>
         <div className="team-diagnostics-body">
@@ -340,6 +396,9 @@ function RunHistory({ data }: { data: Team }) {
 function Usage({ session, data }: { session: string; data: Team }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
+  const profiles = useTeamAgents(session);
+  const work = useAgentWork(session);
+  const [usageTab, setUsageTab] = useState<"overview" | "errors">("overview");
   const count = new Intl.NumberFormat(i18n.language);
   const usd = new Intl.NumberFormat(i18n.language, { style: "currency", currency: "USD" });
   const tokens = recordedSum(data.agents.flatMap((agent) => [agent.input_tokens, agent.output_tokens]));
@@ -348,6 +407,46 @@ function Usage({ session, data }: { session: string; data: Team }) {
   const limit = typeof rawLimit === "string" || typeof rawLimit === "number" ? measurement(rawLimit) : null;
   const reserved = measurement(data.budget.month.reserved_usd);
   const unknown = t("team.unknown");
+
+  const savedAgents = profiles.data?.agents ?? [];
+  const allTasks = work.data?.tasks ?? [];
+  const leaderboard = savedAgents
+    .map((agent) => {
+      const agentTasks = allTasks.filter((task) => task.agent_id === agent.id);
+      const finished = agentTasks.filter((task) =>
+        ["delivered", "accepted", "failed", "interrupted", "returned"].includes(task.status),
+      );
+      const succeeded = finished.filter((task) => task.status === "delivered" || task.status === "accepted");
+      const failed = finished.filter((task) => task.status === "failed" || task.status === "interrupted");
+      return {
+        agent,
+        runs: agentTasks.length,
+        successRate: finished.length > 0 ? `${Math.round((succeeded.length / finished.length) * 100)}%` : unknown,
+        failures: failed.length,
+      };
+    })
+    .sort((a, b) => b.runs - a.runs || a.agent.name.localeCompare(b.agent.name));
+
+  const errorEntries = [
+    ...allTasks
+      .filter((task) => task.status === "failed" || task.status === "interrupted" || Boolean(task.error))
+      .map((task) => ({
+        id: `task:${task.id}`,
+        actor: task.agent_name || unknown,
+        subject: task.title,
+        reason: task.error || task.status,
+        when: task.updated_at || task.created_at,
+      })),
+    ...data.jobs
+      .filter((job) => job.state === "failed" || job.state === "error" || job.state === "timed_out")
+      .map((job) => ({
+        id: `job:${job.id}`,
+        actor: job.provider ? providerName(t, job.provider) : unknown,
+        subject: job.claim_title || job.model || job.id,
+        reason: activityStateText(t, job.state),
+        when: describeJob(t, job).startedAt || "",
+      })),
+  ].sort((a, b) => (b.when || "").localeCompare(a.when || ""));
 
   const [amount, setAmount] = useState(() => (limit === null ? "" : String(limit)));
   const [reason, setReason] = useState("");
@@ -376,100 +475,186 @@ function Usage({ session, data }: { session: string; data: Team }) {
 
   return (
     <div className="page-body team-body">
-      <dl className="team-usage">
-        <div>
-          <dt>{t("team.usage.month")}</dt>
-          <dd>
-            {reserved === null ? unknown : usd.format(reserved)}
-            <span className="team-secondary">
-              {limit === null ? t("team.usage.noLimit") : t("team.usage.limit", { limit: usd.format(limit) })}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt>{t("team.usage.tokens")}</dt>
-          <dd>
-            {tokens === null ? unknown : count.format(tokens)}
-            <span className="team-secondary">{t("team.usage.allTime")}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>{t("team.usage.cost")}</dt>
-          <dd>
-            {cost === null ? unknown : usd.format(cost)}
-            <span className="team-secondary">{t("team.usage.recorded")}</span>
-          </dd>
-        </div>
-      </dl>
-      <form
-        className="team-budget-form"
-        aria-label={t("team.usage.allowanceTitle")}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (updateBudget.isPending) return;
-          const trimmed = amount.trim();
-          const parsed = Number(trimmed);
-          if (!trimmed || !Number.isFinite(parsed) || parsed < 0) {
-            setNotice(null);
-            setFormError(t("team.usage.invalidAmount"));
-            return;
-          }
-          setFormError(null);
-          updateBudget.mutate({ limit_usd: trimmed, reason: reason.trim() || undefined });
-        }}
-      >
-        <h3>{t("team.usage.allowanceTitle")}</h3>
-        <div className="team-budget-fields">
-          <label>
-            <span>{t("team.usage.amountLabel")}</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="20"
-              value={amount}
-              disabled={updateBudget.isPending}
-              onChange={(event) => {
-                setAmount(event.target.value);
-                setFormError(null);
-                setNotice(null);
-              }}
-            />
-          </label>
-          <label>
-            <span>{t("team.usage.reasonLabel")}</span>
-            <input
-              type="text"
-              placeholder={t("team.usage.reasonPlaceholder")}
-              maxLength={500}
-              value={reason}
-              disabled={updateBudget.isPending}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </label>
-        </div>
-        <div className="team-budget-actions">
-          <Button unstyled type="submit" className="button primary" disabled={!amount.trim() || updateBudget.isPending}>
-            {updateBudget.isPending ? t("team.usage.saving") : t("team.usage.save")}
-          </Button>
-          {limit !== null && (
-            <Button
-              unstyled
-              type="button"
-              className="button"
-              disabled={updateBudget.isPending}
-              onClick={() => updateBudget.mutate({ unlimited: true, reason: reason.trim() || undefined })}
-            >
-              {t("team.usage.remove")}
-            </Button>
+      <Tabs
+        label={t("teamSkills.usage.tabsLabel")}
+        items={[
+          { id: "overview", label: t("teamSkills.usage.overviewTab") },
+          { id: "errors", label: t("teamSkills.usage.errorsTab", { count: errorEntries.length }) },
+        ]}
+        value={usageTab}
+        onChange={(value) => setUsageTab(value as "overview" | "errors")}
+      />
+      {usageTab === "errors" ? (
+        <section className="team-usage-section" aria-label={t("teamSkills.usage.errorsHeading")}>
+          {errorEntries.length > 0 ? (
+            <div className="table-wrap">
+              <table className="table team-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("team.who")}</th>
+                    <th scope="col">{t("team.what")}</th>
+                    <th scope="col">{t("teamSkills.runtimes.reason")}</th>
+                    <th scope="col">{t("team.when")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {errorEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <th scope="row">{entry.actor}</th>
+                      <td>{entry.subject}</td>
+                      <td>{entry.reason}</td>
+                      <td>{entry.when ? timeText(i18n.language, entry.when, true) : unknown}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="team-empty" role="status">
+              {t("teamSkills.usage.noErrors")}
+            </p>
           )}
-        </div>
-        {notice && (
-          <p className="team-check-summary" role="status">
-            {notice}
-          </p>
-        )}
-        {formError && <p role="alert">{formError}</p>}
-      </form>
+        </section>
+      ) : (
+        <>
+          <dl className="team-usage">
+            <div>
+              <dt>{t("team.usage.month")}</dt>
+              <dd>
+                {reserved === null ? unknown : usd.format(reserved)}
+                <span className="team-secondary">
+                  {limit === null ? t("team.usage.noLimit") : t("team.usage.limit", { limit: usd.format(limit) })}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>{t("team.usage.tokens")}</dt>
+              <dd>
+                {tokens === null ? unknown : count.format(tokens)}
+                <span className="team-secondary">{t("team.usage.allTime")}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>{t("team.usage.cost")}</dt>
+              <dd>
+                {cost === null ? unknown : usd.format(cost)}
+                <span className="team-secondary">{t("team.usage.recorded")}</span>
+              </dd>
+            </div>
+          </dl>
+          <form
+            className="team-budget-form"
+            aria-label={t("team.usage.allowanceTitle")}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (updateBudget.isPending) return;
+              const trimmed = amount.trim();
+              const parsed = Number(trimmed);
+              if (!trimmed || !Number.isFinite(parsed) || parsed < 0) {
+                setNotice(null);
+                setFormError(t("team.usage.invalidAmount"));
+                return;
+              }
+              setFormError(null);
+              updateBudget.mutate({ limit_usd: trimmed, reason: reason.trim() || undefined });
+            }}
+          >
+            <h3>{t("team.usage.allowanceTitle")}</h3>
+            <div className="team-budget-fields">
+              <label>
+                <span>{t("team.usage.amountLabel")}</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="20"
+                  value={amount}
+                  disabled={updateBudget.isPending}
+                  onChange={(event) => {
+                    setAmount(event.target.value);
+                    setFormError(null);
+                    setNotice(null);
+                  }}
+                />
+              </label>
+              <label>
+                <span>{t("team.usage.reasonLabel")}</span>
+                <input
+                  type="text"
+                  placeholder={t("team.usage.reasonPlaceholder")}
+                  maxLength={500}
+                  value={reason}
+                  disabled={updateBudget.isPending}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+            </div>
+            <div className="team-budget-actions">
+              <Button
+                unstyled
+                type="submit"
+                className="button primary"
+                disabled={!amount.trim() || updateBudget.isPending}
+              >
+                {updateBudget.isPending ? t("team.usage.saving") : t("team.usage.save")}
+              </Button>
+              {limit !== null && (
+                <Button
+                  unstyled
+                  type="button"
+                  className="button"
+                  disabled={updateBudget.isPending}
+                  onClick={() => updateBudget.mutate({ unlimited: true, reason: reason.trim() || undefined })}
+                >
+                  {t("team.usage.remove")}
+                </Button>
+              )}
+            </div>
+            {notice && (
+              <p className="team-check-summary" role="status">
+                {notice}
+              </p>
+            )}
+            {formError && <p role="alert">{formError}</p>}
+          </form>
+          {leaderboard.length > 0 && (
+            <section className="team-usage-section" aria-label={t("teamSkills.usage.leaderboardHeading")}>
+              <h3>{t("teamSkills.usage.leaderboardHeading")}</h3>
+              <div className="table-wrap">
+                <table className="table team-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("team.pages.agents")}</th>
+                      <th scope="col" className="num">
+                        {t("team.runs")}
+                      </th>
+                      <th scope="col" className="num">
+                        {t("teamSkills.agentDetail.successRate7d")}
+                      </th>
+                      <th scope="col" className="num">
+                        {t("team.failures")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leaderboard.map(({ agent, runs, successRate, failures }) => (
+                      <tr key={agent.id}>
+                        <th scope="row">
+                          <a className="skills-link" href={destinationHref("team", `agent/${agent.id}`)}>
+                            {agent.name}
+                          </a>
+                        </th>
+                        <td className="num">{runs}</td>
+                        <td className="num">{successRate}</td>
+                        <td className="num">{failures}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }
