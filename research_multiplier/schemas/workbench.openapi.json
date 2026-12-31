@@ -4978,6 +4978,158 @@
           }
         }
       }
+    },
+    "/api/coordinator/plans": {
+      "get": {
+        "operationId": "listCoordinatorPlans",
+        "summary": "List Personal Agent coordinated plans in the active workspace",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coordinated plans.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinatorPlansResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/coordinator/plans/create": {
+      "post": {
+        "operationId": "createCoordinatorPlan",
+        "summary": "Create a multi-stage coordinated plan from a Personal Agent directive",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Created coordinated plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinatorPlanMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/coordinator/plans/approve": {
+      "post": {
+        "operationId": "approveCoordinatorPlan",
+        "summary": "Approve a coordinated plan or gated step and answer clarifications",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated coordinated plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinatorPlanMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/coordinator/plans/step": {
+      "post": {
+        "operationId": "updateCoordinatorStep",
+        "summary": "Complete, fail, retry, cancel, or approve a step in a coordinated plan",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated coordinated plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinatorPlanMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8690,6 +8842,281 @@
             "items": {
               "$ref": "#/components/schemas/TeamRuntimePresenceItem"
             }
+          }
+        }
+      },
+      "CoordinatorAppliedPreference": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "scope",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "CoordinatorClarification": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "resolved",
+          "answer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "string"
+          }
+        }
+      },
+      "CoordinatorStep": {
+        "type": "object",
+        "required": [
+          "id",
+          "order",
+          "title",
+          "role_hint",
+          "assigned_agent_id",
+          "assigned_agent_name",
+          "depends_on",
+          "status",
+          "waiting_reason",
+          "requires_approval",
+          "approved",
+          "result_summary",
+          "result_href",
+          "error_message",
+          "attempt_count",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "role_hint": {
+            "type": "string"
+          },
+          "assigned_agent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assigned_agent_name": {
+            "type": "string"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "waiting_reason": {
+            "type": "string"
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "result_summary": {
+            "type": "string"
+          },
+          "result_href": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "attempt_count": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "CoordinatorReport": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "message",
+          "href",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "CoordinatorPlan": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "workspace_id",
+          "thread_id",
+          "origin_href",
+          "claim_id",
+          "claim_title",
+          "directive",
+          "status",
+          "next_action",
+          "applied_preferences",
+          "clarifications",
+          "steps",
+          "reports",
+          "linked_notification_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin_href": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claim_title": {
+            "type": "string"
+          },
+          "directive": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "next_action": {
+            "type": "string"
+          },
+          "applied_preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorAppliedPreference"
+            }
+          },
+          "clarifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorClarification"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorStep"
+            }
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorReport"
+            }
+          },
+          "linked_notification_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "CoordinatorPlansResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "plans"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorPlan"
+            }
+          }
+        }
+      },
+      "CoordinatorPlanMutationResponse": {
+        "type": "object",
+        "required": [
+          "plan"
+        ],
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/CoordinatorPlan"
           }
         }
       }

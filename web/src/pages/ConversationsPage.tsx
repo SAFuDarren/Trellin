@@ -25,6 +25,7 @@ import { Empty, PageHead, SectionFrame, SectionPanel } from "../components/Secti
 import { AgentTemplateList, agentDraft } from "../components/AgentTemplates";
 import { TeamAgentAvatar } from "../components/TeamAgentAvatar";
 import { TeamAgentWizard } from "../components/TeamAgentProfiles";
+import { PersonalCoordinatorView } from "../components/PersonalCoordinatorView";
 import { WorkingPreferencesView } from "../components/WorkingPreferencesView";
 import { useStickyValue } from "../hooks/useStickyValue";
 import { EMPLOYEE_CHAT_PATH } from "../shell/route";
@@ -38,6 +39,7 @@ const HISTORY_ROUTE = "history";
 const NEW_ROUTE = "new";
 const DIRECT_ROUTE = "new/model";
 const PREFERENCES_ROUTE = "preferences";
+const COORDINATOR_ROUTE = "coordinator";
 
 function proofKey(thread: Thread) {
   return proofActivityKey(thread.claim_id, thread.node_id);
@@ -80,6 +82,7 @@ export function ConversationsPage({
   const employeeId = sub.startsWith(EMPLOYEE_CHAT_PATH) ? sub.slice(EMPLOYEE_CHAT_PATH.length) : undefined;
   const historyView = sub === HISTORY_ROUTE;
   const preferencesView = sub === PREFERENCES_ROUTE;
+  const coordinatorView = sub === COORDINATOR_ROUTE;
   const newView = sub === NEW_ROUTE || sub === DIRECT_ROUTE;
   const showProof = sub.includes("|");
   const selected = sub ? conversations.find((item) => item.id === sub) : undefined;
@@ -241,6 +244,7 @@ export function ConversationsPage({
   const mainPending =
     !historyView &&
     !preferencesView &&
+    !coordinatorView &&
     !(showProof && selectedProof) &&
     !(!showProof && current) &&
     !employee &&
@@ -314,6 +318,24 @@ export function ConversationsPage({
                     },
                   ]
                 : [],
+            },
+            {
+              options: [
+                {
+                  id: "open-coordinator",
+                  label: t("coordinator.menuLabel"),
+                  onSelect: () => {
+                    window.location.hash = destinationHref("chat", COORDINATOR_ROUTE);
+                  },
+                },
+                {
+                  id: "open-working-preferences",
+                  label: t("workingPreferences.manage"),
+                  onSelect: () => {
+                    window.location.hash = destinationHref("chat", PREFERENCES_ROUTE);
+                  },
+                },
+              ],
             },
             {
               options: [
@@ -476,6 +498,13 @@ export function ConversationsPage({
         <>
           <PageHead title={t("workingPreferences.title")} note={t("workingPreferences.subtitle")} actions={back} />
           <WorkingPreferencesView session={session} />
+        </>
+      ) : coordinatorView ? (
+        <>
+          <PageHead title={t("coordinator.title")} note={t("coordinator.subtitle")} actions={back} />
+          <div className="page-body">
+            <PersonalCoordinatorView session={session} />
+          </div>
         </>
       ) : historyView ? (
         <>

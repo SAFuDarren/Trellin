@@ -1,0 +1,117 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Personal Agent multi-stage coordinator (#116) — strictly shared root tokens. */
+
+.coord-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.coord-composer,
+.coord-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.coord-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coord-title {
+  margin: 0;
+  font-size: var(--type-section-title-size);
+  font-weight: var(--type-semibold);
+  color: var(--ink);
+}
+
+.coord-directive {
+  margin: 0;
+  font-size: var(--type-body-size);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.coord-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.coord-badges,
+.coord-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.coord-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coord-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--node);
+}
+
+.coord-step-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coord-clarification {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--node-line);
+  border-radius: var(--radius-control);
+  background: var(--node);
+}
+
+.coord-reports {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--type-meta-size);
+  color: var(--sub);
+}
+
+.coord-link {
+  color: var(--accent);
+  font-size: var(--type-meta-size);
+  text-decoration: none;
+}
+
+.coord-link:hover,
+.coord-link:focus-visible {
+  text-decoration: underline;
+}
