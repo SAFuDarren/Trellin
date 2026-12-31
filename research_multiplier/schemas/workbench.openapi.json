@@ -5130,6 +5130,404 @@
           }
         }
       }
+    },
+    "/api/release-updates": {
+      "get": {
+        "operationId": "getReleaseUpdates",
+        "summary": "Read local release update status and dismissal state",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read local release update status and dismissal state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseUpdateStateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/source-observations": {
+      "get": {
+        "operationId": "getSourceObservations",
+        "summary": "Read tracked source observation status or selectable work inputs",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read tracked source observation status or selectable work inputs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceObservationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          }
+        },
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "work-inputs"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/project-intake/models": {
+      "get": {
+        "operationId": "listProjectIntakeModels",
+        "summary": "List available local text models for restricted project intake",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List available local text models for restricted project intake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectIntakeModelsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/project-intake": {
+      "get": {
+        "operationId": "listRecentProjectIntake",
+        "summary": "List recent project intake drafts awaiting review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List recent project intake drafts awaiting review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectIntakeRecentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/theorems": {
+      "get": {
+        "operationId": "listRecentTheorems",
+        "summary": "List recent pending theorem drafts awaiting review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List recent pending theorem drafts awaiting review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentTheoremsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/claim-code": {
+      "get": {
+        "operationId": "resolveClaimCode",
+        "summary": "Resolve a claim or lemma reference code to its claim and node identifiers",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resolve a claim or lemma reference code to its claim and node identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedClaimCodeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/library/item": {
+      "get": {
+        "operationId": "getLibraryItem",
+        "summary": "Read a specific library version entry for revision inspection",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a specific library version entry for revision inspection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryVersionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/proof-note-pins": {
+      "get": {
+        "operationId": "getProofNotePins",
+        "summary": "Read pinned proof note layer visibility and pin metadata",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read pinned proof note layer visibility and pin metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofNotePinsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/proof-note-pins/note": {
+      "get": {
+        "operationId": "getProofNotePin",
+        "summary": "Read the exact pinned proof note text for a claim node revision",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the exact pinned proof note text for a claim node revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofNotePinDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "node_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -9117,6 +9515,490 @@
         "properties": {
           "plan": {
             "$ref": "#/components/schemas/CoordinatorPlan"
+          }
+        }
+      },
+      "ReleaseUpdateAvailable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "url",
+          "dismissed"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "dismissed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReleaseUpdateStateResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "installed_version",
+          "automatic",
+          "last_checked_at",
+          "status",
+          "available"
+        ],
+        "properties": {
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "last_checked_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_checked",
+              "current",
+              "available",
+              "no_release",
+              "unavailable"
+            ]
+          },
+          "available": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseUpdateAvailable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SourceObservationFile": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "reference_id",
+          "status"
+        ],
+        "properties": {
+          "reference_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SourceObservationsResponse": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "source_id",
+          "revision",
+          "status",
+          "files"
+        ],
+        "properties": {
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceObservationFile"
+            }
+          },
+          "generation": {
+            "type": "integer"
+          }
+        }
+      },
+      "ProjectIntakeModelsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProjectIntakeDraftItem": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "kind",
+          "natural",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "definition",
+              "hypothesis",
+              "theorem"
+            ]
+          },
+          "natural": {
+            "type": "string"
+          },
+          "formal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectIntakeDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sha256",
+          "title",
+          "domain",
+          "objective",
+          "items",
+          "confirmed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectIntakeDraftItem"
+            }
+          },
+          "confirmed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProjectIntakeRecentResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "drafts"
+        ],
+        "properties": {
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectIntakeDraft"
+            }
+          }
+        }
+      },
+      "RecentTheoremDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sha256",
+          "title",
+          "wording",
+          "lean",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wording": {
+            "type": "string"
+          },
+          "lean": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "RecentTheoremsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "drafts"
+        ],
+        "properties": {
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentTheoremDraft"
+            }
+          },
+          "claim_codes": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResolvedClaimCodeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "node_id"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        }
+      },
+      "LibraryVersionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "sha256",
+          "natural",
+          "lean",
+          "mode",
+          "available"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "natural": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lean": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "basis",
+              "goal",
+              "successor",
+              "unsupported"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProofNotePinEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "node_id",
+          "revision",
+          "claim_title",
+          "node_title",
+          "status"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_title": {
+            "type": "string"
+          },
+          "node_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "stale"
+            ]
+          }
+        }
+      },
+      "ProofNotePinsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "available",
+          "visible",
+          "pins"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProofNotePinEntry"
+            }
+          }
+        }
+      },
+      "PinnedProofNoteDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "node_id",
+          "revision",
+          "claim_title",
+          "node_title",
+          "text"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_title": {
+            "type": "string"
+          },
+          "node_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ProofNotePinDetailResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "$ref": "#/components/schemas/PinnedProofNoteDetail"
           }
         }
       }

@@ -828,3 +828,117 @@ export type CoordinatorPlansResponse = {
 export type CoordinatorPlanMutationResponse = {
   plan: CoordinatorPlan;
 };
+
+export type ReleaseUpdateAvailable = {
+  version: string;
+  url: string;
+  dismissed: boolean;
+};
+
+export type ReleaseUpdateStateResponse = {
+  installed_version: string | null;
+  automatic: boolean;
+  last_checked_at: number | null;
+  status: "not_checked" | "current" | "available" | "no_release" | "unavailable";
+  available: ReleaseUpdateAvailable | null;
+};
+
+export type SourceObservationFile = {
+  reference_id: string;
+  status: string;
+  path?: string;
+  sha256?: string | null;
+};
+
+export type SourceObservationsResponse = {
+  source_id: string | null;
+  revision: string | null;
+  status: string;
+  files: Array<SourceObservationFile>;
+  generation?: number;
+};
+
+export type ProjectIntakeModelsResponse = {
+  models: Array<string>;
+};
+
+export type ProjectIntakeDraftItem = {
+  id: string;
+  kind: "definition" | "hypothesis" | "theorem";
+  natural: string;
+  formal?: Record<string, unknown> | null;
+  question?: string;
+  status: string;
+};
+
+export type ProjectIntakeDraft = {
+  id: string;
+  sha256: string;
+  title: string;
+  domain: string;
+  objective: string;
+  items: Array<ProjectIntakeDraftItem>;
+  confirmed: boolean;
+};
+
+export type ProjectIntakeRecentResponse = {
+  drafts: Array<ProjectIntakeDraft>;
+};
+
+export type RecentTheoremDraft = {
+  id: string;
+  sha256: string;
+  title: string;
+  wording: string;
+  lean: string;
+  source: string;
+};
+
+export type RecentTheoremsResponse = {
+  drafts: Array<RecentTheoremDraft>;
+  claim_codes?: boolean;
+};
+
+export type ResolvedClaimCodeResponse = {
+  claim_id: string;
+  node_id: string;
+};
+
+export type LibraryVersionResponse = {
+  id: string;
+  version: number;
+  sha256: string;
+  natural: string | null;
+  lean: string | null;
+  scope?: Record<string, unknown> | null;
+  mode: "basis" | "goal" | "successor" | "unsupported";
+  available: boolean;
+};
+
+export type ProofNotePinEntry = {
+  claim_id: string;
+  node_id: string;
+  revision: string;
+  claim_title: string;
+  node_title: string | null;
+  status: "current" | "stale";
+};
+
+export type ProofNotePinsResponse = {
+  available: boolean;
+  visible: boolean;
+  pins: Array<ProofNotePinEntry>;
+};
+
+export type PinnedProofNoteDetail = {
+  claim_id: string;
+  node_id: string;
+  revision: string;
+  claim_title: string;
+  node_title: string | null;
+  text: string;
+};
+
+export type ProofNotePinDetailResponse = {
+  note: PinnedProofNoteDetail;
+};
