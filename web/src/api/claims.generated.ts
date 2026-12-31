@@ -942,3 +942,136 @@ export type PinnedProofNoteDetail = {
 export type ProofNotePinDetailResponse = {
   note: PinnedProofNoteDetail;
 };
+
+export type LegacyWorkResultsPage = {
+  available: boolean;
+  items: Array<Record<string, unknown>>;
+  counts: Record<string, unknown>;
+  page: ResultsPageCursor;
+};
+
+export type LegacyWorkResultDetailResponse = {
+  available: boolean;
+  item: Record<string, unknown> | null;
+  original_available?: boolean;
+  awaiting_human_review?: boolean;
+};
+
+export type LegacyEvidencePage = {
+  available: boolean;
+  items: Array<Record<string, unknown>>;
+  counts: Record<string, unknown>;
+  page: ResultsPageCursor;
+};
+
+export type LegacyEvidenceDetailResponse = {
+  available: boolean;
+  receipt: Record<string, unknown> | null;
+  frozen_scope?: Record<string, unknown> | null;
+  check?: Record<string, unknown> | null;
+  source_fidelity?: Record<string, unknown>;
+  literature?: Record<string, unknown> | Array<Record<string, unknown>> | null;
+};
+
+export type ConversationThreadDetailResponse = {
+  thread: Record<string, unknown>;
+};
+
+export type GoalReviewDetailResponse = {
+  goal_id: string;
+  title: string;
+  domain: string;
+  objective: string;
+  sensitivity: string;
+  frame_sha256: string;
+  status: "selected" | "stale" | "blocked" | "ready";
+  claim_id: string | null;
+  selected_candidate_id: string | null;
+  basis: Array<Record<string, unknown>>;
+  discussion: Record<string, unknown>;
+  candidates: Array<Record<string, unknown>>;
+};
+
+export type IntakeReviewDetailResponse = {
+  id: string;
+  sha256: string;
+  title: string;
+  domain: string;
+  objective: string;
+  sensitivity: string;
+  recorded_at: string | null;
+  status: "pending" | "stale" | "confirmed" | "superseded";
+  confirmed: boolean;
+  goal_id: string | null;
+  claim_id: string | null;
+  target: Record<string, unknown> | null;
+  items: Array<Record<string, unknown>>;
+  outstanding_count: number;
+  reused_count: number;
+  confirmation: Record<string, unknown> | null;
+  source_fidelity?: Record<string, unknown>;
+};
+
+export type ProofDraftResponse = {
+  draft: Record<string, unknown> | null;
+};
+
+export type SquadSourceModeResponse = {
+  source_revision: string;
+  source_mode: "direct" | "isolated" | null;
+};
+
+export type SquadAutoClaimsResponse = {
+  authorizations: Array<Record<string, unknown>>;
+};
+
+export type SquadSourceSnapshotResponse = {
+  source_snapshot: Record<string, unknown>;
+  source_files: Array<Record<string, unknown>>;
+};
+
+export type SquadReviewedPatchResponse = {
+  source_status: string;
+  source_conflicts: Array<Record<string, unknown>>;
+};
+
+export type SquadWorkResultsResponse = {
+  available: boolean;
+  run: Record<string, unknown> | null;
+  items: Array<Record<string, unknown>>;
+  final_delivery: Record<string, unknown> | null;
+  accepting_review: Record<string, unknown> | null;
+};
+
+export type DeliveryAttachmentsPageResponse = {
+  available: boolean;
+  items: Array<Record<string, unknown>>;
+  page: ResultsPageCursor;
+};
+
+export type WorkResultPlacementPreviewResponse = {
+  offer: Record<string, unknown>;
+  evidence_id: string;
+  receipt: Record<string, unknown> | null;
+  placement: Record<string, unknown>;
+  proposal: Record<string, unknown> | null;
+};
+
+export type DeliveryPlacementPreviewResponse = {
+  available: boolean;
+  placement: Record<string, unknown>;
+  proposal: Record<string, unknown> | null;
+};
+
+export type ScopePremisePreviewResponse = {
+  available: boolean;
+  proposal: Record<string, unknown> | null;
+  proposal_sha256: string | null;
+  decision: Record<string, unknown> | null;
+};
+
+export type ResultsPageCursor = {
+  limit: number;
+  has_more: boolean;
+  next_cursor: string | null;
+};

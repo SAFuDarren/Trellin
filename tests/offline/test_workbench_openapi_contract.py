@@ -281,3 +281,32 @@ def test_private_get_batch_1_contracts_are_documented():
         assert op["operationId"] == op_id
         raw_schema = op["responses"]["200"]["content"]["application/json"]["schema"]
         jsonschema.Draft202012Validator(_deref(raw_schema)).validate(payload)
+
+
+def test_all_get_routes_are_documented():
+    expected_ops = {
+        "/api/conversations/thread": "getConversationThread",
+        "/api/goal-review": "getGoalReviewDetail",
+        "/api/intake-review": "getIntakeReviewDetail",
+        "/api/project-canvas/work-results": "listProjectCanvasWorkResults",
+        "/api/proof-drafts": "getProofDraft",
+        "/api/squad-runs/source-mode": "getSquadSourceMode",
+        "/api/squad-runs/auto-claim": "getSquadAutoClaims",
+        "/api/squad-runs/source-snapshot": "getSquadSourceSnapshot",
+        "/api/squad-runs/reviewed-patch": "getSquadReviewedPatch",
+        "/api/squad-runs/reviewed-patch/download": "downloadSquadReviewedPatch",
+        "/api/work-results": "listLegacyWorkResults",
+        "/api/work-results/detail": "getLegacyWorkResultDetail",
+        "/api/work-results/squad-run": "getSquadWorkResults",
+        "/api/work-results/evidence": "listLegacyEvidence",
+        "/api/work-results/evidence/detail": "getLegacyEvidenceDetail",
+        "/api/work-results/placement-preview": "previewWorkResultPlacement",
+        "/api/work-results/delivery-placement-preview": "previewDeliveryPlacement",
+        "/api/work-results/scope-premise-preview": "previewScopePremise",
+        "/api/work-results/delivery-attachments": "listDeliveryAttachments",
+    }
+    for path, op_id in expected_ops.items():
+        assert SPEC["paths"][path]["get"]["operationId"] == op_id
+    legacy_path = Path(__file__).resolve().parents[2] / "web" / "scripts" / "legacy-api-routes.txt"
+    legacy_lines = [line.strip() for line in legacy_path.read_text(encoding="utf-8").splitlines()]
+    assert not [line for line in legacy_lines if line.startswith("GET ")]
