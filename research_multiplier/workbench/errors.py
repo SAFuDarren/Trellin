@@ -27,6 +27,7 @@ from research_multiplier.workflows import (
     workbench_proof_drafts,
     workbench_proof_note_pins,
     workbench_proof_tasks,
+    workbench_reading,
     workbench_research_issues,
     workbench_results,
     workbench_review,
@@ -162,6 +163,12 @@ COORDINATOR_ERRORS = {
     "coordinator.conflict": HTTPStatus.CONFLICT,
     "coordinator.limit": HTTPStatus.CONFLICT,
     "coordinator.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+}
+READING_ERRORS = {
+    "reading.invalid": HTTPStatus.BAD_REQUEST,
+    "reading.invalid_url": HTTPStatus.BAD_REQUEST,
+    "reading.not_found": HTTPStatus.NOT_FOUND,
+    "reading.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 ELIGIBILITY_ERRORS = {
     "eligibility.invalid": HTTPStatus.BAD_REQUEST,
@@ -402,6 +409,10 @@ _SHARED_ERROR_RESOLVERS = (
     (
         workbench_coordinator.CoordinatorError,
         lambda err, _method: (COORDINATOR_ERRORS[str(err)], str(err)),
+    ),
+    (
+        workbench_reading.ReadingError,
+        lambda err, _method: (READING_ERRORS[str(err)], str(err)),
     ),
     (workbench_agent_eligibility.EligibilityError, lambda err, _method: (ELIGIBILITY_ERRORS[str(err)], str(err))),
     (workbench_role_models.RoleModelError, lambda err, _method: (ROLE_MODELS_ERRORS[str(err)], str(err))),
