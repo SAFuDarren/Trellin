@@ -13,6 +13,7 @@ from research_multiplier.workflows import (
     workbench_agents,
     workbench_automation,
     workbench_conversations,
+    workbench_coordinator,
     workbench_goal_review,
     workbench_guidance,
     workbench_intake,
@@ -153,6 +154,13 @@ RESEARCH_METHODS_ERRORS = {
     "research_methods.not_found": HTTPStatus.NOT_FOUND,
     "research_methods.conflict": HTTPStatus.CONFLICT,
     "research_methods.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+}
+COORDINATOR_ERRORS = {
+    "coordinator.invalid": HTTPStatus.BAD_REQUEST,
+    "coordinator.not_found": HTTPStatus.NOT_FOUND,
+    "coordinator.conflict": HTTPStatus.CONFLICT,
+    "coordinator.limit": HTTPStatus.CONFLICT,
+    "coordinator.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 ELIGIBILITY_ERRORS = {
     "eligibility.invalid": HTTPStatus.BAD_REQUEST,
@@ -389,6 +397,10 @@ _SHARED_ERROR_RESOLVERS = (
     (
         workbench_methods.ResearchMethodError,
         lambda err, _method: (RESEARCH_METHODS_ERRORS[str(err)], str(err)),
+    ),
+    (
+        workbench_coordinator.CoordinatorError,
+        lambda err, _method: (COORDINATOR_ERRORS[str(err)], str(err)),
     ),
     (workbench_agent_eligibility.EligibilityError, lambda err, _method: (ELIGIBILITY_ERRORS[str(err)], str(err))),
     (workbench_role_models.RoleModelError, lambda err, _method: (ROLE_MODELS_ERRORS[str(err)], str(err))),
