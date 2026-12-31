@@ -4750,6 +4750,234 @@
           }
         }
       }
+    },
+    "/api/team-agents/history": {
+      "get": {
+        "operationId": "listTeamAgentInstructionHistory",
+        "summary": "List versioned instruction history for a saved Team Agent",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved Agent instruction versions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamAgentInstructionHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/team-skills": {
+      "get": {
+        "operationId": "listTeamSkills",
+        "summary": "List workspace Skills library entries with Agent usage references",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workspace Skills library entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSkillsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/team-skills/preview": {
+      "post": {
+        "operationId": "previewTeamSkillImport",
+        "summary": "Preview an Agent Skill from a folder, public HTTPS URL, or markdown without saving",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parsed skill preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSkillPreviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/team-skills/save": {
+      "post": {
+        "operationId": "saveTeamSkill",
+        "summary": "Create or update a workspace skill after explicit review",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved workspace skill.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSkillMutationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/team-skills/delete": {
+      "post": {
+        "operationId": "deleteTeamSkill",
+        "summary": "Delete a skill from the workspace Skills library",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted workspace skill.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSkillDeleteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/team-runtimes/presence": {
+      "get": {
+        "operationId": "getTeamRuntimePresence",
+        "summary": "List online, offline, and recently lost runtime presence states",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Runtime presence states.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRuntimePresenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8184,6 +8412,284 @@
           },
           "artifact": {
             "type": "integer"
+          }
+        }
+      },
+      "TeamAgentInstructionVersion": {
+        "type": "object",
+        "required": [
+          "revision",
+          "instructions",
+          "saved_at"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "saved_at": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamAgentInstructionHistoryResponse": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "versions"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamAgentInstructionVersion"
+            }
+          }
+        }
+      },
+      "TeamSkillAgentRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamSkillItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "revision",
+          "name",
+          "description",
+          "body",
+          "source_type",
+          "source_ref",
+          "sha256",
+          "created_at",
+          "updated_at",
+          "used_by_agents"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "folder",
+              "url"
+            ]
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "used_by_agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamSkillAgentRef"
+            }
+          }
+        }
+      },
+      "TeamSkillsResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "skills"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamSkillItem"
+            }
+          }
+        }
+      },
+      "TeamSkillPreview": {
+        "type": "object",
+        "required": [
+          "name",
+          "slug",
+          "description",
+          "body",
+          "source_type",
+          "source_ref",
+          "sha256",
+          "warnings"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "folder",
+              "url"
+            ]
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TeamSkillPreviewResponse": {
+        "type": "object",
+        "required": [
+          "preview"
+        ],
+        "properties": {
+          "preview": {
+            "$ref": "#/components/schemas/TeamSkillPreview"
+          }
+        }
+      },
+      "TeamSkillMutationResponse": {
+        "type": "object",
+        "required": [
+          "skill"
+        ],
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/TeamSkillItem"
+          }
+        }
+      },
+      "TeamSkillDeleteResponse": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamRuntimePresenceItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "state",
+          "reason",
+          "last_seen_at",
+          "checked_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline",
+              "recently_lost"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_at": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamRuntimePresenceResponse": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "runtimes"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "runtimes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamRuntimePresenceItem"
+            }
           }
         }
       }

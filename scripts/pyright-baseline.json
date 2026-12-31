@@ -524,7 +524,7 @@
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/workbench_agents.py": {
-    "reportOptionalMemberAccess": 12
+    "reportOptionalMemberAccess": 8
   },
   "research_multiplier/workflows/workbench_clarification.py": {
     "reportCallIssue": 2,

@@ -683,3 +683,78 @@ export type ResearchMethodScannedCounts = {
   decision: number;
   artifact: number;
 };
+
+export type TeamAgentInstructionVersion = {
+  revision: number;
+  instructions: string;
+  saved_at: string;
+};
+
+export type TeamAgentInstructionHistoryResponse = {
+  agent_id: string;
+  versions: Array<TeamAgentInstructionVersion>;
+};
+
+export type TeamSkillAgentRef = {
+  id: string;
+  name: string;
+};
+
+export type TeamSkillItem = {
+  id: string;
+  slug: string;
+  revision: number;
+  name: string;
+  description: string;
+  body: string;
+  source_type: "manual" | "folder" | "url";
+  source_ref: string;
+  sha256: string;
+  created_at: string;
+  updated_at: string;
+  used_by_agents: Array<TeamSkillAgentRef>;
+};
+
+export type TeamSkillsResponse = {
+  workspace_id: string;
+  skills: Array<TeamSkillItem>;
+};
+
+export type TeamSkillPreview = {
+  name: string;
+  slug: string;
+  description: string;
+  body: string;
+  source_type: "manual" | "folder" | "url";
+  source_ref: string;
+  sha256: string;
+  warnings: Array<string>;
+};
+
+export type TeamSkillPreviewResponse = {
+  preview: TeamSkillPreview;
+};
+
+export type TeamSkillMutationResponse = {
+  skill: TeamSkillItem;
+};
+
+export type TeamSkillDeleteResponse = {
+  deleted: boolean;
+  id: string;
+};
+
+export type TeamRuntimePresenceItem = {
+  id: string;
+  name: string;
+  provider: string;
+  state: "online" | "offline" | "recently_lost";
+  reason: string;
+  last_seen_at: string | null;
+  checked_at: string;
+};
+
+export type TeamRuntimePresenceResponse = {
+  workspace_id: string;
+  runtimes: Array<TeamRuntimePresenceItem>;
+};

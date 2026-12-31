@@ -31,6 +31,7 @@ from research_multiplier.workflows import (
     workbench_review,
     workbench_role_models,
     workbench_sections,
+    workbench_skills,
     workbench_squads,
     workbench_theorems,
 )
@@ -117,10 +118,21 @@ TEAM_SQUADS_ERRORS = {
 }
 TEAM_AGENTS_ERRORS = {
     "team_agents.invalid": HTTPStatus.BAD_REQUEST,
+    "team_agents.not_found": HTTPStatus.NOT_FOUND,
     "team_agents.connection_unavailable": HTTPStatus.CONFLICT,
     "team_agents.conflict": HTTPStatus.CONFLICT,
     "team_agents.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "team_agents.limit": HTTPStatus.CONFLICT,
+}
+TEAM_SKILLS_ERRORS = {
+    "team_skills.invalid": HTTPStatus.BAD_REQUEST,
+    "team_skills.not_found": HTTPStatus.NOT_FOUND,
+    "team_skills.conflict": HTTPStatus.CONFLICT,
+    "team_skills.limit": HTTPStatus.CONFLICT,
+    "team_skills.unsafe_source": HTTPStatus.BAD_REQUEST,
+    "team_skills.too_large": HTTPStatus.BAD_REQUEST,
+    "team_skills.fetch_failed": HTTPStatus.BAD_GATEWAY,
+    "team_skills.unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 WORKING_PREFERENCES_ERRORS = {
     "working_preferences.invalid": HTTPStatus.BAD_REQUEST,
@@ -365,6 +377,7 @@ _SHARED_ERROR_RESOLVERS = (
     ),
     (workbench_squads.SquadError, lambda err, _method: (TEAM_SQUADS_ERRORS.get(str(err), HTTPStatus.CONFLICT), str(err))),
     (workbench_agents.AgentProfileError, lambda err, _method: (TEAM_AGENTS_ERRORS[str(err)], str(err))),
+    (workbench_skills.SkillsLibraryError, lambda err, _method: (TEAM_SKILLS_ERRORS[str(err)], str(err))),
     (
         workbench_preferences.PreferenceError,
         lambda err, _method: (WORKING_PREFERENCES_ERRORS[str(err)], str(err)),
