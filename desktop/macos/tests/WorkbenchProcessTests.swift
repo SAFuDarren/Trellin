@@ -16,6 +16,7 @@ struct WorkbenchProcessTests {
         try position()
         atlasBoxPreference()
         workPinsPreference()
+        workbenchTabBridge()
         try projectPositions()
         try legacyPreferencesMigration()
         environment()
@@ -803,6 +804,24 @@ struct WorkbenchProcessTests {
         precondition(valid?[1] == ["kind": "task", "id": "t-1"])
         precondition(WorkPinsPreference.validated("bad") == nil)
         precondition(WorkPinsPreference.validated([])?.isEmpty == true)
+    }
+
+    private static func workbenchTabBridge() {
+        let valid = WorkbenchTabBridge.validated([
+            "scope": "project-1",
+            "state": [
+                "activeId": "tab-1",
+                "tabs": [
+                    ["id": "tab-1", "hash": "#workbench", "title": "Workbench", "pinned": false, "history": ["#workbench"], "historyIndex": 0, "scrollTop": 0],
+                ],
+            ],
+        ])
+        precondition(valid != nil)
+        precondition(WorkbenchTabBridge.validated(["scope": "x", "state": ["activeId": "", "tabs": []]]) == nil)
+        precondition(WorkbenchTabBridge.commandScript("new-tab")?.contains("new-tab") == true)
+        precondition(WorkbenchTabBridge.commandScript("select-index", index: 9)?.contains(", 9)") == true)
+        precondition(WorkbenchTabBridge.commandScript("select-index", index: 0) == nil)
+        precondition(WorkbenchTabBridge.commandScript("eval('bad')") == nil)
     }
 
     private static func environment() {

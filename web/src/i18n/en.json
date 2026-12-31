@@ -4403,5 +4403,19 @@
     "feedLabel": "Paper reading feed",
     "empty": "No papers in this reading view yet. Add a paper or configure digest sources to begin.",
     "loadFailed": "Could not load the paper reading workspace."
+  },
+  "tabs": {
+    "barLabel": "Open tabs",
+    "listLabel": "Workbench tabs",
+    "back": "Back in tab",
+    "forward": "Forward in tab",
+    "newTab": "New tab",
+    "close": "Close tab",
+    "closeNamed": "Close tab {{title}}",
+    "pin": "Pin tab",
+    "unpin": "Unpin tab",
+    "pinNamed": "Pin tab {{title}}",
+    "unpinNamed": "Unpin tab {{title}}",
+    "openInNewTab": "Open in new tab"
   }
 }

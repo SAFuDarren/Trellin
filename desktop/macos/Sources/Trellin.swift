@@ -26,6 +26,8 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private let atlasBoxKey = "atlasBoxV1"
     private let workPinsBridge = "trellinWorkPins"
     private let workPinsKey = "workPinsV1"
+    private let tabsBridge = "trellinTabs"
+    private let tabsKey = "workbenchTabsV1"
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1260, height: 820),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
@@ -135,10 +137,64 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                                       keyEquivalent: "")
         export.target = self
         fileMenu.addItem(.separator())
-        fileMenu.addItem(withTitle: localized("close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let newTab = fileMenu.addItem(withTitle: localized("tabs.new"), action: #selector(newWorkbenchTab), keyEquivalent: "t")
+        newTab.target = self
+        let closeTab = fileMenu.addItem(withTitle: localized("tabs.close"), action: #selector(closeWorkbenchTabOrWindow), keyEquivalent: "w")
+        closeTab.target = self
         fileItem.submenu = fileMenu
         menu.addItem(fileItem)
+
+        let navItem = NSMenuItem()
+        let navMenu = NSMenu(title: localized("tabs.menu"))
+        let back = navMenu.addItem(withTitle: localized("tabs.back"), action: #selector(workbenchTabBack), keyEquivalent: "[")
+        back.target = self
+        let forward = navMenu.addItem(withTitle: localized("tabs.forward"), action: #selector(workbenchTabForward), keyEquivalent: "]")
+        forward.target = self
+        navMenu.addItem(.separator())
+        for index in 1...9 {
+            let item = navMenu.addItem(
+                withTitle: index == 9 ? localized("tabs.selectLast") : "\(localized("tabs.select")) \(index)",
+                action: #selector(selectWorkbenchTab(_:)),
+                keyEquivalent: "\(index)"
+            )
+            item.tag = index
+            item.target = self
+        }
+        navItem.submenu = navMenu
+        menu.addItem(navItem)
         NSApp.mainMenu = menu
+    }
+
+    @objc private func newWorkbenchTab() {
+        guard let script = WorkbenchTabBridge.commandScript("new-tab") else { return }
+        webView?.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    @objc private func closeWorkbenchTabOrWindow() {
+        guard let web = webView, let script = WorkbenchTabBridge.commandScript("close-tab") else {
+            window.performClose(nil)
+            return
+        }
+        web.evaluateJavaScript(script) { [weak self] result, _ in
+            if (result as? Bool) != true {
+                self?.window.performClose(nil)
+            }
+        }
+    }
+
+    @objc private func workbenchTabBack() {
+        guard let script = WorkbenchTabBridge.commandScript("back") else { return }
+        webView?.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    @objc private func workbenchTabForward() {
+        guard let script = WorkbenchTabBridge.commandScript("forward") else { return }
+        webView?.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    @objc private func selectWorkbenchTab(_ sender: NSMenuItem) {
+        guard let script = WorkbenchTabBridge.commandScript("select-index", index: sender.tag) else { return }
+        webView?.evaluateJavaScript(script, completionHandler: nil)
     }
 
     @objc private func showWorktrees() {
@@ -546,6 +602,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         configuration.userContentController.add(self, name: chatSizeBridge)
         configuration.userContentController.add(self, name: atlasBoxBridge)
         configuration.userContentController.add(self, name: workPinsBridge)
+        configuration.userContentController.add(self, name: tabsBridge)
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: projectsBridge)
         if let encoded = try? JSONEncoder().encode(projectName), let value = String(data: encoded, encoding: .utf8) {
             configuration.userContentController.addUserScript(WKUserScript(
@@ -574,12 +631,20 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                 source: "window.trellinWorkPins = \(value);", injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
         }
+        if let projectKey = last?.projectId?.uuidString.lowercased(),
+           let storedTabs = defaults.dictionary(forKey: tabsKey),
+           let rawTabs = storedTabs[projectKey] as? String {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.trellinWorkbenchTabs = \(rawTabs);", injectionTime: .atDocumentStart, forMainFrameOnly: true
+            ))
+        }
         if let position = last?.position {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: position.script, injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
         }
         let web = WKWebView(frame: .zero, configuration: configuration)
+        web.allowsBackForwardNavigationGestures = true
         web.underPageBackgroundColor = Self.windowSurface
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -656,6 +721,7 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: chatSizeBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: atlasBoxBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: workPinsBridge)
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: tabsBridge)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: projectsBridge, contentWorld: .page)
         webView?.stopLoading()
         webView = nil
@@ -760,6 +826,14 @@ final class Trellin: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                 return
             }
             defaults.set(boxes, forKey: atlasBoxKey)
+            return
+        }
+        if message.name == tabsBridge {
+            guard let projectKey = last?.projectId?.uuidString.lowercased(),
+                  let encoded = WorkbenchTabBridge.validated(message.body) else { return }
+            var stored = defaults.dictionary(forKey: tabsKey) ?? [:]
+            stored[projectKey] = encoded
+            defaults.set(stored, forKey: tabsKey)
             return
         }
         if message.name == workPinsBridge {

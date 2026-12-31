@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Per-project workbench tab strip with back/forward history (#246) — strictly shared root tokens. */
+
+.workbench-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--rail);
+  overflow-x: auto;
+}
+
+.workbench-tab-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.workbench-tab-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.workbench-tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+}
+
+.workbench-tab-item[data-active="true"] {
+  border-color: var(--accent);
+  background: var(--canvas);
+  color: var(--ink);
+  font-weight: var(--type-medium);
+}
+
+.workbench-tab-item[data-pinned="true"] {
+  border-style: dashed;
+}
+
+.workbench-tab-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.workbench-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbench-tab-pin-mark {
+  color: var(--accent);
+  font-size: var(--type-meta-size);
+}
+
+.workbench-tab-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--sub);
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+}
+
+.workbench-tab-icon-btn:hover:not(:disabled),
+.workbench-tab-icon-btn:focus-visible:not(:disabled) {
+  background: var(--state-hover);
+  color: var(--ink);
+}
+
+.workbench-tab-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.workbench-shell-column {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.workbench-shell-column:has(> .workbench-tab-bar) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.workbench-shell-column > .shell {
+  height: 100%;
+  min-height: 0;
+}

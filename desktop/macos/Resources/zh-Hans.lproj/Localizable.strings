@@ -200,3 +200,10 @@
 "worktrees.error.recovery" = "此工作树需要通过 Git 恢复。文件已保留。";
 "worktrees.error.general" = "工作树操作未完成。请重新加载以查看已保存的工作树。";
 "worktrees.error.busy" = "项目库正在处理其他操作，请稍后重试。";
+"tabs.menu" = "导航";
+"tabs.new" = "新建标签页";
+"tabs.close" = "关闭标签页";
+"tabs.back" = "后退";
+"tabs.forward" = "前进";
+"tabs.select" = "切换标签页";
+"tabs.selectLast" = "切换到最后一个标签页";

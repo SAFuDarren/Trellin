@@ -4403,5 +4403,19 @@
     "feedLabel": "论文阅读流",
     "empty": "当前视图暂无记录，可添加论文或配置来源主题。",
     "loadFailed": "无法加载论文阅读工作区。"
+  },
+  "tabs": {
+    "barLabel": "已打开标签页",
+    "listLabel": "工作台标签页",
+    "back": "标签页内后退",
+    "forward": "标签页内前进",
+    "newTab": "新建标签页",
+    "close": "关闭标签页",
+    "closeNamed": "关闭标签页 {{title}}",
+    "pin": "固定标签页",
+    "unpin": "取消固定标签页",
+    "pinNamed": "固定标签页 {{title}}",
+    "unpinNamed": "取消固定标签页 {{title}}",
+    "openInNewTab": "在新标签页中打开"
   }
 }
