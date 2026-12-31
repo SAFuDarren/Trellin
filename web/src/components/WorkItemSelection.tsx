@@ -157,6 +157,18 @@ export function WorkSelectionArea({
         ...(linkForId
           ? [
               {
+                id: "open-in-new-tab",
+                label: t("tabs.openInNewTab"),
+                onSelect: () => {
+                  for (const id of selection.selected) {
+                    const target = linkForId(id);
+                    if (target) {
+                      window.dispatchEvent(new CustomEvent("trellin:open-tab", { detail: { hash: target } }));
+                    }
+                  }
+                },
+              },
+              {
                 id: "copy-links",
                 label: t("workSelection.copyLinks"),
                 onSelect: () => void copy("links"),

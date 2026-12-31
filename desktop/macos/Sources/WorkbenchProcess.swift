@@ -1,5 +1,33 @@
 import Foundation
 
+struct WorkbenchTabBridge {
+    static let maxTabs = 24
+    static let maxPayloadBytes = 65_536
+
+    static func validated(_ value: Any?) -> String? {
+        guard let envelope = value as? [String: Any],
+              let state = envelope["state"] as? [String: Any],
+              let tabs = state["tabs"] as? [[String: Any]],
+              !tabs.isEmpty, tabs.count <= maxTabs,
+              let activeId = state["activeId"] as? String, !activeId.isEmpty,
+              JSONSerialization.isValidJSONObject(state),
+              let data = try? JSONSerialization.data(withJSONObject: state),
+              data.count <= maxPayloadBytes,
+              let json = String(data: data, encoding: .utf8) else { return nil }
+        return json
+    }
+
+    static func commandScript(_ command: String, index: Int? = nil) -> String? {
+        let allowed = ["new-tab", "close-tab", "back", "forward", "select-index"]
+        guard allowed.contains(command) else { return nil }
+        if command == "select-index" {
+            guard let index, (1...9).contains(index) else { return nil }
+            return "Boolean(window.__trellinTabCommand && window.__trellinTabCommand('select-index', \(index)))"
+        }
+        return "Boolean(window.__trellinTabCommand && window.__trellinTabCommand('\(command)'))"
+    }
+}
+
 struct WorkPinsPreference: Codable, Equatable {
     static let maxPins = 50
 

@@ -17,10 +17,30 @@ import { Rail } from "./components/Rail";
 import { SpaceCounts } from "./components/SectionLayout";
 import { ReleaseUpdateNotice } from "./components/ReleaseUpdateNotice";
 import { ShortcutSheet } from "./components/ShortcutSheet";
+import { WorkbenchTabBar } from "./components/WorkbenchTabBar";
 import { WorkspaceActivityList } from "./components/WorkspaceActivity";
 import { ConversationEditors } from "./shell/ConversationEditors";
 import { usePaletteResults } from "./shell/paletteResults";
-import { useRoute, workbenchSub } from "./shell/route";
+import { href as routeHref, useRoute, workbenchSub, type Section } from "./shell/route";
+import {
+  activeTab,
+  canGoBack,
+  canGoForward,
+  closeTab,
+  defaultTabTitle,
+  loadProjectTabs,
+  moveTab,
+  navigateActiveTab,
+  normalizeTabHash,
+  openResourceTab,
+  saveProjectTabs,
+  selectTab,
+  selectTabByShortcut,
+  stepTabHistory,
+  togglePinTab,
+  updateTabScroll,
+  type WorkbenchTabsState,
+} from "./shell/workbenchTabs";
 import { destinationHref, spaceOf } from "./shell/spaces";
 import {
   canNavigateWork,
@@ -136,7 +156,7 @@ export function Shell({ session }: { session: string }) {
     (scope: ConversationStarterScope) => setChatSelection({ session, scope }),
     [session],
   );
-  const [palette, setPalette] = useState<{ session: string; query: string } | null>(null);
+  const [palette, setPalette] = useState<{ session: string; query: string; newTab?: boolean } | null>(null);
   const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false);
   const [projectAction, setProjectAction] = useState<{ session: string; request: ProjectActionRequest } | null>(null);
   const [lastWorkbench, setLastWorkbench] = useState<{ session: string; position: WorkbenchPosition } | null>(null);
@@ -158,12 +178,228 @@ export function Shell({ session }: { session: string }) {
     [projectClaims.data, inbox.data, team.data, proofTask.data, mapAgentItems],
   );
   const paletteOpen = palette?.session === session;
-  const openPalette = useCallback(() => setPalette({ session, query: "" }), [session]);
+  const openPalette = useCallback(() => setPalette({ session, query: "", newTab: false }), [session]);
+  const openPaletteInNewTab = useCallback(() => setPalette({ session, query: "", newTab: true }), [session]);
   const clearProjectAction = useCallback(() => setProjectAction(null), []);
+
+  // #246: per-project tabs with independent history, scroll restoration, pinning, and shortcuts.
+  const sectionLabels = useMemo<Partial<Record<Section, string>>>(
+    () => ({
+      workbench: t("rail.workbench"),
+      claims: t("rail.claims"),
+      review: t("rail.review"),
+      "agent-work": t("rail.agentWork"),
+      library: t("rail.library"),
+      learning: t("rail.learning"),
+      chat: t("rail.chat"),
+      team: t("rail.team"),
+      progress: t("rail.progress"),
+      settings: t("rail.settings"),
+      help: t("rail.help"),
+    }),
+    [t],
+  );
+  const currentHash = normalizeTabHash(window.location.hash || routeHref(section, sub));
+  const [tabsState, setTabsState] = useState<WorkbenchTabsState>(() =>
+    loadProjectTabs(pinScope, currentHash, defaultTabTitle(currentHash, sectionLabels)),
+  );
+  const tabsScopeRef = useRef(pinScope);
+  const tabNavigationRef = useRef<string | null>(null);
+
+  const captureScroll = useCallback(() => {
+    const scroller = document.querySelector<HTMLElement>(".section-main, .page-body");
+    return scroller ? scroller.scrollTop : 0;
+  }, []);
+
+  const syncHashFromTab = useCallback((nextHash: string, scrollTop = 0) => {
+    tabNavigationRef.current = nextHash;
+    if (normalizeTabHash(window.location.hash) !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    requestAnimationFrame(() => {
+      const scroller = document.querySelector<HTMLElement>(".section-main, .page-body");
+      if (scroller) scroller.scrollTop = scrollTop;
+    });
+  }, []);
+
+  // Reload saved tabs when switching projects.
+  useEffect(() => {
+    if (tabsScopeRef.current === pinScope) return;
+    tabsScopeRef.current = pinScope;
+    const hashNow = normalizeTabHash(window.location.hash || routeHref(section, sub));
+    const restored = loadProjectTabs(pinScope, hashNow, defaultTabTitle(hashNow, sectionLabels));
+    setTabsState(restored);
+    const current = activeTab(restored);
+    if (restored.tabs.length > 1 && normalizeTabHash(window.location.hash) !== current.hash) {
+      syncHashFromTab(current.hash, current.scrollTop);
+    }
+  }, [pinScope, section, sub, sectionLabels, syncHashFromTab]);
+
+  // Persist tabs per project.
+  useEffect(() => {
+    saveProjectTabs(pinScope, tabsState);
+  }, [pinScope, tabsState]);
+
+  // Record route changes inside the active tab's own history.
+  useEffect(() => {
+    const nextHash = normalizeTabHash(window.location.hash || routeHref(section, sub));
+    if (tabNavigationRef.current === nextHash) {
+      tabNavigationRef.current = null;
+      return;
+    }
+    const nextTitle = defaultTabTitle(nextHash, sectionLabels);
+    setTabsState((prev) => navigateActiveTab(prev, nextHash, nextTitle));
+  }, [section, sub, sectionLabels]);
+
+  const openInNewTab = useCallback(
+    (rawHash: string, explicitTitle?: string) => {
+      const normalized = normalizeTabHash(rawHash);
+      const title = explicitTitle?.trim() || defaultTabTitle(normalized, sectionLabels);
+      const scrollTop = captureScroll();
+      setTabsState((prev) => {
+        const saved = updateTabScroll(prev, prev.activeId, scrollTop);
+        const next = openResourceTab(saved, normalized, title);
+        const target = activeTab(next);
+        syncHashFromTab(target.hash, target.scrollTop);
+        return next;
+      });
+    },
+    [captureScroll, sectionLabels, syncHashFromTab],
+  );
+
+  const handleSelectTab = useCallback(
+    (tabId: string) => {
+      const scrollTop = captureScroll();
+      setTabsState((prev) => {
+        const saved = updateTabScroll(prev, prev.activeId, scrollTop);
+        const next = selectTab(saved, tabId);
+        const target = activeTab(next);
+        syncHashFromTab(target.hash, target.scrollTop);
+        return next;
+      });
+    },
+    [captureScroll, syncHashFromTab],
+  );
+
+  const handleCloseTab = useCallback(
+    (tabId: string) => {
+      setTabsState((prev) => {
+        const next = closeTab(prev, tabId);
+        if (next !== prev) {
+          const target = activeTab(next);
+          syncHashFromTab(target.hash, target.scrollTop);
+        }
+        return next;
+      });
+    },
+    [syncHashFromTab],
+  );
+
+  const handleStepHistory = useCallback(
+    (delta: -1 | 1) => {
+      setTabsState((prev) => {
+        const next = stepTabHistory(prev, delta);
+        if (next !== prev) {
+          const target = activeTab(next);
+          syncHashFromTab(target.hash, target.scrollTop);
+        }
+        return next;
+      });
+    },
+    [syncHashFromTab],
+  );
+
+  const handleSelectDigit = useCallback(
+    (digit: number) => {
+      const scrollTop = captureScroll();
+      setTabsState((prev) => {
+        const saved = updateTabScroll(prev, prev.activeId, scrollTop);
+        const next = selectTabByShortcut(saved, digit);
+        if (next !== saved) {
+          const target = activeTab(next);
+          syncHashFromTab(target.hash, target.scrollTop);
+        }
+        return next;
+      });
+    },
+    [captureScroll, syncHashFromTab],
+  );
+
+  // Intercept ⌘-click / Ctrl-click on internal # links and custom context-menu open-tab events.
+  useEffect(() => {
+    const onLinkClick = (event: MouseEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.button !== 0) return;
+      const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
+      if (!target) return;
+      const rawHref = target.getAttribute("href");
+      if (!rawHref || rawHref === "#") return;
+      event.preventDefault();
+      event.stopPropagation();
+      openInNewTab(rawHref, target.textContent?.trim() || undefined);
+    };
+    const onCustomOpenTab = (event: Event) => {
+      const detail = (event as CustomEvent<{ hash?: string; title?: string }>).detail;
+      if (detail?.hash) openInNewTab(detail.hash, detail.title);
+    };
+    document.addEventListener("click", onLinkClick, true);
+    window.addEventListener("trellin:open-tab", onCustomOpenTab);
+    return () => {
+      document.removeEventListener("click", onLinkClick, true);
+      window.removeEventListener("trellin:open-tab", onCustomOpenTab);
+    };
+  }, [openInNewTab]);
+
+  // Expose desktop WKWebView menu command bridge (#246).
+  useEffect(() => {
+    const host = window as unknown as {
+      __trellinTabCommand?: (command: string, value?: number) => boolean;
+    };
+    host.__trellinTabCommand = (command: string, value?: number) => {
+      if (command === "new-tab") {
+        openPaletteInNewTab();
+        return true;
+      }
+      if (command === "close-tab") {
+        if (tabsState.tabs.length <= 1) return false;
+        handleCloseTab(tabsState.activeId);
+        return true;
+      }
+      if (command === "back") {
+        handleStepHistory(-1);
+        return true;
+      }
+      if (command === "forward") {
+        handleStepHistory(1);
+        return true;
+      }
+      if (command === "select-index" && typeof value === "number" && value >= 1 && value <= 9) {
+        handleSelectDigit(value);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete host.__trellinTabCommand;
+    };
+  }, [
+    handleCloseTab,
+    handleSelectDigit,
+    handleStepHistory,
+    openPaletteInNewTab,
+    tabsState.activeId,
+    tabsState.tabs.length,
+  ]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.isComposing || event.defaultPrevented) return;
+      const inEditable =
+        event.target instanceof HTMLElement &&
+        Boolean(
+          event.target.closest(
+            "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]",
+          ),
+        );
       if (event.key === SHORTCUTS.sheet) {
         if (
           event.repeat ||
@@ -171,30 +407,60 @@ export function Shell({ session }: { session: string }) {
           event.ctrlKey ||
           event.metaKey ||
           document.querySelector("dialog[open]") ||
-          (event.target instanceof HTMLElement &&
-            event.target.closest(
-              "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]",
-            ))
+          inEditable
         )
           return;
         event.preventDefault();
         setShortcutSheetOpen(true);
         return;
       }
-      if (
-        event.key.toUpperCase() !== SHORTCUTS.paletteKey ||
-        (!event.metaKey && !event.ctrlKey) ||
-        event.altKey ||
-        event.shiftKey
-      )
-        return;
-      if (document.querySelector("dialog[open]") && !paletteOpen) return;
-      event.preventDefault();
-      if (!event.repeat && !paletteOpen) openPalette();
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+        const upper = event.key.toUpperCase();
+        if (upper === SHORTCUTS.paletteKey) {
+          if (document.querySelector("dialog[open]") && !paletteOpen) return;
+          event.preventDefault();
+          if (!event.repeat && !paletteOpen) openPalette();
+          return;
+        }
+        if (upper === "T" && !document.querySelector("dialog[open]")) {
+          event.preventDefault();
+          if (!event.repeat) openPaletteInNewTab();
+          return;
+        }
+        if (upper === "W" && tabsState.tabs.length > 1 && !document.querySelector("dialog[open]")) {
+          event.preventDefault();
+          if (!event.repeat) handleCloseTab(tabsState.activeId);
+          return;
+        }
+        if (event.key === "[" && !inEditable) {
+          event.preventDefault();
+          handleStepHistory(-1);
+          return;
+        }
+        if (event.key === "]" && !inEditable) {
+          event.preventDefault();
+          handleStepHistory(1);
+          return;
+        }
+        if (/^[1-9]$/.test(event.key) && !inEditable) {
+          event.preventDefault();
+          handleSelectDigit(Number(event.key));
+          return;
+        }
+      }
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [openPalette, paletteOpen]);
+  }, [
+    handleCloseTab,
+    handleSelectDigit,
+    handleStepHistory,
+    openPalette,
+    openPaletteInNewTab,
+    paletteOpen,
+    tabsState.activeId,
+    tabsState.tabs.length,
+  ]);
   const saveWorkbench = useCallback(
     (position: WorkbenchPosition) => {
       setLastWorkbench({ session, position });
@@ -234,6 +500,21 @@ export function Shell({ session }: { session: string }) {
   };
   const claimMetadata = useClaims(session, paletteOpen);
   const claimId = position?.claimId;
+  const paletteNewTab = Boolean(paletteOpen && palette?.newTab);
+  const paletteOpenClaim = (claimId: string, nodeId?: string, proof?: boolean) => {
+    if (paletteNewTab) {
+      openInNewTab(destinationHref("workbench", proof || nodeId ? workbenchSub({ claimId, nodeId }) : ""));
+      return;
+    }
+    open(claimId, nodeId, proof);
+  };
+  const paletteGo = (targetSection: Section, targetSub = "") => {
+    if (paletteNewTab) {
+      openInNewTab(destinationHref(targetSection, targetSub));
+      return;
+    }
+    go(targetSection, targetSub);
+  };
   const paletteResults = usePaletteResults({
     session,
     workspaceId: workspace ?? inbox.data?.review_identity?.workspace_id,
@@ -248,8 +529,8 @@ export function Shell({ session }: { session: string }) {
     followups: inbox.data?.clarification_review?.followups,
     reviewsPending: inbox.isPending,
     t,
-    open,
-    go,
+    open: paletteOpenClaim,
+    go: paletteGo,
   });
   const actionGroup = {
     label: t("palette.actions"),
@@ -409,149 +690,168 @@ export function Shell({ session }: { session: string }) {
     ),
   };
 
+  const showTabBar = tabsState.tabs.length > 1 || tabsState.tabs.some((tab) => tab.pinned);
+
   return (
     <LiveWorkspaceUpdates.Provider value={live}>
       <ConversationEditors key={session} session={session}>
         <div className="workbench-frame">
-          <div className="shell">
-            {eventFeed && (
-              <WorkspaceEventFeed
-                key={`${session}:${eventFeed.workspace_id}:${comprehensive}`}
-                session={session}
-                workspace={eventFeed.workspace_id}
-                bootstrapCursor={eventFeed.cursor}
-                comprehensive={comprehensive}
-                onConnection={setConnection}
+          <div className="workbench-shell-column">
+            {showTabBar && (
+              <WorkbenchTabBar
+                tabs={tabsState.tabs}
+                activeId={tabsState.activeId}
+                canBack={canGoBack(tabsState)}
+                canForward={canGoForward(tabsState)}
+                onBack={() => handleStepHistory(-1)}
+                onForward={() => handleStepHistory(1)}
+                onSelect={handleSelectTab}
+                onClose={handleCloseTab}
+                onTogglePin={(id) => setTabsState((prev) => togglePinTab(prev, id))}
+                onMove={(fromId, toId) => setTabsState((prev) => moveTab(prev, fromId, toId))}
+                onNewTab={openPaletteInNewTab}
               />
             )}
-            <Rail
-              current={section}
-              badges={{
-                team: { count: activity.counts.running, live: true },
-                work: { count: waiting.length },
-              }}
-              onSearch={openPalette}
-            />
-            <WorkContext.Provider value={work}>
-              {/* #345: records carry no counts of their own; what waits is counted once, in Needs you. */}
-              <SpaceCounts.Provider value={{}}>
-                <Suspense
-                  fallback={
-                    <div className="page-body" role="status">
-                      {t("common.loading")}
-                    </div>
-                  }
-                >
-                  {isGallery ? (
-                    <GalleryPage />
-                  ) : section === "review" ? (
-                    <ReviewPage session={session} sub={sub} onOpen={open} />
-                  ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
-                    <WorkResultsPage session={session} sub={sub} workspace={workWorkspace} />
-                  ) : section === "agent-work" ? (
-                    <AgentWorkPage
-                      session={session}
-                      sub={sub}
-                      proofRunCounts={activity.countsByKind.proofRuns}
-                      onOpenClaim={open}
-                      activity={
-                        showsActivity && (
-                          <WorkspaceActivityList
-                            activity={activity}
-                            agents={new Map(activityAgents.data?.agents.map((agent) => [agent.id, agent]))}
-                            selectedFilter={activityFilter}
-                            onFilter={setActivityFilter}
-                            loading={activityLoading}
-                            unavailable={activityUnavailable}
-                            onOpenProof={(id, nodeId) => open(id, nodeId, true)}
-                            onOpenThread={(thread) => go("chat", thread.id)}
-                            triageWorkspace={pinScope}
-                          />
-                        )
-                      }
-                    />
-                  ) : section === "claims" ? (
-                    <ClaimsPage
-                      session={session}
-                      sub={sub}
-                      onOpen={open}
-                      claimProgress={claimProgress}
-                      claimReviews={activity.reviewItemsByClaim}
-                      atlasClaims={atlas.data?.claims}
-                      running={activity.runningByClaim}
-                      onNewClaim={() => runProjectAction({ id: "add-theorem" })}
-                    />
-                  ) : section === "learning" ? (
-                    <LearningPage
-                      session={session}
-                      workspace={inbox.isError ? undefined : workWorkspace}
-                      workspaceLoading={inbox.isPending}
-                      sub={sub}
-                    />
-                  ) : section === "library" ? (
-                    <LibraryPage session={session} sub={sub} onOpen={open} />
-                  ) : section === "chat" ? (
-                    <ConversationsPage
-                      session={session}
-                      sub={sub}
-                      onOpen={open}
-                      runningByProofNode={activity.runningByProofNode}
-                      agentWork={{
-                        tasks: agentWorkList.data?.tasks ?? [],
-                        pending: agentWorkList.isPending,
-                        unavailable: agentWorkList.isError || agentWorkList.data?.available === false,
-                      }}
-                    />
-                  ) : section === "team" ? (
-                    <TeamPage
-                      session={session}
-                      sub={sub}
-                      onOpen={open}
-                      runningJobs={activity.countsByKind.proofRuns.running}
-                    />
-                  ) : section === "progress" ? (
-                    <ProgressPage
-                      session={session}
-                      sub={sub}
-                      onOpen={open}
-                      onProofTask={(claimId) => runProjectAction({ id: "proof-task", claimId })}
-                    />
-                  ) : section === "settings" ? (
-                    <SettingsPage
-                      session={session}
-                      workspace={workWorkspace}
-                      sub={sub}
-                      onResetLayout={resetLayout}
-                      onShowShortcuts={() => setShortcutSheetOpen(true)}
-                      updates={releaseUpdates}
-                    />
-                  ) : section === "help" ? (
-                    <HelpPage sub={sub} onShowShortcuts={() => setShortcutSheetOpen(true)} />
-                  ) : (
-                    <Workbench
-                      workspace={workWorkspace}
-                      key={session}
-                      session={session}
-                      claimProgress={claimProgress}
-                      claimReviews={activity.reviewItemsByClaim}
-                      focus={focus}
-                      onFocusHandled={setFocus}
-                      returnTo={position}
-                      onPositionChange={saveWorkbench}
-                      onChatAnchor={(anchor, title, starterScope) =>
-                        setChatRequest({ session, value: { anchor, title, starterScope } })
-                      }
-                      onChatStarterScope={saveChatStarterScope}
-                      actionRequest={projectAction?.session === session ? projectAction.request : undefined}
-                      onActionHandled={clearProjectAction}
-                      address={sub}
-                      onAddress={setWorkbenchAddress}
-                    />
-                  )}
-                </Suspense>
-              </SpaceCounts.Provider>
-            </WorkContext.Provider>
-            <ReleaseUpdateNotice updates={releaseUpdates} />
+            <div className="shell">
+              {eventFeed && (
+                <WorkspaceEventFeed
+                  key={`${session}:${eventFeed.workspace_id}:${comprehensive}`}
+                  session={session}
+                  workspace={eventFeed.workspace_id}
+                  bootstrapCursor={eventFeed.cursor}
+                  comprehensive={comprehensive}
+                  onConnection={setConnection}
+                />
+              )}
+              <Rail
+                current={section}
+                badges={{
+                  team: { count: activity.counts.running, live: true },
+                  work: { count: waiting.length },
+                }}
+                onSearch={openPalette}
+              />
+              <WorkContext.Provider value={work}>
+                {/* #345: records carry no counts of their own; what waits is counted once, in Needs you. */}
+                <SpaceCounts.Provider value={{}}>
+                  <Suspense
+                    fallback={
+                      <div className="page-body" role="status">
+                        {t("common.loading")}
+                      </div>
+                    }
+                  >
+                    {isGallery ? (
+                      <GalleryPage />
+                    ) : section === "review" ? (
+                      <ReviewPage session={session} sub={sub} onOpen={open} />
+                    ) : section === "agent-work" && (sub === "results" || sub.startsWith("results/")) ? (
+                      <WorkResultsPage session={session} sub={sub} workspace={workWorkspace} />
+                    ) : section === "agent-work" ? (
+                      <AgentWorkPage
+                        session={session}
+                        sub={sub}
+                        proofRunCounts={activity.countsByKind.proofRuns}
+                        onOpenClaim={open}
+                        activity={
+                          showsActivity && (
+                            <WorkspaceActivityList
+                              activity={activity}
+                              agents={new Map(activityAgents.data?.agents.map((agent) => [agent.id, agent]))}
+                              selectedFilter={activityFilter}
+                              onFilter={setActivityFilter}
+                              loading={activityLoading}
+                              unavailable={activityUnavailable}
+                              onOpenProof={(id, nodeId) => open(id, nodeId, true)}
+                              onOpenThread={(thread) => go("chat", thread.id)}
+                              triageWorkspace={pinScope}
+                            />
+                          )
+                        }
+                      />
+                    ) : section === "claims" ? (
+                      <ClaimsPage
+                        session={session}
+                        sub={sub}
+                        onOpen={open}
+                        claimProgress={claimProgress}
+                        claimReviews={activity.reviewItemsByClaim}
+                        atlasClaims={atlas.data?.claims}
+                        running={activity.runningByClaim}
+                        onNewClaim={() => runProjectAction({ id: "add-theorem" })}
+                      />
+                    ) : section === "learning" ? (
+                      <LearningPage
+                        session={session}
+                        workspace={inbox.isError ? undefined : workWorkspace}
+                        workspaceLoading={inbox.isPending}
+                        sub={sub}
+                      />
+                    ) : section === "library" ? (
+                      <LibraryPage session={session} sub={sub} onOpen={open} />
+                    ) : section === "chat" ? (
+                      <ConversationsPage
+                        session={session}
+                        sub={sub}
+                        onOpen={open}
+                        runningByProofNode={activity.runningByProofNode}
+                        agentWork={{
+                          tasks: agentWorkList.data?.tasks ?? [],
+                          pending: agentWorkList.isPending,
+                          unavailable: agentWorkList.isError || agentWorkList.data?.available === false,
+                        }}
+                      />
+                    ) : section === "team" ? (
+                      <TeamPage
+                        session={session}
+                        sub={sub}
+                        onOpen={open}
+                        runningJobs={activity.countsByKind.proofRuns.running}
+                      />
+                    ) : section === "progress" ? (
+                      <ProgressPage
+                        session={session}
+                        sub={sub}
+                        onOpen={open}
+                        onProofTask={(claimId) => runProjectAction({ id: "proof-task", claimId })}
+                      />
+                    ) : section === "settings" ? (
+                      <SettingsPage
+                        session={session}
+                        workspace={workWorkspace}
+                        sub={sub}
+                        onResetLayout={resetLayout}
+                        onShowShortcuts={() => setShortcutSheetOpen(true)}
+                        updates={releaseUpdates}
+                      />
+                    ) : section === "help" ? (
+                      <HelpPage sub={sub} onShowShortcuts={() => setShortcutSheetOpen(true)} />
+                    ) : (
+                      <Workbench
+                        workspace={workWorkspace}
+                        key={session}
+                        session={session}
+                        claimProgress={claimProgress}
+                        claimReviews={activity.reviewItemsByClaim}
+                        focus={focus}
+                        onFocusHandled={setFocus}
+                        returnTo={position}
+                        onPositionChange={saveWorkbench}
+                        onChatAnchor={(anchor, title, starterScope) =>
+                          setChatRequest({ session, value: { anchor, title, starterScope } })
+                        }
+                        onChatStarterScope={saveChatStarterScope}
+                        actionRequest={projectAction?.session === session ? projectAction.request : undefined}
+                        onActionHandled={clearProjectAction}
+                        address={sub}
+                        onAddress={setWorkbenchAddress}
+                      />
+                    )}
+                  </Suspense>
+                </SpaceCounts.Provider>
+              </WorkContext.Provider>
+              <ReleaseUpdateNotice updates={releaseUpdates} />
+            </div>
           </div>
           <AgentChatDock
             session={session}
@@ -579,7 +879,7 @@ export function Shell({ session }: { session: string }) {
             loading={paletteResults.isLoading}
             onClose={() => setPalette(null)}
             onQueryChange={(query) =>
-              setPalette((current) => (current?.session === session ? { session, query } : current))
+              setPalette((current) => (current?.session === session ? { ...current, query } : current))
             }
           />
           <ShortcutSheet open={shortcutSheetOpen} onClose={() => setShortcutSheetOpen(false)} />

@@ -200,3 +200,10 @@
 "worktrees.error.recovery" = "This worktree needs Git recovery. Its files were kept.";
 "worktrees.error.general" = "The worktree operation could not complete. Reload to see the saved worktrees.";
 "worktrees.error.busy" = "The project library is busy. Retry in a moment.";
+"tabs.menu" = "Navigation";
+"tabs.new" = "New Tab";
+"tabs.close" = "Close Tab";
+"tabs.back" = "Back";
+"tabs.forward" = "Forward";
+"tabs.select" = "Show Tab";
+"tabs.selectLast" = "Show Last Tab";
