@@ -18,6 +18,7 @@ from research_multiplier.workflows import (
     workbench_agents,
     workbench_automation,
     workbench_conversations,
+    workbench_coordinator,
     workbench_goal_review,
     workbench_intake,
     workbench_lemma_plans,
@@ -377,6 +378,30 @@ def _post_research_methods_remove(handler):
     return handler.server.research_methods.set_removed(handler._body(2048))
 
 
+def _get_coordinator_plans(handler, route):
+    thread_id = uuid_parameters(route.query, "thread_id")[0] if route.query else None
+    return handler.server.coordinator.list_plans(thread_id=thread_id)
+
+
+def _post_coordinator_plan_create(handler):
+    return handler.server.coordinator.create_plan(
+        handler._body(workbench_coordinator.MAX_REQUEST_BYTES),
+        agents=handler.server.team_agents.list(),
+        preferences_store=handler.server.working_preferences,
+    )
+
+
+def _post_coordinator_plan_approve(handler):
+    return handler.server.coordinator.approve(handler._body(workbench_coordinator.MAX_REQUEST_BYTES))
+
+
+def _post_coordinator_step_update(handler):
+    return handler.server.coordinator.update_step(
+        handler._body(workbench_coordinator.MAX_REQUEST_BYTES),
+        notifications_store=handler.server.notifications,
+    )
+
+
 def _get_agent_work(handler, route):
     if route.query:
         return handler.server.read(workbench_agent_work.private_task_detail, *uuid_parameters(route.query, "task"))
@@ -723,6 +748,7 @@ GET_ROUTES = {
     "/api/team-runtimes/presence": RouteSpec(_get_team_runtimes_presence, "getTeamRuntimePresence"),
     WORKING_PREFERENCES_ROUTE: RouteSpec(_get_working_preferences, "listWorkingPreferences"),
     "/api/research-methods": RouteSpec(_get_research_methods, "getResearchMethodsReview"),
+    "/api/coordinator/plans": RouteSpec(_get_coordinator_plans, "listCoordinatorPlans"),
     AGENT_WORK_ROUTE: RouteSpec(_get_agent_work, "listLegacyAgentWork"),
     "/api/conversations": RouteSpec(_get_conversations, "listConversations"),
     "/api/conversations/thread": RouteSpec(_get_conversation_thread),
@@ -876,6 +902,9 @@ POST_ROUTES = {
     "/api/research-methods/scope": RouteSpec(_post_research_methods_scope, "saveResearchMethodsScope"),
     "/api/research-methods/override": RouteSpec(_post_research_methods_override, "saveResearchMethodOverride"),
     "/api/research-methods/remove": RouteSpec(_post_research_methods_remove, "setResearchMethodRemoved"),
+    "/api/coordinator/plans/create": RouteSpec(_post_coordinator_plan_create, "createCoordinatorPlan"),
+    "/api/coordinator/plans/approve": RouteSpec(_post_coordinator_plan_approve, "approveCoordinatorPlan"),
+    "/api/coordinator/plans/step": RouteSpec(_post_coordinator_step_update, "updateCoordinatorStep"),
     RESEARCH_ISSUE_ELIGIBILITY_ROUTE: RouteSpec(_post_research_issue_eligibility),
     MODEL_BUDGET_ROUTE: RouteSpec(_write_body(workbench_sections, "set_monthly_limit", 2048)),
     ROLE_MODELS_ROUTE: RouteSpec(_post_role_models),

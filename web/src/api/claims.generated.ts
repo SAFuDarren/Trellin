@@ -758,3 +758,73 @@ export type TeamRuntimePresenceResponse = {
   workspace_id: string;
   runtimes: Array<TeamRuntimePresenceItem>;
 };
+
+export type CoordinatorAppliedPreference = {
+  id: string;
+  title: string;
+  scope: string;
+  kind: string;
+};
+
+export type CoordinatorClarification = {
+  id: string;
+  question: string;
+  resolved: boolean;
+  answer: string;
+};
+
+export type CoordinatorStep = {
+  id: string;
+  order: number;
+  title: string;
+  role_hint: string;
+  assigned_agent_id: string | null;
+  assigned_agent_name: string;
+  depends_on: Array<string>;
+  status: string;
+  waiting_reason: string;
+  requires_approval: boolean;
+  approved: boolean;
+  result_summary: string;
+  result_href: string;
+  error_message: string;
+  attempt_count: number;
+  updated_at: string;
+};
+
+export type CoordinatorReport = {
+  id: string;
+  kind: string;
+  message: string;
+  href: string;
+  created_at: string;
+};
+
+export type CoordinatorPlan = {
+  id: string;
+  revision: number;
+  workspace_id: string;
+  thread_id: string | null;
+  origin_href: string;
+  claim_id: string | null;
+  claim_title: string;
+  directive: string;
+  status: string;
+  next_action: string;
+  applied_preferences: Array<CoordinatorAppliedPreference>;
+  clarifications: Array<CoordinatorClarification>;
+  steps: Array<CoordinatorStep>;
+  reports: Array<CoordinatorReport>;
+  linked_notification_ids: Array<string>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CoordinatorPlansResponse = {
+  workspace_id: string;
+  plans: Array<CoordinatorPlan>;
+};
+
+export type CoordinatorPlanMutationResponse = {
+  plan: CoordinatorPlan;
+};
