@@ -48,6 +48,7 @@ from research_multiplier.workflows import (
     workbench_project_canvas,
     workbench_proof_drafts,
     workbench_proof_tasks,
+    workbench_reading,
     workbench_research_issues,
     workbench_role_models,
     workbench_skills,
@@ -137,6 +138,7 @@ class WorkbenchServer(ThreadingHTTPServer):
         self.notifications = workbench_notifications.ResearchNotifications(workspace)
         self.research_methods = workbench_methods.ResearchMethods(workspace)
         self.coordinator = workbench_coordinator.PersonalCoordinator(workspace)
+        self.reading = workbench_reading.PaperReadingWorkspace(workspace)
         self.role_models = workbench_role_models.RoleModels(workspace)
         self.project_canvas = workbench_project_canvas.ProjectCanvas(workspace)
         self.public_intake = workbench_intake.PublicIntake(self.connections)

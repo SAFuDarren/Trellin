@@ -10738,6 +10738,243 @@
           }
         }
       }
+    },
+    "/api/reading": {
+      "get": {
+        "operationId": "getPaperReadingWorkspace",
+        "summary": "List reading sources, PaperScroll triage queue, anchored remarks, and grounded reading suggestions",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paper reading workspace snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperReadingSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/reading/sources": {
+      "post": {
+        "operationId": "saveReadingSource",
+        "summary": "Save or update a paper reading digest source and topic preferences",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved reading source.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingSourceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/reading/ingest": {
+      "post": {
+        "operationId": "ingestReadingPaper",
+        "summary": "Ingest a paper into the reading workspace, grouping duplicates across sources and computing project relevance",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ingested or deduplicated paper.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingPaperIngestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/reading/triage": {
+      "post": {
+        "operationId": "triageReadingPaper",
+        "summary": "Update paper triage state, reading progress percentage, and saved reading position",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated paper reading state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingPaperResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/reading/remarks": {
+      "post": {
+        "operationId": "addReadingRemark",
+        "summary": "Add an anchored researcher remark, highlight, or discussion note to a paper",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Added remark and updated paper.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingRemarkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/reading/promote": {
+      "post": {
+        "operationId": "promoteReadingIdea",
+        "summary": "Promote a paper and anchored remarks into a graph-linked project idea with source provenance",
+        "security": [
+          {
+            "LocalSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Promoted graph idea and updated paper backlink.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingPromoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -16160,6 +16397,441 @@
               "idle",
               null
             ]
+          }
+        }
+      },
+      "ReadingSource": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "source_type",
+          "topics",
+          "digest_enabled",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "arxiv",
+              "crossref",
+              "local",
+              "manual"
+            ]
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "digest_enabled": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingDuplicateSource": {
+        "type": "object",
+        "required": [
+          "source",
+          "source_id",
+          "version"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingRemark": {
+        "type": "object",
+        "required": [
+          "id",
+          "paper_id",
+          "kind",
+          "anchor",
+          "text",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paper_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "remark",
+              "highlight",
+              "discussion"
+            ]
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingLinkedIdea": {
+        "type": "object",
+        "required": [
+          "idea_id",
+          "title",
+          "created_at"
+        ],
+        "properties": {
+          "idea_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "anchor_claim_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingPaper": {
+        "type": "object",
+        "required": [
+          "id",
+          "canonical_key",
+          "title",
+          "authors",
+          "source",
+          "source_id",
+          "version",
+          "published_at",
+          "landing_url",
+          "core_claim",
+          "method_summary",
+          "result_summary",
+          "duplicate_sources",
+          "relevance_score",
+          "relevant_claim_ids",
+          "relevance_reason",
+          "triage_state",
+          "progress_percent",
+          "last_position",
+          "position_version",
+          "linked_ideas",
+          "remarks",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "canonical_key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "landing_url": {
+            "type": "string"
+          },
+          "core_claim": {
+            "type": "string"
+          },
+          "method_summary": {
+            "type": "string"
+          },
+          "result_summary": {
+            "type": "string"
+          },
+          "duplicate_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingDuplicateSource"
+            }
+          },
+          "relevance_score": {
+            "type": "integer"
+          },
+          "relevant_claim_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relevance_reason": {
+            "type": "string"
+          },
+          "triage_state": {
+            "type": "string",
+            "enum": [
+              "unread",
+              "deep_read",
+              "skipped",
+              "finished"
+            ]
+          },
+          "progress_percent": {
+            "type": "integer"
+          },
+          "last_position": {
+            "type": "string"
+          },
+          "position_version": {
+            "type": "string"
+          },
+          "linked_ideas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingLinkedIdea"
+            }
+          },
+          "remarks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingRemark"
+            }
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingSuggestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "paper_id",
+          "paper_title",
+          "anchor",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "read_next",
+              "revisit_passage",
+              "open_question"
+            ]
+          },
+          "paper_id": {
+            "type": "string"
+          },
+          "paper_title": {
+            "type": "string"
+          },
+          "remark_id": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingCounts": {
+        "type": "object",
+        "required": [
+          "unread",
+          "deep_read",
+          "skipped",
+          "finished"
+        ],
+        "properties": {
+          "unread": {
+            "type": "integer"
+          },
+          "deep_read": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "integer"
+          }
+        }
+      },
+      "PaperReadingSnapshot": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "sources",
+          "papers",
+          "counts",
+          "suggestions"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingSource"
+            }
+          },
+          "papers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingPaper"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ReadingCounts"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingSuggestion"
+            }
+          }
+        }
+      },
+      "ReadingSourceResponse": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReadingSource"
+          }
+        }
+      },
+      "ReadingPaperResponse": {
+        "type": "object",
+        "required": [
+          "paper"
+        ],
+        "properties": {
+          "paper": {
+            "$ref": "#/components/schemas/ReadingPaper"
+          }
+        }
+      },
+      "ReadingPaperIngestResponse": {
+        "type": "object",
+        "required": [
+          "paper",
+          "deduplicated"
+        ],
+        "properties": {
+          "paper": {
+            "$ref": "#/components/schemas/ReadingPaper"
+          },
+          "deduplicated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReadingRemarkResponse": {
+        "type": "object",
+        "required": [
+          "remark",
+          "paper"
+        ],
+        "properties": {
+          "remark": {
+            "$ref": "#/components/schemas/ReadingRemark"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/ReadingPaper"
+          }
+        }
+      },
+      "ReadingPromotedIdea": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "note",
+          "relation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "anchor_claim_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReadingPromoteResponse": {
+        "type": "object",
+        "required": [
+          "idea",
+          "paper"
+        ],
+        "properties": {
+          "idea": {
+            "$ref": "#/components/schemas/ReadingPromotedIdea"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/ReadingPaper"
           }
         }
       }

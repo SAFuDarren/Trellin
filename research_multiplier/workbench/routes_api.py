@@ -32,6 +32,7 @@ from research_multiplier.workflows import (
     workbench_proof_drafts,
     workbench_proof_note_pins,
     workbench_proof_tasks,
+    workbench_reading,
     workbench_research_issues,
     workbench_results,
     workbench_role_models,
@@ -400,6 +401,50 @@ def _post_coordinator_step_update(handler):
     return handler.server.coordinator.update_step(
         handler._body(workbench_coordinator.MAX_REQUEST_BYTES),
         notifications_store=handler.server.notifications,
+    )
+
+
+def _get_reading_workspace(handler, route):
+    params = parse_qs(route.query, keep_blank_values=True) if route.query else {}
+    if not set(params).issubset({"triage", "q"}):
+        raise BadRequest("reading.invalid")
+    triage = params["triage"][0] if "triage" in params else None
+    query = params["q"][0] if "q" in params else None
+    return handler.server.reading.snapshot(triage=triage, query=query)
+
+
+def _post_reading_source(handler):
+    return handler.server.reading.save_source(handler._body(workbench_reading.MAX_REQUEST_BYTES))
+
+
+def _post_reading_ingest(handler):
+    document = handler._body(workbench_reading.MAX_REQUEST_BYTES)
+    claims = []
+    try:
+        index = handler.server.read(proof_graph.canvas_claim_index)
+        if isinstance(index, dict) and isinstance(index.get("claims"), list):
+            claims = index["claims"]
+    except Exception:
+        claims = []
+    return handler.server.reading.ingest_paper(document, claims=claims)
+
+
+def _post_reading_triage(handler):
+    return handler.server.reading.triage_paper(handler._body(workbench_reading.MAX_REQUEST_BYTES))
+
+
+def _post_reading_remark(handler):
+    return handler.server.reading.add_remark(handler._body(workbench_reading.MAX_REQUEST_BYTES))
+
+
+def _post_reading_promote(handler):
+    document = handler._body(workbench_reading.MAX_REQUEST_BYTES)
+    return handler.server.read(
+        lambda store: handler.server.reading.promote_to_idea(
+            document,
+            project_canvas=handler.server.project_canvas,
+            validate_claims=lambda identifiers: proof_graph.visible_claim_ids(store, identifiers),
+        )
     )
 
 
@@ -862,6 +907,7 @@ GET_ROUTES = {
     "/api/proof-task": RouteSpec(_get_proof_task, "getProofTask"),
     AUTOMATION_ROUTE: RouteSpec(_read_no_query(workbench_automation, "templates"), "getAutomationTemplates"),
     NOTIFICATIONS_ROUTE: RouteSpec(_get_notifications, "getNotificationsInbox"),
+    "/api/reading": RouteSpec(_get_reading_workspace, "getPaperReadingWorkspace"),
     "/api/claim-code": RouteSpec(_get_claim_code, "resolveClaimCode"),
 }
 
@@ -967,6 +1013,11 @@ POST_ROUTES = {
     "/api/coordinator/plans/create": RouteSpec(_post_coordinator_plan_create, "createCoordinatorPlan"),
     "/api/coordinator/plans/approve": RouteSpec(_post_coordinator_plan_approve, "approveCoordinatorPlan"),
     "/api/coordinator/plans/step": RouteSpec(_post_coordinator_step_update, "updateCoordinatorStep"),
+    "/api/reading/sources": RouteSpec(_post_reading_source, "saveReadingSource"),
+    "/api/reading/ingest": RouteSpec(_post_reading_ingest, "ingestReadingPaper"),
+    "/api/reading/triage": RouteSpec(_post_reading_triage, "triageReadingPaper"),
+    "/api/reading/remarks": RouteSpec(_post_reading_remark, "addReadingRemark"),
+    "/api/reading/promote": RouteSpec(_post_reading_promote, "promoteReadingIdea"),
     RESEARCH_ISSUE_ELIGIBILITY_ROUTE: RouteSpec(_post_research_issue_eligibility, "updateResearchIssueEligibility"),
     MODEL_BUDGET_ROUTE: RouteSpec(_write_body(workbench_sections, "set_monthly_limit", 2048), "setMonthlyModelBudget"),
     ROLE_MODELS_ROUTE: RouteSpec(_post_role_models, "saveRoleModels"),

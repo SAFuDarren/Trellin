@@ -1138,3 +1138,117 @@ export type ConversationActivityResponse = {
   child_activities: Array<ConversationChildActivity>;
   activity_state?: "running" | "queued" | "blocked" | "failed" | "idle" | null;
 };
+
+export type ReadingSource = {
+  id: string;
+  name: string;
+  source_type: "arxiv" | "crossref" | "local" | "manual";
+  topics: Array<string>;
+  digest_enabled: boolean;
+  updated_at: string;
+};
+
+export type ReadingDuplicateSource = {
+  source: string;
+  source_id: string;
+  version: string;
+};
+
+export type ReadingRemark = {
+  id: string;
+  paper_id: string;
+  kind: "remark" | "highlight" | "discussion";
+  anchor: string;
+  text: string;
+  created_at: string;
+};
+
+export type ReadingLinkedIdea = {
+  idea_id: string;
+  title: string;
+  anchor_claim_id?: string | null;
+  created_at: string;
+};
+
+export type ReadingPaper = {
+  id: string;
+  canonical_key: string;
+  title: string;
+  authors: string;
+  source: string;
+  source_id: string;
+  version: string;
+  published_at: string;
+  landing_url: string;
+  core_claim: string;
+  method_summary: string;
+  result_summary: string;
+  duplicate_sources: Array<ReadingDuplicateSource>;
+  relevance_score: number;
+  relevant_claim_ids: Array<string>;
+  relevance_reason: string;
+  triage_state: "unread" | "deep_read" | "skipped" | "finished";
+  progress_percent: number;
+  last_position: string;
+  position_version: string;
+  linked_ideas: Array<ReadingLinkedIdea>;
+  remarks: Array<ReadingRemark>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ReadingSuggestion = {
+  id: string;
+  kind: "read_next" | "revisit_passage" | "open_question";
+  paper_id: string;
+  paper_title: string;
+  remark_id?: string;
+  anchor: string;
+  reason: string;
+};
+
+export type ReadingCounts = {
+  unread: number;
+  deep_read: number;
+  skipped: number;
+  finished: number;
+};
+
+export type PaperReadingSnapshot = {
+  workspace_id: string;
+  sources: Array<ReadingSource>;
+  papers: Array<ReadingPaper>;
+  counts: ReadingCounts;
+  suggestions: Array<ReadingSuggestion>;
+};
+
+export type ReadingSourceResponse = {
+  source: ReadingSource;
+};
+
+export type ReadingPaperResponse = {
+  paper: ReadingPaper;
+};
+
+export type ReadingPaperIngestResponse = {
+  paper: ReadingPaper;
+  deduplicated: boolean;
+};
+
+export type ReadingRemarkResponse = {
+  remark: ReadingRemark;
+  paper: ReadingPaper;
+};
+
+export type ReadingPromotedIdea = {
+  id: string;
+  title: string;
+  note: string;
+  relation: string;
+  anchor_claim_id?: string | null;
+};
+
+export type ReadingPromoteResponse = {
+  idea: ReadingPromotedIdea;
+  paper: ReadingPaper;
+};
