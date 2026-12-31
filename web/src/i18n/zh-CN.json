@@ -1820,7 +1820,8 @@
       "usage": "用量",
       "jobs": "任务队列",
       "models": "模型",
-      "contributions": "团队贡献"
+      "contributions": "团队贡献",
+      "skills": "技能库"
     },
     "notes": {
       "runtimes": "检查本机能否运行项目任务",
@@ -1829,7 +1830,8 @@
       "usage": "模型费用与额度",
       "jobs": "这个项目中正在运行、等待或最近完成的任务",
       "models": "这台电脑上已保存的模型连接",
-      "contributions": "按成员、Agent 和工作项追溯共享工作区中的已授权科研贡献"
+      "contributions": "按成员、Agent 和工作项追溯共享工作区中的已授权科研贡献",
+      "skills": "当前项目保存的可复用 Agent 技能，支持外部来源先预览后保存。"
     },
     "online_one": "{{count}} 在线",
     "online_other": "{{count}} 在线",
@@ -4096,6 +4098,98 @@
       "saveFailed": "无法保存对该实例的修改。",
       "atLeastOneSource": "请至少保留一种本地记录类型。",
       "summaryRequired": "保存修正前请填写简短摘要。"
+    }
+  },
+  "teamSkills": {
+    "subtitle": "管理当前项目的可复用 Agent 技能，查看每个技能被哪些 Agent 使用，并在保存前强制预览外部导入内容。",
+    "loading": "正在加载技能库…",
+    "savedNotice": "已保存技能「{{name}}」。",
+    "updatedAt": "更新于 {{time}}",
+    "usedByLabel": "使用方：",
+    "unused": "暂未绑定到任何 Agent",
+    "sources": {
+      "manual": "手动创建",
+      "folder": "本地目录",
+      "url": "网络链接"
+    },
+    "actions": {
+      "import": "导入技能",
+      "newManual": "新建技能",
+      "preview": "预览技能",
+      "confirmSave": "确认保存到技能库",
+      "discardPreview": "放弃预览",
+      "saveSkill": "保存技能",
+      "delete": "删除"
+    },
+    "import": {
+      "heading": "预览并导入技能",
+      "sourceKindLabel": "导入来源",
+      "folderLabel": "本地目录或 SKILL.md 路径",
+      "folderHint": "先读取本地 SKILL.md 供人工审查，确认后才保存到当前项目。",
+      "folderPlaceholder": "/path/to/skill-folder",
+      "urlLabel": "技能链接（HTTPS）",
+      "urlHint": "仅允许读取公网 HTTPS Markdown 并先预览；内网与本机地址会被拦截。",
+      "urlPlaceholder": "https://example.org/skills/my-skill/SKILL.md"
+    },
+    "preview": {
+      "heading": "技能导入预览",
+      "source": "来源：{{source}}",
+      "digest": "摘要：{{sha}}…"
+    },
+    "warnings": {
+      "external_url_review_required": "来自外部 URL —— 保存前请仔细核对内容",
+      "missing_frontmatter": "未检测到 YAML Frontmatter",
+      "malformed_frontmatter": "Frontmatter 格式不完整",
+      "empty_body": "技能正文为空"
+    },
+    "manual": {
+      "heading": "新建技能",
+      "editHeading": "编辑技能",
+      "nameLabel": "技能名称",
+      "descriptionLabel": "简短说明",
+      "bodyLabel": "技能指令正文（Markdown）"
+    },
+    "empty": {
+      "title": "技能库中暂无技能",
+      "reason": "可以从本地目录或 HTTPS 链接预览导入 Agent Skill，或手动创建。"
+    },
+    "errors": {
+      "loadFailed": "无法加载技能库。",
+      "sourceRequired": "请先填写目录路径或 HTTPS 链接。",
+      "previewFailed": "无法预览该技能来源，请检查路径或链接。",
+      "fieldsRequired": "请填写技能名称和正文内容。",
+      "saveFailed": "无法保存该技能。",
+      "deleteFailed": "无法删除该技能。"
+    },
+    "agentDetail": {
+      "instructionHistory": "指令版本历史（{{count}}）",
+      "revisionLabel": "版本 v{{revision}}",
+      "skillsHeading": "已绑定技能",
+      "openLibrary": "打开技能库",
+      "noSkills": "该 Agent 暂未绑定项目技能库中的技能。",
+      "runs7d": "近 7 天运行",
+      "successRate7d": "成功率",
+      "recordedCost": "已记录费用"
+    },
+    "runtimes": {
+      "heading": "运行时在线状态",
+      "runtime": "运行时",
+      "reason": "原因",
+      "lastSeen": "最近在线",
+      "neverSeen": "尚未检测到在线",
+      "states": {
+        "online": "在线",
+        "recently_lost": "近期掉线",
+        "offline": "离线"
+      }
+    },
+    "usage": {
+      "tabsLabel": "用量分区",
+      "overviewTab": "总览与排行榜",
+      "errorsTab": "错误记录（{{count}}）",
+      "errorsHeading": "近期 Agent 与运行时错误",
+      "noErrors": "当前项目暂无失败的任务或作业记录。",
+      "leaderboardHeading": "各 Agent 运行排行"
     }
   }
 }

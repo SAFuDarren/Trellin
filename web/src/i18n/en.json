@@ -1820,7 +1820,8 @@
       "usage": "Usage",
       "jobs": "Jobs",
       "models": "Models",
-      "contributions": "Group contributions"
+      "contributions": "Group contributions",
+      "skills": "Skills"
     },
     "notes": {
       "runtimes": "Check this computer’s setup for local tasks",
@@ -1829,7 +1830,8 @@
       "usage": "Model spending and allowance",
       "jobs": "Running, waiting and recent jobs in this project",
       "models": "Saved connections on this computer",
-      "contributions": "Trace authorized research contributions by member, Agent, and work item in a shared group workspace"
+      "contributions": "Trace authorized research contributions by member, Agent, and work item in a shared group workspace",
+      "skills": "Reusable Agent Skills saved for this project, with preview-before-save imports."
     },
     "online_one": "{{count}} online",
     "online_other": "{{count}} online",
@@ -4096,6 +4098,98 @@
       "saveFailed": "Could not save your change to this example.",
       "atLeastOneSource": "Keep at least one local record type included in the review.",
       "summaryRequired": "Enter a short summary before saving this correction."
+    }
+  },
+  "teamSkills": {
+    "subtitle": "Manage reusable Agent Skills in this project, inspect where each is used, and preview external imports before saving.",
+    "loading": "Loading skills library…",
+    "savedNotice": "Saved skill \"{{name}}\".",
+    "updatedAt": "Updated {{time}}",
+    "usedByLabel": "Used by:",
+    "unused": "Not attached to an Agent yet",
+    "sources": {
+      "manual": "Manual",
+      "folder": "Folder",
+      "url": "URL"
+    },
+    "actions": {
+      "import": "Import skill",
+      "newManual": "New skill",
+      "preview": "Preview skill",
+      "confirmSave": "Save to library",
+      "discardPreview": "Discard preview",
+      "saveSkill": "Save skill",
+      "delete": "Delete"
+    },
+    "import": {
+      "heading": "Import skill with preview",
+      "sourceKindLabel": "Import source",
+      "folderLabel": "Folder or SKILL.md path",
+      "folderHint": "Reads SKILL.md locally for preview before anything is saved to this workspace.",
+      "folderPlaceholder": "/path/to/skill-folder",
+      "urlLabel": "Skill URL (HTTPS)",
+      "urlHint": "Fetches public HTTPS markdown for review before saving. Private network addresses are blocked.",
+      "urlPlaceholder": "https://example.org/skills/my-skill/SKILL.md"
+    },
+    "preview": {
+      "heading": "Skill import preview",
+      "source": "Source: {{source}}",
+      "digest": "SHA-256: {{sha}}…"
+    },
+    "warnings": {
+      "external_url_review_required": "External URL — inspect carefully before saving",
+      "missing_frontmatter": "No YAML frontmatter detected",
+      "malformed_frontmatter": "Frontmatter could not be parsed cleanly",
+      "empty_body": "Skill body is empty"
+    },
+    "manual": {
+      "heading": "Create skill",
+      "editHeading": "Edit skill",
+      "nameLabel": "Skill name",
+      "descriptionLabel": "Short description",
+      "bodyLabel": "Skill instructions (Markdown)"
+    },
+    "empty": {
+      "title": "No skills in this library yet",
+      "reason": "Import an Agent Skill from a folder or HTTPS URL with a preview, or author one manually."
+    },
+    "errors": {
+      "loadFailed": "Could not load the skills library.",
+      "sourceRequired": "Enter a folder path or HTTPS URL first.",
+      "previewFailed": "Could not preview that skill source. Check the path or URL.",
+      "fieldsRequired": "Enter both a skill name and markdown instructions.",
+      "saveFailed": "Could not save this skill.",
+      "deleteFailed": "Could not delete this skill."
+    },
+    "agentDetail": {
+      "instructionHistory": "Instruction history ({{count}})",
+      "revisionLabel": "Revision v{{revision}}",
+      "skillsHeading": "Attached skills",
+      "openLibrary": "Open skills library",
+      "noSkills": "No workspace skills attached to this Agent yet.",
+      "runs7d": "7-day runs",
+      "successRate7d": "Success rate",
+      "recordedCost": "Recorded cost"
+    },
+    "runtimes": {
+      "heading": "Runtime presence",
+      "runtime": "Runtime",
+      "reason": "Reason",
+      "lastSeen": "Last seen",
+      "neverSeen": "Not yet seen online",
+      "states": {
+        "online": "Online",
+        "recently_lost": "Recently lost",
+        "offline": "Offline"
+      }
+    },
+    "usage": {
+      "tabsLabel": "Usage sections",
+      "overviewTab": "Overview & leaderboard",
+      "errorsTab": "Errors ({{count}})",
+      "errorsHeading": "Recent Agent and runtime errors",
+      "noErrors": "No failed tasks or jobs recorded in this project.",
+      "leaderboardHeading": "Per-Agent leaderboard"
     }
   }
 }

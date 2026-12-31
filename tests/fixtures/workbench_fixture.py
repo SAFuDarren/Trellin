@@ -304,6 +304,9 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/project-intake/grants": {"grants": []},
                 "/api/model-connections/native": {"providers": [{"provider": "codex-cli", "status": "signed_in"}]},
                 "/api/team-agents": {"agents": []},
+                "/api/team-agents/history": {"agent_id": "", "versions": []},
+                "/api/team-skills": {"workspace_id": "00000000-0000-4000-8000-000000000000", "skills": []},
+                "/api/team-runtimes/presence": {"workspace_id": "00000000-0000-4000-8000-000000000000", "runtimes": []},
                 "/api/squad-runs": {"available": True, "runs": []},
                 "/api/team-squads": {"templates": [], "squads": [], "presets": []},
                 "/api/squad-runs/source-workspace": {
