@@ -101,7 +101,7 @@
     color: var(--live);
   }
   .nav-sub {
-    font-size: 12px;
+    font-size: var(--type-meta-size);
     font-weight: 400;
     color: var(--sub);
     overflow: hidden;
@@ -275,7 +275,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--type-meta-size);
     color: var(--sub);
   }
   .title-row {
@@ -297,7 +297,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--type-meta-size);
     font-weight: 500;
     white-space: nowrap;
   }
@@ -494,7 +494,7 @@
     display: flex;
     gap: 2px;
     height: 4px;
-    border-radius: 2px;
+    border-radius: var(--radius-pill);
     overflow: hidden;
     background: var(--track);
   }
@@ -541,7 +541,7 @@
   .table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: var(--type-control-size);
   }
   .table th {
     padding: 8px 10px;
@@ -568,7 +568,7 @@
   }
   .table .math {
     font-family: var(--math);
-    font-size: 15px;
+    font-size: var(--type-section-size);
     overflow-wrap: anywhere;
   }
   .table .muted {
@@ -633,11 +633,11 @@
   }
   .stat .label,
   .stat .note {
-    font-size: 12px;
+    font-size: var(--type-meta-size);
     color: var(--sub);
   }
   .stat .value {
-    font-size: 22px;
+    font-size: var(--type-page-title-size);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -648,7 +648,7 @@
     min-width: 0;
   }
   .block > h3 {
-    font-size: 13px;
+    font-size: var(--type-control-size);
     font-weight: 600;
   }
   .pill {
@@ -677,7 +677,7 @@
     gap: 2px;
   }
   .callout .body strong {
-    font-size: 14px;
+    font-size: var(--type-body-size);
   }
   .callout .body span {
     color: var(--sub);
@@ -728,7 +728,7 @@
     gap: 2px;
   }
   .policy-card header .name strong {
-    font-size: 14px;
+    font-size: var(--type-body-size);
   }
   .policy-card header .name span {
     font-size: 12.5px;
@@ -737,7 +737,7 @@
   .policy-card .facts {
     padding-top: 10px;
     border-top: 1px solid var(--hair);
-    font-size: 13px;
+    font-size: var(--type-control-size);
   }
   .thread {
     max-width: 760px;
@@ -861,7 +861,7 @@
     border-left-width: 3px;
     border-radius: var(--radius-card);
     color: var(--ink);
-    font-size: 13px;
+    font-size: var(--type-control-size);
   }
   .release-update-notice {
     position: fixed;
@@ -906,7 +906,7 @@
     color: var(--ink);
   }
   .conversation-confirmation::backdrop {
-    background: #0007;
+    background: var(--backdrop-strong);
   }
   .conversation-context,
   .conversation-secondary {

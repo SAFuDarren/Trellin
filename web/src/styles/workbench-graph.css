@@ -361,7 +361,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 12px;
+    font-size: var(--type-meta-size);
     font-weight: 600;
     cursor: move;
     touch-action: none;

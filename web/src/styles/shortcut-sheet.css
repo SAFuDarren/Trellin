@@ -16,7 +16,7 @@
 }
 
 .shortcut-sheet::backdrop {
-  background: rgb(0 0 0 / 34%);
+  background: var(--backdrop);
 }
 
 .shortcut-sheet > header {

@@ -31,7 +31,7 @@
 }
 
 .project-entry::backdrop {
-  background: #0005;
+  background: var(--backdrop);
 }
 
 .project-entry-head {

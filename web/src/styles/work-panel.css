@@ -361,7 +361,7 @@
   left: 3px;
   width: 3px;
   height: 40px;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--edge-soft);
   opacity: 0;
   transform: translateY(-50%);
