@@ -41,6 +41,7 @@ import { destinationHref } from "../shell/spaces";
 import { StatusMark } from "../ui/StatusMark";
 import { timeText } from "../workbench/text";
 import "../shell/work-results.css";
+import { Button } from "../ui/Button";
 
 const ROOT = "results";
 
@@ -179,7 +180,8 @@ export function CanvasWorkResults({
         const locatePlacement: LocatePlacement = (id, verify, pending) => {
           const title = claimTitle(id);
           return title ? (
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={pending}
@@ -189,7 +191,7 @@ export function CanvasWorkResults({
               }}
             >
               {t("workResults.locateClaim", { title })}
-            </button>
+            </Button>
           ) : null;
         };
         const recordedTarget = item.placement_decision?.target_claim_status;
@@ -430,7 +432,8 @@ function Ledger<T>({
             const key = identifier(item);
             return (
               <li key={key}>
-                <button
+                <Button
+                  unstyled
                   ref={(node) => {
                     if (node) rows.current.set(key, node);
                     else rows.current.delete(key);
@@ -446,7 +449,7 @@ function Ledger<T>({
                   }}
                 >
                   {renderRow(item)}
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -454,21 +457,23 @@ function Ledger<T>({
         {query.isFetchNextPageError && <Fault error={query.error} fallback="page" />}
         {query.isRefetchError && <Fault error={query.error} fallback="load" retry={() => void query.refetch()} />}
         {query.hasNextPage && (
-          <button
+          <Button
+            unstyled
             type="button"
             className="button"
             disabled={query.isFetching}
             onClick={() => void query.fetchNextPage()}
           >
             {t(query.isFetchingNextPage ? "common.loading" : "workResults.more")}
-          </button>
+          </Button>
         )}
       </div>
       {currentSelection && (
         <section className="work-results-detail" ref={detail} tabIndex={-1} aria-labelledby="work-results-detail-title">
           <header>
             <h3 id="work-results-detail-title">{t("workResults.recordDetail")}</h3>
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               onClick={() => {
@@ -480,7 +485,7 @@ function Ledger<T>({
               }}
             >
               {t("workResults.closeDetail")}
-            </button>
+            </Button>
           </header>
           <div key={selectedKey}>{renderDetail(currentSelection, openTask)}</div>
         </section>
@@ -937,14 +942,15 @@ function PreviewRead({
   const { t } = useTranslation();
   return (
     <>
-      <button
+      <Button
+        unstyled
         type="button"
         className="button"
         disabled={disabled || query.isFetching}
         onClick={() => void query.refetch()}
       >
         {t(query.isFetching ? "common.loading" : "workResults.previewAction")}
-      </button>
+      </Button>
       <div aria-live="polite" className="work-results-preview-output">
         {!query.isFetching && (query.isError ? <Fault error={query.error} fallback="preview" /> : children)}
       </div>
@@ -1129,12 +1135,12 @@ function DeliveryPreview({
             {candidate && decision.isIdle && (
               <div className="work-results-placement-actions">
                 <p className="work-results-muted">{t("workResults.placementDecision.explain")}</p>
-                <button type="button" className="button primary-button" onClick={() => submit("attach")}>
+                <Button unstyled type="button" className="button primary-button" onClick={() => submit("attach")}>
                   {t("workResults.placementDecision.attach")}
-                </button>
-                <button type="button" className="button" onClick={() => submit("dismiss")}>
+                </Button>
+                <Button unstyled type="button" className="button" onClick={() => submit("dismiss")}>
                   {t("workResults.placementDecision.dismiss")}
-                </button>
+                </Button>
               </div>
             )}
             {result.proposal && !candidate && (

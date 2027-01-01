@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError, api } from "../../api/client";
 import { LeanStatementBlock } from "../LeanStatementBlock";
+import { Button } from "../../ui/Button";
 
 export type LemmaPlanScope = {
   claimId: string;
@@ -131,14 +132,15 @@ export function LemmaPlanPane({ session, scope }: { session: string; scope: Lemm
               <div className="project-entry-buttons">
                 <strong>{t("lemmaPlan.stepHeading", { index: index + 1 })}</strong>
                 {steps.length > 1 && (
-                  <button
+                  <Button
+                    unstyled
                     type="button"
                     className="button"
                     disabled={verification.isPending}
                     onClick={() => setSteps((current) => current.filter((item) => item.id !== step.id))}
                   >
                     {t("lemmaPlan.removeStep")}
-                  </button>
+                  </Button>
                 )}
               </div>
               <label>
@@ -197,7 +199,8 @@ export function LemmaPlanPane({ session, scope }: { session: string; scope: Lemm
           ))}
           {steps.length < MAX_STEPS && (
             <div className="project-entry-buttons">
-              <button
+              <Button
+                unstyled
                 type="button"
                 className="button"
                 disabled={verification.isPending}
@@ -207,7 +210,7 @@ export function LemmaPlanPane({ session, scope }: { session: string; scope: Lemm
                 }}
               >
                 {t("lemmaPlan.addStep")}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -235,9 +238,9 @@ export function LemmaPlanPane({ session, scope }: { session: string; scope: Lemm
 
       <p className="project-entry-note">{t("lemmaPlan.hint")}</p>
       <div className="project-entry-buttons">
-        <button className="button primary" disabled={!canSubmit} type="submit">
+        <Button unstyled className="button primary" disabled={!canSubmit} type="submit">
           {t("lemmaPlan.verify")}
-        </button>
+        </Button>
       </div>
       {verification.isPending && <p role="status">{t("lemmaPlan.checking")}</p>}
       {verification.data && (

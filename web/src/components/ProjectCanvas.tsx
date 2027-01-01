@@ -216,7 +216,8 @@ function MapViewToggle({
   const hint = useId();
   return (
     <span className="map-view-control">
-      <button
+      <Button
+        unstyled
         id={details ? "map-details-toggle" : undefined}
         type="button"
         className="button map-view-toggle"
@@ -230,7 +231,7 @@ function MapViewToggle({
         onClick={onToggle}
       >
         {children}
-      </button>
+      </Button>
       <span id={hint} className="map-view-hint" role="tooltip">
         {t("common.shortcutHint", { label, shortcut: formatShortcut(shortcut) })}
       </span>
@@ -1206,7 +1207,8 @@ export function ProjectCanvas({
           </option>
         ))}
       </select>
-      <button
+      <Button
+        unstyled
         type="button"
         className="button"
         disabled={editingDisabled}
@@ -1215,8 +1217,9 @@ export function ProjectCanvas({
         }}
       >
         {t("projectCanvas.flipDirection")}
-      </button>
-      <button
+      </Button>
+      <Button
+        unstyled
         type="button"
         className="button"
         disabled={editingDisabled}
@@ -1226,7 +1229,7 @@ export function ProjectCanvas({
         }}
       >
         {t("projectCanvas.remove")}
-      </button>
+      </Button>
     </div>
   );
   const validTarget =
@@ -1263,7 +1266,8 @@ export function ProjectCanvas({
     <div className="project-canvas" onKeyDown={onCanvasKey}>
       <div className="project-canvas-tools">
         <IconHint label={toolbarLink.label} shortcut={toolbarLink.shortcut}>
-          <button
+          <Button
+            unstyled
             type="button"
             className="button map-view-toggle"
             aria-label={toolbarLink.label}
@@ -1274,7 +1278,7 @@ export function ProjectCanvas({
             }}
           >
             {toolbarLink.icon}
-          </button>
+          </Button>
         </IconHint>
         <IconHint label={t("projectCanvas.findClaim")}>
           <Picker
@@ -1324,7 +1328,8 @@ export function ProjectCanvas({
           />
         )}
         {Object.keys(layout.positions).length > 0 && (
-          <button
+          <Button
+            unstyled
             type="button"
             className="button"
             disabled={editingDisabled}
@@ -1334,9 +1339,10 @@ export function ProjectCanvas({
             }}
           >
             {t("projectCanvas.resetLayout")}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          unstyled
           ref={resultsToggle}
           type="button"
           className="button"
@@ -1346,7 +1352,7 @@ export function ProjectCanvas({
           onClick={() => setResultsOpen((open) => !open)}
         >
           {t("spaces.entries.results")}
-        </button>
+        </Button>
         {dispatchRuns.length > 0 && (
           <Button
             ref={dispatchToggle}
@@ -1362,7 +1368,8 @@ export function ProjectCanvas({
         )}
         <div className="map-view-toggles">
           <IconHint label={foundationsLabel}>
-            <button
+            <Button
+              unstyled
               type="button"
               className="button map-view-toggle"
               aria-pressed={foundationsOpen}
@@ -1375,7 +1382,7 @@ export function ProjectCanvas({
                 <rect x="13.5" y="4" width="7" height="5" rx="1.5" />
                 <path d="M7 9v3l5 3 5-3V9m-5 6v5m-3-3 3 3 3-3" />
               </svg>
-            </button>
+            </Button>
           </IconHint>
           <MapViewToggle
             label={t("canvasShell.details")}
@@ -1713,7 +1720,8 @@ export function ProjectCanvas({
             const progressSummary = <ClaimProgressSummary primaryShown {...progress} detail={domain} />;
             return (
               <div className="project-canvas-card" key={card.id}>
-                <button
+                <Button
+                  unstyled
                   {...menu}
                   ref={(element) => {
                     if (element) nodes.current.set(card.id, element);
@@ -1828,7 +1836,7 @@ export function ProjectCanvas({
                   ) : (
                     progressSummary
                   )}
-                </button>
+                </Button>
                 {activeAgent && (
                   <a
                     className="project-canvas-agent-badge"
@@ -1873,7 +1881,8 @@ export function ProjectCanvas({
                   );
                 })()}
                 {!editingDisabled && !moving && cards.length > 1 && (!activeSource || activeSource.id === card.id) && (
-                  <button
+                  <Button
+                    unstyled
                     type="button"
                     className="project-canvas-link-handle"
                     tabIndex={-1}
@@ -1910,7 +1919,8 @@ export function ProjectCanvas({
               idea.linked_offer_ids?.length ? "projectCanvas.ideas.offered" : "projectCanvas.ideas.unstarted",
             );
             return (
-              <button
+              <Button
+                unstyled
                 key={idea.id}
                 ref={(node) => {
                   if (node) ideaNodes.current.set(idea.id, node);
@@ -1949,7 +1959,7 @@ export function ProjectCanvas({
                   {idea.title}
                 </span>
                 {idea.note && <span className="project-canvas-idea-note">{idea.note}</span>}
-              </button>
+              </Button>
             );
           })}
           {snappedLink &&

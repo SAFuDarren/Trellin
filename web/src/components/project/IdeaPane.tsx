@@ -11,6 +11,7 @@ import {
   type ProjectClaim,
 } from "../../api/projectCanvas";
 import { newResearchIssueHref, openIdeaIssue, researchIssueHref, workbenchHref } from "../../shell/route";
+import { Button } from "../../ui/Button";
 
 export function IdeaPane({
   workspace,
@@ -273,9 +274,9 @@ export function IdeaPane({
       )}
 
       <div className="project-entry-buttons">
-        <button type="submit" className="button primary" disabled={saving || !title.trim()}>
+        <Button unstyled type="submit" className="button primary" disabled={saving || !title.trim()}>
           {t(editing ? "projectCanvas.ideas.save" : "projectCanvas.ideas.create")}
-        </button>
+        </Button>
         {editing && (
           <>
             <a
@@ -292,12 +293,12 @@ export function IdeaPane({
             >
               {t("projectCanvas.ideas.turnIntoIssue")}
             </a>
-            <button type="button" className="button" disabled={saving} onClick={() => void toggleArchive()}>
+            <Button unstyled type="button" className="button" disabled={saving} onClick={() => void toggleArchive()}>
               {t(editing.archived ? "projectCanvas.ideas.restore" : "projectCanvas.ideas.archive")}
-            </button>
-            <button type="button" className="button" disabled={saving} onClick={() => void remove()}>
+            </Button>
+            <Button unstyled type="button" className="button" disabled={saving} onClick={() => void remove()}>
               {t("projectCanvas.ideas.delete")}
-            </button>
+            </Button>
           </>
         )}
       </div>
