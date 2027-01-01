@@ -105,6 +105,7 @@ export function ProofSurface({
               {graph.hypotheses.length > 0 && (
                 <>
                   <label htmlFor="premise-select">{t("impact.preview")}</label>
+                  {/* trellin-native: Compact premise picker in the impact toolbar with native htmlFor association and keyboard type-ahead. */}
                   <select
                     id="premise-select"
                     value={assumption?.id ?? ""}

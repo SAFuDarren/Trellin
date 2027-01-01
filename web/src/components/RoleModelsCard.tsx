@@ -87,6 +87,7 @@ export function RoleModelsCard({ session }: { session: string }) {
           <label key={role} htmlFor={`role-model-${role}`}>
             <span>{t(`roleModels.roles.${role}.label`)}</span>
             <small className="policy-meta">{t(`roleModels.roles.${role}.hint`)}</small>
+            {/* trellin-native: Form field with htmlFor label association and native keyboard selection. */}
             <select
               id={`role-model-${role}`}
               value={draft[role] ?? ""}

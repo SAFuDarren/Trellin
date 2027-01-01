@@ -247,6 +247,7 @@ export function IntakePane({
                     <>
                       <label>
                         {t("projectEntry.intake.decision")}
+                        {/* trellin-native: Required FormData decision field inside the intake review form with native constraint validation. */}
                         <select
                           name={`${item.id}-action`}
                           aria-label={t("projectEntry.intake.decisionFor", { id: item.id })}

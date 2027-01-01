@@ -379,6 +379,7 @@ export function SquadRunApproval({
           <div className="project-entry-form">
             <label>
               {t("squadRun.squad")}
+              {/* trellin-native: Compact squad selector with native keyboard type-ahead inside the run approval panel. */}
               <select
                 value={request?.squad_id ?? ""}
                 disabled={Boolean(pending) || uncertain}
@@ -397,6 +398,7 @@ export function SquadRunApproval({
             {(hasInputs || goal || premise) && request && (
               <label>
                 {t("squadRun.output")}
+                {/* trellin-native: Fixed output-mode enum with native keyboard selection and label association. */}
                 <select
                   value={request.output ?? "text"}
                   disabled={Boolean(pending) || uncertain || saveMode.isPending}
@@ -420,6 +422,7 @@ export function SquadRunApproval({
             {patch && request && (
               <label>
                 {t("squadRun.directory")}
+                {/* trellin-native: Fixed workspace-directory enum with native keyboard selection and label association. */}
                 <select
                   value={mode ?? ""}
                   disabled={Boolean(pending) || uncertain || saveMode.isPending}

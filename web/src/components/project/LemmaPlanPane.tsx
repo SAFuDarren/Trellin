@@ -169,6 +169,7 @@ export function LemmaPlanPane({ session, scope }: { session: string; scope: Lemm
               </label>
               <label>
                 {t("lemmaPlan.stepMethod")}
+                {/* trellin-native: Fixed proof-method enum inside the lemma plan form with native keyboard type-ahead. */}
                 <select
                   disabled={verification.isPending}
                   value={step.method}

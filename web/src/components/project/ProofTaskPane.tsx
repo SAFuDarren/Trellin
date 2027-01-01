@@ -197,6 +197,7 @@ function StartTaskForm({
       {(localModelAllowed || selected) && !policy && (
         <label>
           {t(selected ? "proofTask.externalRounds" : "proofTask.modelRounds")}
+          {/* trellin-native: Small fixed round-limit enum inside the proof task form with native keyboard navigation. */}
           <select
             value={rounds}
             disabled={pending}
@@ -221,6 +222,7 @@ function StartTaskForm({
       {localModelAllowed && !selected && !requiresExternal && !policy && rounds >= 2 && (
         <label>
           {t("proofTask.routeParallelism")}
+          {/* trellin-native: Small fixed route-parallelism enum inside the proof task form with native keyboard navigation. */}
           <select
             value={width}
             disabled={pending}
@@ -244,6 +246,7 @@ function StartTaskForm({
       {width > 1 && !policy && (
         <label>
           {t("proofTask.routeStallLimit")}
+          {/* trellin-native: Small fixed stall-limit enum inside the proof task form with native keyboard navigation. */}
           <select
             value={stallLimit}
             disabled={pending}

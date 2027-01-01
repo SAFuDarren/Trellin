@@ -79,6 +79,7 @@ function Filters({
           onChange={(event) => onSearch(event.target.value)}
         />
       </label>
+      {/* trellin-native: Compact inline toolbar filter with native keyboard selection and aria-label association. */}
       <select aria-label={filterLabel} value={filter} onChange={(event) => onFilter(event.target.value)}>
         <option value="">{all}</option>
         {options.map(({ value, label }) => (
