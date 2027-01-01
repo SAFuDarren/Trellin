@@ -1,5 +1,9 @@
 @layer tokens {
   /* Workbench layout: full-width canvas with an optional inspector. */
+  /* Until the entry script resolves the preference, keep the browser's system-colored canvas. */
+  :root:not([data-theme]) {
+    color-scheme: light dark;
+  }
   :root {
     color-scheme: light;
     accent-color: var(--accent);
@@ -62,41 +66,39 @@
     --control-h: 28px;
     --field-h: 32px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --rail: #191919;
-      --side: #222222;
-      --main: #1e1e1e;
-      --canvas: #171717;
-      --map-grid-dot: var(--hair);
-      --code: #2b2b2b;
-      --track: #2b2b2b;
-      --pick: #343434;
-      --hair: #363636;
-      --grip: #555555;
-      --ink: #f1f1f1;
-      --sub: #b7b7b7;
-      --edge: #909090;
-      --edge-soft: #636363;
-      --node: #252525;
-      --node-line: #434343;
-      --composer: #2a2a2a;
-      --composer-line: #454545;
-      --good: #7ab99a;
-      --warn: #fab219;
-      --warn-soft: #3a2e12;
-      --crit: #e05252;
-      --crit-soft: #2c1c1b;
-      --accent: #a4b7df;
-      --accent-wash: color-mix(in srgb, var(--accent) 17%, var(--main));
-      --accent-ink: var(--brand-navy);
-      --on-ink: #1e1e1e;
-      --cat-1: #9085e9;
-      --cat-2: #d95926;
-      --cat-3: #199e70;
-      --cat-4: #c98500;
-      --cat-5: #d55181;
-    }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --rail: #191919;
+    --side: #222222;
+    --main: #1e1e1e;
+    --canvas: #171717;
+    --map-grid-dot: var(--hair);
+    --code: #2b2b2b;
+    --track: #2b2b2b;
+    --pick: #343434;
+    --hair: #363636;
+    --grip: #555555;
+    --ink: #f1f1f1;
+    --sub: #b7b7b7;
+    --edge: #909090;
+    --edge-soft: #636363;
+    --node: #252525;
+    --node-line: #434343;
+    --composer: #2a2a2a;
+    --composer-line: #454545;
+    --good: #7ab99a;
+    --warn: #fab219;
+    --warn-soft: #3a2e12;
+    --crit: #e05252;
+    --crit-soft: #2c1c1b;
+    --accent: #a4b7df;
+    --accent-wash: color-mix(in srgb, var(--accent) 17%, var(--main));
+    --accent-ink: var(--brand-navy);
+    --on-ink: #1e1e1e;
+    --cat-1: #9085e9;
+    --cat-2: #d95926;
+    --cat-3: #199e70;
+    --cat-4: #c98500;
+    --cat-5: #d55181;
   }
 }

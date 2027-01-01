@@ -198,6 +198,7 @@ test("the withdrawal preview shows counts only after a successful read, includin
   await expect(bar).not.toContainText("The preview is unavailable.");
   await expectImpactBackground(bar, "--crit-soft");
   await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectImpactBackground(bar, "--crit-soft");
   await expect(page.locator("#queue-count")).toBeEmpty();
   await expect(page.locator(".legend-counts")).not.toContainText("premise previewed");

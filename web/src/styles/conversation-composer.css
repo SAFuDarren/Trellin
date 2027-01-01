@@ -6,11 +6,6 @@
   padding: 10px 10px 8px;
   gap: 8px;
 }
-@media (prefers-color-scheme: dark) {
-  .direct-composer {
-    --composer-elevation: var(--elevation-float);
-  }
-}
 .direct-composer:focus-within {
   border-color: var(--accent);
 }

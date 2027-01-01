@@ -224,10 +224,8 @@
       transform: rotate(360deg);
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .work .spin {
-      animation: none;
-    }
+  :root[data-reduce-motion] .work .spin {
+    animation: none;
   }
 
   .legend {
