@@ -17,6 +17,7 @@ import {
 } from "../api/modelConnections";
 import { TechnicalDetails } from "./TechnicalDetails";
 import "../styles/project-entry.css";
+import { Button } from "../ui/Button";
 
 const LOGIN_COMMANDS: Record<NativeModelProvider, string> = {
   "codex-cli": "codex login",
@@ -93,14 +94,15 @@ function NativeModelChoice({
         </>
       )}
       <div className="choices">
-        <button
+        <Button
+          unstyled
           type="button"
           className="button"
           disabled={disabled || !signedIn || !model || added}
           onClick={() => connect(provider, model)}
         >
           {t(added ? "modelConnections.nativeAdded" : "modelConnections.nativeConnect", { name })}
-        </button>
+        </Button>
       </div>
     </li>
   );
@@ -218,9 +220,9 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
         <div className="team-heading">
           {!inDialog && <h3 id={title}>{t("modelConnections.title")}</h3>}
           {!adding && (
-            <button className="button" type="button" disabled={pending} onClick={() => setAdding("native")}>
+            <Button unstyled className="button" type="button" disabled={pending} onClick={() => setAdding("native")}>
               {t("modelConnections.add")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -257,7 +259,8 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
                       {grantedIds.has(connection.id) && (
                         <span className="team-secondary model-connection-grant">
                           {t("modelConnections.allowed")}
-                          <button
+                          <Button
+                            unstyled
                             type="button"
                             className="conversation-text-action"
                             aria-label={t("modelConnections.withdrawLabel", { model: label })}
@@ -265,21 +268,23 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
                             onClick={() => grantChange.mutate({ action: "revoke", connectionId: connection.id })}
                           >
                             {t("modelConnections.withdraw")}
-                          </button>
+                          </Button>
                         </span>
                       )}
                     </td>
                     <td>
                       <div className="choices team-model-actions">
-                        <button
+                        <Button
+                          unstyled
                           type="button"
                           className="button"
                           disabled={pending}
                           onClick={() => void change("test", { id: connection.id })}
                         >
                           {t("modelConnections.test")}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          unstyled
                           type="button"
                           className="button"
                           disabled={pending}
@@ -290,22 +295,29 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
                           }}
                         >
                           {t("modelConnections.remove")}
-                        </button>
+                        </Button>
                       </div>
                       {removing === connection.id && (
                         <div className="choices team-model-actions">
                           <p>{t("modelConnections.removeHint")}</p>
-                          <button
+                          <Button
+                            unstyled
                             type="button"
                             className="button"
                             disabled={pending}
                             onClick={() => void change("remove", { id: connection.id })}
                           >
                             {t("modelConnections.removeConfirm")}
-                          </button>
-                          <button type="button" className="button" disabled={pending} onClick={() => setRemoving("")}>
+                          </Button>
+                          <Button
+                            unstyled
+                            type="button"
+                            className="button"
+                            disabled={pending}
+                            onClick={() => setRemoving("")}
+                          >
                             {t("modelConnections.cancel")}
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </td>
@@ -338,20 +350,21 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
             </ul>
           )}
           <div className="choices">
-            <button
+            <Button
+              unstyled
               type="button"
               className="button"
               disabled={pending || native.isFetching}
               onClick={() => void native.refetch()}
             >
               {t("modelConnections.refreshNative")}
-            </button>
-            <button type="button" className="button" disabled={pending} onClick={() => setAdding("api")}>
+            </Button>
+            <Button unstyled type="button" className="button" disabled={pending} onClick={() => setAdding("api")}>
               {t("modelConnections.addApi")}
-            </button>
-            <button type="button" className="button" disabled={pending} onClick={cancel}>
+            </Button>
+            <Button unstyled type="button" className="button" disabled={pending} onClick={cancel}>
               {t("modelConnections.cancel")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -415,12 +428,12 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
             />
           </label>
           <div className="choices">
-            <button className="button primary" type="submit" disabled={pending}>
+            <Button unstyled className="button primary" type="submit" disabled={pending}>
               {t("modelConnections.save")}
-            </button>
-            <button className="button" type="button" disabled={pending} onClick={cancel}>
+            </Button>
+            <Button unstyled className="button" type="button" disabled={pending} onClick={cancel}>
               {t("modelConnections.cancel")}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -443,9 +456,9 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
     >
       <header className="project-entry-head">
         <h2 id={title}>{t("modelConnections.title")}</h2>
-        <button className="button" type="button" disabled={pending} onClick={() => dialog.current?.close()}>
+        <Button unstyled className="button" type="button" disabled={pending} onClick={() => dialog.current?.close()}>
           {t("projectEntry.close")}
-        </button>
+        </Button>
       </header>
       <div className="project-entry-body">{content}</div>
     </dialog>

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import { connectionChoiceLabel, useModelConnections, type ModelConnection } from "../api/modelConnections";
 import { saveRoleModels, useRoleModels, type ModelRoleId, type RoleModelsMap } from "../api/roleModels";
+import { Button } from "../ui/Button";
 
 const ROLES: readonly ModelRoleId[] = ["planning", "proving", "checking"];
 
@@ -127,13 +128,14 @@ export function RoleModelsCard({ session }: { session: string }) {
           </p>
         )}
         <div className="project-entry-buttons">
-          <button
+          <Button
+            unstyled
             type="submit"
             className="button primary"
             disabled={mutation.isPending || roleModels.isPending || (needsExternalConfirm && !confirmExternal)}
           >
             {t("roleModels.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

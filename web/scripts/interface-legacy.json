@@ -3,22 +3,18 @@
     "select": 1
   },
   "src/components/ModelConnections.tsx": {
-    "select": 2,
-    "button": 13
+    "select": 2
   },
   "src/components/ProjectCanvas.tsx": {
-    "button": 10,
     "select": 1
   },
   "src/components/ProofNoteOffer.tsx": {
     "select": 2
   },
   "src/components/RoleModelsCard.tsx": {
-    "select": 1,
-    "button": 1
+    "select": 1
   },
   "src/components/SquadRunApproval.tsx": {
-    "button": 5,
     "select": 3
   },
   "src/components/TeamSquads.tsx": {
@@ -28,14 +24,12 @@
     "select": 1
   },
   "src/components/project/IdeaPane.tsx": {
-    "select": 2,
-    "button": 3
+    "select": 2
   },
   "src/components/project/IntakePane.tsx": {
     "select": 1
   },
   "src/components/project/LemmaPlanPane.tsx": {
-    "button": 3,
     "select": 1
   },
   "src/components/project/ProofTaskPane.tsx": {
@@ -51,8 +45,7 @@
     "select": 1
   },
   "src/pages/WorkResultsPage.tsx": {
-    "select": 2,
-    "button": 7
+    "select": 2
   },
   "src/shell/learning.css": {
     "border-radius: 10px": 1

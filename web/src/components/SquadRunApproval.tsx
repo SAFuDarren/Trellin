@@ -23,6 +23,7 @@ import {
 import { SQUAD_ROLES, useTeamSquads } from "../api/teamSquads";
 import { destinationHref } from "../shell/spaces";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { Button } from "../ui/Button";
 
 export function squadRunError(t: TFunction, error: unknown, fallback: string) {
   const code = error instanceof ApiError ? (error.code ?? error.message) : typeof error === "string" ? error : "";
@@ -365,9 +366,9 @@ export function SquadRunApproval({
       ) : squads.isError ? (
         <div className="project-entry-buttons">
           <p role="alert">{t("teamSquads.listFailed")}</p>
-          <button type="button" className="button" onClick={() => void squads.refetch()}>
+          <Button unstyled type="button" className="button" onClick={() => void squads.refetch()}>
             {t("teamAgents.retry")}
-          </button>
+          </Button>
         </div>
       ) : !saved.length ? (
         <p>
@@ -441,14 +442,15 @@ export function SquadRunApproval({
               {current.source_mode === mode ? (
                 <span role="status">{t("squadRun.preferredDirectory")}</span>
               ) : (
-                <button
+                <Button
+                  unstyled
                   type="button"
                   className="button"
                   disabled={saveMode.isPending || Boolean(pending) || uncertain}
                   onClick={() => saveMode.mutate({ source_revision: current.source_revision, source_mode: mode })}
                 >
                   {t("squadRun.saveDirectory")}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -458,23 +460,24 @@ export function SquadRunApproval({
                 {t(saveUnconfirmed ? "squadRun.preferenceSaveFailed" : "squadRun.preferenceReadFailed")}
               </p>
               {preference.isError && (
-                <button type="button" className="button" onClick={() => void preference.refetch()}>
+                <Button unstyled type="button" className="button" onClick={() => void preference.refetch()}>
                   {t("teamAgents.retry")}
-                </button>
+                </Button>
               )}
             </div>
           )}
           {patch && mode === "direct" && <p>{t("squadRun.directHint")}</p>}
           {!uncertain && (
             <div className="project-entry-buttons">
-              <button
+              <Button
+                unstyled
                 type="button"
                 className="button"
                 disabled={!request || Boolean(pending) || (premise && !goal) || (patch && !mode)}
                 onClick={() => void prepare()}
               >
                 {t("squadRun.preview")}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -500,14 +503,15 @@ export function SquadRunApproval({
             </label>
           )}
           <div className="project-entry-buttons">
-            <button
+            <Button
+              unstyled
               type="button"
               className="button primary"
               disabled={Boolean(pending) || Boolean(staleGoal && !uncertain) || (preview.external && !confirmed)}
               onClick={() => void authorize()}
             >
               {t(uncertain ? "squadRun.retryApproval" : "squadRun.approve")}
-            </button>
+            </Button>
           </div>
         </section>
       )}
