@@ -537,6 +537,7 @@ function SquadEditor({
             return (
               <label key={role}>
                 {t(`teamSquads.roles.${role}`)}
+                {/* trellin-native: Required role selector inside the squad editor dialog; avoid opening a second floating layer over Escape. */}
                 <select
                   value={selected}
                   onChange={(event) => update({ [field]: event.target.value })}
@@ -568,6 +569,7 @@ function SquadEditor({
           <div className="project-entry-form">
             <label>
               {t("teamSquads.roles.proposerOptional")}
+              {/* trellin-native: Optional proposer selector inside the squad editor dialog; preserve Escape handling and native validation. */}
               <select
                 value={draft.proposer_id ?? ""}
                 onChange={(event) => update({ proposer_id: event.target.value || undefined })}
@@ -590,6 +592,7 @@ function SquadEditor({
             </label>
             <label>
               {t("teamSquads.methodologyPreset")}
+              {/* trellin-native: Methodology preset selector inside the squad editor dialog without nesting a second floating layer. */}
               <select
                 value={draft.methodology_preset_id ?? ""}
                 onChange={(event) => update({ methodology_preset_id: event.target.value || undefined })}
@@ -608,6 +611,7 @@ function SquadEditor({
             <div className="project-entry-columns">
               <label>
                 {t("teamSquads.advancementPolicy")}
+                {/* trellin-native: Fixed stage-advancement policy enum inside the squad form with native keyboard type-ahead. */}
                 <select
                   value={draft.advancement_policy ?? ""}
                   onChange={(event) =>
@@ -627,6 +631,7 @@ function SquadEditor({
               </label>
               <label>
                 {t("teamSquads.promotionPolicy")}
+                {/* trellin-native: Fixed promotion-policy enum with native keyboard type-ahead and label association. */}
                 <select
                   value={draft.promotion_policy ?? ""}
                   onChange={(event) =>

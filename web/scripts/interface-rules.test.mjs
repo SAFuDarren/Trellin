@@ -27,6 +27,7 @@ test("use shared controls outside ui, including for menus and popovers", async (
   assert.deepEqual(await violations('<Popover className="project-canvas-popover" />'), []);
   assert.equal((await violations("// trellin-native:   \n<button />")).length, 1);
   assert.deepEqual(await violations("<>{/* trellin-native: browser picker */}<select /></>"), []);
+  assert.deepEqual(await violations("<>\n  {/* trellin-native: browser picker */}\n  <select />\n</>"), []);
   assert.deepEqual(await violations("// trellin-native: file picker needs a native trigger\n<button />"), []);
 });
 

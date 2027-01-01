@@ -535,6 +535,7 @@ export function ResearchIssueOfferForm({
             <div className="stack">
               <label>
                 {t("researchIssueCreate.proposer.squad")}
+                {/* trellin-native: Form field inside the proposal workflow; preserve native keyboard navigation and label semantics. */}
                 <select
                   value={activeProposerSquad}
                   onChange={(event) => setProposerSquadId(event.target.value)}
@@ -678,6 +679,7 @@ export function ResearchIssueOfferForm({
               ) : (
                 <label>
                   {t("proofOffer.files.add")}
+                  {/* trellin-native: Resettable add-file dropdown with native keyboard type-ahead and immediate change dispatch. */}
                   <select
                     value=""
                     disabled={!options?.length || selectedFiles.length >= MAX_FILES}

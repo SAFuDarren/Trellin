@@ -504,6 +504,7 @@ function Ledger<T>({
       {notice}
       <label className="canvas-result-filter">
         {t("workResults.disposition")}
+        {/* trellin-native: Inline status filter with direct ref focus restoration and native keyboard selection. */}
         <select
           ref={filter}
           value={status}
@@ -1177,6 +1178,7 @@ function EvidencePreview({ selected, ...scope }: ResultsScope & { selected: Evid
         <>
           <label className="work-results-picker">
             <span>{t("workResults.pickOffer")}</span>
+            {/* trellin-native: Compact offer picker inside the result panel with native keyboard type-ahead. */}
             <select value={offer?.id ?? ""} onChange={(event) => setOfferId(event.target.value)}>
               <option value="">{t("workResults.chooseOffer")}</option>
               {options.map((item) => {

@@ -175,6 +175,7 @@ export function IdeaPane({
       )}
       <label>
         {t("projectCanvas.ideas.relationLabel")}
+        {/* trellin-native: Fixed relation enum inside the idea form with native keyboard selection. */}
         <select value={relation} onChange={({ target }) => setRelation(target.value as IdeaRelation)}>
           {IDEA_RELATIONS.map((kind) => (
             <option key={kind} value={kind}>
@@ -187,6 +188,7 @@ export function IdeaPane({
       {claims.length > 0 && (
         <label>
           {t("projectCanvas.ideas.anchorLabel")}
+          {/* trellin-native: Anchor result selector inside the idea form; preserve label association and Escape isolation. */}
           <select
             value={anchor}
             onChange={({ target }) => {

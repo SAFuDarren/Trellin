@@ -536,6 +536,7 @@ function SourceFidelity({
           <div className="intake-fidelity-controls">
             <label>
               {t(allowCloud ? "intakeFidelity.authorizedModel" : "intakeFidelity.model")}
+              {/* trellin-native: Compact model choice inside the intake review row with native keyboard type-ahead and label association. */}
               <select
                 value={chosen.key}
                 disabled={checking}

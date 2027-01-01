@@ -63,6 +63,7 @@ function NativeModelChoice({
         <>
           <label>
             {t("modelConnections.nativeModel", { name })}
+            {/* trellin-native: Native model selector with keyboard type-ahead inside the connection card. */}
             <select value={choice} onChange={(event) => setChoice(event.target.value)} disabled={disabled}>
               <option value={NATIVE_DEFAULT_MODEL}>{t("modelConnections.defaultModel")}</option>
               {models.map(({ id, label }) => (
@@ -373,6 +374,7 @@ export function ModelConnections({ session, onClose }: { session: string; onClos
           <FormHeading>{t("modelConnections.addApi")}</FormHeading>
           <label>
             {t("modelConnections.provider")}
+            {/* trellin-native: Form field with required validation and FormData submission; avoid nested floating popovers. */}
             <select
               name="provider"
               required

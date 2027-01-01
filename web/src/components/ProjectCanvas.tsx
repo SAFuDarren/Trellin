@@ -1192,6 +1192,7 @@ export function ProjectCanvas({
         <span>{activeLinkDirected ? "→" : "↔"}</span>
         <span>{targetName}</span>
       </div>
+      {/* trellin-native: Compact inline link-relation picker on the canvas without opening a second floating layer. */}
       <select
         className="project-canvas-link-relation"
         aria-label={t("projectCanvas.linkRelation")}

@@ -21,6 +21,9 @@ function popup(node) {
 
 function nativeReason(source, node) {
   let before = source.getTokenBefore(node, { includeComments: true });
+  while (before?.type === "JSXText" && /^\s+$/.test(before.value)) {
+    before = source.getTokenBefore(before, { includeComments: true });
+  }
   // A comment inside JSX is wrapped in its own expression container.
   if (before?.value === "}") before = source.getTokenBefore(before, { includeComments: true });
   return before && ["Line", "Block"].includes(before.type) && /^\s*trellin-native:\s*\S/.test(before.value);

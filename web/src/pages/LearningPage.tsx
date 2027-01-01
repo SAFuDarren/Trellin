@@ -134,6 +134,7 @@ function Walkthrough({ session, workspace, sub }: { session: string; workspace: 
     <div className="learning-page">
       <label className="learning-picker">
         <span>{t("learning.proof")}</span>
+        {/* trellin-native: Compact walkthrough proof selector in the Learning header with native keyboard type-ahead. */}
         <select
           value={claim?.id ?? ""}
           onChange={(event) => {

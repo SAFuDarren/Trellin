@@ -215,6 +215,7 @@ export function NewAgentWork({
             {!predecessor && (
               <label>
                 {t("agentWork.taskType")}
+                {/* trellin-native: Fixed task-type enum inside the agent-work form with native keyboard navigation. */}
                 <select value={draft.mode} onChange={(event) => update({ mode: event.target.value as AgentWorkMode })}>
                   {AGENT_WORK_MODES.map((mode) => (
                     <option key={mode} value={mode}>
