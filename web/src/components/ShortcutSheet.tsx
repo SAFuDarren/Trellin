@@ -2,16 +2,17 @@ import { Button } from "../ui/Button";
 import { useId, useLayoutEffect, useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { formatShortcut, SHORTCUTS } from "../shortcuts";
+import { formatShortcut, getShortcutBinding, SHORTCUTS, useShortcuts, type CustomShortcuts } from "../shortcuts";
 import { graphActionLabel, graphActionShortcut } from "../workbench/actions";
 import "../styles/shortcut-sheet.css";
 
 const ACTIONS = ["add-theorem", "open-proof", "proof-task", "ask-agent", "copy-reference", "copy-lean"] as const;
 type Row = { id: string; label: string; keys: readonly string[] };
 
-export function navigationShortcutRows(t: TFunction): readonly Row[] {
+export function navigationShortcutRows(t: TFunction, bindings?: CustomShortcuts): readonly Row[] {
+  const palette = bindings?.palette ?? getShortcutBinding("palette");
   return [
-    { id: "palette", label: t("palette.title"), keys: [SHORTCUTS.palette] },
+    { id: "palette", label: t("palette.title"), keys: [palette] },
     { id: "tab", label: t("shortcuts.focus"), keys: ["Tab", "Shift+Tab"] },
     { id: "context", label: t("shortcuts.contextMenu"), keys: [SHORTCUTS.contextMenu] },
     { id: "close", label: t("shortcuts.dismiss"), keys: [SHORTCUTS.escape] },
@@ -41,6 +42,7 @@ function ShortcutGroup({ title, rows }: { title: string; rows: readonly Row[] })
 
 export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
+  const { bindings } = useShortcuts();
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -86,7 +88,7 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
         </Button>
       </header>
       <div className="shortcut-sheet-body" role="region" tabIndex={0} aria-label={t("shortcuts.list")}>
-        <ShortcutGroup title={t("shortcuts.navigation")} rows={navigationShortcutRows(t)} />
+        <ShortcutGroup title={t("shortcuts.navigation")} rows={navigationShortcutRows(t, bindings)} />
         <ShortcutGroup
           title={t("shortcuts.work")}
           rows={[
@@ -101,10 +103,10 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
           rows={[
             { id: "pan", label: t("shortcuts.pan"), keys: SHORTCUTS.arrows },
             { id: "zoom", label: t("stage.zoom"), keys: SHORTCUTS.zoom },
-            { id: "fit", label: t("stage.fit"), keys: [SHORTCUTS.fit] },
-            { id: "details", label: t("canvasShell.details"), keys: [SHORTCUTS.details] },
-            { id: "atlas", label: t("sidebar.atlas"), keys: [SHORTCUTS.atlas] },
-            { id: "link", label: graphActionLabel(t, "link-claim"), keys: [graphActionShortcut("link-claim")!] },
+            { id: "fit", label: t("stage.fit"), keys: [bindings.fit] },
+            { id: "details", label: t("canvasShell.details"), keys: [bindings.details] },
+            { id: "atlas", label: t("sidebar.atlas"), keys: [bindings.atlas] },
+            { id: "link", label: graphActionLabel(t, "link-claim"), keys: [bindings.linkClaim] },
             { id: "proof", label: t("shortcuts.openSelected"), keys: [SHORTCUTS.enter] },
             { id: "move", label: t("shortcuts.previewMove"), keys: SHORTCUTS.arrows },
             { id: "save", label: t("shortcuts.saveMove"), keys: [SHORTCUTS.enter] },

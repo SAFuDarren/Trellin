@@ -59,7 +59,7 @@ import { claimCode } from "./workbench/text";
 import { WorkspaceEventFeed, type WorkspaceConnection } from "./shell/WorkspaceEventFeed";
 import { buildWorkspaceActivity, type ActivityState } from "./shell/workspaceActivity";
 import { refreshWorkspaceQuery, workspaceEventQueries } from "./shell/workspaceEventQueries";
-import { SHORTCUTS } from "./shortcuts";
+import { getShortcutBinding, matchesShortcut } from "./shortcuts";
 import { Workbench, type Focus, type WorkbenchPosition } from "./Workbench";
 import { graphAction, type ProjectActionRequest } from "./workbench/actions";
 import { buildClaimProgress } from "./workbench/claimProgress";
@@ -400,28 +400,20 @@ export function Shell({ session }: { session: string }) {
             "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]",
           ),
         );
-      if (event.key === SHORTCUTS.sheet) {
-        if (
-          event.repeat ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.metaKey ||
-          document.querySelector("dialog[open]") ||
-          inEditable
-        )
-          return;
+      if (matchesShortcut(event, getShortcutBinding("sheet"))) {
+        if (event.repeat || document.querySelector("dialog[open]") || inEditable) return;
         event.preventDefault();
         setShortcutSheetOpen(true);
         return;
       }
+      if (matchesShortcut(event, getShortcutBinding("palette"))) {
+        if (document.querySelector("dialog[open]") && !paletteOpen) return;
+        event.preventDefault();
+        if (!event.repeat && !paletteOpen) openPalette();
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
         const upper = event.key.toUpperCase();
-        if (upper === SHORTCUTS.paletteKey) {
-          if (document.querySelector("dialog[open]") && !paletteOpen) return;
-          event.preventDefault();
-          if (!event.repeat && !paletteOpen) openPalette();
-          return;
-        }
         if (upper === "T" && !document.querySelector("dialog[open]")) {
           event.preventDefault();
           if (!event.repeat) openPaletteInNewTab();
