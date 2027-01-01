@@ -297,7 +297,7 @@
   width: 9px;
   height: 9px;
   border: 1px solid var(--canvas);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   transform: translate(-50%, -50%) scale(var(--map-inverse-scale, 1));
   pointer-events: none;
@@ -314,7 +314,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: transparent;
   cursor: crosshair;
   transform: translate(-50%, -50%) scale(var(--map-inverse-scale, 1));
@@ -328,7 +328,7 @@
   position: absolute;
   inset: 7px;
   border: 1.5px solid var(--accent);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--node);
   content: "";
 }

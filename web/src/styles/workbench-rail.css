@@ -149,7 +149,7 @@
     transform: translateY(-50%);
     background: var(--ink);
     color: var(--on-ink);
-    font-size: 12px;
+    font-size: var(--type-meta-size);
     font-weight: 550;
     overflow-wrap: anywhere;
     pointer-events: none;
