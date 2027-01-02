@@ -3,6 +3,7 @@
 import json
 import re
 
+from research_multiplier.policy.contracts import ArtifactRef
 from research_multiplier.storage import paths
 from ..storage.artifacts import Artifacts
 from ..model_adapters import ModelConfig, complete_structured, require_model_scope
@@ -104,7 +105,7 @@ def archived_target(digest):
     """Read the exact target from its workspace archive for a researcher review."""
     if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError("Use the target proposal's record.sha256 value.")
-    record = {"uri": f"urn:sha256:{digest}", "sha256": digest}
+    record: ArtifactRef = {"uri": f"urn:sha256:{digest}", "sha256": digest}
     try:
         proposal = Artifacts(paths.object_store(), workspace=False).read_json(record)
     except FileNotFoundError as error:

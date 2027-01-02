@@ -71,7 +71,7 @@ class LakeWatch:
             library = (executable.parent.parent / "lib" / "lean").resolve(strict=True)
             base.add(executable)
             base.update(library.glob("lib*shared*"))
-            helper = files("research_multiplier").joinpath("lean_support", "ImportClosure.lean").read_bytes()
+            helper = files("research_multiplier").joinpath("lean_support").joinpath("ImportClosure.lean").read_bytes()
             closure = lean_mathlib._closure(executable, modules, [library, *roots], helper, monotonic() + 30)
         except (OSError, ValueError):
             # A missing or incomplete build will be tried when its files appear.

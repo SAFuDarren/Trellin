@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 import re
 from time import monotonic
+from typing import Any
 from uuid import UUID
 
 from research_multiplier import evaluation
@@ -92,7 +93,7 @@ def _summary(cases):
     totals = {}
     for side in lean_shadow.SIDES:
         runs = [(step["expected"], step["sides"][side]) for case in cases for step in case["steps"]]
-        total = dict.fromkeys((*sorted(_OUTCOMES), "correct", "wrong", "errors", "reserved_calls",
+        total: dict[str, Any] = dict.fromkeys((*sorted(_OUTCOMES), "correct", "wrong", "errors", "reserved_calls",
                                "unmeasured_runs", "elapsed_seconds", "pending_scope_decisions",
                                "pending_evidence_reviews"), 0)
         summaries = []
@@ -173,7 +174,7 @@ def _run(prepared, initial_corpus, comparison, remaining, builds):
                     result = {"error": str(error)}
                 results[side] = result
                 outcome = result.get("result")
-                corpus[side] = outcome.get("ending_corpus") if outcome is not None else None
+                corpus[side] = outcome.get("ending_corpus") if isinstance(outcome, dict) else None
             steps.append({"statement_id": step["statement_id"], "expected": step["expected"],
                           "scope": step["scope"], "order": order, "sides": results})
         record.append({"id": case["id"], "order": case["order"], "steps": steps})
@@ -249,7 +250,7 @@ def campaign(document, relative_to, profile=None, *, max_model_calls, campaign_t
                    "campaign_timeout_seconds": campaign_timeout, "planned_max_model_calls": 2 * planned_steps * rounds},
         "cases": record, "totals": totals, "campaign_wall_seconds": round(monotonic() - started, 3),
     }
-    if ablation is not None:
+    if ablation is not None and sealed is not None:
         control = comparison["candidate"]["component_control"]
         report["ablation"] = {"name": control["name"], "version": control["version"], "omitted_side": "candidate",
                               "reviewed_development_cases": len(sealed["development"]),

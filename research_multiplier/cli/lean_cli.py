@@ -278,6 +278,12 @@ def run(args):
     else:
         result = lean_workflow.review(args.check_id, args.action, args.actor, args.reason)
     print(json.dumps(result, indent=2, ensure_ascii=False, default=_encode))
-    if action == "blueprint" and args.work and any(node["status"] == "proof_failed" for node in result["nodes"]):
+    if (
+        action == "blueprint"
+        and args.work
+        and isinstance(result, dict)
+        and isinstance(nodes := result.get("nodes"), list)
+        and any(isinstance(node, dict) and node.get("status") == "proof_failed" for node in nodes)
+    ):
         return 2
     return 2 if isinstance(result, dict) and result.get("accepted") is False else 0

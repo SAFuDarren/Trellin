@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from research_multiplier.policy import basis
+from research_multiplier.policy.contracts import Subject
 from research_multiplier import flow_solver, lean_candidates
 from research_multiplier.workflows import lean_workflow, runtime
 from research_multiplier.storage import paths
@@ -38,7 +39,7 @@ def _context(store, statement_id):
     scope = lean_workflow._scope(store, statement["packet_id"])
     if scope != statement["body"]["scope"]:
         raise ValueError("The research scope differs from the approved Lean statement.")
-    subject = {"claim_id": str(statement["claim_id"]), "contract_sha256": statement["contract_sha256"]}
+    subject: Subject = {"claim_id": str(statement["claim_id"]), "contract_sha256": statement["contract_sha256"]}
     return statement, scope, subject
 
 
@@ -200,7 +201,10 @@ def work(job_id, output, project_dir, lake=None, *, retry=False):
         bindings = _reachable_bindings(submission, _binding_map(rows), artifacts)
         if [entry["version_id"] for entry in bindings] != payload["basis_version_ids"]:
             raise ValueError("The candidate's versioned Lean dependencies changed.")
-        contract = artifacts.put(store.frozen(subject["claim_id"])["contract_bytes"], raw=True)
+        frozen = store.frozen(subject["claim_id"])
+        if frozen is None:
+            raise ValueError("The claim must be frozen before verifying a Lean candidate.")
+        contract = artifacts.put(frozen["contract_bytes"], raw=True)
 
         def verify():
             project = _project(statement, project_dir, lake)

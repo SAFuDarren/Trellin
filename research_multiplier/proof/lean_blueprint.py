@@ -147,6 +147,7 @@ def blueprint(document, output, lean=None, *, work=False, limit=1, retry=False, 
     for name, node in nodes.items():
         state = states.get(node["statement_id"])
         status = _status(node, state, reports)
+        assert state is not None
         report = {key: node[key] for key in ("name", "statement_id", "requires")}
         report.update(status=status, evidence_id=state["evidence_id"], theorem_version_id=state["theorem_version_id"])
         if state["theorem_format"] == "lean-native-proof":

@@ -207,7 +207,7 @@ class Setup:
         """).fetchone()
         number, name, superuser, vector, data = (_text(value) for value in row)
         self.say(f"  Connected to PostgreSQL {name} as {admin.info.user}.")
-        if number < MIN_SERVER:
+        if not isinstance(number, int) or number < MIN_SERVER:
             raise SetupError(f"This server runs PostgreSQL {name}. Research Multiplier needs PostgreSQL 18 or later "
                              "with pgvector. Point setup at a PostgreSQL 18 server with --host/--port.")
         if not superuser:
@@ -294,7 +294,8 @@ class Setup:
         migrated = revision = None
         if created is None:
             with psycopg.connect(dsn(owner), connect_timeout=5) as connection:
-                migrated = connection.execute("SELECT to_regclass('public.rm_alembic_version')").fetchone()[0]
+                migrated_row = connection.execute("SELECT to_regclass('public.rm_alembic_version')").fetchone()
+                migrated = migrated_row[0] if migrated_row is not None else None
                 revision = migrated and connection.execute("SELECT version_num FROM public.rm_alembic_version").fetchone()
         if not migrated:
             self.say("  Creating the research schema...")

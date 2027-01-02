@@ -11,7 +11,7 @@ from research_multiplier.storage.postgres import DatabaseOperationError
 
 
 HARNESS = "v0a-2"
-_REPLAY_VERIFICATION = ContextVar("replay_verification", default=None)
+_REPLAY_VERIFICATION: ContextVar[str | None] = ContextVar("replay_verification", default=None)
 
 
 class VerificationQueueError(RuntimeError):

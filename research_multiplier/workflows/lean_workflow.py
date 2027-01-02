@@ -57,7 +57,11 @@ def explain_statement_syntax(packet_id, error):
     try:
         with Store() as store:
             packet = formalization.read(store, "id", packet_id)
+            if packet is None:
+                return message
             frozen = store.frozen(packet["claim_id"])
+            if frozen is None:
+                return message
         goal, hypotheses = _target(json.loads(frozen["contract_bytes"]))
         texts = [goal, *hypotheses, *(row["type"] for row in hypotheses.parameters)]
     except (ValueError, KeyError, TypeError):

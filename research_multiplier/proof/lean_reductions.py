@@ -188,7 +188,10 @@ def reductions(statement_id, *, document=None, work=False, lean=None, mathlib_pr
         if document is not None:
             artifacts = Artifacts(paths.object_store(), workspace=False)
             subject = {"claim_id": str(statement["claim_id"]), "contract_sha256": statement["contract_sha256"]}
-            contract = artifacts.put(store.frozen(statement["claim_id"])["contract_bytes"], raw=True)
+            frozen = store.frozen(statement["claim_id"])
+            if frozen is None:
+                raise ValueError("Choose a frozen Lean Core research goal for the reduction.")
+            contract = artifacts.put(frozen["contract_bytes"], raw=True)
             selected = local_lemma_kernel.verify_environment(statement, lean=lean, mathlib_project=mathlib_project)
             known = {str(row["id"]): row for row in local_lemmas._rows(store, statement["id"])}
             register_checked(store, artifacts, statement, subject, contract, known, document,

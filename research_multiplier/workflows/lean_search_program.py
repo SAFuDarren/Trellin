@@ -233,7 +233,7 @@ def _program_progress(store, artifacts, statement, frozen, subject, contract, co
                 store, artifacts, statement, subject, contract, known,
                 {"name": "ModelObligation" if supplied else "ProgramObligation", "proposition": proposition,
                  "proof": proof}, {}, checked_runtime=selected, retry=retry,
-                on_receipt=planned[2] if supplied else None,
+                on_receipt=planned[2] if supplied and planned is not None else None,
             )
         except NativeCompositionBlocked as error:
             if error.kind == "lake_scope_review_required":
