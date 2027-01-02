@@ -7,18 +7,20 @@ import os
 from pathlib import Path
 import secrets
 from time import time
+from typing import Any
 from uuid import UUID
 
 from research_multiplier.model_adapters import PROVIDERS, complete_structured
 from research_multiplier.models.connections import ConnectionError, provider_error_code
 from research_multiplier.models.model_errors import ModelFailure
+from research_multiplier.policy.contracts import ArtifactRef
 from research_multiplier.protocol.serialization import fingerprint, json_text
 from research_multiplier.storage import paths
 from research_multiplier.storage.artifacts import Artifacts
 from research_multiplier.storage.postgres import DatabaseOperationError
 
 from .agent_work_git import read_code_inputs
-from .agent_work_handoffs import publish_delivery, read_delivery
+from .agent_work_handoffs import WorkAttempt, publish_delivery, read_delivery
 from .agent_work_runner import build_delivery
 from .workbench_agents import AgentProfileError
 
@@ -84,7 +86,7 @@ def _draft(document, *, start=False):
     mode = document["mode"]
     if not isinstance(mode, str) or mode not in _PROMPTS:
         raise AgentWorkError("invalid")
-    request = {
+    request: dict[str, Any] = {
         "task_id": _uuid(document["task_id"]), "agent_id": _uuid(document["agent_id"]), "mode": mode,
         "title": _text(document["title"], 160), "instructions": _text(document["instructions"], 6000),
         "criteria": _text(document["criteria"], 4000),
@@ -137,7 +139,7 @@ def _require_runtime():
         raise AgentWorkError("runtimeUnavailable")
 
 
-def _ref(digest):
+def _ref(digest: str) -> ArtifactRef:
     return {"uri": f"urn:sha256:{digest}", "sha256": digest}
 
 
@@ -145,7 +147,7 @@ def _artifacts():
     return Artifacts(paths.object_store())
 
 
-def _attempt(task):
+def _attempt(task) -> WorkAttempt:
     return {
         "workspace_id": task["workspace_id"], "task_id": task["id"], "generation": task["generation"],
         "context": _ref(task["spec"]["context_sha256"]),
@@ -189,8 +191,12 @@ def _present(task, *, detail=False):
         "agent_id": spec.get("agent_id"), "agent_name": spec.get("agent_name") or spec["name"],
         "status": task["state"], "created_at": task["created_at"], "updated_at": task["updated_at"],
         "delivery_sha256": attempt.get("result_sha256"), "predecessor_id": spec.get("predecessor_id"),
-        "error": {"lease_expired": "agentWork.interrupted", "stale_predecessor": "agentWork.predecessorUnavailable"}.get(
-            error, error,
+        "error": (
+            {"lease_expired": "agentWork.interrupted", "stale_predecessor": "agentWork.predecessorUnavailable"}.get(
+                error, error,
+            )
+            if isinstance(error, str)
+            else error
         ),
     }
     if task.get("archived_workspace_id"):

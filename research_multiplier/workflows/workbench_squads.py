@@ -1,8 +1,10 @@
 """Workspace-local Squad settings, reusable methodology presets, and workflow plan resolution."""
 
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 import json
 import sqlite3
+from typing import Literal, overload
 
 from research_multiplier.protocol.serialization import fingerprint
 from research_multiplier.storage import paths
@@ -433,16 +435,25 @@ class TeamSquads:
             identifier = None
         self.workspace_id = str(identifier) if identifier is not None else None
 
+    @overload
+    def _database(self, *, write: Literal[True]) -> AbstractContextManager[sqlite3.Connection]: ...
+
+    @overload
+    def _database(self, *, write: bool = False) -> AbstractContextManager[sqlite3.Connection | None]: ...
+
     @contextmanager
-    def _database(self, *, write=False):
+    def _database(self, *, write: bool = False) -> Iterator[sqlite3.Connection | None]:
         if self.workspace_id is None:
             raise SquadError("team_squads.unavailable")
         try:
             with private_database(settings_directory() / "team-squads.sqlite3", write=write) as database:
-                if database is not None:
+                if write:
+                    if database is None:
+                        raise SquadError("team_squads.unavailable")
                     database.row_factory = sqlite3.Row
-                    if write:
-                        _ensure_schema(database)
+                    _ensure_schema(database)
+                elif database is not None:
+                    database.row_factory = sqlite3.Row
                 yield database
         except (OSError, sqlite3.Error, LibraryError):
             raise SquadError("team_squads.unavailable") from None

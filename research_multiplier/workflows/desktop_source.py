@@ -233,9 +233,7 @@ def preview_files(descriptor, selected, byte_budget, *, pdf_worker, any_text_suf
         except _ObservationError as error:
             row["status"] = str(error)
         except OSError as error:
-            row["status"] = {ENOENT: "missing", ENOTDIR: "unsupported", ELOOP: "unsupported"}.get(
-                error.errno, "inaccessible",
-            )
+            row["status"] = _errno_status(error.errno)
     for path, info, row in observed:
         try:
             _verify_file(descriptor, path, info)
@@ -260,6 +258,12 @@ def capture_text_files(root, requests, expected_identity, byte_budget):
         raise LibraryError("storage-verification") from None
 
 
+def _errno_status(errno: int | None) -> str:
+    if errno is None:
+        return "inaccessible"
+    return {ENOENT: "missing", ENOTDIR: "unsupported", ELOOP: "unsupported"}.get(errno, "inaccessible")
+
+
 def _observe(root, path, previous, *, cached=None):
     name = path.as_posix()
     try:
@@ -273,7 +277,7 @@ def _observe(root, path, previous, *, cached=None):
     except _ObservationError as error:
         return {"path": name, "status": str(error)}, None
     except OSError as error:
-        status = {ENOENT: "missing", ENOTDIR: "unsupported", ELOOP: "unsupported"}.get(error.errno, "inaccessible")
+        status = _errno_status(error.errno)
         return {"path": name, "status": status}, None
     status = "available" if previous is None else ("unchanged" if digest == previous else "changed")
     return {"path": name, "status": status, "sha256": digest}, info

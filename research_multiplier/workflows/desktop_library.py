@@ -67,6 +67,8 @@ def _check_binding(workspace, row):
         import psycopg
 
         logins = credentials.read(row["id"])
+        if logins is None:
+            raise ValueError
         with psycopg.connect(logins["RM_HUMAN_DSN"], connect_timeout=5,
                              options="-c statement_timeout=10000 -c default_transaction_read_only=on") as connection:
             identity = connection.execute("SELECT database_id, workspace_id FROM rm.current_workspace_binding()").fetchone()
@@ -83,10 +85,13 @@ def _has_claims(row):
         import psycopg
 
         logins = credentials.read(row["id"])
+        if logins is None:
+            return True
         with psycopg.connect(logins["RM_HUMAN_DSN"], connect_timeout=5,
                              options="-c statement_timeout=5000 -c default_transaction_read_only=on") as connection:
             # Any claim counts, archived ones included: a project with history is never hidden.
-            return connection.execute("SELECT EXISTS (SELECT 1 FROM rm.claims)").fetchone()[0] is not False
+            exists_row = connection.execute("SELECT EXISTS (SELECT 1 FROM rm.claims)").fetchone()
+            return exists_row is None or exists_row[0] is not False
     except Exception:
         # Driver diagnostics can contain credentials. Never send them to the UI.
         return True
@@ -543,6 +548,7 @@ class Library(LinkedSourceMixin):
             if slot is None:
                 slot = intake_confirm.reserve(receipt, request_hash, mode, source, identity)
                 workspace = library / "Workspaces" / slot
+            assert workspace is not None
             creating = not workspace.exists()
             if creating:
                 try:
