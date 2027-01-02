@@ -211,7 +211,37 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
             if current_lane is not None:
                 step, origin = current_lane
                 live = next((row for row in live_routes if row["implication_id"] == origin["implication_id"]), origin)
-                step["route_checkpoint"] = lean_search_session.lane_checkpoint(history[:step["round"] - 1], origin, live)
+                step["route_checkpoint"] = lean_search_session.lane_checkpoint(
+                    history[:step["round"] - 1], origin, live, focus=step.get("focus"),
+                )
+
+        def record_refuted_routes(live_routes):
+            if not ranked:
+                return
+            seen = {
+                (row["implication_id"], row.get("lemma_id"))
+                for row in route_attempts
+                if row.get("status") == "route_refuted"
+            }
+            for item in live_routes:
+                if item.get("status") != "refuted_obligation":
+                    continue
+                for witness in item.get("refuted_obligations", ()):
+                    key = (item["implication_id"], witness.get("lemma_id"))
+                    if key not in seen:
+                        seen.add(key)
+                        route_attempts.append({
+                            "implication_id": item["implication_id"],
+                            "status": "route_refuted",
+                            "proposition": witness["proposition"],
+                            "lemma_id": witness["lemma_id"],
+                        })
+            if route_attempts:
+                native_fields["route_attempts"] = route_attempts
+
+        active_round_plan = None
+        routes_before_round = None
+        round_start_index = len(history)
 
         def program_receipt_fields(receipt_store, reduction_id, work):
             fields = dict(native_fields)
@@ -221,10 +251,17 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                 fields["method"] = "program"
             if ranked:
                 live = _route_states(receipt_store, statement, attempts=route_attempts)
+                record_refuted_routes(live)
                 finish_lane(live)
                 fields["route_comparison"] = lean_search_session.compare_routes(history, live)[:8]
                 if independent:
                     fields["route_lanes"] = lean_search_session.lane_states(history, live, route_stall_limit)
+                    if active_round_plan is not None and routes_before_round is not None:
+                        fields["round_plan"] = active_round_plan
+                        fields["round_summary"] = lean_search_session.summarize_round(
+                            active_round_plan, routes_before_round, live, history[round_start_index:],
+                            known=_known_lemmas(receipt_store, statement_id), goal_closed=True,
+                        )
             if work:
                 fields["program_obligations"] = [*fields.get("program_obligations", ()), *work]
             return fields
@@ -349,7 +386,15 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
             if independent:
                 remaining = rounds - len(history)
                 prepare_width = min(remaining, stop_at - len(history), parallel_routes, route_slots)
-                foci = lean_search_session.parallel_foci(history, model_routes, prepare_width, route_stall_limit)
+                foci, active_round_plan = lean_search_session.plan_round(
+                    history, model_routes, prepare_width, route_stall_limit,
+                    known=model_lemmas,
+                    refutation_for=lambda prop: lean_reductions.refutation(statement, prop),
+                    route_attempts=route_attempts,
+                )
+                routes_before_round = list(routes)
+                round_start_index = len(history)
+                native_fields["round_plan"] = active_round_plan
                 prefix = lean_search_parallel.operation_keys(policy_id, statement, history)
                 prepared = lean_search_parallel.recorded(store, artifacts, subject, prefix, route,
                                                          min(remaining, parallel_routes))
@@ -364,6 +409,9 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                 if prepared is None:
                     lanes = lean_search_session.lane_states(history, routes, route_stall_limit)
                     if any(lane["paused"] for lane in lanes):
+                        native_fields["round_summary"] = lean_search_session.summarize_round(
+                            active_round_plan, routes_before_round, routes, [], known=known,
+                        )
                         return _record(artifacts, statement_id, history, "proof_search_blocked",
                                        reason="route_stall_limit", route_lanes=lanes,
                                        open_routes=_open_routes(routes), **native_fields)
@@ -551,8 +599,15 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                             fields = dict(native_fields)
                             if independent:
                                 live = _route_states(receipt_store, statement, attempts=route_attempts)
+                                record_refuted_routes(live)
                                 finish_lane(live)
                                 fields["route_lanes"] = lean_search_session.lane_states(history, live, route_stall_limit)
+                                if active_round_plan is not None and routes_before_round is not None:
+                                    fields["round_plan"] = active_round_plan
+                                    fields["round_summary"] = lean_search_session.summarize_round(
+                                        active_round_plan, routes_before_round, live, history[round_start_index:],
+                                        known=_known_lemmas(receipt_store, statement_id), goal_closed=True,
+                                    )
                             completed = list(history)
                             completed[index - 1] = {
                                 **step, "status": "awaiting_evidence_review", "evidence_id": result["evidence_id"],
@@ -604,6 +659,7 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                             return _reduction_record(artifacts, statement_id, history, goal, **native_fields)
                         if ranked and not goal and (action == "lemma" or current_lane is not None):
                             live_routes = _route_states(store, statement, attempts=route_attempts)
+                            record_refuted_routes(live_routes)
                             finish_lane(live_routes)
                             if action == "lemma":
                                 advanced = lean_search_session.obligation_progress(routes, live_routes)
@@ -615,12 +671,20 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
         status = "search_continues" if sustained and len(history) < rounds and not batch_denial else "budget_exhausted"
         if batch_denial:
             native_fields["reason"] = batch_denial
-        routes = (_route_states(store, statement, attempts=route_attempts)
+        known_final = _known_lemmas(store, statement_id)
+        routes = (_route_states(store, statement, known=known_final, attempts=route_attempts)
                   if ranked else lean_reductions.statuses(store, statement))
         if ranked:
+            record_refuted_routes(routes)
             native_fields["route_comparison"] = lean_search_session.compare_routes(history, routes)[:8]
             routes = lean_search_session.ordered_routes(history, routes)
         if independent:
             native_fields["route_lanes"] = lean_search_session.lane_states(history, routes, route_stall_limit)
+            if active_round_plan is not None and routes_before_round is not None:
+                native_fields["round_plan"] = active_round_plan
+                native_fields["round_summary"] = lean_search_session.summarize_round(
+                    active_round_plan, routes_before_round, routes, history[round_start_index:],
+                    known=known_final,
+                )
         return _record(artifacts, statement_id, history, status,
                        open_routes=_open_routes(routes), **native_fields)

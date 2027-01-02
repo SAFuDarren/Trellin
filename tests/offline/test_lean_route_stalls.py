@@ -82,3 +82,112 @@ def test_replay_does_not_carry_forward_stalls_from_unusable_proposals():
     comparison, = lean_search_session.lane_states([unavailable, blocked], [route], 1)
     assert comparison["stalled_checkpoints"] == 0
     assert not comparison["paused"]
+
+
+def test_round_plan_proposes_distinct_directions_and_excludes_refuted_routes():
+    routes = [
+        _route("route-a", "∀ n : Nat, n + 0 + 0 = n"),
+        _route("route-b", "∀ n : Nat, n * 1 = n"),
+        {**_route("route-refuted", "False"), "status": "refuted_obligation"},
+    ]
+    foci, plan = lean_search_session.plan_round(
+        [], routes, width=2, stall_limit=2,
+        known={"lemma-1": {"status": "verified"}},
+        route_attempts=[{"implication_id": "route-refuted", "status": "route_refuted", "proposition": "False"}],
+    )
+    assert len(foci) == 2
+    assert len(plan["directions"]) == 2
+    assert {d["implication_id"] for d in plan["directions"]} == {"route-a", "route-b"}
+    assert all(d["method"] and d["target_obligation"] for d in plan["directions"])
+    assert plan["excluded_refuted_routes"] == ["route-refuted"]
+    assert plan["reusable_lemmas"] == ["lemma-1"]
+    assert plan["upstream_replans"] == []
+
+
+def test_round_plan_assigns_counterexample_triage_before_proving_expensive_candidates():
+    expensive = _route("route-expensive", "False", "∀ n : Nat, n + 0 = n")
+    unrelated = _route("route-ok", "∀ n : Nat, n + 0 + 0 = n")
+    foci, plan = lean_search_session.plan_round(
+        [], [expensive, unrelated], width=2, stall_limit=2,
+        refutation_for=lambda prop: f"_root_.Not (\n{prop}\n)",
+    )
+    by_id = {d["implication_id"]: d for d in plan["directions"]}
+    assert by_id["route-expensive"]["triage"] == "counterexample_check"
+    assert by_id["route-expensive"]["counterexample_target"] == "_root_.Not (\nFalse\n)"
+    assert by_id["route-ok"]["triage"] == "prove"
+    expensive_focus = next(f for f in foci if f["implication_id"] == "route-expensive")
+    assert expensive_focus["triage"] == "counterexample_check"
+
+    # A timeout during counterexample triage leaves the route unrefuted and plan unchanged.
+    timeout_history = [{
+        "round": 1, "status": "proposal_failed", "failure_code": "timeout",
+        "focus": expensive_focus,
+    }]
+    _, plan_after_timeout = lean_search_session.plan_round(
+        timeout_history, [expensive, unrelated], width=2, stall_limit=2,
+        refutation_for=lambda prop: f"_root_.Not (\n{prop}\n)",
+    )
+    assert plan_after_timeout["directions"] == plan["directions"]
+    assert plan_after_timeout["excluded_refuted_routes"] == []
+
+    # An unverified blocked objection does not mark the route refuted or increment stalls,
+    # and allows the next round to proceed to proving.
+    objection_history = [{
+        "round": 1, "status": "blocked", "reason": "No witness found in bounded check.",
+        "focus": expensive_focus,
+        "route_checkpoint": {"verified": 0, "pending": 2, "stalled": 0},
+    }]
+    _, plan_after_objection = lean_search_session.plan_round(
+        objection_history, [expensive, unrelated], width=2, stall_limit=1,
+        refutation_for=lambda prop: f"_root_.Not (\n{prop}\n)",
+    )
+    by_id_after = {d["implication_id"]: d for d in plan_after_objection["directions"]}
+    assert by_id_after["route-expensive"]["triage"] == "prove"
+    assert plan_after_objection["excluded_refuted_routes"] == []
+
+
+def test_shared_faulty_reduction_produces_one_upstream_replan_and_adapter_fault_keeps_plan():
+    faulty = {
+        "implication_id": "route-faulty",
+        "status": "awaiting_obligations",
+        "obligations": [
+            {"proposition": "O0", "lemma_id": "lemma-verified"},
+            {"proposition": "O1", "lemma_id": None},
+            {"proposition": "O2", "lemma_id": None},
+        ],
+    }
+    known = {"lemma-verified": {"status": "verified"}}
+    stalled_history = [
+        {"round": 1, "status": "blocked", "focus": {"method": "key_lemma", "implication_id": "route-faulty", "proposition": "O1"}},
+        {"round": 2, "status": "blocked", "focus": {"method": "key_lemma", "implication_id": "route-faulty", "proposition": "O2"}},
+    ]
+    replans = lean_search_session.diagnose_upstream_stalls(stalled_history, [faulty], known=known)
+    assert len(replans) == 1
+    assert replans[0]["faulty_implication_id"] == "route-faulty"
+    assert replans[0]["failed_obligations"] == ["O1", "O2"]
+    assert replans[0]["preserved_lemmas"] == ["lemma-verified"]
+
+    foci, plan = lean_search_session.plan_round(stalled_history, [faulty], width=2, stall_limit=2, known=known)
+    assert len(foci) == 1
+    assert foci[0] == {"method": "alternative_route", "implication_id": "route-faulty"}
+    assert len(plan["upstream_replans"]) == 1
+    assert plan["directions"][0]["triage"] == "upstream_replan"
+    assert plan["directions"][0]["prerequisites"] == ["lemma-verified"]
+
+    # Adapter-only faults leave the proof plan unchanged and trigger zero upstream replans.
+    adapter_faults = [
+        {"round": 1, "status": "proposal_failed", "failure_code": "timeout",
+         "focus": {"method": "key_lemma", "implication_id": "route-faulty", "proposition": "O1"}},
+        {"round": 2, "status": "proposal_failed", "failure_code": "timeout",
+         "focus": {"method": "key_lemma", "implication_id": "route-faulty", "proposition": "O2"}},
+    ]
+    _, baseline_plan = lean_search_session.plan_round([], [faulty], width=2, stall_limit=2, known=known)
+    _, after_adapter = lean_search_session.plan_round(adapter_faults, [faulty], width=2, stall_limit=2, known=known)
+    assert after_adapter["upstream_replans"] == []
+    assert after_adapter["directions"] == baseline_plan["directions"]
+
+    summary = lean_search_session.summarize_round(
+        after_adapter, [faulty], [faulty], adapter_faults, known=known,
+    )
+    assert summary["plan_change_reason"] == "adapter_fault_unchanged"
+    assert summary["preserved_lemmas"] == ["lemma-verified"]

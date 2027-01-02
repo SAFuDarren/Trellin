@@ -2879,6 +2879,14 @@
     "routeParallelism": "Maximum simultaneous proof routes",
     "routeStallLimit": "Stalled checkpoints before pausing a route",
     "routeSummary": "Up to {{width}} simultaneous routes. Pause a route after {{stall}} consecutive stalled checkpoints.",
+    "routePlanning": {
+      "plan": "Round plan",
+      "summary": "Round summary",
+      "counterexampleTriage": "Bounded counterexample check",
+      "upstreamReplan": "Upstream replacement decomposition",
+      "refutedExcluded": "Refuted route excluded from next plan",
+      "adapterFaultUnchanged": "Adapter fault did not change proof plan"
+    },
     "modelRounds": "Maximum on-device model rounds",
     "localAllowance_one": "Run deterministic checks and reuse first. Allow up to {{count}} round on the on-device model.",
     "localAllowance_other": "Run deterministic checks and reuse first. Allow up to {{count}} rounds on the on-device model.",
