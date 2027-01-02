@@ -135,8 +135,7 @@
   margin: 0;
 }
 .claim-reader-title {
-  font-family: var(--math);
-  font-size: 26px;
+  font-size: var(--type-page-title-size);
   line-height: 1.25;
   font-weight: var(--type-semibold);
 }
@@ -144,7 +143,7 @@
   font-family: var(--math);
   white-space: normal;
 }
-.claim-reader-statement .math {
+.claim-reader-statement > p.math {
   padding: 18px 16px;
   background: var(--canvas);
   border-radius: var(--radius-card);

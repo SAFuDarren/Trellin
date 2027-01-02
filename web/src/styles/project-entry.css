@@ -48,7 +48,7 @@
 }
 
 .project-entry-head h2 {
-  font-size: 17px;
+  font-size: var(--type-title-size);
   font-weight: 640;
 }
 

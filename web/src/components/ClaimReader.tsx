@@ -229,7 +229,7 @@ export function ClaimReader({
                       <span>{statusText(t, claim.status)}</span>
                       {claim.domain && <span>{domainName(t, claim.domain)}</span>}
                     </div>
-                    <h2 id="claim-reader-title" className="claim-reader-title" aria-live="polite">
+                    <h2 id="claim-reader-title" className="claim-reader-title math" aria-live="polite">
                       {claim.title || t("sidebar.untitled")}
                     </h2>
                     {snapshot.isPending ? (

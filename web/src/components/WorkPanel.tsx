@@ -89,7 +89,9 @@ function WaitingRow({
           named={item.row.source === "review" && Boolean(detail)}
         />
         <span className="waiting-text">
-          <strong title={title}>{title}</strong>
+          <strong className="math" title={title}>
+            {title}
+          </strong>
           <span className="waiting-meta">
             <small title={meta}>{meta}</small>
             {at && (

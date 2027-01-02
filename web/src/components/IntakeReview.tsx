@@ -241,7 +241,7 @@ function IntakeReviewBody({
         {intake.target && (
           <section className="intake-target" aria-label={t("intakeReview.target")}>
             <h3>{t("intakeReview.target")}</h3>
-            <p>{intake.target.statement}</p>
+            <p className="math">{intake.target.statement}</p>
             {intake.target.formal && <pre className="code-block">{formalText(intake.target.formal)}</pre>}
           </section>
         )}
@@ -271,7 +271,7 @@ function IntakeReviewBody({
                       </span>
                     </header>
                     {suggestion && <strong>{t("intakeFidelity.source")}</strong>}
-                    <blockquote>{suggestion?.source_quote ?? entry.natural}</blockquote>
+                    <blockquote className="math">{suggestion?.source_quote ?? entry.natural}</blockquote>
                     {entry.question && <p className="intake-question">{entry.question}</p>}
                     {statement && <pre className="code-block">{statement}</pre>}
                     {fidelity && definitionOptions && (
