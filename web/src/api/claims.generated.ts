@@ -1252,3 +1252,142 @@ export type ReadingPromoteResponse = {
   idea: ReadingPromotedIdea;
   paper: ReadingPaper;
 };
+
+export type SquadRunIdRequest = {
+  run_id: string;
+};
+
+export type SquadRunPreviewRequest = {
+  run_id: string;
+  squad_id: string;
+  offer_id: string;
+  output?: "patch" | "scope_premise_v1";
+  source_mode?: "direct" | "isolated";
+};
+
+export type SquadRunApproveRequest = {
+  run_id: string;
+  squad_id: string;
+  offer_id: string;
+  token: string;
+  confirm_external: boolean;
+  output?: "patch" | "scope_premise_v1";
+  source_mode?: "direct" | "isolated";
+};
+
+export type SquadRunReconcileRequest = {
+  run_id: string;
+  call_id: string;
+  reason: string;
+};
+
+export type SquadRetireDirectoryConfirmRequest = {
+  run_id: string;
+  token: string;
+  confirm_external: boolean;
+};
+
+export type SquadSourceModeRequest = {
+  source_revision: string;
+  source_mode: "direct" | "isolated" | null;
+};
+
+export type SquadAutoClaimPreviewRequest = {
+  run_id: string;
+  offer_id: string;
+  squad_ids: Array<string>;
+  required_tools?: Array<string>;
+};
+
+export type SquadAutoClaimAuthorizeRequest = {
+  run_id: string;
+  offer_id: string;
+  squad_ids: Array<string>;
+  token: string;
+  confirm_external: boolean;
+  required_tools?: Array<string>;
+};
+
+export type AgentWorkPreviewRequest = {
+  task_id: string;
+  agent_id: string;
+  mode: "implement" | "review" | "draft";
+  title: string;
+  instructions: string;
+  criteria: string;
+  checkout?: string;
+  revision?: string;
+  files?: Array<string>;
+  predecessor_id?: string | null;
+};
+
+export type AgentWorkStartRequest = {
+  task_id: string;
+  agent_id: string;
+  mode: "implement" | "review" | "draft";
+  title: string;
+  instructions: string;
+  criteria: string;
+  token: string;
+  confirm_external: boolean;
+  checkout?: string;
+  revision?: string;
+  files?: Array<string>;
+  predecessor_id?: string | null;
+};
+
+export type AgentWorkRetryPreviewRequest = {
+  task_id: string;
+  action_id: string;
+};
+
+export type AgentWorkRetryRequest = {
+  task_id: string;
+  action_id: string;
+  generation: number;
+  token: string;
+  confirm_external: boolean;
+};
+
+export type AgentWorkReviewRequest = {
+  task_id: string;
+  action_id: string;
+  delivery_sha256: string;
+  decision: "accept" | "return";
+  reason: string;
+};
+
+export type ConversationCreateRequest = {
+  title: string;
+  claim_id?: string | null;
+  statement_id?: string | null;
+  node_id?: string | null;
+  agent_id?: string;
+  request_id?: string;
+};
+
+export type ConversationArchiveRequest = {
+  thread_id: string;
+};
+
+export type ConversationPreviewRequest = {
+  thread_id: string;
+  connection_id: string;
+  request_id: string;
+  text: string;
+  include_history?: boolean;
+  preference_ids?: Array<string> | null;
+  use_preferences?: boolean;
+};
+
+export type ConversationSendRequest = {
+  thread_id: string;
+  connection_id: string;
+  request_id: string;
+  text: string;
+  token: string;
+  confirm_external: boolean;
+  include_history?: boolean;
+  preference_ids?: Array<string> | null;
+  use_preferences?: boolean;
+};
