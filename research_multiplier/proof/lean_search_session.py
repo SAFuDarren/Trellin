@@ -91,6 +91,10 @@ def _stalled(step):
         return "failure_code" not in step and "route_checkpoint" not in step
     if status in _UNUSABLE_PROPOSAL:
         return False
+    # A bounded counterexample check that finds no witness or raises an unverified objection
+    # keeps candidate status and does not count as a proving stall.
+    if (step.get("focus") or {}).get("triage") == "counterexample_check" and status == "blocked":
+        return False
     return status in _STALLED or step.get("obligation_progress") == "unchanged"
 
 
@@ -247,13 +251,17 @@ def _lane_stalls(history, route):
     return stalled if checkpoint and verified <= checkpoint["verified"] else 0
 
 
-def lane_checkpoint(history, before, after):
+def lane_checkpoint(history, before, after, *, focus=None):
     """Measure useful progress in this route after one independently drafted proposal."""
     previous = sum(bool(item["lemma_id"]) for item in before["obligations"])
     verified = sum(bool(item["lemma_id"]) for item in after["obligations"])
     progressed = verified > previous or after["status"] in {"refuted_obligation", "goal_checked"}
-    return {"verified": verified, "pending": len(after["obligations"]) - verified,
-            "stalled": 0 if progressed else _lane_stalls(history, before) + 1}
+    prior_stalls = _lane_stalls(history, before)
+    if (focus or {}).get("triage") == "counterexample_check" and not progressed:
+        stalled = prior_stalls
+    else:
+        stalled = 0 if progressed else prior_stalls + 1
+    return {"verified": verified, "pending": len(after["obligations"]) - verified, "stalled": stalled}
 
 
 def lane_states(history, routes, stall_limit):
@@ -314,3 +322,254 @@ def parallel_foci(history, routes, width, stall_limit):
     selected = {identifier: key for key, identifier in owners.items()}
     return [{"method": "key_lemma", "implication_id": identifier, "proposition": targets[selected[identifier]]}
             for identifier, targets in choices.items() if identifier in selected]
+
+
+def _counterexample_checked_keys(history):
+    """Return obligation keys that already completed a usable bounded counterexample check."""
+    checked = set()
+    for step in history:
+        if step.get("status") in _UNUSABLE_PROPOSAL:
+            continue
+        focus = step.get("focus") or {}
+        if focus.get("triage") == "counterexample_check" and focus.get("proposition"):
+            checked.add(obligation_key(focus["proposition"]))
+    return checked
+
+
+def _reusable_lemma_ids(routes, known=None):
+    """List verified local lemma IDs that remain reusable across routes."""
+    ids = []
+    seen = set()
+    if known:
+        for identifier, row in known.items():
+            if row.get("status") == "verified" and identifier not in seen:
+                seen.add(identifier)
+                ids.append(str(identifier))
+    for route in routes:
+        for item in route.get("obligations", ()):
+            lemma_id = item.get("lemma_id")
+            if lemma_id and str(lemma_id) not in seen:
+                seen.add(str(lemma_id))
+                ids.append(str(lemma_id))
+    return ids
+
+
+def _route_method_label(history, route, index):
+    identifier = route["implication_id"]
+    for step in reversed(history):
+        if step.get("reduction_id") == identifier and isinstance(step.get("method"), str) and step["method"].strip():
+            return step["method"].strip()
+    pending = [item["proposition"] for item in route.get("obligations", ()) if not item.get("lemma_id")]
+    if len(route.get("obligations", ())) >= 2:
+        return f"Multi-step reduction route {index} ({len(pending)} open obligations)"
+    return f"Direct branch route {index}"
+
+
+def diagnose_upstream_stalls(history, routes, *, known=None):
+    """Detect faulty upstream reductions where >=2 unresolved obligations stalled (ignoring adapter faults)."""
+    reusable = _reusable_lemma_ids(routes, known)
+    implication_ids = {route["implication_id"] for route in routes}
+    preserved = [lemma_id for lemma_id in reusable if lemma_id not in implication_ids]
+    replans = []
+    for route in routes:
+        if route.get("status") != "awaiting_obligations":
+            continue
+        identifier = route["implication_id"]
+        pending_by_key = {
+            obligation_key(item["proposition"]): item["proposition"]
+            for item in route.get("obligations", ())
+            if not item.get("lemma_id")
+        }
+        if len(pending_by_key) < 2:
+            continue
+        stalled_keys = []
+        for step in history:
+            if not _stalled(step):
+                continue
+            focus = step.get("focus") or {}
+            if focus.get("implication_id") != identifier or not focus.get("proposition"):
+                continue
+            key = obligation_key(focus["proposition"])
+            if key in pending_by_key and key not in stalled_keys:
+                stalled_keys.append(key)
+        if len(stalled_keys) >= 2:
+            replans.append({
+                "faulty_implication_id": identifier,
+                "failed_obligations": [pending_by_key[key] for key in stalled_keys],
+                "preserved_lemmas": preserved,
+                "reason": "shared_upstream_reduction_stalled",
+            })
+    return replans
+
+
+def _already_replanned(history):
+    """Return faulty implication IDs that already received a usable upstream replan proposal."""
+    done = set()
+    for step in history:
+        if step.get("status") in _UNUSABLE_PROPOSAL:
+            continue
+        focus = step.get("focus") or {}
+        if focus.get("method") == "alternative_route" and focus.get("implication_id"):
+            done.add(focus["implication_id"])
+    return done
+
+
+def plan_round(history, routes, width, stall_limit, *, known=None, refutation_for=None, route_attempts=()):
+    """Plan distinct parallel directions, bounded counterexample triage, and single upstream replans."""
+    round_index = sum(1 for step in history if step.get("status") not in _UNUSABLE_PROPOSAL) + 1
+    excluded_refuted = sorted({
+        *(route["implication_id"] for route in routes if route.get("status") == "refuted_obligation"),
+        *(row["implication_id"] for row in route_attempts if row.get("status") == "route_refuted"),
+    })
+    reusable = _reusable_lemma_ids(routes, known)
+    upstream_replans = diagnose_upstream_stalls(history, routes, known=known)
+    already_replanned = _already_replanned(history)
+    pending_replans = [item for item in upstream_replans if item["faulty_implication_id"] not in already_replanned]
+    faulty_ids = {item["faulty_implication_id"] for item in pending_replans}
+
+    live = {route["implication_id"]: route for route in routes}
+    checked_ce = _counterexample_checked_keys(history)
+    foci = []
+    directions = []
+
+    # 1. Emit one upstream replan per faulty reduction sharing >=2 stalled obligations.
+    for item in pending_replans:
+        if len(foci) >= width:
+            break
+        identifier = item["faulty_implication_id"]
+        route = live[identifier]
+        focus = {"method": "alternative_route", "implication_id": identifier}
+        foci.append(focus)
+        directions.append({
+            "direction_id": f"dir-{len(directions) + 1}",
+            "implication_id": identifier,
+            "method": "Upstream replacement decomposition",
+            "target_obligation": item["failed_obligations"][0],
+            "triage": "upstream_replan",
+            "prerequisites": item["preserved_lemmas"],
+            "candidate_assumptions": item["failed_obligations"],
+        })
+
+    # 2. Fill remaining parallel slots with distinct obligations from healthy open routes.
+    remaining_width = max(0, width - len(foci))
+    healthy_routes = [route for route in routes if route["implication_id"] not in faulty_ids]
+    selected_foci = parallel_foci(history, healthy_routes, remaining_width, stall_limit)
+    for idx, focus in enumerate(selected_foci, len(directions) + 1):
+        identifier = focus["implication_id"]
+        route = live[identifier]
+        proposition = focus["proposition"]
+        prop_key = obligation_key(proposition)
+        prerequisites = [str(item["lemma_id"]) for item in route.get("obligations", ()) if item.get("lemma_id")]
+        candidates = [item["proposition"] for item in route.get("obligations", ()) if not item.get("lemma_id")]
+        expensive_candidate = len(route.get("obligations", ())) >= 2 and prop_key not in checked_ce
+        triage = "prove"
+        counterexample_target = None
+        enriched_focus = dict(focus)
+        if expensive_candidate and refutation_for is not None:
+            counterexample_target = refutation_for(proposition)
+            if counterexample_target:
+                triage = "counterexample_check"
+                enriched_focus["triage"] = "counterexample_check"
+                enriched_focus["counterexample_proposition"] = counterexample_target
+        foci.append(enriched_focus)
+        direction = {
+            "direction_id": f"dir-{idx}",
+            "implication_id": identifier,
+            "method": _route_method_label(history, route, idx),
+            "target_obligation": proposition,
+            "triage": triage,
+            "prerequisites": prerequisites,
+            "candidate_assumptions": candidates,
+        }
+        if counterexample_target is not None:
+            direction["counterexample_target"] = counterexample_target
+        directions.append(direction)
+
+    plan = {
+        "round_index": round_index,
+        "strategy": "parallel_routes",
+        "directions": directions,
+        "excluded_refuted_routes": excluded_refuted,
+        "upstream_replans": upstream_replans,
+        "reusable_lemmas": reusable,
+    }
+    return foci, plan
+
+
+def summarize_round(round_plan, routes_before, routes_after, round_steps, *, known=None, goal_closed=False):
+    """Record what was checked, what failed, which dependencies unlocked, and why the next plan changed."""
+    checked = []
+    failed = []
+    adapter_only_fault = bool(round_steps)
+    for step in round_steps:
+        status = step.get("status")
+        focus = step.get("focus") or {}
+        implication_id = focus.get("implication_id") or step.get("reduction_id")
+        if status in {"lemma_verified", "route_checked", "awaiting_evidence_review"}:
+            adapter_only_fault = False
+            checked.append({
+                "round": step.get("round"),
+                "status": status,
+                **({"implication_id": implication_id} if implication_id else {}),
+                **({"lemma_id": step["lemma_id"]} if step.get("lemma_id") else {}),
+                **({"reduction_id": step["reduction_id"]} if step.get("reduction_id") else {}),
+            })
+        elif status in {"blocked", "rejected", "proof_search_blocked", "duplicate_candidate", "proposal_failed"}:
+            if status != "proposal_failed":
+                adapter_only_fault = False
+            failed.append({
+                "round": step.get("round"),
+                "status": status,
+                **({"implication_id": implication_id} if implication_id else {}),
+                **({"failure_code": step["failure_code"]} if step.get("failure_code") else {}),
+                **({"reason": step["reason"]} if step.get("reason") else {}),
+            })
+        else:
+            adapter_only_fault = False
+
+    before_verified = {
+        obligation_key(item["proposition"])
+        for route in routes_before
+        for item in route.get("obligations", ())
+        if item.get("lemma_id")
+    }
+    unlocked = []
+    for route in routes_after:
+        for item in route.get("obligations", ()):
+            if item.get("lemma_id") and obligation_key(item["proposition"]) not in before_verified:
+                if item["proposition"] not in unlocked:
+                    unlocked.append(item["proposition"])
+
+    before_refuted = {route["implication_id"] for route in routes_before if route.get("status") == "refuted_obligation"}
+    refuted_routes = sorted(
+        route["implication_id"]
+        for route in routes_after
+        if route.get("status") == "refuted_obligation" and route["implication_id"] not in before_refuted
+    )
+    next_replans = diagnose_upstream_stalls(round_steps, routes_after, known=known)
+    reusable = _reusable_lemma_ids(routes_after, known)
+
+    if goal_closed:
+        change_reason = "goal_closed"
+    elif refuted_routes:
+        change_reason = "route_refuted"
+    elif round_plan.get("upstream_replans") or next_replans:
+        change_reason = "upstream_replan"
+    elif unlocked or checked:
+        change_reason = "obligation_verified"
+    elif adapter_only_fault:
+        change_reason = "adapter_fault_unchanged"
+    else:
+        change_reason = "unchanged"
+
+    return {
+        "round_index": round_plan["round_index"],
+        "planned_directions": len(round_plan.get("directions", ())),
+        "checked": checked,
+        "failed": failed,
+        "refuted_routes": refuted_routes,
+        "unlocked_dependencies": unlocked,
+        "preserved_lemmas": reusable,
+        "upstream_replans": round_plan.get("upstream_replans", []),
+        "plan_change_reason": change_reason,
+    }

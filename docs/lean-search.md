@@ -135,7 +135,31 @@ idle. Choosing `Q`, `R` and `P` gives every route a distinct target. This can
 use more of the approved calls in that pass. It never raises the signed
 limits or changes requests already on record.
 
-[简体中文 · 并行路线如何分配待证目标](lean-search.zh-CN.md)
+#### Planning step, counterexample triage, and round summaries
+
+Before dispatching a parallel batch, the coordinator builds and records a
+`round_plan` from the frozen scope, approved basis, verified lemmas, and tried
+routes. Each planned direction records its route ID, one-line method, target
+obligation, verified prerequisites, and remaining candidate assumptions. Routes
+previously refuted under unchanged versions stay out of the next plan.
+
+For multi-obligation candidate routes whose target obligation has not yet been
+checked, the plan assigns a bounded `counterexample_check` before full proving.
+Deterministic counterexample checks run first. Only a Lean-verified proof of
+the exact negation under the frozen premises marks that route refuted; a
+provider timeout or unverified objection keeps candidate status while unrelated
+routes continue and the main goal stays open.
+
+When two or more unresolved obligations sharing the same reduction stall
+mathematically (excluding provider or malformed-output faults), the planner
+diagnoses the shared upstream cause and schedules one `alternative_route`
+replacement decomposition while preserving independently verified lemmas for
+reuse. Adapter-only faults leave the proof plan unchanged. After each parallel
+pass, the worker records a `round_summary` capturing verified work, failures,
+refuted routes, unlocked dependencies, preserved reusable lemmas, and why the
+next plan changed.
+
+[简体中文 · 并行路线规划与待证目标分配](lean-search.zh-CN.md)
 
 The database counts every reserved call, including recovery leases, toward the
 signed policy allowance and toward the frozen goal's allowance. After the

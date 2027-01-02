@@ -284,7 +284,8 @@ def _run_lean_policy(item, *, lean, mathlib_project, lean_search_strategy=None, 
                                                "method", "program_obligations", "open_routes",
                                                "assignments_checked", "finite_proof_attempt",
                                                "next_round", "target", "witness", "counterexample_attempt",
-                                               "route_comparison", "route_attempts", "search_strategy", "parallel_batch", "route_lanes")
+                                               "route_comparison", "route_attempts", "search_strategy", "parallel_batch", "route_lanes",
+                                              "round_plan", "round_summary")
                   if key in outcome}
         if route_event is not None:
             report["lean_route_event_id"] = route_event
@@ -296,7 +297,7 @@ def _run_lean_policy(item, *, lean, mathlib_project, lean_search_strategy=None, 
             # progress observations small even for long propositions.
             for key in ("native_attempts", "native_obligations", "program_obligations", "open_routes",
                         "obligations", "counterexample_attempt", "rounds", "route_comparison", "route_attempts",
-                        "parallel_batch", "route_lanes"):
+                        "parallel_batch", "route_lanes", "round_plan", "round_summary"):
                 report.pop(key, None)
             report["details_in_record"] = True
         if report["status"] not in ("stopped", "awaiting_review_capacity"):
