@@ -1801,8 +1801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/SourceWritebackConsentResponse"
                 }
               }
             }
@@ -2254,8 +2253,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/ProjectCanvasSnapshotResponse"
                 }
               }
             }
@@ -2363,8 +2361,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/ProjectCanvasIdeaMutationResponse"
                 }
               }
             }
@@ -2784,8 +2781,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/RoleModelsResponse"
                 }
               }
             }
@@ -5703,8 +5699,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/TheoremMutationResponse"
                 }
               }
             }
@@ -5814,8 +5809,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/ClaimCodeRenameResponse"
                 }
               }
             }
@@ -7236,8 +7230,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/WorkResultDecisionResponse"
                 }
               }
             }
@@ -7298,8 +7291,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/WorkResultDecisionResponse"
                 }
               }
             }
@@ -7360,8 +7352,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/ClaimGuidanceSubmitResponse"
                 }
               }
             }
@@ -7483,8 +7474,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/LibraryRevisionPreviewResponse"
                 }
               }
             }
@@ -7545,8 +7535,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/LibraryRevisionConfirmResponse"
                 }
               }
             }
@@ -7607,8 +7596,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/LegacyEvidenceReviewResponse"
                 }
               }
             }
@@ -7730,8 +7718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/ProofTaskStopResponse"
                 }
               }
             }
@@ -7792,8 +7779,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AutomationPolicyResponse"
                 }
               }
             }
@@ -7854,8 +7840,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AutomationPolicyResponse"
                 }
               }
             }
@@ -7916,8 +7901,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AutomationPolicyResponse"
                 }
               }
             }
@@ -7978,8 +7962,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/LemmaPlanUpdateResponse"
                 }
               }
             }
@@ -8040,8 +8023,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/PremiseProposeResponse"
                 }
               }
             }
@@ -8102,8 +8084,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/PremiseDecideResponse"
                 }
               }
             }
@@ -8164,8 +8145,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/GoalReviewSelectResponse"
                 }
               }
             }
@@ -8226,8 +8206,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/GoalReviewRelatedResponse"
                 }
               }
             }
@@ -8288,8 +8267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/IntakeReviewConfirmResponse"
                 }
               }
             }
@@ -8350,8 +8328,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/IntakeReviewFidelityResponse"
                 }
               }
             }
@@ -8656,8 +8633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/TheoremConfirmResponse"
                 }
               }
             }
@@ -10365,8 +10341,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/TeamAgentSaveResponse"
                 }
               }
             }
@@ -10427,8 +10402,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/ResearchIssueEligibilityResponse"
                 }
               }
             }
@@ -10489,8 +10463,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/MonthlyModelBudgetResponse"
                 }
               }
             }
@@ -19598,6 +19571,711 @@
         ],
         "properties": {
           "proposal": {
+            "type": "object"
+          }
+        }
+      },
+      "AutomationPolicyResponse": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "policy_id",
+          "claim_id",
+          "fingerprint",
+          "state",
+          "paused",
+          "pause_revision",
+          "approved",
+          "stopped",
+          "template",
+          "model_rounds"
+        ],
+        "properties": {
+          "policy_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_title": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "packet_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packet_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "contract_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "lean_statement_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lean_statement_sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "proof_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proof_max_attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "state": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "pause_revision": {
+            "type": "integer"
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "stopped": {
+            "type": "boolean"
+          },
+          "template": {
+            "type": "string"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "model_rounds": {
+            "type": "integer"
+          },
+          "budget_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requires_connection_review": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GoalReviewRelatedResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "matches"
+        ],
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "GoalReviewSelectResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "IntakeReviewConfirmResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "goal_id",
+          "claim_id",
+          "confirmed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "goal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claim_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IntakeReviewFidelityResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sha256",
+          "item_id",
+          "definition_ids",
+          "kind",
+          "source_quote",
+          "read_back",
+          "comparison"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "definition_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string"
+          },
+          "source_quote": {
+            "type": "string"
+          },
+          "read_back": {
+            "type": "object"
+          },
+          "comparison": {
+            "type": "object"
+          }
+        }
+      },
+      "LibraryRevisionPreviewResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base",
+          "after",
+          "affected",
+          "token"
+        ],
+        "properties": {
+          "base": {
+            "type": "object"
+          },
+          "after": {
+            "type": "object"
+          },
+          "affected": {
+            "type": "object"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "LibraryRevisionConfirmResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "PremiseProposeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "PremiseDecideResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revised_claim_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ProjectCanvasSnapshotResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "positions",
+          "links"
+        ],
+        "properties": {
+          "positions": {
+            "type": "object"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "ProjectCanvasIdeaMutationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "ideas": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "idea": {
+            "type": "object"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "hidden_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TheoremMutationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "status",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "library",
+              "goal"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "claim_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packet_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "TheoremConfirmResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "status",
+          "id",
+          "sha256"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "library"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "WorkResultDecisionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "type": "object"
+          }
+        }
+      },
+      "ClaimCodeRenameResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "ClaimGuidanceSubmitResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "node_id",
+          "text",
+          "created_at",
+          "audience"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "draft_consumed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LemmaPlanUpdateResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "verified"
+        ],
+        "properties": {
+          "verified": {
+            "type": "integer"
+          }
+        }
+      },
+      "MonthlyModelBudgetResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "policy",
+          "month",
+          "routes"
+        ],
+        "properties": {
+          "policy": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "month": {
+            "type": "object"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "ProofTaskStopResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "policy_id"
+        ],
+        "properties": {
+          "policy_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ResearchIssueEligibilityResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "offer_id",
+          "offer_fingerprint",
+          "required_capabilities",
+          "required_tools",
+          "eligible",
+          "ineligible",
+          "open_reason_code",
+          "execution_authorized"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "required_capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eligible": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "ineligible": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "open_reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "execution_authorized": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LegacyEvidenceReviewResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SourceWritebackConsentResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format_version",
+          "consented",
+          "enabled",
+          "allowed_prefixes",
+          "updated_at"
+        ],
+        "properties": {
+          "format_version": {
+            "type": "integer"
+          },
+          "consented": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "allowed_prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TeamAgentSaveResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agent"
+        ],
+        "properties": {
+          "agent": {
             "type": "object"
           }
         }

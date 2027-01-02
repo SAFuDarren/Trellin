@@ -1904,3 +1904,171 @@ export type TeamSquadPresetDeleteResponse = {
 export type TeamSquadProposeResponse = {
   proposal: Record<string, unknown>;
 };
+
+export type AutomationPolicyResponse = {
+  policy_id: string;
+  claim_id: string;
+  claim_title?: string;
+  statement?: string;
+  packet_id?: string;
+  packet_sha256?: string;
+  contract_sha256?: string;
+  lean_statement_id?: string | null;
+  lean_statement_sha256?: string | null;
+  priority?: number;
+  proof_timeout_seconds?: number | null;
+  proof_max_attempts?: number | null;
+  fingerprint: string;
+  state: string;
+  paused: boolean;
+  pause_revision: number;
+  approved: boolean;
+  stopped: boolean;
+  template: string;
+  metric?: string | null;
+  actions?: Array<string>;
+  model_rounds: number;
+  budget_seconds?: number | null;
+  max_rounds?: number | null;
+  requires_connection_review?: boolean;
+};
+
+export type GoalReviewRelatedResponse = {
+  matches: Array<Record<string, unknown>>;
+};
+
+export type GoalReviewSelectResponse = {
+  claim_id: string;
+};
+
+export type IntakeReviewConfirmResponse = {
+  id: string;
+  goal_id: string;
+  claim_id: string | null;
+  confirmed: boolean;
+};
+
+export type IntakeReviewFidelityResponse = {
+  id: string;
+  sha256: string;
+  item_id: string;
+  model?: string;
+  connection_id?: string;
+  definition_ids: Array<string>;
+  kind: string;
+  source_quote: string;
+  read_back: Record<string, unknown>;
+  comparison: Record<string, unknown>;
+};
+
+export type LibraryRevisionPreviewResponse = {
+  base: Record<string, unknown>;
+  after: Record<string, unknown>;
+  affected: Record<string, unknown>;
+  token: string;
+};
+
+export type LibraryRevisionConfirmResponse = {
+  id: string;
+  version: number;
+};
+
+export type PremiseProposeResponse = {
+  id: string;
+  sha256?: string;
+};
+
+export type PremiseDecideResponse = {
+  id: string;
+  revised_claim_id?: string;
+};
+
+export type ProjectCanvasSnapshotResponse = {
+  positions: Record<string, unknown>;
+  links: Array<Record<string, unknown>>;
+};
+
+export type ProjectCanvasIdeaMutationResponse = {
+  ideas?: Array<Record<string, unknown>>;
+  idea?: Record<string, unknown>;
+  available?: boolean;
+  visible?: boolean;
+  hidden_ids?: Array<string>;
+};
+
+export type TheoremMutationResponse = {
+  kind: "library" | "goal";
+  status: string;
+  id: string;
+  sha256?: string;
+  claim_id?: string;
+  packet_id?: string;
+  target_id?: string;
+  code?: string;
+};
+
+export type TheoremConfirmResponse = {
+  kind: "library";
+  status: "confirmed";
+  id: string;
+  sha256: string;
+};
+
+export type WorkResultDecisionResponse = {
+  decision: Record<string, unknown>;
+};
+
+export type ClaimCodeRenameResponse = {
+  code: string;
+};
+
+export type ClaimGuidanceSubmitResponse = {
+  id: string;
+  node_id: string;
+  text: string;
+  created_at: string;
+  audience: string;
+  draft_consumed?: boolean;
+};
+
+export type LemmaPlanUpdateResponse = {
+  verified: number;
+};
+
+export type MonthlyModelBudgetResponse = {
+  policy: Record<string, unknown> | null;
+  month: Record<string, unknown>;
+  routes: Array<Record<string, unknown>>;
+};
+
+export type ProofTaskStopResponse = {
+  policy_id: string;
+};
+
+export type ResearchIssueEligibilityResponse = {
+  workspace_id: string;
+  offer_id: string;
+  offer_fingerprint: string;
+  required_capabilities: Array<string>;
+  required_tools: Array<string>;
+  eligible: Array<Record<string, unknown>>;
+  ineligible: Array<Record<string, unknown>>;
+  open_reason_code: string | null;
+  execution_authorized: boolean;
+};
+
+export type LegacyEvidenceReviewResponse = {
+  id: string;
+};
+
+export type SourceWritebackConsentResponse = {
+  format_version: number;
+  consented: boolean;
+  enabled: boolean;
+  allowed_prefixes: Array<string>;
+  updated_at: string | null;
+};
+
+export type TeamAgentSaveResponse = {
+  agent: Record<string, unknown>;
+};
