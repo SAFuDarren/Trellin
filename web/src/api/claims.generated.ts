@@ -1748,3 +1748,159 @@ export type ScopePremiseDecisionRequest = {
   decision: "revise" | "reject";
   reason: string;
 };
+
+export type SquadRunDetailResponse = {
+  run: Record<string, unknown>;
+};
+
+export type SquadRunPreviewResponse = {
+  run_id: string;
+  squad_id: string;
+  offer_id: string;
+  output?: "patch" | "scope_premise_v1";
+  source_mode?: "direct" | "isolated";
+  plan: Record<string, unknown>;
+  scopes: Record<string, unknown>;
+  token: string;
+  external: boolean;
+  outgoing: Record<string, unknown>;
+  max_calls: number;
+  max_rework: number;
+};
+
+export type SquadRetireDirectoryResponse = {
+  run_id: string;
+  state: "ready" | "retiring" | "retired_preserved";
+  token?: string;
+};
+
+export type SquadApplyWritebackResponse = {
+  run_id: string;
+  status: "applied" | "already_applied" | "consent_required" | "conflict";
+  receipt: Record<string, unknown> | null;
+  conflicts: Array<Record<string, unknown>>;
+  fallback: string | null;
+};
+
+export type SquadAutoClaimPreviewResponse = {
+  run_id: string;
+  offer_id: string;
+  squad_ids: Array<string>;
+  required_tools: Array<string>;
+  token: string | null;
+  candidates: Array<Record<string, unknown>>;
+  excluded: Array<Record<string, unknown>>;
+  max_calls: number;
+  max_rework: number;
+};
+
+export type SquadAutoClaimAuthorizationResponse = {
+  authorization: Record<string, unknown>;
+};
+
+export type AgentWorkTaskResponse = {
+  task: Record<string, unknown>;
+};
+
+export type AgentWorkPreviewResponse = {
+  token: string;
+  workspace_id: string;
+  agent_name: string;
+  provider: string;
+  model: string;
+  external: boolean;
+  limits: Record<string, unknown>;
+  outgoing: string;
+  tools: Array<string>;
+  base_revision?: string | null;
+  predecessor_sha256?: string | null;
+};
+
+export type AgentWorkRetryPreviewResponse = {
+  token: string;
+  workspace_id: string;
+  agent_name: string;
+  provider: string;
+  model: string;
+  external: boolean;
+  limits: Record<string, unknown>;
+  outgoing: string;
+  tools: Array<string>;
+  base_revision?: string | null;
+  predecessor_sha256?: string | null;
+  generation: number;
+};
+
+export type ProjectIntakeDraftResponse = {
+  id: string;
+  sha256: string;
+  title: string;
+  domain: string;
+  objective: string;
+  items: Array<Record<string, unknown>>;
+  confirmed: boolean;
+};
+
+export type ProjectIntakeConfirmResponse = {
+  id: string;
+  goal_id: string;
+  confirmed: boolean;
+};
+
+export type ProjectIntakeGrantResponse = {
+  connection_id: string;
+  provider: string;
+  model: string;
+  researcher_id: string;
+  granted_at: string;
+};
+
+export type ProjectIntakeRevokeResponse = {
+  connection_id: string;
+  revoked: boolean;
+};
+
+export type ConversationArchiveResponse = {
+  archived: boolean;
+};
+
+export type ConversationPreviewResponse = {
+  token: string;
+  provider: string;
+  model: string;
+  external: boolean;
+  limits: Record<string, unknown>;
+  outgoing: string;
+  applied_preferences?: Array<Record<string, unknown>>;
+};
+
+export type ModelConnectionResponse = {
+  id: string;
+  provider: string;
+  model: string;
+  fingerprint: string | null;
+  label: string;
+  status: string;
+  base_url?: string;
+  reported_model?: string | null;
+};
+
+export type ModelConnectionRemoveResponse = {
+  removed: boolean;
+};
+
+export type TeamSquadDetailResponse = {
+  squad: Record<string, unknown>;
+};
+
+export type TeamSquadPresetDetailResponse = {
+  preset: Record<string, unknown>;
+};
+
+export type TeamSquadPresetDeleteResponse = {
+  deleted: string;
+};
+
+export type TeamSquadProposeResponse = {
+  proposal: Record<string, unknown>;
+};
