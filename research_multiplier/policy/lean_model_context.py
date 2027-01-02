@@ -62,13 +62,24 @@ class PublicSearchView:
         method = row.get("method")
         if not _allowed(method, _METHODS):
             return None
+        if method == "alternative_route":
+            identifier = row.get("implication_id")
+            if isinstance(identifier, str) and identifier in self.routes:
+                return {"method": method, "implication_id": identifier}
+            return {"method": method}
         if method != "key_lemma":
             return {"method": method}
         identifier = row.get("implication_id")
         route = self.routes.get(identifier) if isinstance(identifier, str) else None
         proposition = row.get("proposition")
         if route and any(item["proposition"] == proposition for item in route["obligations"]):
-            return {"method": method, "implication_id": identifier, "proposition": proposition}
+            projected = {"method": method, "implication_id": identifier, "proposition": proposition}
+            if row.get("triage") == "counterexample_check":
+                ce_prop = row.get("counterexample_proposition")
+                if isinstance(ce_prop, str) and ce_prop.startswith("_root_.Not (") and ce_prop.endswith(")"):
+                    projected["triage"] = "counterexample_check"
+                    projected["counterexample_proposition"] = ce_prop
+            return projected
         return None
 
     def _history(self, row):

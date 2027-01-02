@@ -85,6 +85,15 @@ LANE_GUIDANCE = (
     "focused obligation when you can prove it, or propose and check a useful intermediate lemma under the same "
     "frozen premises."
 )
+COUNTEREXAMPLE_TRIAGE_GUIDANCE = (
+    " This step is a bounded counterexample check before full formalization. If you can refute the focused "
+    "obligation under the frozen premises, return action lemma with proposition equal to search_focus.counterexample_proposition "
+    "and a structured proof. If no counterexample is found, return action blocked without marking the route refuted."
+)
+UPSTREAM_REPLAN_GUIDANCE = (
+    " Multiple obligations of this reduction have stalled. Propose a replacement reduction with action reduction "
+    "using a mathematically different decomposition, reusing any already verified local lemmas."
+)
 PARAMETER_GUIDANCE = (
     " Shared parameters are fixed by the reviewed scope. Introduce them in the listed order before the"
     " original hypotheses, then introduce binders of the selected conclusion. An intermediate proposition"
@@ -359,6 +368,11 @@ def _propose(store, artifacts, subject, contract, statement, config, request, al
             prompt_suffix = WORKBENCH_GUIDANCE
         else:
             prompt_suffix = ""
+        focus = request.get("search_focus") or {}
+        if focus.get("triage") == "counterexample_check":
+            prompt_suffix += COUNTEREXAMPLE_TRIAGE_GUIDANCE
+        elif focus.get("method") == "alternative_route" and focus.get("implication_id"):
+            prompt_suffix += UPSTREAM_REPLAN_GUIDANCE
         if use_public_model is not None:
             with use_public_model() as selected:
                 model = complete_structured(selected, "lean_search", prompt + prompt_suffix, request, 3000, 90)
@@ -387,7 +401,8 @@ def _parallel_attempts(store, artifacts, subject, contract, statement, config, c
         if public_view is not None:
             _require_public_request(public_view, request, store, statement["id"], allow_codex=allow_codex_guidance)
         focus = request.get("search_focus", {})
-        if (request.get("round") != start + position - 1 or focus.get("method") != "key_lemma"
+        if (request.get("round") != start + position - 1
+                or focus.get("method") not in {"key_lemma", "alternative_route"}
                 or any(request.get(key) != value for key, value in context.items())
                 or len(request.get("open_routes", [])) != 1
                 or request["open_routes"][0]["implication_id"] != focus.get("implication_id")):
