@@ -346,7 +346,7 @@ def result_detail(store, task_id):
         if previous is not None and workbench_agent_work._has_delivery(previous):
             deliveries[previous["id"]] = previous
     item = _result(selected, deliveries, stage=stage)
-    if step:
+    if step and run is not None:
         item["squad"] = {"run_id": run["id"], "offer_id": run["offer_id"], "stage": stage,
                          "verdict": step["verdict"], "outcome": run["outcome"]}
         _squad_history_placement(item, run, step)
@@ -717,7 +717,7 @@ def placement_preview(store, offer_id, evidence_id, current_observations):
             "proposal": {"kind": "contextual_attachment", "offer_id": offer_id,
                          "claim_id": receipt["claim_id"], "contract_sha256": receipt["contract_sha256"],
                          "node_id": receipt["placement"]["node_id"], "evidence_id": evidence_id}
-            if status == "candidate" else None}
+            if status == "candidate" and receipt is not None else None}
 
 
 def _delivery_map_target(store, offer):
@@ -852,7 +852,7 @@ def delivery_placement(store, run_id, current_observations):
         relation = work_result_relation.preview(store, basis, outputs)
         if relation is not None:
             preview["relation_preview"] = relation
-    if token is not None:
+    if token is not None and basis is not None:
         preview["candidate_inputs"] = basis["inputs"]
     return {**preview, "decision": decision, "proposal_sha256": token}
 

@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from threading import Event, Lock, Thread
+from typing import Any
 
 from research_multiplier.storage.managed_workspaces import LibraryError
 from research_multiplier.workflows.desktop_source import MAX_FILE_CHECKS, check_references, source_status
@@ -103,8 +104,8 @@ class SourceObserver:
             for row in observed["files"]
         ])
 
-    def _current_observation(self):
-        current = None
+    def _current_observation(self) -> tuple[Any, Any] | None:
+        current: tuple[Any, Any] | None = None
 
         def compare(revision, binding, records):
             nonlocal current

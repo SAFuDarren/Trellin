@@ -4,10 +4,12 @@ Stored in private local settings (no database migration or signed-policy change)
 defaults to None so existing tasks inherit their current model unchanged until chosen.
 """
 
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 import json
 from pathlib import Path
 import sqlite3
+from typing import Literal, overload
 from uuid import UUID
 
 from research_multiplier.models.connections import ConnectionError
@@ -118,14 +120,22 @@ class RoleModels:
         self._workspace_id = str(identifier) if identifier is not None else None
         self._file = Path(settings_file) if settings_file is not None else None
 
+    @overload
+    def _database(self, *, write: Literal[True]) -> AbstractContextManager[sqlite3.Connection]: ...
+
+    @overload
+    def _database(self, *, write: bool = False) -> AbstractContextManager[sqlite3.Connection | None]: ...
+
     @contextmanager
-    def _database(self, *, write=False):
+    def _database(self, *, write: bool = False) -> Iterator[sqlite3.Connection | None]:
         if self._workspace_id is None:
             raise RoleModelError("role_models.unavailable")
         try:
             file = self._file if self._file is not None else _settings_file()
             with private_database(file, write=write) as database:
                 if write:
+                    if database is None:
+                        raise RoleModelError("role_models.unavailable")
                     database.execute(_SCHEMA)
                 yield database
         except (OSError, sqlite3.Error, json.JSONDecodeError, LibraryError):
@@ -133,7 +143,7 @@ class RoleModels:
 
     def read(self, registry=None):
         with self._database() as database:
-            if not has_table(database, "workspace_role_models"):
+            if database is None or not has_table(database, "workspace_role_models"):
                 roles, revision = _empty_roles(), 0
             else:
                 row = database.execute(

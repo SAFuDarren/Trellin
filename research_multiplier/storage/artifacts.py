@@ -45,7 +45,7 @@ class Artifacts:
         paths.validate_project_write(self.root)
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         checksum = hashlib.sha256(data).hexdigest()
-        ref = {"uri": f"urn:sha256:{checksum}", "sha256": checksum}
+        ref: ArtifactRef = {"uri": f"urn:sha256:{checksum}", "sha256": checksum}
         path = paths.validate_project_write(self.root / checksum)
         if path.exists():
             self.read(ref)

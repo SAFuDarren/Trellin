@@ -251,12 +251,12 @@ def _read(store, claim_id):
                    "model_rounds": policy["model_rounds"], "public_model": public_model,
                    "route_parallelism": policy["route_parallelism"], "route_stall_limit": policy["route_stall_limit"],
                    "model_usage": policy.get("model_usage") or []} if policy else None,
-        "receipt": {**receipt, "id": str(receipt["id"])} if state == "verified" else None,
+        "receipt": {**receipt, "id": str(receipt["id"])} if state == "verified" and receipt is not None else None,
         "local_model_allowed": model is not None, "external_model_allowed": supports_external,
         "phase": policy["phase"] if policy else None,
         "obligations": [{"proposition": row["proposition"], "verified": bool(row.get("verified"))}
                         for row in obligations],
-        "adopted": bool(state == "verified" and record["conclusion"]
+        "adopted": bool(state == "verified" and receipt is not None and record["conclusion"]
                         and str(record["conclusion"]["reference"]["evidence_id"]) == str(receipt["id"])),
     }
     return result, record

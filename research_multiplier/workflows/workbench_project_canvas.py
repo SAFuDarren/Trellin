@@ -1,10 +1,12 @@
 """Keep canvas positions, typed research links, and lightweight ideas outside the proof record."""
 
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
+from typing import Any, Literal, TypeGuard, overload
 from uuid import uuid4
 
 from research_multiplier.storage import paths
@@ -86,7 +88,7 @@ def _utc_now():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _valid_coord(value):
+def _valid_coord(value: Any) -> TypeGuard[int | float]:
     return type(value) in (int, float) and -_MAX_COORDINATE <= value <= _MAX_COORDINATE
 
 
@@ -132,7 +134,7 @@ def _ensure_schema(database):
     database.execute(_HIDDEN_IDEAS_TABLE)
 
 
-def _operation(document):
+def _operation(document) -> tuple[str, tuple[str, ...], tuple[Any, ...]]:
     try:
         if not isinstance(document, dict):
             raise ValueError
@@ -359,14 +361,22 @@ class ProjectCanvas:
         self._workspace = str(identifier) if identifier is not None else None
         self._file = Path(settings_file) if settings_file is not None else None
 
+    @overload
+    def _database(self, *, write: Literal[True]) -> AbstractContextManager[sqlite3.Connection]: ...
+
+    @overload
+    def _database(self, *, write: bool = False) -> AbstractContextManager[sqlite3.Connection | None]: ...
+
     @contextmanager
-    def _database(self, *, write=False):
+    def _database(self, *, write: bool = False) -> Iterator[sqlite3.Connection | None]:
         if self._workspace is None:
             raise ProjectCanvasError("project_canvas.unavailable")
         try:
             file = self._file if self._file is not None else settings_directory() / "project-canvas.sqlite3"
             with private_database(file, write=write) as database:
                 if write:
+                    if database is None:
+                        raise ProjectCanvasError("project_canvas.unavailable")
                     _ensure_schema(database)
                 elif database is not None:
                     database.execute("BEGIN")
@@ -431,7 +441,7 @@ class ProjectCanvas:
 
         scope = (self._workspace, str(user["id"]))
         with self._database(write=document is not None) as database:
-            if not has_table(database, "canvas_hidden_ideas"):
+            if database is None or not has_table(database, "canvas_hidden_ideas"):
                 return {"available": True, "visible": True, "hidden_ids": []}
             if document is not None:
                 if target != _IDEA_LAYER and not database.execute("""

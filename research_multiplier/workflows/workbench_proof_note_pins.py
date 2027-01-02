@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Private device display preferences pointing to exact researcher-owned proof drafts."""
 
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 import sqlite3
+from typing import Literal, overload
 from uuid import UUID
 
 from research_multiplier.storage.local_settings import has_table, private_database, settings_directory
@@ -46,11 +48,21 @@ def _scope(store):
     return (str(store.workspace_id), str(user["id"])) if user else None
 
 
+@overload
+def _preferences(*, write: Literal[True]) -> AbstractContextManager[sqlite3.Connection]: ...
+
+
+@overload
+def _preferences(*, write: bool = False) -> AbstractContextManager[sqlite3.Connection | None]: ...
+
+
 @contextmanager
-def _preferences(*, write=False):
+def _preferences(*, write: bool = False) -> Iterator[sqlite3.Connection | None]:
     try:
         with private_database(settings_directory() / "proof-note-pins.sqlite3", write=write) as db:
             if write:
+                if db is None:
+                    raise NotePinError("proof_note_pins.unavailable")
                 db.execute("""CREATE TABLE IF NOT EXISTS note_pins (
                     workspace TEXT NOT NULL, author TEXT NOT NULL, claim TEXT NOT NULL, node TEXT NOT NULL,
                     revision TEXT NOT NULL, PRIMARY KEY (workspace, author, claim, node))""")
@@ -126,7 +138,7 @@ def note(store, document):
     if scope is None:
         raise NotePinError("proof_note_pins.unavailable")
     with _preferences() as db:
-        if not has_table(db, "note_pins") or not db.execute("""
+        if db is None or not has_table(db, "note_pins") or not db.execute("""
             SELECT 1 FROM note_pins WHERE workspace=? AND author=? AND claim=? AND node=? AND revision=?
         """, (*scope, *locator)).fetchone():
             raise NotePinError("proof_note_pins.missing")
@@ -160,10 +172,12 @@ def apply(store, document):
             db.execute("""INSERT INTO note_layers VALUES (?, ?, ?) ON CONFLICT (workspace, author)
                 DO UPDATE SET visible=excluded.visible""", (*scope, document["visible"]))
         elif action == "pin":
+            assert locator is not None
             _current(store, locator)
             db.execute("""INSERT INTO note_pins VALUES (?, ?, ?, ?, ?) ON CONFLICT (workspace, author, claim, node)
                 DO UPDATE SET revision=excluded.revision""", (*scope, *locator))
         else:
+            assert locator is not None
             claim, node, revision = locator
             if claim not in proof_graph.visible_claim_ids(store, [claim]):
                 raise NotePinError("proof_note_pins.missing")

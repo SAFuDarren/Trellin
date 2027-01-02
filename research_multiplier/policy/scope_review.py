@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from research_multiplier import model_adapters
+from research_multiplier.policy.contracts import ArtifactRef
 from research_multiplier.protocol import verification_plugins
 from research_multiplier.storage import paths
 from ..storage.artifacts import Artifacts
@@ -209,7 +210,7 @@ def blind(store, evidence_id, *, confirm_public, run_directory=None, timeout=90)
     if source["model_family"] and source["model_family"].casefold() == config.family.casefold():
         raise ValueError("Configure a different family from the model that wrote the proof.")
     directory = Path(run_directory) if run_directory else paths.claim_runs() / str(source["claim_id"])
-    ref = {"uri": source["artifact_uri"], "sha256": source["artifact_sha256"]}
+    ref: ArtifactRef = {"uri": source["artifact_uri"], "sha256": source["artifact_sha256"]}
     try:
         candidate = Artifacts(directory / "artifacts").read_json(ref)
     except FileNotFoundError:
@@ -258,7 +259,7 @@ def read_extraction(store, identifier):
         raise ValueError("No blind extraction matches that ID.")
     row = rows[0]
     checksum = row["report_sha256"]
-    artifact = {"sha256": checksum, "uri": f"urn:sha256:{checksum}"}
+    artifact: ArtifactRef = {"sha256": checksum, "uri": f"urn:sha256:{checksum}"}
     try:
         report = Artifacts(paths.object_store(), workspace=False).read_json(artifact)
     except FileNotFoundError:

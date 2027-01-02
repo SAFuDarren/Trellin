@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from research_multiplier.policy.contracts import ArtifactRef
 from research_multiplier.storage import paths
 from .artifacts import Artifacts, write_bytes, write_json
 
@@ -15,7 +16,7 @@ def _is_digest(name):
     return len(name) == 64 and all(char in "0123456789abcdef" for char in name)
 
 
-def _ref(checksum):
+def _ref(checksum: str) -> ArtifactRef:
     return {"uri": f"urn:sha256:{checksum}", "sha256": checksum}
 
 

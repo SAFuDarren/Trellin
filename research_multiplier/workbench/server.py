@@ -11,6 +11,7 @@ from pathlib import Path
 import secrets
 import threading
 import time
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 import webbrowser
@@ -214,11 +215,11 @@ class WorkbenchServer(ThreadingHTTPServer):
         self._store_pool.close()
         super().server_close()
 
-    def read(self, action, *values):
+    def read(self, action, *values) -> Any:
         # Request threads do not inherit the CLI's workspace ContextVar.
         return self._store_pool.run(self.workspace, action, values, read_only=True)
 
-    def write(self, action, *values):
+    def write(self, action, *values) -> Any:
         return self._store_pool.run(self.workspace, action, values, read_only=False)
 
     def _offer_source_inputs(self, reference_ids):
@@ -518,8 +519,9 @@ class WorkbenchServer(ThreadingHTTPServer):
 
 
 class _Handler(BaseHTTPRequestHandler):
+    server: WorkbenchServer
     server_version = "ResearchMultiplier/1.0"
-    request_id = None
+    request_id: str | None = None
 
     def setup(self):
         self.request.settimeout(10)

@@ -252,6 +252,8 @@ def _use(anchor, project, run, binding, directory, files, previous, *, expected_
     _require_files(checkout, identity, current["files"])
     if result is None:
         return read_inputs(checkout, identity) if previous is None else files
+    if changes is None:
+        raise LibraryError("storage-invalid")
     # Each rework replaces the original pinned version, so omitted files revert to
     # their approved original in this managed checkout only.
     desired = {**originals, **{references[row["reference_id"]]["path"]: row["content"] for row in changes}}

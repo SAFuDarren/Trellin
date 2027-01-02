@@ -1,6 +1,7 @@
 """Check scoped lemma plans from the local workbench using the existing Lean verifier."""
 
 import re
+from typing import Any
 from uuid import UUID
 
 from research_multiplier.protocol import verification_plugins
@@ -18,7 +19,7 @@ class LemmaPlanError(ValueError):
 def _bounded_proof(proof):
     if not isinstance(proof, dict):
         return False
-    pending = [(proof, 1)]
+    pending: list[tuple[Any, int]] = [(proof, 1)]
     while pending:
         value, depth = pending.pop()
         if depth > _MAX_PROOF_DEPTH:

@@ -279,7 +279,7 @@ def complete(provider, binary, model, messages, timeout, *, reasoning_effort=Non
     except (AttributeError, KeyError, IndexError, TypeError, StopIteration, json.JSONDecodeError, RecursionError):
         raise ModelFailure("invalid_output", f"{provider} returned an invalid completion record.") from None
     reported = isinstance(reported_model, str) and bool(reported_model.strip())
-    if workbench and model != NATIVE_DEFAULT_MODEL and reported and reported_model != model:
+    if workbench and model != NATIVE_DEFAULT_MODEL and isinstance(reported_model, str) and reported_model.strip() and reported_model != model:
         matches_claude_alias = (
             provider == "claude-code" and model in CLAUDE_MODEL_ALIASES
             and reported_model.startswith(f"claude-{model}-")

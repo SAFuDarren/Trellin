@@ -319,23 +319,11 @@
   "research_multiplier/migrations/versions/0093_automation_pause.py": {
     "reportGeneralTypeIssues": 2
   },
-  "research_multiplier/models/cli_executor.py": {
-    "reportOptionalMemberAccess": 1
-  },
   "research_multiplier/models/connections.py": {
     "reportMissingImports": 1
   },
   "research_multiplier/models/local_ollama.py": {
     "reportMissingImports": 1
-  },
-  "research_multiplier/models/model_http.py": {
-    "reportAttributeAccessIssue": 6
-  },
-  "research_multiplier/policy/contracts.py": {
-    "reportCallIssue": 1
-  },
-  "research_multiplier/policy/lean_model_context.py": {
-    "reportCallIssue": 2
   },
   "research_multiplier/policy/lean_search_scope.py": {
     "reportAttributeAccessIssue": 2
@@ -347,7 +335,6 @@
     "reportMissingImports": 1
   },
   "research_multiplier/policy/scope_review.py": {
-    "reportArgumentType": 2,
     "reportAttributeAccessIssue": 1
   },
   "research_multiplier/proof/lean_blueprint.py": {
@@ -380,56 +367,8 @@
     "reportArgumentType": 1,
     "reportMissingImports": 1
   },
-  "research_multiplier/storage/artifacts.py": {
-    "reportArgumentType": 1,
-    "reportReturnType": 1
-  },
-  "research_multiplier/storage/paths.py": {
-    "reportArgumentType": 3
-  },
-  "research_multiplier/storage/postgres.py": {
-    "reportArgumentType": 6,
-    "reportCallIssue": 5
-  },
-  "research_multiplier/storage/project_archive.py": {
-    "reportGeneralTypeIssues": 6,
-    "reportOperatorIssue": 2
-  },
-  "research_multiplier/storage/workspace_archive.py": {
-    "reportArgumentType": 4
-  },
-  "research_multiplier/workbench/desktop.py": {
-    "reportArgumentType": 1,
-    "reportAttributeAccessIssue": 1
-  },
-  "research_multiplier/workbench/routes_api.py": {
-    "reportAssignmentType": 2
-  },
-  "research_multiplier/workbench/routes_v1.py": {
-    "reportIndexIssue": 2
-  },
-  "research_multiplier/workbench/server.py": {
-    "reportAttributeAccessIssue": 6,
-    "reportGeneralTypeIssues": 4,
-    "reportOptionalMemberAccess": 1,
-    "reportOptionalSubscript": 6
-  },
   "research_multiplier/workflows/desktop_intake_draft.py": {
     "reportMissingImports": 1
-  },
-  "research_multiplier/workflows/desktop_library.py": {
-    "reportOptionalMemberAccess": 1,
-    "reportOptionalSubscript": 3
-  },
-  "research_multiplier/workflows/desktop_library_sources.py": {
-    "reportAttributeAccessIssue": 27
-  },
-  "research_multiplier/workflows/desktop_source.py": {
-    "reportArgumentType": 2,
-    "reportCallIssue": 2
-  },
-  "research_multiplier/workflows/desktop_source_watch.py": {
-    "reportGeneralTypeIssues": 1
   },
   "research_multiplier/workflows/doctor.py": {
     "reportArgumentType": 1,
@@ -484,13 +423,6 @@
   "research_multiplier/workflows/proof_graph.py": {
     "reportAttributeAccessIssue": 2
   },
-  "research_multiplier/workflows/release_updates.py": {
-    "reportOperatorIssue": 1,
-    "reportOptionalMemberAccess": 2
-  },
-  "research_multiplier/workflows/research_metrics.py": {
-    "reportArgumentType": 1
-  },
   "research_multiplier/workflows/research_progress.py": {
     "reportMissingImports": 2
   },
@@ -500,13 +432,6 @@
   "research_multiplier/workflows/setup.py": {
     "reportOperatorIssue": 1,
     "reportOptionalSubscript": 1
-  },
-  "research_multiplier/workflows/source_run_directory.py": {
-    "reportOptionalIterable": 1
-  },
-  "research_multiplier/workflows/source_worktree.py": {
-    "reportArgumentType": 1,
-    "reportCallIssue": 1
   },
   "research_multiplier/workflows/target_clarifications.py": {
     "reportMissingImports": 1
@@ -519,64 +444,22 @@
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/workbench_agent_work.py": {
-    "reportArgumentType": 5,
-    "reportCallIssue": 1,
     "reportMissingImports": 1
-  },
-  "research_multiplier/workflows/workbench_agents.py": {
-    "reportOptionalMemberAccess": 8
-  },
-  "research_multiplier/workflows/workbench_clarification.py": {
-    "reportCallIssue": 2,
-    "reportOptionalIterable": 1
   },
   "research_multiplier/workflows/workbench_conversations.py": {
     "reportMissingImports": 1
   },
-  "research_multiplier/workflows/workbench_guidance.py": {
-    "reportArgumentType": 1,
-    "reportCallIssue": 1
-  },
   "research_multiplier/workflows/workbench_intake.py": {
-    "reportArgumentType": 1,
     "reportMissingImports": 1
   },
-  "research_multiplier/workflows/workbench_lemma_plans.py": {
-    "reportGeneralTypeIssues": 1
-  },
-  "research_multiplier/workflows/workbench_project_canvas.py": {
-    "reportArgumentType": 2,
-    "reportAssignmentType": 3,
-    "reportOptionalMemberAccess": 17
-  },
-  "research_multiplier/workflows/workbench_proof_note_pins.py": {
-    "reportGeneralTypeIssues": 1,
-    "reportOptionalIterable": 2,
-    "reportOptionalMemberAccess": 7
-  },
   "research_multiplier/workflows/workbench_proof_tasks.py": {
-    "reportGeneralTypeIssues": 1,
-    "reportMissingImports": 1,
-    "reportOptionalSubscript": 2
-  },
-  "research_multiplier/workflows/workbench_results.py": {
-    "reportOptionalSubscript": 7
-  },
-  "research_multiplier/workflows/workbench_role_models.py": {
-    "reportOptionalMemberAccess": 4
+    "reportMissingImports": 1
   },
   "research_multiplier/workflows/workbench_sections.py": {
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/workbench_squad_runs.py": {
-    "reportArgumentType": 3,
-    "reportAttributeAccessIssue": 1,
-    "reportMissingImports": 1,
-    "reportOptionalCall": 2,
-    "reportOptionalSubscript": 2
-  },
-  "research_multiplier/workflows/workbench_squads.py": {
-    "reportOptionalMemberAccess": 7
+    "reportMissingImports": 1
   },
   "research_multiplier/workflows/workflow.py": {
     "reportMissingImports": 1

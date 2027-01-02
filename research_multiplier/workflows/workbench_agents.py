@@ -291,7 +291,7 @@ class AgentProfiles:
 
     def list(self):
         with self._database() as database:
-            if not has_table(database, "team_agents"):
+            if database is None or not has_table(database, "team_agents"):
                 return []
             rows = database.execute("SELECT id, revision, profile FROM team_agents WHERE workspace_id = ?",
                                     (self._workspace_id,))
@@ -305,7 +305,7 @@ class AgentProfiles:
         except ValueError:
             raise AgentProfileError("team_agents.invalid") from None
         with self._database() as database:
-            if not has_table(database, "team_agents"):
+            if database is None or not has_table(database, "team_agents"):
                 return None
             row = database.execute(
                 "SELECT id, revision, profile FROM team_agents WHERE workspace_id = ? AND id = ?",
@@ -359,7 +359,7 @@ class AgentProfiles:
 
     def conversation_bindings(self, user_id, thread_id=None):
         with self._database() as database:
-            if not has_table(database, "team_conversation_bindings"):
+            if database is None or not has_table(database, "team_conversation_bindings"):
                 return {}
             target = str(thread_id) if thread_id is not None else None
             return dict(database.execute("""
@@ -369,7 +369,7 @@ class AgentProfiles:
 
     def conversation_recipient(self, user_id, thread_id):
         with self._database() as database:
-            if not has_table(database, "team_conversation_bindings"):
+            if database is None or not has_table(database, "team_conversation_bindings"):
                 return None
             row = database.execute("""
                 SELECT binding.agent_id, agent.revision, agent.profile
@@ -389,6 +389,8 @@ class AgentProfiles:
     def bind_conversation(self, user_id, request_id, agent_id, request_fingerprint, create_thread):
         """Commit the binding before the caller can publish the new conversation."""
         with self._database(write=True) as database:
+            if database is None:
+                raise AgentProfileError("team_agents.unavailable")
             database.execute(_CONVERSATION_SCHEMA)
             key = self._workspace_id, user_id, request_id
             existing = database.execute("""

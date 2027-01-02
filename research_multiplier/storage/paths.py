@@ -15,8 +15,12 @@ WORKSPACE_FILE = ".research-multiplier.json"
 WORKSPACE_ID_FILE = ".research-multiplier-workspace-id"
 DATABASE_FILE = ".research-multiplier-database"
 LOCAL_USER_FILE = ".research-multiplier-local-user-id"
-_ACTIVE_WORKSPACE = ContextVar("research_multiplier_workspace", default=None)
-_NO_WORKSPACE = object()
+class _NoWorkspace:
+    pass
+
+
+_NO_WORKSPACE = _NoWorkspace()
+_ACTIVE_WORKSPACE: ContextVar[Path | _NoWorkspace | None] = ContextVar("research_multiplier_workspace", default=None)
 _STRICT_WORKSPACE = ContextVar("research_multiplier_strict_workspace", default=False)
 _PACKAGE_PARENT = Path(__file__).resolve().parents[2]
 WORKSPACE_DIRECTORIES = ("inputs", "runs", "objects", "exports", "backups", "evaluation", "lean-project")
@@ -97,9 +101,9 @@ def _workspace_above(location):
     return None
 
 
-def active_workspace():
+def active_workspace() -> Path | None:
     explicit = _ACTIVE_WORKSPACE.get()
-    if explicit is _NO_WORKSPACE:
+    if isinstance(explicit, _NoWorkspace):
         return None
     if explicit is not None:
         return explicit

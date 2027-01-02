@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 from threading import Thread
+from typing import Any
 from uuid import UUID
 
 from research_multiplier.storage import credentials, paths
@@ -207,7 +208,7 @@ def _session(workspace_path, lifetime, output, *, select=False, library=None, ne
     with ExitStack() as resources:
         try:
             server = _open(str(workspace_path), resources, expected_project=project_id)
-            selection = {"workspace": str(server.workspace)} if select or library is not None else {}
+            selection: dict[str, Any] = {"workspace": str(server.workspace)} if select or library is not None else {}
             if library is not None:
                 if workspace_registration(server.workspace) is not None:
                     project = library.describe(server.workspace)
@@ -240,7 +241,7 @@ def _session(workspace_path, lifetime, output, *, select=False, library=None, ne
                     # Historical work remains readable when local source metadata is unavailable.
                     with suppress(LibraryError):
                         if library.has_linked_source(project["id"]):
-                            server.source_observer = resources.enter_context(SourceObserver(library, project["id"]))
+                            setattr(server, "source_observer", resources.enter_context(SourceObserver(library, project["id"])))
                 # Keep a recorded update preference from an earlier install.
                 # Fresh native profiles store this setting in the app home.
                 legacy = credentials.directory().parent / "release-updates.sqlite3"
