@@ -143,7 +143,7 @@
   font-family: var(--math);
   white-space: normal;
 }
-.claim-reader-statement .math {
+.claim-reader-statement > p.math {
   padding: 18px 16px;
   background: var(--canvas);
   border-radius: var(--radius-card);

@@ -117,7 +117,7 @@ for (const locale of ["en", "zh-CN"] as const) {
     const reader = await openReader(page);
     const main = reader.locator(".claim-reader-main");
     const side = reader.locator(".claim-reader-side");
-    await expect(main.locator(".math").first()).toHaveText("∀ n, n = 0 + n");
+    await expect(main.locator("p.math").first()).toHaveText("∀ n, n = 0 + n");
     await expect(main.locator(".claim-reader-now")).toContainText(zh ? "当前" : "Now");
     await expect(main.getByRole("region", { name: zh ? "待证义务" : "Proof obligations" })).toBeVisible();
     await expect(side.getByRole("region", { name: zh ? "最近活动" : "Recent activity" })).toBeVisible();
@@ -285,7 +285,7 @@ for (const stale of [false, true]) {
     );
     const reader = await openReader(page);
     const activity = reader.getByRole("region", { name: "Recent activity" });
-    await expect(reader.locator(".claim-reader-statement .math")).toBeVisible();
+    await expect(reader.locator(".claim-reader-statement > p.math")).toBeVisible();
     await expect(activity).toContainText(text);
     await activity.getByRole("button").click();
     await expectObligation(page);
