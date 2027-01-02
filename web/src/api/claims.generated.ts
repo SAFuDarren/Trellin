@@ -1391,3 +1391,143 @@ export type ConversationSendRequest = {
   preference_ids?: Array<string> | null;
   use_preferences?: boolean;
 };
+
+export type ProjectIntakeDraftRequest = {
+  title: string;
+  domain: string;
+  objective: string;
+  notes: string;
+  model: string;
+};
+
+export type ProjectIntakePublicDraftRequest = {
+  title: string;
+  domain: string;
+  objective: string;
+  notes: string;
+  connection_id: string;
+};
+
+export type ProjectIntakeConfirmRequest = {
+  id: string;
+  sha256: string;
+  decisions: Record<string, unknown>;
+  actor: string;
+  reason: string;
+};
+
+export type ProjectIntakeGrantRequest = {
+  connection_id: string;
+};
+
+export type ModelConnectionAddRequest = {
+  provider: string;
+  model: string;
+  label?: string;
+  binary?: string | null;
+  api_key?: string | null;
+  base_url?: string | null;
+};
+
+export type ModelConnectionNativeAddRequest = {
+  provider: string;
+  model?: string;
+};
+
+export type ModelConnectionIdRequest = {
+  id: string;
+};
+
+export type TeamSquadRoleGuidance = {
+  proposer?: string;
+  executor?: string;
+  reviewer?: string;
+};
+
+export type TeamSquadSaveRequest = {
+  id: string;
+  revision: number;
+  name: string;
+  template_id: string;
+  template_version: number;
+  executor_id: string;
+  reviewer_id: string;
+  proposer_id?: string | null;
+  methodology_preset_id?: string | null;
+  role_guidance?: TeamSquadRoleGuidance | null;
+  advancement_policy?: "human_gate" | "ready_to_approve" | null;
+  promotion_policy?: "report_only" | "promote_to_library" | "apply_to_folder" | null;
+};
+
+export type TeamSquadPresetSaveRequest = {
+  id: string;
+  revision: number;
+  name: string;
+  summary: string;
+  proposer_rules: string;
+  executor_rules: string;
+  reviewer_rules: string;
+};
+
+export type TeamSquadPresetDeleteRequest = {
+  id: string;
+};
+
+export type TeamSquadProposeRequest = {
+  squad_id: string;
+  prompt: string;
+  claim_id?: string | null;
+};
+
+export type AutomationProposeRequest = {
+  claim_id: string;
+  template: string;
+  packet_id?: string;
+  priority?: number;
+  lean_statement_id?: string;
+  max_rounds?: number;
+  proof_timeout_seconds?: number;
+  proof_max_attempts?: number;
+  budget_seconds?: number;
+};
+
+export type AutomationApproveRequest = {
+  policy_id: string;
+  fingerprint: string;
+  reason: string;
+};
+
+export type AutomationStopRequest = {
+  policy_id: string;
+  reason: string;
+};
+
+export type GoalReviewRelatedRequest = {
+  goal_id: string;
+  query: string;
+};
+
+export type GoalReviewSelectRequest = {
+  goal_id: string;
+  frame_sha256: string;
+  candidate_id: string;
+  candidate_sha256: string;
+  reason: string;
+};
+
+export type IntakeReviewConfirmRequest = {
+  id: string;
+  sha256: string;
+  decisions: Record<string, unknown>;
+  reason: string;
+  actor?: string;
+};
+
+export type IntakeReviewFidelityRequest = {
+  id: string;
+  sha256: string;
+  item_id: string;
+  definition_ids: Array<string>;
+  model?: string;
+  connection_id?: string;
+};
