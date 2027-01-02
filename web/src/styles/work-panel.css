@@ -27,7 +27,7 @@
   background: transparent;
   color: var(--sub);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   font-weight: 550;
   cursor: pointer;
 }
@@ -56,7 +56,7 @@
   background: transparent;
   color: var(--accent);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   font-weight: var(--type-medium);
   cursor: pointer;
 }
@@ -125,14 +125,14 @@
 .waiting-row {
   position: relative;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-card);
 }
 .waiting-row:hover,
 .waiting-row:focus-within,
 .waiting-row[data-open="true"] {
   border-color: var(--node-line);
   background: var(--node);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+  box-shadow: var(--elevation-card);
 }
 .waiting-main {
   display: flex;
@@ -141,7 +141,7 @@
   width: 100%;
   padding: 7px 9px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-card);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -179,9 +179,11 @@
   flex-direction: column;
   min-width: 0;
 }
+.waiting-text .math {
+  font-family: var(--math);
+}
 .waiting-text strong {
   overflow: hidden;
-  font-family: var(--math);
   font-size: var(--type-body-size);
   font-weight: var(--type-semibold);
   text-overflow: ellipsis;
@@ -190,7 +192,7 @@
 .waiting-text small {
   overflow: hidden;
   color: var(--sub);
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -274,7 +276,7 @@
   flex: none;
   color: var(--sub);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--type-meta-size);
 }
 .work-pin-flag {
   flex: none;

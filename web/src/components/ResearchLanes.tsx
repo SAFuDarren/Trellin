@@ -188,7 +188,7 @@ export function ResearchLanes({
           >
             <StatusMark kind="claim" value={claim.status} />
             <span className="lane-code">{code}</span>
-            <span className="lane-row-title">{name}</span>
+            <span className="lane-row-title math">{name}</span>
             <DependencyLine progress={progress.get(claim.id)} codeOf={codeOf} usedByOnly />
             <TrustBadge status={claim.status} progress={progress.get(claim.id)} />
             {relationNote(claim.id)}
@@ -228,7 +228,7 @@ export function ResearchLanes({
               </span>
             )}
           </span>
-          <span className="lane-title">{name}</span>
+          <span className="lane-title math">{name}</span>
           {claim.status !== "proved" &&
             claim.status !== "awaiting_interpretation_review" &&
             progress.get(claim.id)?.state === "decision" && (

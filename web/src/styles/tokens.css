@@ -33,6 +33,9 @@
     --crit-soft: #fbedec;
     /* Brand Navy, with the same hue and saturation lightened for the dark theme. */
     --brand-navy: #16233f;
+    --on-brand-navy: #ffffff;
+    --brand-navy-ring: rgb(255 255 255 / 14%);
+    --on-warn: #1a1a19;
     --accent: var(--brand-navy);
     --accent-wash: color-mix(in srgb, var(--accent) 11%, var(--main));
     --accent-ink: #ffffff;

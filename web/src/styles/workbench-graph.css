@@ -365,7 +365,7 @@
     touch-action: none;
   }
   .atlas figcaption span:last-child {
-    font-size: 11px;
+    font-size: var(--type-meta-size);
     font-weight: 400;
     color: var(--sub);
     font-variant-numeric: tabular-nums;
@@ -417,7 +417,7 @@
     flex-wrap: nowrap;
     gap: 7px;
     overflow: hidden;
-    font-size: 11px;
+    font-size: var(--type-meta-size);
     color: var(--sub);
     white-space: nowrap;
   }
@@ -458,7 +458,7 @@
     display: inline-block;
     width: 6px;
     height: 6px;
-    border-radius: 1.5px;
+    border-radius: var(--radius-inline);
     background: var(--c);
   }
 

@@ -10,7 +10,7 @@
   font-size: var(--type-meta-size);
   font-weight: var(--type-semibold);
 }
-.intake-target p {
+.intake-target .math {
   margin: 0 0 8px;
   font-family: var(--math);
 }
@@ -57,7 +57,7 @@
 .intake-status[data-status="clarify"] {
   color: color-mix(in srgb, var(--warn) 85%, var(--ink));
 }
-.intake-item blockquote {
+.intake-item .math {
   margin: 0;
   padding-left: 10px;
   border-left: 2px solid var(--edge-soft);

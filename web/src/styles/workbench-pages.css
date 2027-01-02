@@ -49,7 +49,7 @@
   }
   .nav-group > span {
     padding: 3px 10px;
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     font-weight: 550;
     color: var(--sub);
     overflow-wrap: anywhere;
@@ -85,11 +85,11 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 13.5px;
+    font-size: var(--type-body-size);
   }
   .nav-line .count {
     flex: none;
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     font-weight: 400;
     color: var(--sub);
     font-variant-numeric: tabular-nums;
@@ -269,7 +269,7 @@
     text-decoration: underline;
     text-decoration-color: var(--edge-soft);
     text-underline-offset: 3px;
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
   }
   .crumbs {
     display: flex;
@@ -286,7 +286,7 @@
     gap: 8px 12px;
   }
   .title-row h3 {
-    font-size: 20px;
+    font-size: var(--type-title-size);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -303,7 +303,7 @@
   }
   .formula {
     font-family: var(--math);
-    font-size: 17px;
+    font-size: var(--type-title-size);
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
@@ -317,7 +317,7 @@
     overflow-wrap: anywhere;
   }
   .field-label {
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     color: var(--sub);
   }
   .stack {
@@ -330,7 +330,7 @@
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 6px 14px;
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
   }
   .facts dt {
     color: var(--sub);
@@ -363,7 +363,7 @@
     border-radius: var(--radius-control);
     background: var(--composer);
     color: var(--ink);
-    font-size: 13.5px;
+    font-size: var(--type-body-size);
     resize: vertical;
   }
   .decision input {
@@ -371,7 +371,7 @@
     height: 34px;
   }
   .decision .status {
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
     color: var(--sub);
   }
   .decision .status[data-error="true"] {
@@ -487,7 +487,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 6px;
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     color: var(--sub);
   }
   .progress {
@@ -519,7 +519,7 @@
     padding: 1px 7px;
     border-radius: var(--radius-control);
     background: var(--track);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     white-space: nowrap;
   }
   .tag[data-tone="review"] {
@@ -547,7 +547,7 @@
     padding: 8px 10px;
     border-bottom: 1px solid var(--hair);
     color: var(--sub);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     font-weight: 500;
     text-align: left;
     white-space: nowrap;
@@ -657,7 +657,7 @@
     gap: 6px;
     padding: 2px 8px;
     border-radius: var(--radius-pill);
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
     white-space: nowrap;
   }
   .callout {
@@ -693,7 +693,7 @@
     align-items: baseline;
     padding: 6px 2px;
     border-bottom: 1px solid var(--hair);
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
   }
   .checks li .detail {
     color: var(--sub);
@@ -731,7 +731,7 @@
     font-size: var(--type-body-size);
   }
   .policy-card header .name span {
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
     color: var(--sub);
   }
   .policy-card .facts {
@@ -835,11 +835,11 @@
   .review-signer {
     margin: 0;
     color: var(--sub);
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
   }
   .inline-note {
     color: var(--sub);
-    font-size: 12.5px;
+    font-size: var(--type-control-size);
   }
 
   .contents {
