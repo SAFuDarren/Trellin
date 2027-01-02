@@ -7,6 +7,7 @@ verifier must prove the negation of the complete original proposition.
 from itertools import islice, product
 from operator import add, eq, ge, gt, le, lt, mul, ne
 import re
+from typing import Any
 
 from .lean_proof_search import _top_level, canonical
 
@@ -232,7 +233,7 @@ def _telescope(text):
 def _proof(binding, hypotheses, steps):
     if not binding:
         return {"decide": True}
-    arguments = [{"decide": True} for _ in hypotheses]
+    arguments: list[dict[str, Any]] = [{"decide": True} for _ in hypotheses]
     for kind, argument in steps:
         if kind == "guard":
             arguments.append({"decide": True})

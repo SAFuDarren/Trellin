@@ -157,7 +157,8 @@ class Doctor:
         from research_multiplier.storage.postgres import Store
 
         try:
-            self.store = Store(allow_unbound=self.workspace is not None)
+            store = Store(allow_unbound=self.workspace is not None)
+            self.store = store
         except ValueError as error:
             self.add("connections", group, title, FAIL, str(error))
             return
@@ -166,7 +167,7 @@ class Doctor:
         unreachable, problems = [], []
         for role in ROLES:
             try:
-                self.store._call(role, lambda connection, role=role: self.store._verify_role(role, connection))
+                store._call(role, lambda connection, role=role: store._verify_role(role, connection))
             except DatabaseOperationError as error:
                 if error.state is None or error.state.startswith(("08", "28")):
                     unreachable.append(role)
@@ -194,7 +195,7 @@ class Doctor:
 
     def schema(self):
         group, title = "Database", "pgvector and schema version"
-        if self.status("connections") != OK:
+        if self.status("connections") != OK or self.store is None:
             self.add("schema", group, title, SKIP, "Needs working role connections.")
             return
         try:
@@ -241,7 +242,7 @@ class Doctor:
 
     def binding(self):
         group, title = "Database", "Workspace binding"
-        if self.workspace is None or self.status("connections") != OK:
+        if self.workspace is None or self.status("connections") != OK or self.store is None:
             self.add("binding", group, title, SKIP, "Needs a workspace and working role connections.")
             return
         try:
@@ -343,7 +344,7 @@ class Doctor:
             executable = (Path(prefix.stdout.strip()) / "bin" / "lean"
                           if prefix and prefix.returncode == 0 and prefix.stdout.strip() else None)
         else:
-            executable = Path(lean)
+            executable = Path(lean) if lean is not None else None
         reported = _run([str(executable), "--version"], timeout=20) if executable else None
         text = reported.stdout.strip() if reported and reported.returncode == 0 else ""
         if not all(marker in text for marker in LEAN_VERSION_MARKERS):
@@ -366,7 +367,7 @@ class Doctor:
         configured = os.environ.get("RM_LEAN_MATHLIB_PROJECT")
         if configured:
             project = Path(configured).expanduser()
-        elif self.status("lean-project") == OK:
+        elif self.status("lean-project") == OK and self.workspace is not None:
             project = self.workspace / "lean-project"
         else:
             self.add("mathlib", group, title, SKIP, "Needs the pinned Lean project.")

@@ -67,7 +67,7 @@ def _comparison_declaration(label, theorem):
 def _check_types(verification, selected):
     """Compare the exported stub, proof annotation, and local port in one runtime."""
     modules = verification.modules
-    support = files("research_multiplier").joinpath("lean_support", "FormalpediaTypeInput.lean").read_bytes()
+    support = files("research_multiplier").joinpath("lean_support").joinpath("FormalpediaTypeInput.lean").read_bytes()
     imports = "".join(f"import {module}\n" for module in ("Lean", *modules))
     sources = {"FormalpediaTypeInput.lean": support}
     code = [imports, "set_option autoImplicit false", "set_option maxHeartbeats 200000"]

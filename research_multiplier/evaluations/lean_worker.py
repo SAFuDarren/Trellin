@@ -72,7 +72,7 @@ def _encode(value):
 
 def _selected_worker(root):
     package = import_module("research_multiplier")
-    if Path(package.__file__).resolve() != root / "research_multiplier" / "__init__.py":
+    if package.__file__ is None or Path(package.__file__).resolve() != root / "research_multiplier" / "__init__.py":
         raise ValueError("The selected Lean shadow installation was not loaded.")
     # The old wheel keeps its handler at the previous physical path. The
     # parent owns the wire protocol for both snapshot layouts.

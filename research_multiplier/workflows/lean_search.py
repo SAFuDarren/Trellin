@@ -193,9 +193,11 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
         if attempts:
             native_fields["native_attempts"] = attempts
         if native.get("accepted"):
+            native_replay = native.get("native_replay")
+            version_id = native_replay["version_id"] if isinstance(native_replay, dict) else None
             return _record(artifacts, statement_id, history, "awaiting_evidence_review", target="proof",
                            evidence_id=native["evidence_id"], verification_attempt_id=native["attempt_id"],
-                           theorem_version_id=native["native_replay"]["version_id"], **native_fields)
+                           theorem_version_id=version_id, **native_fields)
         if native.get("status") == "lake_scope_review_required":
             return _record(artifacts, statement_id, history, "lake_scope_review_required",
                            changes=native["changes"], **native_fields)
@@ -546,6 +548,7 @@ def search(statement_id, *, rounds=3, confirm_public=False, confirm_local=False,
                 try:
                     if action in {"lemma", "reduction"}:
                         def record_lemma(row):
+                            assert attempt is not None
                             try:
                                 store.query("verifier", "SELECT rm.record_lean_lemma_proposal(%s,%s)",
                                             row["id"], attempt["id"])

@@ -9,8 +9,6 @@
     "reportMissingImports": 1
   },
   "research_multiplier/cli/lean_cli.py": {
-    "reportArgumentType": 2,
-    "reportCallIssue": 1,
     "reportMissingImports": 5
   },
   "research_multiplier/domain_packages/flow_alignment.py": {
@@ -29,23 +27,16 @@
     "reportAttributeAccessIssue": 2
   },
   "research_multiplier/evaluations/lean_incident_regression.py": {
-    "reportArgumentType": 1,
     "reportAttributeAccessIssue": 4
   },
   "research_multiplier/evaluations/lean_rechecks.py": {
     "reportAttributeAccessIssue": 1
   },
   "research_multiplier/evaluations/lean_shadow.py": {
-    "reportAttributeAccessIssue": 3,
-    "reportOptionalSubscript": 2
+    "reportAttributeAccessIssue": 3
   },
   "research_multiplier/evaluations/lean_shadow_campaign.py": {
-    "reportArgumentType": 1,
-    "reportAttributeAccessIssue": 2,
-    "reportOptionalSubscript": 1
-  },
-  "research_multiplier/evaluations/lean_worker.py": {
-    "reportArgumentType": 1
+    "reportAttributeAccessIssue": 1
   },
   "research_multiplier/migrations/versions/0001_initial.py": {
     "reportGeneralTypeIssues": 2
@@ -338,11 +329,7 @@
     "reportAttributeAccessIssue": 1
   },
   "research_multiplier/proof/lean_blueprint.py": {
-    "reportMissingImports": 3,
-    "reportOptionalSubscript": 6
-  },
-  "research_multiplier/proof/lean_counterexamples.py": {
-    "reportArgumentType": 1
+    "reportMissingImports": 3
   },
   "research_multiplier/proof/lean_plugin.py": {
     "reportAttributeAccessIssue": 2,
@@ -350,36 +337,25 @@
   },
   "research_multiplier/proof/lean_reductions.py": {
     "reportAttributeAccessIssue": 5,
-    "reportMissingImports": 1,
-    "reportOptionalSubscript": 1
+    "reportMissingImports": 1
   },
   "research_multiplier/proof/lean_search_proposals.py": {
     "reportAttributeAccessIssue": 2
   },
   "research_multiplier/proof/lean_watch.py": {
-    "reportAttributeAccessIssue": 2,
-    "reportCallIssue": 1
+    "reportAttributeAccessIssue": 2
   },
   "research_multiplier/proof/lean_working_reuse.py": {
     "reportAttributeAccessIssue": 3
   },
   "research_multiplier/proof/packaged_lean.py": {
-    "reportArgumentType": 1,
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/desktop_intake_draft.py": {
     "reportMissingImports": 1
   },
-  "research_multiplier/workflows/doctor.py": {
-    "reportArgumentType": 1,
-    "reportOptionalMemberAccess": 3,
-    "reportOptionalOperand": 1
-  },
   "research_multiplier/workflows/exploration.py": {
     "reportAttributeAccessIssue": 3
-  },
-  "research_multiplier/workflows/formalpedia_replay.py": {
-    "reportCallIssue": 1
   },
   "research_multiplier/workflows/goal_suggestions.py": {
     "reportMissingImports": 1
@@ -391,34 +367,27 @@
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/lean_jobs.py": {
-    "reportArgumentType": 1,
     "reportAttributeAccessIssue": 2,
-    "reportMissingImports": 1,
-    "reportOptionalSubscript": 1
+    "reportMissingImports": 1
   },
   "research_multiplier/workflows/lean_search.py": {
-    "reportArgumentType": 1,
     "reportAttributeAccessIssue": 2,
-    "reportMissingImports": 3,
-    "reportOptionalSubscript": 1
+    "reportMissingImports": 3
   },
   "research_multiplier/workflows/lean_search_model.py": {
     "reportAttributeAccessIssue": 1,
-    "reportMissingImports": 2,
-    "reportOptionalSubscript": 1
+    "reportMissingImports": 2
   },
   "research_multiplier/workflows/lean_search_program.py": {
     "reportAttributeAccessIssue": 3,
-    "reportMissingImports": 5,
-    "reportOptionalSubscript": 1
+    "reportMissingImports": 5
   },
   "research_multiplier/workflows/lean_verification.py": {
     "reportAttributeAccessIssue": 4
   },
   "research_multiplier/workflows/lean_workflow.py": {
     "reportAttributeAccessIssue": 1,
-    "reportMissingImports": 1,
-    "reportOptionalSubscript": 2
+    "reportMissingImports": 1
   },
   "research_multiplier/workflows/proof_graph.py": {
     "reportAttributeAccessIssue": 2
@@ -426,18 +395,10 @@
   "research_multiplier/workflows/research_progress.py": {
     "reportMissingImports": 2
   },
-  "research_multiplier/workflows/runtime.py": {
-    "reportArgumentType": 1
-  },
-  "research_multiplier/workflows/setup.py": {
-    "reportOperatorIssue": 1,
-    "reportOptionalSubscript": 1
-  },
   "research_multiplier/workflows/target_clarifications.py": {
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/target_draft.py": {
-    "reportArgumentType": 1,
     "reportMissingImports": 1
   },
   "research_multiplier/workflows/workbench_agent_eligibility.py": {

@@ -4,6 +4,7 @@ from hashlib import sha256
 import re
 
 from research_multiplier import evaluation, final_lean_local, general_lean, lean_source
+from research_multiplier.policy.contracts import ArtifactRef
 from research_multiplier.workflows import lean_workflow, runtime
 from research_multiplier.storage import paths
 from ..storage.artifacts import Artifacts
@@ -20,7 +21,7 @@ _INPUT_FIELDS = (
 )
 
 
-def _ref(uri, checksum):
+def _ref(uri: str, checksum: str) -> ArtifactRef:
     return {"uri": uri, "sha256": checksum}
 
 

@@ -204,7 +204,7 @@ def _request(store, artifacts, subject, key, context, index, history, known, dis
              focus=None, ranked=False, route_attempts=(), independent=False, public_view=None,
              guidance_statement_id=None, guidance_audience="local"):
     all_routes = routes
-    if independent:
+    if independent and focus is not None:
         identifier = focus["implication_id"]
         history = lean_search_session.lane_history(history, identifier)
         routes = [route for route in routes if route["implication_id"] == identifier]

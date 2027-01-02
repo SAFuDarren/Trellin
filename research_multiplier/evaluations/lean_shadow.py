@@ -167,6 +167,8 @@ def _case(store, statement_id):
     contract_hash = sha256(frozen["contract_bytes"].encode("utf-8")).hexdigest()
     scope = statement["body"]["scope"]
     packet = formalization.read(store, "id", statement["packet_id"])
+    if packet is None:
+        raise ValueError("The reviewed Lean proposition, packet and contract differ from their frozen source.")
     source = general_lean._type_source(context["consequent"], context["antecedents"], context["approved_modules"])
     if (contract_hash != statement["contract_sha256"] or contract_hash != frozen["contract_sha256"]
             or contract_hash != scope["claim_contract_sha256"]

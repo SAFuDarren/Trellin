@@ -29,7 +29,7 @@ def _candidate_roots():
     if installed is not None:
         for path in installed.files or ():
             if PurePosixPath(path.as_posix()).parts[-4:] == (*shared.parts, "lean-toolchain"):
-                yield Path(installed.locate_file(path)).parent
+                yield Path(str(installed.locate_file(path))).parent
     yield root / shared
     yield Path(sysconfig.get_path("data")) / shared
 
