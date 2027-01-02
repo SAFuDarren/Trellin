@@ -153,7 +153,11 @@ def add(store, claim_id, statement_id, request_id, node_id, text, *, audience="l
         raise GuidanceError("The Lean statement is unconfirmed or has changed; refresh and try again.")
     channels, blocker = _availability(store, anchor, codex_schema)
     if audience not in channels:
-        raise GuidanceError(_BLOCKERS.get(blocker, "This claim does not accept notes on this channel."))
+        raise GuidanceError(
+            _BLOCKERS.get(blocker, "This claim does not accept notes on this channel.")
+            if blocker is not None
+            else "This claim does not accept notes on this channel."
+        )
     graph = proof_graph.snapshot(store, claim_id)
     if graph["claim"]["statement_id"] != str(statement_id) or not any(node["id"] == node_id for node in graph["nodes"]):
         raise GuidanceError("This node has changed; refresh the claim first.")

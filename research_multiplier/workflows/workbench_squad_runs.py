@@ -610,6 +610,8 @@ class SquadRuns:
                 if self.describe_directory is None or self.use_directory is None:
                     raise work.AgentWorkError("capabilityUnavailable")
                 if approved_plan is None:
+                    if envelope is None:
+                        raise work.AgentWorkError("stale")
                     directory = self.describe_directory(request["source_mode"], envelope["source_revision"],
                                                         envelope["source_files"])
                 else:
@@ -1196,6 +1198,8 @@ class SquadRuns:
                         raise work.AgentWorkError("stale")
                     files = _approved_snapshot(run)["source_files"]
                     if directory is not None:
+                        if self.use_directory is None:
+                            raise work.AgentWorkError("capabilityUnavailable")
                         files = self.use_directory(run["id"], directory, files, previous, expected_versions=versions)
                     outgoing = {**outgoing, "source_files": _source_text(files)}
                 remaining = min(scope["limits"]["wall_seconds"],
@@ -1217,6 +1221,8 @@ class SquadRuns:
             artifacts = work._artifacts()
             result = publish_delivery(artifacts, work._attempt(task), artifacts.put(delivery))["sha256"]
             if directory is not None and directory["mode"] == "isolated" and stage in ("execute", "rework"):
+                if self.use_directory is None:
+                    raise work.AgentWorkError("capabilityUnavailable")
                 try:
                     self.use_directory(run["id"], directory, files, previous, expected_versions=versions,
                                        result=result, changes=response.output["changes"])
@@ -1229,7 +1235,7 @@ class SquadRuns:
         except ModelFailure as error:
             error_code = error.code
             if hasattr(error, "metadata"):
-                usage = _usage(error.metadata)
+                usage = _usage(getattr(error, "metadata"))
             elif submitted:
                 error_code = "submission_unknown"
         except DatabaseOperationError:

@@ -286,9 +286,11 @@ def _stream_events(handler, path):
                         frame = b": workbench-runtime-changed\n\n"
                     elif event is workspace_events.SOURCE_CHANGED:
                         frame = b": workbench-source-changed\n\n"
-                    else:
+                    elif isinstance(event, dict):
                         data = json.dumps(event, default=json_default, ensure_ascii=False, separators=(",", ":"))
                         frame = f"id: {event['id']}\nevent: {event['type']}\ndata: {data}\n\n".encode("utf-8")
+                    else:
+                        continue
                     handler.wfile.write(frame)
                     handler.wfile.flush()
     except workspace_events.WorkspaceEventError as error:

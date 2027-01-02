@@ -28,7 +28,7 @@ def _validator(group, name):
         from jsonschema import Draft202012Validator
     except ImportError as error:
         raise ValueError("Install production dependencies with pip install '.[postgres]'.") from error
-    resource = files("research_multiplier").joinpath("schemas", f"{group}.schema.json")
+    resource = files("research_multiplier").joinpath("schemas").joinpath(f"{group}.schema.json")
     schema = json.loads(resource.read_text(encoding="utf-8"))
     schema.pop("oneOf")
     schema["$ref"] = f"#/$defs/{name}"
