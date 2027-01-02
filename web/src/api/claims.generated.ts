@@ -1531,3 +1531,220 @@ export type IntakeReviewFidelityRequest = {
   model?: string;
   connection_id?: string;
 };
+
+export type ClaimCodeRenameRequest = {
+  claim_id: string;
+  code: string;
+};
+
+export type ClaimGuidanceSubmitRequest = {
+  claim_id: string;
+  statement_id: string;
+  request_id: string;
+  node_id: string;
+  text: string;
+  audience?: string;
+  confirm_release?: boolean;
+  draft_revision?: string | null;
+};
+
+export type LeanSetupPrepareRequest = {
+  fetch_mathlib?: boolean;
+};
+
+export type LemmaPlanUpdateRequest = {
+  claim_id: string;
+  statement_id: string;
+  statement_sha256: string;
+  plan: Record<string, unknown>;
+};
+
+export type LibraryRevisionPreviewRequest = {
+  id: string;
+  sha256: string;
+  natural: string;
+  lean: string;
+};
+
+export type LibraryRevisionConfirmRequest = {
+  id: string;
+  sha256: string;
+  natural: string;
+  lean: string;
+  token: string;
+  reason: string;
+};
+
+export type MonthlyModelBudgetRequest = {
+  limit_usd?: number | null;
+  unlimited?: boolean;
+  reason?: string | null;
+};
+
+export type PremiseProposeRequest = {
+  claim_id: string;
+  frame_sha256: string;
+  wording: string;
+  lean: string;
+  question: string;
+  impact: string;
+};
+
+export type PremiseDecideRequest = {
+  claim_id: string;
+  frame_sha256: string;
+  id: string;
+  sha256: string;
+  decision: "reject" | "revise";
+  reason: string;
+};
+
+export type ProjectCanvasUpdateRequest = {
+  action: "reset-layout" | "move" | "link" | "unlink";
+  id?: string;
+  x?: number;
+  y?: number;
+  source?: string;
+  target?: string;
+  directed?: boolean;
+  relation?: string | null;
+};
+
+export type ProjectCanvasIdeaRequest = {
+  action: string;
+  id?: string;
+  revision?: number;
+  title?: string;
+  note?: string;
+  relation?: string;
+  anchor_claim_id?: string | null;
+  related_claim_ids?: Array<string>;
+  proof_node_id?: string | null;
+  offer_id?: string;
+  x?: number;
+  y?: number;
+};
+
+export type ProofDraftSaveRequest = {
+  claim_id: string;
+  node_id: string;
+  expected_revision: string | null;
+  text: string;
+};
+
+export type ProofDraftDiscardRequest = {
+  claim_id: string;
+  node_id: string;
+  expected_revision: string;
+};
+
+export type ProofNotePinsUpdateRequest = {
+  action: "visibility" | "pin" | "unpin";
+  visible?: boolean;
+  claim_id?: string;
+  node_id?: string;
+  revision?: string;
+};
+
+export type ProofTaskStartRequest = {
+  claim_id: string;
+  token: string;
+  model_rounds: number;
+  reason: string;
+  public_model?: string;
+  confirm_external?: boolean;
+  route_parallelism?: number;
+  route_stall_limit?: number;
+};
+
+export type ProofTaskStopRequest = {
+  claim_id: string;
+  policy_id: string;
+  reason: string;
+};
+
+export type ReleaseUpdatesActionRequest = {
+  action: "check" | "auto_check" | "automatic" | "dismiss";
+  enabled?: boolean;
+  version?: string;
+};
+
+export type ResearchIssueEligibilityRequest = {
+  offer_id: string;
+  required_tools?: Array<string>;
+  allow_external?: boolean;
+  require_scheduler?: boolean;
+};
+
+export type LegacyEvidenceReviewRequest = {
+  evidence_id: string;
+  action: "approve" | "return";
+  reason: string;
+  actor?: string;
+};
+
+export type RoleModelsAssignmentMap = {
+  planning?: string | null;
+  proving?: string | null;
+  checking?: string | null;
+};
+
+export type RoleModelsSaveRequest = {
+  revision: number;
+  roles: RoleModelsAssignmentMap;
+  confirm_external?: boolean;
+};
+
+export type SourceWritebackConsentRequest = {
+  consented?: boolean;
+  enabled?: boolean;
+  allowed_prefixes?: Array<string>;
+};
+
+export type TeamAgentSaveRequest = {
+  id: string;
+  revision: number;
+  connection_id: string;
+  name: string;
+  description: string;
+  avatar: string;
+  instructions: string;
+  starters: Array<string>;
+  capabilities?: Array<string>;
+  tools?: Array<string>;
+  skills?: Array<string>;
+};
+
+export type TheoremCreateRequest = {
+  kind: "library" | "goal";
+  title: string;
+  wording: string;
+  lean: string;
+  domain?: "lean-core";
+  source: string;
+  confirmed?: boolean;
+  actor?: string;
+  reason?: string;
+  code?: string;
+};
+
+export type TheoremConfirmRequest = {
+  id: string;
+  sha256: string;
+  actor: string;
+  reason: string;
+};
+
+export type DeliveryPlacementDecisionRequest = {
+  run_id: string;
+  action_id: string;
+  decision: "attach" | "dismiss";
+  proposal_sha256: string;
+};
+
+export type ScopePremiseDecisionRequest = {
+  run_id: string;
+  proposal_sha256: string;
+  decision: "revise" | "reject";
+  reason: string;
+};
