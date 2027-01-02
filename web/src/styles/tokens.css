@@ -101,4 +101,41 @@
     --cat-4: #c98500;
     --cat-5: #d55181;
   }
+  :root[data-font-size="small"] {
+    --type-title-size: 16px;
+    --type-section-size: 14px;
+    --type-page-title-size: 20px;
+    --type-section-title-size: 15px;
+    --type-card-title-size: 13px;
+    --type-body-size: 13px;
+    --type-control-size: 12px;
+    --type-meta-size: 11px;
+  }
+  :root[data-font-size="large"] {
+    --type-title-size: 20px;
+    --type-section-size: 16px;
+    --type-page-title-size: 24px;
+    --type-section-title-size: 18px;
+    --type-card-title-size: 15px;
+    --type-body-size: 15px;
+    --type-control-size: 14px;
+    --type-meta-size: 13px;
+  }
+  :root[data-density="compact"] {
+    --control-h: 24px;
+    --field-h: 28px;
+  }
+  :root[data-density="spacious"] {
+    --control-h: 32px;
+    --field-h: 38px;
+  }
+  :root[data-contrast="high"] {
+    --hair: color-mix(in srgb, var(--ink) 45%, var(--main));
+    --grip: color-mix(in srgb, var(--ink) 55%, var(--main));
+    --sub: color-mix(in srgb, var(--ink) 88%, var(--main));
+    --edge: color-mix(in srgb, var(--ink) 78%, var(--main));
+    --edge-soft: color-mix(in srgb, var(--ink) 60%, var(--main));
+    --node-line: color-mix(in srgb, var(--ink) 52%, var(--main));
+    --composer-line: color-mix(in srgb, var(--ink) 52%, var(--main));
+  }
 }

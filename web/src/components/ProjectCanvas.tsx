@@ -48,7 +48,7 @@ import {
 } from "../api/projectCanvas";
 import { ProjectCanvasDispatch, summarizeDispatchByClaim } from "./ProjectCanvasDispatch";
 import { squadRunHref } from "../shell/route";
-import { formatShortcut, SHORTCUTS } from "../shortcuts";
+import { formatShortcut, getShortcutBinding, matchesShortcut, SHORTCUTS, useShortcuts } from "../shortcuts";
 import { graphAction } from "../workbench/actions";
 import type { ClaimProgress } from "../workbench/claimProgress";
 import { domainOption } from "../workbench/domains";
@@ -432,6 +432,7 @@ export function ProjectCanvas({
     return bounds;
   }, [placedCards, autoIdeaPositions]);
 
+  const { bindings: customShortcuts } = useShortcuts();
   const visibleLinks = layout.links.filter((link) => byId.has(link.source) && byId.has(link.target));
   const activeSource = linkSource ? byId.get(linkSource) : undefined;
   const activeLink = visibleLinks.find((link) => sameResearchLink(selectedLink, link));
@@ -1099,21 +1100,13 @@ export function ProjectCanvas({
         return;
       }
     }
-    if (
-      !event.repeat &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey &&
-      event.target instanceof HTMLElement
-    ) {
-      const key = event.key.toUpperCase();
-      if (key === SHORTCUTS.details && canToggleDetails) {
+    if (!event.repeat && event.target instanceof HTMLElement) {
+      if (matchesShortcut(event, getShortcutBinding("details")) && canToggleDetails) {
         event.preventDefault();
         toggleDetails();
         return;
       }
-      if (key === SHORTCUTS.atlas) {
+      if (matchesShortcut(event, getShortcutBinding("atlas"))) {
         event.preventDefault();
         onToggleAtlas();
         return;
@@ -1126,7 +1119,7 @@ export function ProjectCanvas({
       setCamera((current) => ({ ...current, x: current.x - delta[0] * 48, y: current.y - delta[1] * 48 }));
     } else if (event.key === "+" || event.key === "=") zoom(1.2);
     else if (event.key === "-") zoom(1 / 1.2);
-    else if (event.key === SHORTCUTS.fit) fit(true);
+    else if (matchesShortcut(event, getShortcutBinding("fit"))) fit(true);
     else return;
     event.preventDefault();
   }
@@ -1387,7 +1380,7 @@ export function ProjectCanvas({
           </IconHint>
           <MapViewToggle
             label={t("canvasShell.details")}
-            shortcut={SHORTCUTS.details}
+            shortcut={customShortcuts.details}
             pressed={detailsOpen}
             onToggle={toggleDetails}
             disabled={!canToggleDetails}
@@ -1400,7 +1393,7 @@ export function ProjectCanvas({
           </MapViewToggle>
           <MapViewToggle
             label={t("sidebar.atlas")}
-            shortcut={SHORTCUTS.atlas}
+            shortcut={customShortcuts.atlas}
             pressed={atlasOpen}
             onToggle={onToggleAtlas}
           >
@@ -1795,12 +1788,8 @@ export function ProjectCanvas({
                       !editingDisabled &&
                       !activeSource &&
                       cards.length > 1 &&
-                      event.key.toUpperCase() === SHORTCUTS.linkClaim &&
-                      !event.repeat &&
-                      !event.altKey &&
-                      !event.ctrlKey &&
-                      !event.metaKey &&
-                      !event.shiftKey
+                      matchesShortcut(event, getShortcutBinding("linkClaim")) &&
+                      !event.repeat
                     ) {
                       event.preventDefault();
                       beginLink(card.id);

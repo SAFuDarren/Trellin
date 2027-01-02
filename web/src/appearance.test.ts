@@ -25,6 +25,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   root.removeAttribute("data-theme");
   root.removeAttribute("data-reduce-motion");
+  root.removeAttribute("data-font-size");
+  root.removeAttribute("data-density");
+  root.removeAttribute("data-contrast");
 });
 
 it("applies the saved theme before mounting and respects live system changes after reset", () => {
@@ -109,4 +112,25 @@ it("keeps changes in memory on write and reset failures, and clears the warning 
   act(() => setAppearance(DEFAULT_APPEARANCE));
   expect(localStorage.getItem(key)).toBeNull();
   expect(result.current.unsaved).toBe(false);
+});
+
+it("applies font size, density, and higher contrast attributes and clears them on reset", () => {
+  stop = startAppearance();
+  setAppearance({ fontSize: "large", density: "compact", highContrast: true });
+  expect(root.dataset.fontSize).toBe("large");
+  expect(root.dataset.density).toBe("compact");
+  expect(root.dataset.contrast).toBe("high");
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    theme: "system",
+    reduceMotion: false,
+    fontSize: "large",
+    density: "compact",
+    highContrast: true,
+  });
+
+  setAppearance(DEFAULT_APPEARANCE);
+  expect(root.dataset.fontSize).toBeUndefined();
+  expect(root.dataset.density).toBeUndefined();
+  expect(root.dataset.contrast).toBeUndefined();
+  expect(localStorage.getItem(key)).toBeNull();
 });

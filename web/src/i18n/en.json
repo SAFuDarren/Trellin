@@ -2565,6 +2565,8 @@
     "noMatches": "No matching settings.",
     "groups": {
       "personal": "Personal",
+      "project": "Project",
+      "workflow": "Research and workflow",
       "verification": "Verification",
       "about": "About",
       "advanced": "Advanced"
@@ -2577,11 +2579,114 @@
       "dark": "Dark",
       "motion": "Reduce motion",
       "motionNote": "Trellin also reduces motion whenever your device requests it.",
+      "highContrast": "Higher contrast",
+      "highContrastNote": "Strengthen borders, secondary text and focus contrasts in both light and dark themes.",
+      "fontSize": "Font size",
+      "fontSizes": {
+        "small": "Small",
+        "default": "Default",
+        "large": "Large"
+      },
+      "density": "Row density",
+      "densities": {
+        "compact": "Compact",
+        "comfortable": "Comfortable",
+        "spacious": "Spacious"
+      },
       "reset": "Reset appearance",
       "browser": "Saved in this browser for this site. Open tabs update together.",
       "desktop": "Applies to this Mac window until you close it.",
       "unsaved": "Appearance changes are not saved. They apply only until you reload this page.",
-      "keywords": "animations reduced motion color scheme mode"
+      "keywords": "animations reduced motion color scheme mode font size typography density contrast accessibility"
+    },
+    "preferences": {
+      "title": "Preferences",
+      "note": "Saved on this device only. Never sent to Agents.",
+      "timeZone": "Time zone",
+      "timeZonePlaceholder": "System default ({{zone}})",
+      "useSystemTimeZone": "Use system",
+      "itemOpenMode": "Open items in",
+      "openModes": {
+        "side_preview": "Side preview",
+        "full_page": "Full page"
+      },
+      "notifications": "Notifications",
+      "notificationModes": {
+        "all": "All activity",
+        "waiting_only": "Waiting for you only",
+        "muted": "Muted"
+      },
+      "unsaved": "Preferences could not be saved to browser storage. They apply until you reload.",
+      "keywords": "timezone time zone notifications alerts open items side preview full page"
+    },
+    "profile": {
+      "title": "Researcher profile",
+      "note": "Saved on this device. Optional researcher context is only sent to Agents when included and shown in the preview.",
+      "name": "Display name",
+      "namePlaceholder": "How you appear in local notes",
+      "aboutYou": "About you (Agent context)",
+      "aboutYouPlaceholder": "Your mathematical background, preferred proof style, or standing notes for Agents…",
+      "includeInAgentContext": "Include “About you” in Agent context",
+      "disclosureBadge": "Sent to Agents when included · previewable below",
+      "localOnlyBadge": "Excluded from Agent runs",
+      "previewAction": "Preview disclosed context",
+      "hidePreview": "Hide context preview",
+      "keywords": "profile about you researcher bio context disclosure agent"
+    },
+    "shortcutRebind": {
+      "heading": "Customize shortcuts",
+      "scope": "Saved on this device. Press any key or shortcut while recording; press Esc to cancel.",
+      "rebind": "Rebind",
+      "recording": "Press keys…",
+      "restoreDefaults": "Restore defaults",
+      "conflict": "Already assigned to {{action}}. Choose another key.",
+      "invalid": "Use a letter, digit, punctuation, or function key (optionally with ⌘/Ctrl, Alt, or Shift).",
+      "unsaved": "Shortcut changes could not be saved to browser storage.",
+      "actions": {
+        "palette": "Command palette",
+        "sheet": "Keyboard shortcuts dialog",
+        "details": "Toggle details panel",
+        "atlas": "Toggle overview map",
+        "linkClaim": "Link claim on map",
+        "fit": "Fit canvas to view"
+      },
+      "keywords": "rebind keybinding hotkey customize restore defaults"
+    },
+    "projectContext": {
+      "title": "Project identity and Agent context",
+      "note": "Saved per project on this computer. Shared research context is labelled and previewable before any Agent run.",
+      "description": "Project description",
+      "descriptionPlaceholder": "Short summary of the project's scope and main target…",
+      "claimPrefix": "Claim code prefix",
+      "claimPrefixHint": "1–8 uppercase letters or digits (default CLM).",
+      "sharedContext": "Shared research context for Agents",
+      "sharedContextPlaceholder": "Standing notation, domain conventions, or assumptions shared with Agents in this project…",
+      "includeInAgentContext": "Include project context in Agent runs",
+      "previewTitle": "Agent context preview",
+      "previewButton": "Preview Agent context",
+      "hidePreview": "Hide Agent context preview",
+      "previewEmpty": "Nothing from Settings is currently disclosed to Agents.",
+      "previewLocalNote": "Stays local only (never sent to Agents): language, theme, font size, density, contrast, motion, layout, time zone, notifications, and shortcuts.",
+      "previewDisclosedNote": "Disclosed to Agents when explicitly authorized:",
+      "unsaved": "Project settings could not be saved to browser storage.",
+      "keywords": "project name description claim prefix shared context agent disclosure preview"
+    },
+    "workflowDefaults": {
+      "title": "Research and workflow defaults",
+      "note": "Saved per project on this computer. Model connections live in Team, and automation rules live in Automation.",
+      "domains": "Project domains and labels",
+      "domainsPlaceholder": "Comma-separated domains, e.g. algebra, analysis, probability",
+      "defaultClaimView": "Default claims display",
+      "claimViews": {
+        "by_domain": "By domain",
+        "board": "Status board",
+        "list": "List",
+        "table": "Table"
+      },
+      "reviewReason": "Default review reason template",
+      "reviewReasonPlaceholder": "Optional starting note when recording review decisions…",
+      "reset": "Reset workflow defaults",
+      "keywords": "workflow claims domains labels review defaults automation practice"
     },
     "leanSetup": {
       "title": "Lean verification environment",
