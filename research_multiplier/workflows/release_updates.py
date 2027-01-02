@@ -120,7 +120,7 @@ class ReleaseUpdates:
             state = (False, None, "unavailable", None, 0)
         automatic, checked, status, tag, _ = state
         available = None
-        if status == "release":
+        if status == "release" and tag is not None:
             local = _version(installed)
             remote = _version(tag.removeprefix("v"))
             if local is None or remote is None:

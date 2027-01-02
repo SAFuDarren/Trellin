@@ -1,6 +1,8 @@
 """Measure a committed Lean policy and its frozen goal's model activity."""
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
 from research_multiplier.storage.postgres import Store
 
@@ -46,7 +48,7 @@ CROSS JOIN LATERAL (
 """
 
 
-def _coverage(rows, key, *, convert=int):
+def _coverage(rows, key, *, convert: Callable[[Any], int | Decimal] = int):
     values = [convert(row[key]) for row in rows if row[key] is not None]
     total = sum(values) if values else None
     if isinstance(total, Decimal):

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from http.client import HTTPConnection, HTTPException
 import json
 import re
+from typing import Any
 from uuid import UUID
 
 from research_multiplier.model_adapters import PROVIDERS
@@ -394,7 +395,7 @@ def _review_decisions(decisions):
         action = choice["action"]
         if action not in ("accept", "omit"):
             raise IntakeReviewError("intakeReview.invalid")
-        entry = {"action": action, "reason": _review_text(choice["reason"], 2000)}
+        entry: dict[str, Any] = {"action": action, "reason": _review_text(choice["reason"], 2000)}
         if "formal" in choice:
             if action == "omit":
                 raise IntakeReviewError("intakeReview.invalid")

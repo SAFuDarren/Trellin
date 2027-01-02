@@ -53,9 +53,10 @@ def _repo_identity(binding):
 
 class _Git:
     def __init__(self):
-        self.executable = shutil.which("git")
-        if self.executable is None:
+        executable = shutil.which("git")
+        if executable is None:
             raise LibraryError("worktree-git-unavailable")
+        self.executable: str = executable
         self.environment = {
             **isolated_git_environment(),
             "GIT_OPTIONAL_LOCKS": "0",
@@ -311,7 +312,7 @@ def retirement_tree(binding, checkout, base, identity, selected):
     git.check_repository(root)
     if _state(git, root, checkout, base, identity, permitted_edits=selected) != "clean":
         raise LibraryError("worktree-has-changes")
-    files = {".git": None}
+    files: dict[str, bool | None] = {".git": None}
     for row in git.run(root, "ls-tree", "-r", "-z", base).split(b"\x00"):
         if row:
             spec, name = row.split(b"\t", 1)

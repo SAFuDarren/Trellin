@@ -191,15 +191,16 @@ def confirm(store, workspace_id, identifier, document):
             or not re.fullmatch(r"[0-9a-f]{64}", document["token"])):
         raise ClarificationError("clarification.invalid")
     before, candidate = _detail(store, identifier)
-    if before["proposal"] is None or before["proposal"]["token"] != document["token"]:
+    if before["proposal"] is None or before["proposal"]["token"] != document["token"] or candidate is None:
         raise ClarificationError("clarification.stale")
     if before["status"] == "confirmed":
         return before
     if before["status"] != "ready":
         raise ClarificationError("clarification.stale")
+    first, second = candidate
     if before["kind"] == "target":
-        intake.freeze_target(store, *candidate, user["display_name"], document["reason"])
+        intake.freeze_target(store, first, second, user["display_name"], document["reason"])
     else:
         store.query("human", "SELECT * FROM rm.select_research_conjecture(%s,%s,%s,%s)",
-                    *candidate, user["display_name"], document["reason"])
+                    first, second, user["display_name"], document["reason"])
     return _detail(store, identifier)[0]
