@@ -156,3 +156,145 @@
   font-size: var(--type-meta-size);
   overflow-wrap: anywhere;
 }
+
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  inline-size: 100%;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  inline-size: 100%;
+}
+
+.settings-field-label {
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-medium);
+  color: var(--ink);
+}
+
+.settings-input,
+.settings-textarea {
+  inline-size: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--main);
+  color: var(--ink);
+  font-size: var(--type-control-size);
+}
+
+.settings-input {
+  min-block-size: var(--field-h);
+}
+
+.settings-textarea {
+  min-block-size: 72px;
+  resize: vertical;
+}
+
+.settings-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.settings-inline-row .settings-input {
+  flex: 1 1 14rem;
+  inline-size: auto;
+}
+
+.settings-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: var(--control-h);
+  cursor: pointer;
+}
+
+.settings-checkbox input {
+  margin: 0;
+}
+
+.settings-disclosure-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--track);
+  color: var(--ink);
+  font-size: var(--type-meta-size);
+}
+
+.settings-context-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-card);
+  background: var(--side);
+}
+
+.settings-context-payload {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--code);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--type-meta-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-rebind-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  inline-size: 100%;
+}
+
+.shortcut-rebind-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--main);
+}
+
+.shortcut-rebind-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shortcut-rebind-key {
+  padding: 2px 7px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: var(--code);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--type-meta-size);
+}
+
+.settings-status-note {
+  color: var(--ink);
+  border-inline-start: 3px solid var(--warn);
+  padding-inline-start: 8px;
+}

@@ -2565,6 +2565,8 @@
     "noMatches": "没有匹配的设置。",
     "groups": {
       "personal": "个人",
+      "project": "项目",
+      "workflow": "研究与工作流",
       "verification": "验证环境",
       "about": "关于",
       "advanced": "高级"
@@ -2577,11 +2579,114 @@
       "dark": "深色",
       "motion": "减少动态效果",
       "motionNote": "系统已开启此选项时，Trellin 也会减少动态效果。",
+      "highContrast": "高对比度",
+      "highContrastNote": "在浅色与深色主题下增强边框、次级文字与焦点对比度。",
+      "fontSize": "字号",
+      "fontSizes": {
+        "small": "较小",
+        "default": "默认",
+        "large": "较大"
+      },
+      "density": "行密度",
+      "densities": {
+        "compact": "紧凑",
+        "comfortable": "舒适",
+        "spacious": "宽松"
+      },
       "reset": "恢复默认外观",
       "browser": "保存在此浏览器的当前站点，其他标签页同步更新。",
       "desktop": "此偏好仅保留到当前 Mac 窗口关闭。",
       "unsaved": "外观更改未保存，仅在重新加载页面前生效。",
-      "keywords": "动画 动效 配色 模式 夜间 暗色 亮色"
+      "keywords": "动画 动效 配色 模式 夜间 暗色 亮色 字号 字体 密度 对比度 无障碍"
+    },
+    "preferences": {
+      "title": "偏好设置",
+      "note": "仅保存在本机，绝不会发送给 Agent。",
+      "timeZone": "时区",
+      "timeZonePlaceholder": "跟随系统（{{zone}}）",
+      "useSystemTimeZone": "使用系统时区",
+      "itemOpenMode": "条目打开方式",
+      "openModes": {
+        "side_preview": "侧栏预览",
+        "full_page": "整页打开"
+      },
+      "notifications": "通知提醒",
+      "notificationModes": {
+        "all": "全部动态",
+        "waiting_only": "仅待你处理",
+        "muted": "静音"
+      },
+      "unsaved": "偏好未能保存到浏览器存储，重新加载页面后会失效。",
+      "keywords": "时区 通知 提醒 打开方式 侧栏预览 整页"
+    },
+    "profile": {
+      "title": "研究者资料",
+      "note": "保存在本机。勾选包含且在预览中确认后，才会随 Agent 运行附带个人背景。",
+      "name": "显示名称",
+      "namePlaceholder": "在本地记录中显示的名称",
+      "aboutYou": "关于你（Agent 上下文）",
+      "aboutYouPlaceholder": "你的研究背景、偏好的证明风格或常驻给 Agent 的说明…",
+      "includeInAgentContext": "在 Agent 上下文中包含「关于你」",
+      "disclosureBadge": "勾选后会随授权运行发给 Agent · 下方可预览",
+      "localOnlyBadge": "不会发送给 Agent",
+      "previewAction": "预览披露上下文",
+      "hidePreview": "收起上下文预览",
+      "keywords": "资料 关于你 研究者 背景 上下文 披露 agent"
+    },
+    "shortcutRebind": {
+      "heading": "自定义快捷键",
+      "scope": "保存在本机。点击改键后按下目标按键即可录制，按 Esc 取消。",
+      "rebind": "改键",
+      "recording": "请按键…",
+      "restoreDefaults": "恢复默认快捷键",
+      "conflict": "该按键已分配给「{{action}}」，请选择其他按键。",
+      "invalid": "请使用字母、数字、标点或功能键（可搭配 ⌘/Ctrl、Alt 或 Shift）。",
+      "unsaved": "快捷键更改未能保存到浏览器存储。",
+      "actions": {
+        "palette": "命令面板",
+        "sheet": "快捷键说明弹窗",
+        "details": "切换详情栏",
+        "atlas": "切换全局图",
+        "linkClaim": "在图谱上关联课题",
+        "fit": "画布适合窗口"
+      },
+      "keywords": "改键 自定义 快捷键 恢复默认 热键"
+    },
+    "projectContext": {
+      "title": "项目标识与 Agent 上下文",
+      "note": "按项目保存在本机。共享研究上下文有明确标识，并可在任意 Agent 运行前预览。",
+      "description": "项目说明",
+      "descriptionPlaceholder": "简述本项目的研究范围与核心目标…",
+      "claimPrefix": "课题编号前缀",
+      "claimPrefixHint": "1–8 位大写字母或数字（默认 CLM）。",
+      "sharedContext": "供 Agent 共享的研究上下文",
+      "sharedContextPlaceholder": "本项目的固定记号、领域约定或常驻假设…",
+      "includeInAgentContext": "在 Agent 运行中包含项目上下文",
+      "previewTitle": "Agent 上下文预览",
+      "previewButton": "预览 Agent 上下文",
+      "hidePreview": "收起 Agent 上下文预览",
+      "previewEmpty": "当前没有任何设置项会披露给 Agent。",
+      "previewLocalNote": "仅留在本机（绝不发送给 Agent）：语言、主题、字号、密度、对比度、动效、布局、时区、通知与快捷键。",
+      "previewDisclosedNote": "在显式授权后将披露给 Agent 的内容：",
+      "unsaved": "项目设置未能保存到浏览器存储。",
+      "keywords": "项目 说明 课题前缀 共享上下文 agent 披露 预览"
+    },
+    "workflowDefaults": {
+      "title": "研究与工作流默认值",
+      "note": "按项目保存在本机。模型连接在「团队」中管理，自动化规则在「自动化」中管理。",
+      "domains": "项目领域与标签",
+      "domainsPlaceholder": "逗号分隔，例如 代数, 分析, 概率",
+      "defaultClaimView": "课题默认展示方式",
+      "claimViews": {
+        "by_domain": "按领域分行",
+        "board": "状态看板",
+        "list": "列表",
+        "table": "表格"
+      },
+      "reviewReason": "默认审阅理由模板",
+      "reviewReasonPlaceholder": "记录审阅决定时的可选起始说明…",
+      "reset": "恢复工作流默认值",
+      "keywords": "工作流 课题 领域 标签 审阅 默认值 自动化"
     },
     "leanSetup": {
       "title": "Lean 验证环境",

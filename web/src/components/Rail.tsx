@@ -12,7 +12,7 @@ import {
   type Space,
   type SpaceId,
 } from "../shell/spaces";
-import { formatShortcut, SHORTCUTS } from "../shortcuts";
+import { formatShortcut, useShortcuts } from "../shortcuts";
 import { WorkbenchIcon } from "./Icons";
 import { ProjectTile } from "./SidebarProjects";
 
@@ -123,6 +123,9 @@ export function Rail({
     );
   };
 
+  const { bindings } = useShortcuts();
+  const paletteShortcut = bindings.palette;
+
   return (
     <nav className="rail" aria-label={t("rail.label")}>
       <ProjectTile
@@ -147,8 +150,8 @@ export function Rail({
           type="button"
           aria-label={t("palette.title")}
           aria-haspopup="dialog"
-          aria-keyshortcuts={`${SHORTCUTS.palette.replace("Primary", "Meta")} ${SHORTCUTS.palette.replace("Primary", "Control")}`}
-          title={t("common.shortcutHint", { label: t("palette.title"), shortcut: formatShortcut(SHORTCUTS.palette) })}
+          aria-keyshortcuts={`${paletteShortcut.replace("Primary", "Meta")} ${paletteShortcut.replace("Primary", "Control")}`}
+          title={t("common.shortcutHint", { label: t("palette.title"), shortcut: formatShortcut(paletteShortcut) })}
           onClick={onSearch}
         >
           <WorkbenchIcon name="search" />

@@ -1,14 +1,34 @@
 import { Button } from "../ui/Button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { DEFAULT_APPEARANCE, setAppearance, THEMES, useAppearance } from "../appearance";
+import { DEFAULT_APPEARANCE, DENSITIES, FONT_SIZES, setAppearance, THEMES, useAppearance } from "../appearance";
 import type { ReleaseUpdates } from "../api/releaseUpdates";
 import { LANGUAGES, setLanguage, type Language } from "../i18n";
 import { LeanSetupCard } from "../components/LeanSetupCard";
 import { ReleaseNotesLink } from "../components/ReleaseUpdateNotice";
 import { SectionLayout } from "../components/SectionLayout";
 import { SourceWorkspaceBar } from "../components/SourceWorkspaceBar";
+import {
+  buildAgentContextPreview,
+  DEFAULT_CLAIM_VIEWS,
+  DEFAULT_PROJECT_SETTINGS,
+  ITEM_OPEN_MODES,
+  NOTIFICATION_MODES,
+  usePersonalSettings,
+  useProjectSettings,
+  type PersonalSettings,
+  type ProjectSettings,
+} from "../settingsStore";
 import { destinationHref } from "../shell/spaces";
+import {
+  eventToShortcutBinding,
+  formatShortcut,
+  REBINDABLE_SHORTCUT_IDS,
+  resetShortcuts,
+  setShortcutBinding,
+  useShortcuts,
+  type RebindableShortcutId,
+} from "../shortcuts";
 import { desktopProjectLibrary } from "../workbench/desktop";
 import "../styles/settings.css";
 
@@ -55,6 +75,9 @@ export function SettingsPage({
   const bodyRef = useRef<HTMLDivElement>(null);
   const suppressScrollRef = useRef(false);
   const hasUpdates = Boolean(updates.state);
+  const personal = usePersonalSettings();
+  const project = useProjectSettings(workspace);
+
   useEffect(() => setQuery(""), [sub]);
   useEffect(() => {
     if (!sub) return;
@@ -110,10 +133,39 @@ export function SettingsPage({
             t("settings.appearance.theme"),
             ...THEMES.map((theme) => t(`settings.appearance.${theme}`)),
             t("settings.appearance.motion"),
+            t("settings.appearance.highContrast"),
+            t("settings.appearance.fontSize"),
+            ...FONT_SIZES.map((size) => t(`settings.appearance.fontSizes.${size}`)),
+            t("settings.appearance.density"),
+            ...DENSITIES.map((density) => t(`settings.appearance.densities.${density}`)),
             t("settings.appearance.reset"),
             t("settings.appearance.keywords"),
           ],
           control: <AppearanceSettings desktop={Boolean(desktop)} />,
+        },
+        {
+          id: "preferences",
+          label: t("settings.preferences.title"),
+          note: t("settings.preferences.note"),
+          terms: [
+            t("settings.preferences.timeZone"),
+            t("settings.preferences.itemOpenMode"),
+            t("settings.preferences.notifications"),
+            t("settings.preferences.keywords"),
+          ],
+          control: <PreferencesSettings value={personal.value} unsaved={personal.unsaved} onUpdate={personal.update} />,
+        },
+        {
+          id: "profile",
+          label: t("settings.profile.title"),
+          note: t("settings.profile.note"),
+          terms: [
+            t("settings.profile.name"),
+            t("settings.profile.aboutYou"),
+            t("settings.profile.includeInAgentContext"),
+            t("settings.profile.keywords"),
+          ],
+          control: <ProfileSettings personal={personal.value} project={project.value} onUpdate={personal.update} />,
         },
         {
           id: "layout",
@@ -130,11 +182,57 @@ export function SettingsPage({
           id: "shortcuts",
           label: t("shortcuts.title"),
           note: t("settings.shortcutsNote"),
+          terms: [
+            t("settings.showShortcuts"),
+            t("settings.shortcutRebind.heading"),
+            t("settings.shortcutRebind.restoreDefaults"),
+            t("settings.shortcutRebind.keywords"),
+          ],
+          control: <ShortcutsSettings onShowShortcuts={onShowShortcuts} />,
+        },
+      ],
+    },
+    {
+      id: "project",
+      label: t("settings.groups.project"),
+      entries: [
+        {
+          id: "project-context",
+          label: t("settings.projectContext.title"),
+          note: t("settings.projectContext.note"),
+          terms: [
+            t("settings.projectContext.description"),
+            t("settings.projectContext.claimPrefix"),
+            t("settings.projectContext.sharedContext"),
+            t("settings.projectContext.previewTitle"),
+            t("settings.projectContext.keywords"),
+          ],
           control: (
-            <Button unstyled type="button" className="button" aria-haspopup="dialog" onClick={onShowShortcuts}>
-              {t("settings.showShortcuts")}
-            </Button>
+            <ProjectContextSettings
+              personal={personal.value}
+              project={project.value}
+              unsaved={project.unsaved}
+              onUpdate={project.update}
+            />
           ),
+        },
+      ],
+    },
+    {
+      id: "workflow",
+      label: t("settings.groups.workflow"),
+      entries: [
+        {
+          id: "workflow-defaults",
+          label: t("settings.workflowDefaults.title"),
+          note: t("settings.workflowDefaults.note"),
+          terms: [
+            t("settings.workflowDefaults.domains"),
+            t("settings.workflowDefaults.defaultClaimView"),
+            t("settings.workflowDefaults.reviewReason"),
+            t("settings.workflowDefaults.keywords"),
+          ],
+          control: <WorkflowDefaultsSettings project={project.value} onUpdate={project.update} />,
         },
       ],
     },
@@ -362,7 +460,7 @@ export function SettingsPage({
 
 function AppearanceSettings({ desktop }: { desktop: boolean }) {
   const { t } = useTranslation();
-  const { theme, reduceMotion, unsaved } = useAppearance();
+  const { theme, reduceMotion, fontSize, density, highContrast, unsaved } = useAppearance();
   return (
     <div className="appearance-settings">
       <div role="radiogroup" aria-labelledby="appearance-theme" className="appearance-themes">
@@ -390,7 +488,47 @@ function AppearanceSettings({ desktop }: { desktop: boolean }) {
         {t("settings.appearance.motion")}
       </label>
       <p id="appearance-motion-note">{t("settings.appearance.motionNote")}</p>
-      <Button unstyled className="button" onClick={() => setAppearance(DEFAULT_APPEARANCE)}>
+      <label>
+        <input
+          type="checkbox"
+          checked={highContrast}
+          aria-describedby="appearance-contrast-note"
+          onChange={(event) => setAppearance({ highContrast: event.currentTarget.checked })}
+        />
+        {t("settings.appearance.highContrast")}
+      </label>
+      <p id="appearance-contrast-note">{t("settings.appearance.highContrastNote")}</p>
+      <div className="choices" role="group" aria-label={t("settings.appearance.fontSize")}>
+        <span className="settings-field-label">{t("settings.appearance.fontSize")}</span>
+        {FONT_SIZES.map((choice) => (
+          <Button
+            unstyled
+            key={choice}
+            type="button"
+            className="button"
+            aria-pressed={fontSize === choice}
+            onClick={() => setAppearance({ fontSize: choice })}
+          >
+            {t(`settings.appearance.fontSizes.${choice}`)}
+          </Button>
+        ))}
+      </div>
+      <div className="choices" role="group" aria-label={t("settings.appearance.density")}>
+        <span className="settings-field-label">{t("settings.appearance.density")}</span>
+        {DENSITIES.map((choice) => (
+          <Button
+            unstyled
+            key={choice}
+            type="button"
+            className="button"
+            aria-pressed={density === choice}
+            onClick={() => setAppearance({ density: choice })}
+          >
+            {t(`settings.appearance.densities.${choice}`)}
+          </Button>
+        ))}
+      </div>
+      <Button unstyled type="button" className="button" onClick={() => setAppearance(DEFAULT_APPEARANCE)}>
         {t("settings.appearance.reset")}
       </Button>
       {unsaved ? (
@@ -398,6 +536,413 @@ function AppearanceSettings({ desktop }: { desktop: boolean }) {
       ) : (
         <p>{t(desktop ? "settings.appearance.desktop" : "settings.appearance.browser")}</p>
       )}
+    </div>
+  );
+}
+
+function PreferencesSettings({
+  value,
+  unsaved,
+  onUpdate,
+}: {
+  value: PersonalSettings;
+  unsaved: boolean;
+  onUpdate: (patch: Partial<PersonalSettings>) => void;
+}) {
+  const { t } = useTranslation();
+  const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return (
+    <div className="settings-stack">
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-timezone">
+          {t("settings.preferences.timeZone")}
+        </label>
+        <div className="settings-inline-row">
+          <input
+            id="settings-timezone"
+            type="text"
+            className="settings-input"
+            value={value.timeZone}
+            placeholder={t("settings.preferences.timeZonePlaceholder", { zone: systemZone })}
+            onChange={(event) => onUpdate({ timeZone: event.currentTarget.value })}
+          />
+          <Button unstyled type="button" className="button" onClick={() => onUpdate({ timeZone: "" })}>
+            {t("settings.preferences.useSystemTimeZone")}
+          </Button>
+        </div>
+      </div>
+      <div className="choices" role="group" aria-label={t("settings.preferences.itemOpenMode")}>
+        <span className="settings-field-label">{t("settings.preferences.itemOpenMode")}</span>
+        {ITEM_OPEN_MODES.map((mode) => (
+          <Button
+            unstyled
+            key={mode}
+            type="button"
+            className="button"
+            aria-pressed={value.itemOpenMode === mode}
+            onClick={() => onUpdate({ itemOpenMode: mode })}
+          >
+            {t(`settings.preferences.openModes.${mode}`)}
+          </Button>
+        ))}
+      </div>
+      <div className="choices" role="group" aria-label={t("settings.preferences.notifications")}>
+        <span className="settings-field-label">{t("settings.preferences.notifications")}</span>
+        {NOTIFICATION_MODES.map((mode) => (
+          <Button
+            unstyled
+            key={mode}
+            type="button"
+            className="button"
+            aria-pressed={value.notificationMode === mode}
+            onClick={() => onUpdate({ notificationMode: mode })}
+          >
+            {t(`settings.preferences.notificationModes.${mode}`)}
+          </Button>
+        ))}
+      </div>
+      {unsaved && (
+        <p className="settings-status-note" role="status">
+          {t("settings.preferences.unsaved")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AgentContextPreviewPanel({ personal, project }: { personal: PersonalSettings; project: ProjectSettings }) {
+  const { t } = useTranslation();
+  const preview = buildAgentContextPreview(personal, project);
+  return (
+    <div className="settings-context-preview" role="region" aria-label={t("settings.projectContext.previewTitle")}>
+      <p>{t("settings.projectContext.previewLocalNote")}</p>
+      {preview.hasDisclosure ? (
+        <>
+          <p>{t("settings.projectContext.previewDisclosedNote")}</p>
+          <pre className="settings-context-payload">{preview.payloadText}</pre>
+        </>
+      ) : (
+        <p>{t("settings.projectContext.previewEmpty")}</p>
+      )}
+    </div>
+  );
+}
+
+function ProfileSettings({
+  personal,
+  project,
+  onUpdate,
+}: {
+  personal: PersonalSettings;
+  project: ProjectSettings;
+  onUpdate: (patch: Partial<PersonalSettings>) => void;
+}) {
+  const { t } = useTranslation();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  return (
+    <div className="settings-stack">
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-researcher-name">
+          {t("settings.profile.name")}
+        </label>
+        <input
+          id="settings-researcher-name"
+          type="text"
+          className="settings-input"
+          value={personal.researcherName}
+          placeholder={t("settings.profile.namePlaceholder")}
+          onChange={(event) => onUpdate({ researcherName: event.currentTarget.value })}
+        />
+      </div>
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-about-you">
+          {t("settings.profile.aboutYou")}
+        </label>
+        <textarea
+          id="settings-about-you"
+          className="settings-textarea"
+          value={personal.aboutYou}
+          placeholder={t("settings.profile.aboutYouPlaceholder")}
+          onChange={(event) => onUpdate({ aboutYou: event.currentTarget.value })}
+        />
+      </div>
+      <label className="settings-checkbox">
+        <input
+          type="checkbox"
+          checked={personal.includePersonalContext}
+          onChange={(event) => onUpdate({ includePersonalContext: event.currentTarget.checked })}
+        />
+        {t("settings.profile.includeInAgentContext")}
+      </label>
+      <span className="settings-disclosure-tag">
+        {t(personal.includePersonalContext ? "settings.profile.disclosureBadge" : "settings.profile.localOnlyBadge")}
+      </span>
+      <Button
+        unstyled
+        type="button"
+        className="button"
+        aria-expanded={previewOpen}
+        onClick={() => setPreviewOpen((open) => !open)}
+      >
+        {t(previewOpen ? "settings.profile.hidePreview" : "settings.profile.previewAction")}
+      </Button>
+      {previewOpen && <AgentContextPreviewPanel personal={personal} project={project} />}
+    </div>
+  );
+}
+
+function ShortcutsSettings({ onShowShortcuts }: { onShowShortcuts: () => void }) {
+  const { t } = useTranslation();
+  const { bindings, unsaved } = useShortcuts();
+  const [recordingId, setRecordingId] = useState<RebindableShortcutId | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!recordingId) return;
+    const activeId = recordingId;
+    function capture(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setRecordingId(null);
+        setFeedback(null);
+        return;
+      }
+      if (event.key === "Meta" || event.key === "Control" || event.key === "Alt" || event.key === "Shift") {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const binding = eventToShortcutBinding(event);
+      if (!binding) {
+        setFeedback(t("settings.shortcutRebind.invalid"));
+        return;
+      }
+      const result = setShortcutBinding(activeId, binding);
+      if (!result.ok) {
+        setFeedback(
+          result.error === "conflict" && result.conflictId
+            ? t("settings.shortcutRebind.conflict", {
+                action: t(`settings.shortcutRebind.actions.${result.conflictId}`),
+              })
+            : t("settings.shortcutRebind.invalid"),
+        );
+        return;
+      }
+      setRecordingId(null);
+      setFeedback(null);
+    }
+    window.addEventListener("keydown", capture, true);
+    return () => window.removeEventListener("keydown", capture, true);
+  }, [recordingId, t]);
+
+  return (
+    <div className="settings-stack">
+      <div className="choices">
+        <Button unstyled type="button" className="button" aria-haspopup="dialog" onClick={onShowShortcuts}>
+          {t("settings.showShortcuts")}
+        </Button>
+        <Button
+          unstyled
+          type="button"
+          className="button"
+          onClick={() => {
+            resetShortcuts();
+            setRecordingId(null);
+            setFeedback(null);
+          }}
+        >
+          {t("settings.shortcutRebind.restoreDefaults")}
+        </Button>
+      </div>
+      <p>{t("settings.shortcutRebind.scope")}</p>
+      <div className="shortcut-rebind-list" role="group" aria-label={t("settings.shortcutRebind.heading")}>
+        {REBINDABLE_SHORTCUT_IDS.map((id) => {
+          const isRecording = recordingId === id;
+          const actionLabel = t(`settings.shortcutRebind.actions.${id}`);
+          return (
+            <div key={id} className="shortcut-rebind-row">
+              <span>{actionLabel}</span>
+              <span className="shortcut-rebind-controls">
+                <kbd className="shortcut-rebind-key">{formatShortcut(bindings[id])}</kbd>
+                <Button
+                  unstyled
+                  type="button"
+                  className="button"
+                  aria-label={`${t("settings.shortcutRebind.rebind")} ${actionLabel}`}
+                  aria-pressed={isRecording}
+                  onClick={() => {
+                    setFeedback(null);
+                    setRecordingId(isRecording ? null : id);
+                  }}
+                >
+                  {t(isRecording ? "settings.shortcutRebind.recording" : "settings.shortcutRebind.rebind")}
+                </Button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {feedback && (
+        <p className="settings-status-note" role="status">
+          {feedback}
+        </p>
+      )}
+      {unsaved && (
+        <p className="settings-status-note" role="status">
+          {t("settings.shortcutRebind.unsaved")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ProjectContextSettings({
+  personal,
+  project,
+  unsaved,
+  onUpdate,
+}: {
+  personal: PersonalSettings;
+  project: ProjectSettings;
+  unsaved: boolean;
+  onUpdate: (patch: Partial<ProjectSettings>) => void;
+}) {
+  const { t } = useTranslation();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  return (
+    <div className="settings-stack">
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-project-description">
+          {t("settings.projectContext.description")}
+        </label>
+        <textarea
+          id="settings-project-description"
+          className="settings-textarea"
+          value={project.description}
+          placeholder={t("settings.projectContext.descriptionPlaceholder")}
+          onChange={(event) => onUpdate({ description: event.currentTarget.value })}
+        />
+      </div>
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-claim-prefix">
+          {t("settings.projectContext.claimPrefix")}
+        </label>
+        <input
+          id="settings-claim-prefix"
+          type="text"
+          className="settings-input"
+          value={project.claimPrefix}
+          maxLength={8}
+          aria-describedby="settings-claim-prefix-hint"
+          onChange={(event) => onUpdate({ claimPrefix: event.currentTarget.value.toUpperCase() })}
+        />
+        <p id="settings-claim-prefix-hint">{t("settings.projectContext.claimPrefixHint")}</p>
+      </div>
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-shared-context">
+          {t("settings.projectContext.sharedContext")}
+        </label>
+        <textarea
+          id="settings-shared-context"
+          className="settings-textarea"
+          value={project.sharedAgentContext}
+          placeholder={t("settings.projectContext.sharedContextPlaceholder")}
+          onChange={(event) => onUpdate({ sharedAgentContext: event.currentTarget.value })}
+        />
+      </div>
+      <label className="settings-checkbox">
+        <input
+          type="checkbox"
+          checked={project.includeProjectContext}
+          onChange={(event) => onUpdate({ includeProjectContext: event.currentTarget.checked })}
+        />
+        {t("settings.projectContext.includeInAgentContext")}
+      </label>
+      <Button
+        unstyled
+        type="button"
+        className="button"
+        aria-expanded={previewOpen}
+        onClick={() => setPreviewOpen((open) => !open)}
+      >
+        {t(previewOpen ? "settings.projectContext.hidePreview" : "settings.projectContext.previewButton")}
+      </Button>
+      {previewOpen && <AgentContextPreviewPanel personal={personal} project={project} />}
+      {unsaved && (
+        <p className="settings-status-note" role="status">
+          {t("settings.projectContext.unsaved")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function WorkflowDefaultsSettings({
+  project,
+  onUpdate,
+}: {
+  project: ProjectSettings;
+  onUpdate: (patch: Partial<ProjectSettings>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="settings-stack">
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-workflow-domains">
+          {t("settings.workflowDefaults.domains")}
+        </label>
+        <input
+          id="settings-workflow-domains"
+          type="text"
+          className="settings-input"
+          value={project.domainsList}
+          placeholder={t("settings.workflowDefaults.domainsPlaceholder")}
+          onChange={(event) => onUpdate({ domainsList: event.currentTarget.value })}
+        />
+      </div>
+      <div className="choices" role="group" aria-label={t("settings.workflowDefaults.defaultClaimView")}>
+        <span className="settings-field-label">{t("settings.workflowDefaults.defaultClaimView")}</span>
+        {DEFAULT_CLAIM_VIEWS.map((view) => (
+          <Button
+            unstyled
+            key={view}
+            type="button"
+            className="button"
+            aria-pressed={project.defaultClaimView === view}
+            onClick={() => onUpdate({ defaultClaimView: view })}
+          >
+            {t(`settings.workflowDefaults.claimViews.${view}`)}
+          </Button>
+        ))}
+      </div>
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="settings-review-reason">
+          {t("settings.workflowDefaults.reviewReason")}
+        </label>
+        <input
+          id="settings-review-reason"
+          type="text"
+          className="settings-input"
+          value={project.reviewDefaultReason}
+          placeholder={t("settings.workflowDefaults.reviewReasonPlaceholder")}
+          onChange={(event) => onUpdate({ reviewDefaultReason: event.currentTarget.value })}
+        />
+      </div>
+      <Button
+        unstyled
+        type="button"
+        className="button"
+        onClick={() =>
+          onUpdate({
+            domainsList: DEFAULT_PROJECT_SETTINGS.domainsList,
+            defaultClaimView: DEFAULT_PROJECT_SETTINGS.defaultClaimView,
+            reviewDefaultReason: DEFAULT_PROJECT_SETTINGS.reviewDefaultReason,
+          })
+        }
+      >
+        {t("settings.workflowDefaults.reset")}
+      </Button>
     </div>
   );
 }
