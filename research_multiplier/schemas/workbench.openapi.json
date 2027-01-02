@@ -6457,8 +6457,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadSourceModeRequest"
               }
             }
           }
@@ -8747,8 +8746,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/ConversationCreateRequest"
               }
             }
           }
@@ -8810,8 +8808,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/ConversationArchiveRequest"
               }
             }
           }
@@ -8873,8 +8870,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/ConversationPreviewRequest"
               }
             }
           }
@@ -8936,8 +8932,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/ConversationSendRequest"
               }
             }
           }
@@ -8999,8 +8994,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/AgentWorkPreviewRequest"
               }
             }
           }
@@ -9062,8 +9056,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/AgentWorkStartRequest"
               }
             }
           }
@@ -9125,8 +9118,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/AgentWorkRetryPreviewRequest"
               }
             }
           }
@@ -9188,8 +9180,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/AgentWorkRetryRequest"
               }
             }
           }
@@ -9251,8 +9242,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/AgentWorkReviewRequest"
               }
             }
           }
@@ -9628,8 +9618,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRunIdRequest"
               }
             }
           }
@@ -9691,8 +9680,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRunIdRequest"
               }
             }
           }
@@ -9754,8 +9742,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRetireDirectoryConfirmRequest"
               }
             }
           }
@@ -9817,8 +9804,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadAutoClaimPreviewRequest"
               }
             }
           }
@@ -9880,8 +9866,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadAutoClaimAuthorizeRequest"
               }
             }
           }
@@ -9943,8 +9928,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRunIdRequest"
               }
             }
           }
@@ -10006,8 +9990,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRunPreviewRequest"
               }
             }
           }
@@ -10069,8 +10052,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRunReconcileRequest"
               }
             }
           }
@@ -10132,8 +10114,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SquadRunApproveRequest"
               }
             }
           }
@@ -16832,6 +16813,664 @@
           },
           "paper": {
             "$ref": "#/components/schemas/ReadingPaper"
+          }
+        }
+      },
+      "SquadRunIdRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SquadRunPreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "squad_id",
+          "offer_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "squad_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "output": {
+            "type": "string",
+            "enum": [
+              "patch",
+              "scope_premise_v1"
+            ]
+          },
+          "source_mode": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "isolated"
+            ]
+          }
+        }
+      },
+      "SquadRunApproveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "squad_id",
+          "offer_id",
+          "token",
+          "confirm_external"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "squad_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_external": {
+            "type": "boolean"
+          },
+          "output": {
+            "type": "string",
+            "enum": [
+              "patch",
+              "scope_premise_v1"
+            ]
+          },
+          "source_mode": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "isolated"
+            ]
+          }
+        }
+      },
+      "SquadRunReconcileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "call_id",
+          "reason"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "call_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "SquadRetireDirectoryConfirmRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "token",
+          "confirm_external"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_external": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SquadSourceModeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_revision",
+          "source_mode"
+        ],
+        "properties": {
+          "source_revision": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "direct",
+                  "isolated"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SquadAutoClaimPreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "offer_id",
+          "squad_ids"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "squad_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SquadAutoClaimAuthorizeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "offer_id",
+          "squad_ids",
+          "token",
+          "confirm_external"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "offer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "squad_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_external": {
+            "type": "boolean"
+          },
+          "required_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AgentWorkPreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "agent_id",
+          "mode",
+          "title",
+          "instructions",
+          "criteria"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "implement",
+              "review",
+              "draft"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1
+          },
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "checkout": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "revision": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string"
+            }
+          },
+          "predecessor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AgentWorkStartRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "agent_id",
+          "mode",
+          "title",
+          "instructions",
+          "criteria",
+          "token",
+          "confirm_external"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "implement",
+              "review",
+              "draft"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1
+          },
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_external": {
+            "type": "boolean"
+          },
+          "checkout": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "revision": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string"
+            }
+          },
+          "predecessor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AgentWorkRetryPreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "action_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AgentWorkRetryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "action_id",
+          "generation",
+          "token",
+          "confirm_external"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_external": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentWorkReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "action_id",
+          "delivery_sha256",
+          "decision",
+          "reason"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delivery_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "return"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "ConversationCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "claim_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statement_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConversationArchiveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "thread_id"
+        ],
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConversationPreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "thread_id",
+          "connection_id",
+          "request_id",
+          "text"
+        ],
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 260
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "include_history": {
+            "type": "boolean"
+          },
+          "preference_ids": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "use_preferences": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConversationSendRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "thread_id",
+          "connection_id",
+          "request_id",
+          "text",
+          "token",
+          "confirm_external"
+        ],
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 260
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_external": {
+            "type": "boolean"
+          },
+          "include_history": {
+            "type": "boolean"
+          },
+          "preference_ids": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "use_preferences": {
+            "type": "boolean"
           }
         }
       }
