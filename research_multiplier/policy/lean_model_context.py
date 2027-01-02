@@ -146,16 +146,20 @@ class PublicSearchView:
         if isinstance(request.get("checked_route_keys"), list):
             projected["checked_route_keys"] = [key for key in request["checked_route_keys"]
                                                if _allowed(key, self.route_keys)]
-        for key, select in (("history", self._history), ("checked_local_lemmas", self._local),
-                            ("open_routes", self._route), ("route_comparison", self._route),
-                            ("route_failures", self._route)):
+        for key, select in (
+            ("history", self._history),
+            ("checked_local_lemmas", self._local),
+            ("open_routes", lambda row: self._route(row, "open_routes")),
+            ("route_comparison", lambda row: self._route(row, "route_comparison")),
+            ("route_failures", lambda row: self._route(row, "route_failures")),
+        ):
             rows = request.get(key)
             if not isinstance(rows, list):
                 continue
             projected[key] = []
             for row in rows:
                 if isinstance(row, dict):
-                    item = select(row) if key in {"history", "checked_local_lemmas"} else select(row, key)
+                    item = select(row)
                     if item is not None:
                         projected[key].append(item)
         return projected

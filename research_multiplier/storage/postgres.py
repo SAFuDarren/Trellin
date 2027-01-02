@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack, closing, contextmanager, suppress
 import os
+from typing import Any
 
 from research_multiplier.storage import paths
 from research_multiplier.policy.contracts import validate
@@ -63,7 +64,7 @@ class Store:
             from psycopg.types.json import Jsonb
         except ImportError as error:
             raise ValueError("Install PostgreSQL dependencies with pip install '.[postgres]'.") from error
-        self.connect = psycopg.connect
+        self.connect: Any = psycopg.connect
         self.database_error = psycopg.Error
         self.operational_error = psycopg.OperationalError
         self.row_factory = dict_row

@@ -94,37 +94,37 @@ def _model_unavailable(error):
 def _read_response(request, deadline, use_proxy):
     # urllib retains system proxy and TLS configuration. Track the socket so
     # a peer sending headers or body fragments cannot extend the wall budget.
-    class DeadlineConnection:
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            create_connection = self._create_connection
+    def _timed_connection(base: type[HTTPConnection]):
+        class DeadlineConnection(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                create_connection = self._create_connection
 
-            def connect_socket(address, timeout, source_address):
-                connection_socket = create_connection(address, timeout, source_address)
-                try:
-                    deadline.watch(connection_socket)
-                except OSError:
-                    connection_socket.close()
-                    raise
-                return connection_socket
+                def connect_socket(address, timeout, source_address):
+                    connection_socket = create_connection(address, timeout, source_address)
+                    try:
+                        deadline.watch(connection_socket)
+                    except OSError:
+                        connection_socket.close()
+                        raise
+                    return connection_socket
 
-            self._create_connection = connect_socket
+                self._create_connection = connect_socket
 
-        def connect(self):
-            self.timeout = deadline.remaining()
-            super().connect()
-            deadline.watch(self.sock)
-
-        def send(self, data):
-            if self.sock is not None:
+            def connect(self):
+                self.timeout = deadline.remaining()
+                super().connect()
                 deadline.watch(self.sock)
-            super().send(data)
 
-    class TimedHTTPConnection(DeadlineConnection, HTTPConnection):
-        pass
+            def send(self, data):
+                if self.sock is not None:
+                    deadline.watch(self.sock)
+                super().send(data)
 
-    class TimedHTTPSConnection(DeadlineConnection, HTTPSConnection):
-        pass
+        return DeadlineConnection
+
+    TimedHTTPConnection = _timed_connection(HTTPConnection)
+    TimedHTTPSConnection = _timed_connection(HTTPSConnection)
 
     class TimedHTTPHandler(HTTPHandler):
         def http_open(self, request):
@@ -132,7 +132,7 @@ def _read_response(request, deadline, use_proxy):
 
     class TimedHTTPSHandler(HTTPSHandler):
         def https_open(self, request):
-            return self.do_open(TimedHTTPSConnection, request, context=self._context)
+            return self.do_open(TimedHTTPSConnection, request, context=getattr(self, "_context", None))
 
     handlers = [NoRedirect(), TimedHTTPHandler(), TimedHTTPSHandler()]
     if not use_proxy:
